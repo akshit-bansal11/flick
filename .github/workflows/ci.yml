@@ -48,7 +48,7 @@ jobs:
           out rust "$ci|^crates/|^apps/desktop/src-tauri/|^Cargo\.(toml|lock)$|^deny\.toml$|^rust-toolchain\.toml$"
           # Biome lints every JS/TS/JSON/CSS file in the repo.
           out js "$ci|$pkg|^biome\.json$|^apps/desktop/|\.(jsx?|tsx?|mjs|cjs|jsonc?|css|html)$"
-          out web "$ci|$pkg|^apps/web/"
+          out web "$ci|$pkg|^apps/web/|^packages/tokens/|^docs/features/"
           cat "$GITHUB_OUTPUT"
 
   # The repo is public: every push is scanned for committed secrets (keys, tokens, .env values).
@@ -81,9 +81,6 @@ jobs:
         with:
           components: clippy, rustfmt
 
-      - name: Rust format
-        run: cargo fmt --all --check
-
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
 
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
@@ -100,22 +97,14 @@ jobs:
       - name: Build desktop frontend
         run: pnpm --filter desktop build
 
-      - name: Rust clippy
-        run: cargo clippy --all-targets -- -D warnings
-
-      - name: Rust tests
-        run: cargo test
-
       - name: Install cargo-deny and cargo-audit
         uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2
         with:
           tool: cargo-deny,cargo-audit
 
-      - name: cargo deny
-        run: cargo deny check
-
-      - name: cargo audit
-        run: cargo audit
+      # fmt, clippy, tests, cargo deny, cargo audit (root package.json).
+      - name: Rust gate
+        run: pnpm check:rust
 
   js:
     name: js
@@ -135,14 +124,9 @@ jobs:
       - name: Install JS dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: TypeScript typecheck
-        run: pnpm typecheck
-
-      - name: Lint
-        run: pnpm lint
-
-      - name: JS tests
-        run: pnpm test
+      # biome, typecheck, tests (root package.json).
+      - name: JS gate
+        run: pnpm check:js
 
       - name: pnpm audit (production)
         run: pnpm audit --prod
@@ -165,8 +149,12 @@ jobs:
       - name: Install JS dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Web build
-        run: pnpm --filter web build
+      - name: Install Playwright Chromium
+        run: pnpm --filter web exec playwright install --with-deps chromium
+
+      # next build, then Playwright (root package.json).
+      - name: Web gate
+        run: pnpm check:web
 
   # Only Windows ships, but the snip crate has macOS and Linux backends. This keeps them compiling.
   snip-cross:
@@ -198,3 +186,19 @@ jobs:
 
       - name: Tests (snip)
         run: cargo test -p snip
+
+  # The one check branch protection waits for, so adding or renaming a job never needs a settings change.
+  # It fails if any job failed or was cancelled; a job skipped on purpose passes.
+  ci-ok:
+    if: always()
+    needs: [changes, secrets, rust, js, web, snip-cross]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do
+            case "$r" in success|skipped) ;; *) echo "::error::A CI job ended $r."; exit 1;; esac
+          done

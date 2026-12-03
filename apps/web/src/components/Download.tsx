@@ -1,7 +1,7 @@
 import { REPO_URL, VERSION } from "@/brand";
 
-const setup = `Flick-${VERSION}-setup.exe`;
-const portable = `Flick-${VERSION}-portable.exe`;
+const setup = `Flick_${VERSION}_x64-setup.exe`;
+const portable = `Flick_${VERSION}_x64-portable.exe`;
 
 export function Download() {
   return (
@@ -18,8 +18,8 @@ export function Download() {
           <p className="note">
             Each release has an installer ({setup}) and a portable build ({portable}), with
             SHA256SUMS.txt, a signature for it (SHA256SUMS.txt.sig) and build provenance. The
-            installer is not code-signed, so Windows SmartScreen may warn on first run: choose
-            More info, then Run anyway, after you have checked the file below.
+            installer is not code-signed, so Windows SmartScreen may warn on first run: choose More
+            info, then Run anyway, after you have checked the file below.
           </p>
         </div>
         <div>
@@ -36,6 +36,13 @@ export function Download() {
               Verify where it was built, with the GitHub CLI:
               <code className="hash">
                 gh attestation verify .\{setup} --repo akshit-bansal11/flick
+              </code>
+            </li>
+            <li>
+              Check the signature on SHA256SUMS.txt with{" "}
+              <a href="https://jedisct1.github.io/minisign/">minisign</a>:
+              <code className="hash">
+                minisign -Vm SHA256SUMS.txt -P RWTBY8ZyMmeZisd2c1oE6z03tZVMbrgaOEvsmaOUU5dwQCtF7ru/hhxF
               </code>
             </li>
             <li>

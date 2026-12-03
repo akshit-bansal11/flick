@@ -165,9 +165,9 @@ export default function Home() {
             </ol>
             <p>
               <strong>What is sent, and when.</strong> Copy text and Pick colour never send
-              anything. Translate sends the text, or the image if your model can read images and
-              you have not chosen text only, to the provider you set up, after you start it. Ask
-              shows the snip first and sends nothing until you press Enter.
+              anything. Translate sends the text, or the image if your model can read images and you
+              have not chosen text only, to the provider you set up, after you start it. Ask shows
+              the snip first and sends nothing until you press Enter.
             </p>
             <p>
               <Link className="link" href="/docs/feature-snip">

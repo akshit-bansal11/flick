@@ -6,7 +6,11 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "lint": "biome check .",
     "format": "biome format --write .",
-    "test": "pnpm -r --if-present test"
+    "test": "pnpm -r --if-present test",
+    "check": "pnpm check:js && pnpm check:rust && pnpm check:web",
+    "check:js": "biome check . && pnpm -r --if-present typecheck && pnpm -r --if-present test",
+    "check:rust": "cargo fmt --all --check && cargo clippy --all-targets -- -D warnings && cargo test && cargo deny check && cargo audit",
+    "check:web": "pnpm --filter web build && pnpm --filter web e2e"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.15"

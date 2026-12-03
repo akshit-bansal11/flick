@@ -1,14 +1,14 @@
 <#
 .SYNOPSIS
-Cuts a release: bumps versions, regenerates CHANGELOG.md, commits, tags, pushes. Builds nothing.
+Cuts a release: bumps versions, commits, tags, pushes. Builds nothing.
 .DESCRIPTION
 The quality gate and the installer build run on GitHub: this script refuses unless HEAD is pushed
 and its CI run succeeded. It sets the version in Cargo.toml [workspace.package], tauri.conf.json
-and every package.json that has a version, refreshes Cargo.lock (no compile), runs git-cliff, then
+and every package.json that has a version, refreshes Cargo.lock (no compile), then
 commits "up/ release: v<version>", creates an annotated tag and pushes main and the tag. The tag
 starts .github/workflows/release.yml, which builds the draft installer.
 For a test installer without a release: gh workflow run release.yml, then gh run download <id> -n installer.
-Refuses on a dirty tree, a branch other than main, a non-greater version, an existing tag, or a
+Refuses when CHANGELOG.md (written by hand, Keep a Changelog) has no "## [<version>]" section, on a dirty tree, a branch other than main, a non-greater version, an existing tag, or a
 HEAD that is unpushed or not green in CI.
 Never force-pushes. With -DryRun every refusal is reported as WOULD REFUSE and nothing changes.
 Run: pwsh -File scripts/release.ps1 <version> [-DryRun] [-NoPush]
@@ -80,6 +80,7 @@ if (-not $m.Success) { throw 'workspace.package version not found in Cargo.toml.
 $current = $m.Groups[2].Value
 if (-not (Test-Greater $Version $current)) { $problems.Add("version $Version is not greater than current $current") }
 
+if (-not (Select-String -LiteralPath (Join-Path $root "CHANGELOG.md") -SimpleMatch "## [$Version]" -Quiet)) { $problems.Add("CHANGELOG.md has no ## [$Version] section") }
 if (Get-Native git @('status', '--porcelain')) { $problems.Add('working tree is dirty') }
 $branch = (Get-Native git @('branch', '--show-current')) -join ''
 if ($branch -ne 'main') { $problems.Add("not on main (on '$branch')") }
@@ -125,11 +126,10 @@ foreach ($t in $targets) {
         [System.IO.File]::WriteAllText($full, $new, [System.Text.UTF8Encoding]::new($false))
     }
 }
-$changed.Add('Cargo.lock'); $changed.Add('CHANGELOG.md')
+$changed.Add('Cargo.lock')
 
 if ($DryRun) {
     Write-Host '> cargo update -w --offline'
-    Write-Host "> git-cliff --tag $tag -o CHANGELOG.md"
     Write-Host "> git add $($changed -join ' ')"
     Write-Host "> git commit -m 'up/ release: $tag'"
     Write-Host "> git tag -a $tag -m $tag"
@@ -144,7 +144,6 @@ try {
         Write-Host 'offline cargo update failed; retrying with network.'
         Invoke-Native cargo @('update', '-w')
     }
-    Invoke-Native git-cliff @('--tag', $tag, '-o', 'CHANGELOG.md')
 } catch {
     Write-Host "FAILED: $_"
     Write-Host 'Changed files (undo with: git checkout -- .):'
