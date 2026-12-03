@@ -33,6 +33,9 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@playwright/test':
+        specifier: ^1.65.2
+        version: 1.65.2
       '@tauri-apps/cli':
         specifier: ^2.12.3
         version: 2.12.3
