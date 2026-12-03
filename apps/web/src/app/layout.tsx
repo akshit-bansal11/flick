@@ -1,24 +1,32 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { APP_DISPLAY_NAME } from "@/brand";
+import { APP_DISPLAY_NAME, siteUrl, SUBLINE, TAGLINE } from "@/brand";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SiteNav } from "@/components/SiteNav";
 import "./globals.css";
 
-const description =
-  "A free, open-source, keyboard-first launcher for Windows. Four prefixes in one bar: Open, Commands, Calc and Ask. No bundled models, keys, account or telemetry.";
-
 export const metadata: Metadata = {
-  title: `${APP_DISPLAY_NAME}: a keyboard-first launcher for Windows`,
-  description,
-  openGraph: { title: APP_DISPLAY_NAME, description, type: "website" },
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: `${APP_DISPLAY_NAME}: ${TAGLINE}`,
+    template: `%s | ${APP_DISPLAY_NAME}`,
+  },
+  description: SUBLINE,
+  openGraph: { siteName: APP_DISPLAY_NAME, type: "website" },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className="h-full antialiased">
-      <body className="min-h-full flex flex-col">
+    <html lang="en">
+      <body>
+        <a className="skip" href="#main">
+          Skip to content
+        </a>
         <SiteNav />
-        {children}
+        <main id="main" tabIndex={-1}>
+          {children}
+        </main>
+        <SiteFooter />
       </body>
     </html>
   );

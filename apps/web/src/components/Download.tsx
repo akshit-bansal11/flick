@@ -1,15 +1,50 @@
-import { REPO_URL } from "@/brand";
+import { REPO_URL, VERSION } from "@/brand";
+
+const setup = `Flick-${VERSION}-setup.exe`;
+const portable = `Flick-${VERSION}-portable.exe`;
 
 export function Download() {
   return (
-    <div className="flex flex-col items-center gap-2">
-      <a
-        href={`${REPO_URL}/releases/latest`}
-        className="rounded-[var(--l-r-control)] bg-accent px-6 py-3 font-semibold text-ink"
-      >
-        Download for Windows
-      </a>
-      <small className="text-muted">Releases appear here once published</small>
-    </div>
+    <section id="download" aria-labelledby="download-title" className="section field">
+      <div className="wrap split">
+        <div>
+          <h2 id="download-title">Download Flick for Windows</h2>
+          <p className="lead">Windows 10 and 11, 64-bit. Free. No account.</p>
+          <p className="actions">
+            <a className="btn" href={`${REPO_URL}/releases/latest`}>
+              Get the latest release
+            </a>
+          </p>
+          <p className="note">
+            Each release has an installer ({setup}) and a portable build ({portable}), with
+            SHA256SUMS.txt, a signature for it (SHA256SUMS.txt.sig) and build provenance. The
+            installer is not code-signed, so Windows SmartScreen may warn on first run: choose
+            More info, then Run anyway, after you have checked the file below.
+          </p>
+        </div>
+        <div>
+          <h3>Check your download</h3>
+          <ol className="steps">
+            <li>
+              Hash the file in PowerShell:
+              <code className="hash">Get-FileHash .\{setup} -Algorithm SHA256</code>
+            </li>
+            <li>
+              Compare the hash with the line for that file in SHA256SUMS.txt. They must match.
+            </li>
+            <li>
+              Verify where it was built, with the GitHub CLI:
+              <code className="hash">
+                gh attestation verify .\{setup} --repo akshit-bansal11/flick
+              </code>
+            </li>
+            <li>
+              Or install with winget, once the package is accepted:
+              <code className="hash">winget install AkshitBansal.Flick</code>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </section>
   );
 }

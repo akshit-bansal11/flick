@@ -25,6 +25,7 @@ export const DOCS: Doc[] = [
   feature("ports-and-processes", "Ports and processes"),
   feature("media-controls", "Media controls"),
   feature("explain-this", "Explain this"),
+  feature("snip", "Snip"),
   feature("quick-capture", "Quick capture"),
   feature("programs", "Programs"),
   feature("links-and-paths", "Links and paths"),
