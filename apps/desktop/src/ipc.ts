@@ -13,6 +13,7 @@ import type {
   AskRequest,
   ExplainCaptured,
   HomeView,
+  MigrationNotice,
   Mode,
   Outcome,
   SearchResponse,
@@ -124,6 +125,12 @@ export const onHidden = (cb: () => void): Promise<UnlistenFn> =>
 
 export const onAskAttachment = (cb: (a: AskAttachment) => void): Promise<UnlistenFn> =>
   listen<AskAttachment>("ask://attachment", (e) => cb(e.payload));
+
+/** The Snipslate migration notice, once; null when there is none or it was already taken. */
+export const takeMigrationNotice = () => invoke<MigrationNotice | null>("take_migration_notice");
+
+export const onMigrationNotice = (cb: (n: MigrationNotice) => void): Promise<UnlistenFn> =>
+  listen<MigrationNotice>("migrate://snipslate", (e) => cb(e.payload));
 
 /** Drops the snip Rust holds for the next ask. */
 export const askClearAttachment = () => invoke<void>("ask_clear_attachment");

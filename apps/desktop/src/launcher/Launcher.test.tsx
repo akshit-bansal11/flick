@@ -31,7 +31,11 @@ vi.mock("../ipc", () => ({
   setAppearance: vi.fn(),
   onShown: vi.fn(() => Promise.resolve(() => {})),
   onHidden: vi.fn(() => Promise.resolve(() => {})),
+  onAskAttachment: vi.fn(() => Promise.resolve(() => {})),
+  askClearAttachment: vi.fn(() => Promise.resolve()),
   onExplainCaptured: vi.fn(() => Promise.resolve(() => {})),
+  onMigrationNotice: vi.fn(() => Promise.resolve(() => {})),
+  takeMigrationNotice: vi.fn(() => Promise.resolve(null)),
 }));
 
 const item = (id: string, title: string): Item => ({

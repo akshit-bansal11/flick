@@ -56,6 +56,14 @@ export type Effort = string;
 
 export const EFFORT_AUTO = "auto";
 
+/** What the one-time Snipslate migration did; provider titles only, never a key value. */
+export interface MigrationNotice {
+  provider: string | null;
+  keys: string[];
+  settings: boolean;
+  notes: string[];
+}
+
 export interface SearchResponse {
   seq: number;
   items: Item[];

@@ -7,6 +7,7 @@ import { QueryView } from "../query/QueryView";
 import { DetailPane } from "./DetailPane";
 import { InputBar } from "./InputBar";
 import { isPinnable, themeRow } from "./kinds";
+import { MigrationNotice } from "./MigrationNotice";
 import { ModeTabs } from "./ModeTabs";
 import { LISTBOX_ID, optionId, Results } from "./Results";
 import { availableModes, DEFAULT_QUESTION, MODES, type State } from "./reducer";
@@ -89,6 +90,7 @@ export function LauncherView({
         inputRef={inputRef}
       />
       <ModeTabs modes={hints} mode={state.mode} onSelect={selectTab} />
+      {state.migration && <MigrationNotice notice={state.migration} press={press} />}
       {state.mode !== "query" && state.notice && (
         <p role="alert" className="launch-error">
           {state.notice}

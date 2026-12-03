@@ -202,6 +202,7 @@ export function useLauncher(
     };
     const unlisten = [
       ipc.onShown(onShown),
+      ipc.onMigrationNotice((notice) => dispatch({ type: "migration", notice })),
       ipc.onHidden(() => {
         dispatch({ type: "hidden" });
       }),
@@ -236,6 +237,10 @@ export function useLauncher(
     ];
     if (first.current) onShown(first.current);
     else dispatch({ type: "shown" });
+    ipc
+      .takeMigrationNotice()
+      .then((notice) => dispatch({ type: "migration", notice }))
+      .catch(warn);
     return () => {
       for (const u of unlisten) u.then((fn) => fn()).catch(warn);
     };

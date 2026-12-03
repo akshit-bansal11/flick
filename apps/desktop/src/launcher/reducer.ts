@@ -9,6 +9,7 @@ import {
   type Effort,
   type Item,
   type LaunchMode,
+  type MigrationNotice,
   type Mode,
   type Outcome,
   type ThinkingMode,
@@ -104,6 +105,10 @@ export interface State {
   attachment: Attachment | null;
   /** One muted line under the bar, for example "No text selected". */
   notice: string | null;
+  /** The one-time Snipslate migration notice, until dismissed. Survives show and hide. */
+  migration: MigrationNotice | null;
+  /** True once a migration notice arrived, so a second arrival (event plus command) is ignored. */
+  migrationSeen: boolean;
   theme: ThemePickState;
 }
 
@@ -127,6 +132,7 @@ export type Event =
   | { type: "removeAttachment" }
   | { type: "copyDone"; ok: boolean }
   | { type: "copiedDone" }
+  | { type: "migration"; notice: MigrationNotice | null }
   | { type: "shown" }
   | { type: "hidden" };
 
@@ -273,6 +279,8 @@ export const initialState = (
   visible: false,
   attachment: null,
   notice: null,
+  migration: null,
+  migrationSeen: false,
   theme: freshTheme(null),
 });
 
@@ -530,6 +538,7 @@ function openSelected(s: State, intent: Intent): Result {
 }
 
 function onEscape(s: State): Result {
+  if (s.migration) return out({ ...s, migration: null });
   if (s.query.status === "streaming") {
     return out(
       { ...s, query: { ...s.query, status: "idle" } },
@@ -843,10 +852,16 @@ function step(s: State, ev: Event): Result {
           : [];
       return out({ ...s, enabledSources: ev.sources, webTitle: ev.webTitle }, ...load);
     }
+    case "migration":
+      return ev.notice && !s.migrationSeen
+        ? out({ ...s, migration: ev.notice, migrationSeen: true })
+        : out(s);
     case "shown":
       return out(
         {
           ...initialState(s.enabledSources, s.webTitle),
+          migration: s.migration,
+          migrationSeen: s.migrationSeen,
           thinkingModes: s.thinkingModes,
           query: { ...initialState(s.enabledSources, s.webTitle).query, effort: s.query.effort },
           home: s.home,
@@ -872,6 +887,8 @@ function step(s: State, ev: Event): Result {
       return {
         state: {
           ...initialState(s.enabledSources, s.webTitle),
+          migration: s.migration,
+          migrationSeen: s.migrationSeen,
           thinkingModes: s.thinkingModes,
           query: { ...initialState(s.enabledSources, s.webTitle).query, effort: s.query.effort },
           home: s.home,

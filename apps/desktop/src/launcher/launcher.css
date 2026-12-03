@@ -32,6 +32,31 @@ body,
   color: var(--l-err);
 }
 
+.migrate-notice {
+  padding: var(--l-sp-5) var(--l-sp-8);
+  border-top: var(--l-border);
+  font-size: var(--l-fs-caption);
+  color: var(--l-muted);
+}
+
+.migrate-notice p {
+  margin: 0;
+}
+
+.migrate-title {
+  color: var(--l-text);
+}
+
+.migrate-dismiss {
+  margin-top: var(--l-sp-4);
+  padding: var(--l-sp-1) var(--l-sp-4);
+  border: 1px solid var(--l-line);
+  border-radius: var(--l-r-control);
+  background: var(--l-surface);
+  color: var(--l-text);
+  font: inherit;
+}
+
 .launcher-body {
   flex: 1 1 auto;
   min-height: 0;

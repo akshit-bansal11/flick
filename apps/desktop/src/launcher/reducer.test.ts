@@ -1133,6 +1133,45 @@ describe("entering modes with text", () => {
       expect(r.state.notice).toBeNull();
     });
   });
+
+  describe("migration notice", () => {
+    const notice = { provider: null, keys: ["Anthropic"], settings: true, notes: [] };
+    const shownOnce = () => reduce(inMode("none"), { type: "migration", notice }).state;
+
+    it("is shown when it arrives", () => {
+      expect(shownOnce().migration).toEqual(notice);
+    });
+
+    it("ignores a null notice", () => {
+      const s = reduce(inMode("none"), { type: "migration", notice: null }).state;
+      expect(s.migration).toBeNull();
+      expect(s.migrationSeen).toBe(false);
+    });
+
+    it("survives show and hide", () => {
+      const s = shownOnce();
+      expect(reduce(s, { type: "shown" }).state.migration).toEqual(notice);
+      expect(reduce(s, { type: "hidden" }).state.migration).toEqual(notice);
+    });
+
+    it("Esc dismisses it without hiding the launcher", () => {
+      const r = reduce(shownOnce(), k("Escape"));
+      expect(r.state.migration).toBeNull();
+      expect(r.effects).toEqual([]);
+    });
+
+    it("a second arrival after dismissal is ignored", () => {
+      const dismissed = reduce(shownOnce(), k("Escape")).state;
+      expect(reduce(dismissed, { type: "migration", notice }).state.migration).toBeNull();
+    });
+
+    it("a second arrival while shown keeps the first", () => {
+      const other = { ...notice, keys: ["OpenAI"] };
+      expect(reduce(shownOnce(), { type: "migration", notice: other }).state.migration).toEqual(
+        notice,
+      );
+    });
+  });
 });
 
 describe("theme quick pick", () => {
