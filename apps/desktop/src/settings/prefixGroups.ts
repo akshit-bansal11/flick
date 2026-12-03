@@ -39,6 +39,9 @@ export const PREFIX_GROUPS: readonly PrefixGroup[] = [
   },
 ];
 
+/** Features with a Settings page of their own; the Prefixes page leaves them out. */
+export const OWN_PAGE: readonly string[] = ["snip"];
+
 /** The group for features that are in none of `PREFIX_GROUPS`, so a new feature never disappears. */
 export const OTHER_GROUP: PrefixGroup = {
   id: "other",

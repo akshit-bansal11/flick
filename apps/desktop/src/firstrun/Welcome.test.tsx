@@ -10,6 +10,8 @@ describe("Welcome", () => {
   it("shows the question, chips, and focuses Take the tour", () => {
     const f = fns();
     render(<Welcome note={false} {...f} />);
+    expect(screen.getByRole("heading", { name: "Flick to anything." })).toBeTruthy();
+    expect(screen.getByText(/copies text from anywhere on screen, offline/)).toBeTruthy();
     expect(screen.getByText("Take a 2-minute interactive tour?")).toBeTruthy();
     const chips = [...document.querySelectorAll(".fr-chip")];
     expect(chips).toHaveLength(4);

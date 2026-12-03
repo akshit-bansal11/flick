@@ -109,6 +109,12 @@ export const TOUR_STEPS: readonly TourStep[] = [
     goal: (v) => v.attachment && saw(v, "captured"),
   },
   {
+    id: "snip",
+    title: "Snip the screen",
+    body: "Drag over any text on screen. Copy text (Ctrl+Alt+C) copies it, offline. Translate (Ctrl+Alt+T) and Ask about this snip (Ctrl+Alt+A) use your own provider. Change the keys in Settings > Snip. They are paused during this tour.",
+    keys: [],
+  },
+  {
     id: "around",
     title: "Getting around",
     body: `${key("leave")} on an empty bar leaves a mode. ${key("tabNext")} and ${key("tabPrev")} switch mode tabs. Then ${key("go:find")} jumps to Open. ${key("sheet")} lists every shortcut and ${key("back")} steps back: close, clear, hide.`,

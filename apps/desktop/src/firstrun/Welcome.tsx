@@ -41,8 +41,10 @@ export function Welcome({ note, onTour, onSkip, onContinue }: Props) {
   return (
     <main className="fr-shell fr-welcome">
       <Logo size={96} animated />
-      <h1 className="s-title fr-rise">Welcome to {APP_DISPLAY_NAME}</h1>
-      <p className="s-help">One bar for apps, files, commands, math and questions.</p>
+      <h1 className="s-title fr-rise">{APP_DISPLAY_NAME} to anything.</h1>
+      <p className="s-help">
+        Apps, files, answers and the text on your screen, one keystroke away.
+      </p>
       <div className="fr-chips">
         {CHIPS.map((m, i) => (
           <span key={m.prefix} className="fr-chip" style={{ "--i": i + 1 } as CSSProperties}>
@@ -50,6 +52,7 @@ export function Welcome({ note, onTour, onSkip, onContinue }: Props) {
           </span>
         ))}
       </div>
+      <p className="s-help">Ctrl+Alt+C copies text from anywhere on screen, offline.</p>
       <p>Take a 2-minute interactive tour?</p>
       <div className="fr-actions">
         <button type="button" className="btn" onClick={onSkip}>

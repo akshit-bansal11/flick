@@ -15,6 +15,7 @@ import { Nav, PAGES, type PageId } from "./Nav";
 import { Prefixes } from "./Prefixes";
 import { Providers } from "./Providers";
 import { PreviewProvider } from "./Row";
+import { Snip } from "./Snip";
 import { errorText, type SettingsView } from "./types";
 import "./settings.css";
 
@@ -130,6 +131,7 @@ export function SettingsApp({ page, onPage }: { page: PageId; onPage: (id: PageI
     ),
     appearance: <Appearance />,
     prefixes: <Prefixes />,
+    snip: <Snip />,
     providers: <Providers />,
     engine: <Decision />,
     integrations: <Integrations />,

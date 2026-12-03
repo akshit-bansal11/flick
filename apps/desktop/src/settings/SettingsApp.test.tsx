@@ -125,9 +125,9 @@ describe("SettingsApp", () => {
     expect(order.filter((t) => t.startsWith("# "))).toEqual(["# launcher", "# ai", "# connect"]);
     const at = (t: string) => order.findIndex((x) => x.startsWith(t));
     expect(at("# launcher")).toBe(0);
-    expect([at("general"), at("appearance"), at("prefixes"), at("# ai")]).toEqual([1, 2, 3, 4]);
-    expect([at("providers"), at("decision engine"), at("# connect")]).toEqual([5, 6, 7]);
-    expect(at("integrations")).toBe(8);
+    expect([at("general"), at("appearance"), at("prefixes"), at("snip")]).toEqual([1, 2, 3, 4]);
+    expect([at("# ai"), at("providers"), at("decision engine")]).toEqual([5, 6, 7]);
+    expect([at("# connect"), at("integrations")]).toEqual([8, 9]);
     expect(at("about")).toBe(order.length - 1);
     expect(order.at(-1)).toBe("about · v1.2.3");
   });

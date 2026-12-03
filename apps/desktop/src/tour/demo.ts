@@ -275,6 +275,7 @@ export function createDemoRunner(host: DemoHost) {
           later(() => host.dispatch({ type: "themesLoaded", themes: [] }), 0);
           break;
         case "loadHome":
+        case "clearSnip":
         case "togglePin":
         case "setThinkingMode":
         case "setEffort":

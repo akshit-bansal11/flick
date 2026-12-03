@@ -26,7 +26,7 @@ describe("tour steps", () => {
   it("run open to done with unique ids", () => {
     expect(TOUR_STEPS[0]?.id).toBe("open");
     expect(TOUR_STEPS.at(-1)?.id).toBe("done");
-    expect(TOUR_STEPS).toHaveLength(10);
+    expect(TOUR_STEPS).toHaveLength(11);
     expect(new Set(TOUR_STEPS.map((s) => s.id)).size).toBe(TOUR_STEPS.length);
   });
   it("follow the prefix order and end with the four prefixes", () => {
@@ -38,6 +38,7 @@ describe("tour steps", () => {
       "calc",
       "ask",
       "explain",
+      "snip",
       "around",
       "themes",
       "done",
@@ -81,6 +82,8 @@ describe("tour steps", () => {
     expect(body("around")).toContain("ctrl tab");
     expect(body("around")).toContain("ctrl shift tab");
     expect(body("plain")).toContain("recent");
+    expect(body("snip")).toContain("Ctrl+Alt+C");
+    expect(goalMet(at("snip"), view({ seen: ["captured"], attachment: true }))).toBe(false);
     expect(TOUR_STEPS[at("ask")]?.keys).toContain("Tab");
     expect(TOUR_STEPS[at("ask")]?.keys).toContain("Shift");
   });

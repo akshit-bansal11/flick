@@ -143,7 +143,7 @@ export function SchemaForm({ fields, options, onSave }: Props) {
                   <span className="s-path">{item}</span>
                   <button
                     type="button"
-                    className="s-btn"
+                    className="btn"
                     aria-label={`Remove ${item}`}
                     onClick={() =>
                       set(
@@ -166,7 +166,7 @@ export function SchemaForm({ fields, options, onSave }: Props) {
               />
               <button
                 type="button"
-                className="s-btn"
+                className="btn"
                 onClick={() => {
                   const t = (newItem[f.key] ?? "").trim();
                   if (!t || list.includes(t)) return;
@@ -203,7 +203,7 @@ export function SchemaForm({ fields, options, onSave }: Props) {
                   ))}
                   <button
                     type="button"
-                    className="s-btn"
+                    className="btn"
                     aria-label={`Move row ${i + 1} up`}
                     disabled={i === 0}
                     onClick={() => set(f.key, move(list, i, i - 1))}
@@ -212,7 +212,7 @@ export function SchemaForm({ fields, options, onSave }: Props) {
                   </button>
                   <button
                     type="button"
-                    className="s-btn"
+                    className="btn"
                     aria-label={`Move row ${i + 1} down`}
                     disabled={i === list.length - 1}
                     onClick={() => set(f.key, move(list, i, i + 1))}
@@ -221,7 +221,7 @@ export function SchemaForm({ fields, options, onSave }: Props) {
                   </button>
                   <button
                     type="button"
-                    className="s-btn"
+                    className="btn"
                     aria-label={`Remove row ${i + 1}`}
                     onClick={() =>
                       set(
@@ -237,7 +237,7 @@ export function SchemaForm({ fields, options, onSave }: Props) {
             </ul>
             <button
               type="button"
-              className="s-btn"
+              className="btn"
               onClick={() =>
                 set(f.key, [...list, Object.fromEntries(k.columns.map((c) => [c.key, ""]))])
               }
@@ -272,7 +272,7 @@ export function SchemaForm({ fields, options, onSave }: Props) {
           {error}
         </div>
       )}
-      <button type="submit" className="s-btn" disabled={saving}>
+      <button type="submit" className="btn pri" disabled={saving}>
         Save options
       </button>
     </form>

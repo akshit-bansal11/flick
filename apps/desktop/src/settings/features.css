@@ -17,6 +17,15 @@
   margin: 0;
   padding: var(--l-sp-2) var(--l-sp-5) var(--l-sp-4) calc(1ch + var(--l-nav-w) + var(--l-sp-8));
 }
+.s-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.s-fields legend {
+  padding: 0;
+}
 .f-form {
   display: flex;
   flex-direction: column;

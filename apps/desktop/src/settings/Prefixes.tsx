@@ -3,7 +3,7 @@ import { MODES } from "../launcher/reducer";
 import * as api from "./api";
 import "./features.css";
 import { OnOff } from "./OnOff";
-import { OTHER_GROUP, PREFIX_GROUPS, type PrefixGroup } from "./prefixGroups";
+import { OTHER_GROUP, OWN_PAGE, PREFIX_GROUPS, type PrefixGroup } from "./prefixGroups";
 import { SettingRow } from "./Row";
 import { SchemaForm } from "./SchemaForm";
 import { errorText, type FeatureView, type ModeToggle } from "./types";
@@ -66,7 +66,7 @@ export function Prefixes() {
     setFeatures((l) => l.map((x) => (x.id === id ? v : x)));
   };
 
-  const grouped = new Set(PREFIX_GROUPS.flatMap((g) => g.features));
+  const grouped = new Set([...PREFIX_GROUPS.flatMap((g) => g.features), ...OWN_PAGE]);
   const other = features.filter((f) => !grouped.has(f.id));
   const groups = other.length > 0 ? [...PREFIX_GROUPS, OTHER_GROUP] : PREFIX_GROUPS;
   const itemsOf = (g: PrefixGroup) =>

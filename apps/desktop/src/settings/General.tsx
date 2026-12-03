@@ -1,7 +1,8 @@
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { comboFromEvent, validateCombo } from "../firstrun/hotkeyRules";
+import { useState } from "react";
+import { validateCombo } from "../firstrun/hotkeyRules";
 import * as api from "./api";
 import "./features.css";
+import { HotkeyField } from "./HotkeyField";
 import { OnOff } from "./OnOff";
 import { SettingRow } from "./Row";
 import { errorText, type GeneralPatch, type SettingsView } from "./types";
@@ -19,11 +20,6 @@ const sameDrive = (a: string, b: string) =>
 
 export function General({ settings, onChange, onTour }: Props) {
   const [errors, setErrors] = useState<Record<string, string | null>>({});
-  const [capturing, setCapturing] = useState(false);
-  const captureRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (capturing) captureRef.current?.focus();
-  }, [capturing]);
   const [rootInput, setRootInput] = useState("");
   const [skipInput, setSkipInput] = useState("");
   const [editing, setEditing] = useState<"skip" | "roots" | null>(null);
@@ -47,14 +43,7 @@ export function General({ settings, onChange, onTour }: Props) {
   };
   const patch = (k: string, g: GeneralPatch) => run(k, api.setGeneral(g));
 
-  const onCapture = (e: KeyboardEvent) => {
-    e.preventDefault();
-    // The window handler must not see these as Esc / Ctrl+W / Ctrl+Tab.
-    e.stopPropagation();
-    if (e.key === "Escape") return setCapturing(false);
-    const c = comboFromEvent(e);
-    if (!c) return;
-    setCapturing(false);
+  const onCombo = (c: string) => {
     const bad = validateCombo(c, settings.hotkeyExplain);
     if (bad) return setError("hotkey", bad);
     void patch("hotkey", { hotkeyLauncher: c });
@@ -137,21 +126,7 @@ export function General({ settings, onChange, onTour }: Props) {
         value={settings.hotkeyLauncher}
         preview={{ title: "# hotkey", body: "Opens the launcher from anywhere." }}
       >
-        {capturing ? (
-          <button
-            type="button"
-            className="btn"
-            ref={captureRef}
-            onKeyDown={onCapture}
-            onBlur={() => setCapturing(false)}
-          >
-            Press keys… (Esc cancels)
-          </button>
-        ) : (
-          <button type="button" className="btn" onClick={() => setCapturing(true)}>
-            change
-          </button>
-        )}
+        <HotkeyField label="launcher hotkey" onCombo={onCombo} />
       </SettingRow>
       {fail("hotkey")}
       <SettingRow

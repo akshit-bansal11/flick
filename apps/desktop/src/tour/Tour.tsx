@@ -51,6 +51,7 @@ export function Tour({ onDone }: Props) {
             {t.samplePara}
           </p>
         )}
+        {def.id === "snip" && <p className="tour-sample">{t.samplePara}</p>}
         {def.id === "themes" && (
           <fieldset className="tour-themes">
             <legend className="sr-only">Themes</legend>

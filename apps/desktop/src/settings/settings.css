@@ -40,13 +40,18 @@ body,
   display: flex;
   align-items: center;
   gap: var(--l-sp-4);
-  padding: var(--l-sp-3) var(--l-sp-8) var(--l-sp-3) var(--l-sp-4);
+  margin: 0 var(--l-sp-4);
+  padding: var(--l-sp-3) var(--l-sp-6) var(--l-sp-3) var(--l-sp-4);
   border: 0;
+  border-radius: var(--l-r-control);
   background: transparent;
   color: var(--l-muted);
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition:
+    color var(--l-dur-press) var(--l-ease-out),
+    background-color var(--l-dur-press) var(--l-ease-out);
 }
 .s-nav-item:hover {
   color: var(--l-text);
@@ -78,7 +83,7 @@ body,
   min-height: 0;
   overflow-y: auto;
   padding: var(--l-sp-8) var(--l-sp-9) var(--l-sp-10);
-  animation: page-in var(--l-dur-slow) var(--l-ease-out);
+  animation: page-in var(--l-dur-press) var(--l-ease-out);
 }
 @keyframes page-in {
   from {
@@ -106,8 +111,10 @@ body,
   align-items: center;
   column-gap: var(--l-sp-4);
   padding: var(--l-sp-3) var(--l-sp-5);
+  border-radius: var(--l-r-control);
   /* A line above each setting; its help, list or form stays under it, inside the same block. */
   border-top: var(--l-border);
+  transition: background-color var(--l-dur-press) var(--l-ease-out);
 }
 .sec + .sr,
 .sr:first-child {
@@ -150,16 +157,19 @@ body,
   font-size: var(--l-fs-caption);
   cursor: pointer;
 }
+/* Control edges use --l-control-edge: 3:1 against the ground, unlike the hairline --l-line. */
 .btn {
-  border: var(--l-border);
+  border: 1px solid var(--l-control-edge);
   border-radius: var(--l-r-control);
+  transition: background-color var(--l-dur-press) var(--l-ease-out);
 }
 .tg {
   display: inline-flex;
   min-width: 0;
   margin: 0;
   padding: 0;
-  border: var(--l-border);
+  overflow: hidden;
+  border: 1px solid var(--l-control-edge);
   border-radius: var(--l-r-control);
 }
 .tg button {
@@ -177,6 +187,10 @@ body,
 }
 .btn.pri {
   border-color: var(--l-accent);
+}
+.btn.pri:hover:not(:disabled) {
+  background: var(--l-accent);
+  filter: brightness(1.08);
 }
 .btn:disabled,
 .tg button:disabled {
@@ -197,7 +211,7 @@ body,
   padding: var(--l-sp-9);
   overflow-y: auto;
   border-left: var(--l-border);
-  background: var(--l-bg);
+  background: var(--l-panel);
   font-size: var(--l-fs-caption);
 }
 .s-prev h3 {
@@ -231,25 +245,14 @@ body,
   font-size: var(--l-fs-caption);
   line-height: var(--l-lh-caption);
 }
-.s-btn,
 .s-select,
 .s-input {
   padding: var(--l-sp-3) var(--l-sp-6);
-  border: var(--l-border);
+  border: 1px solid var(--l-control-edge);
   border-radius: var(--l-r-control);
-  background: none;
+  background: var(--l-surface);
   color: var(--l-text);
   font: inherit;
-}
-.s-btn {
-  cursor: pointer;
-}
-.s-btn:hover:not(:disabled) {
-  background: var(--l-hover);
-}
-.s-btn:disabled {
-  color: var(--l-muted);
-  cursor: default;
 }
 .s-btn-danger {
   border-color: var(--l-err);
@@ -286,7 +289,6 @@ body,
 }
 
 .s-nav-item:focus-visible,
-.s-btn:focus-visible,
 .s-select:focus-visible,
 .s-input:focus-visible {
   outline: 2px solid var(--l-focus);
