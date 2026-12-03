@@ -1,41 +1,62 @@
 # Changelog
 
-All notable changes to Flick are documented here.
+All notable changes to Flick are documented here. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). This file is written by hand. `scripts/release.ps1` requires a `## [version]` section for the release.
 
-## [1.0.0] - 2026-10-27
+## [Unreleased]
+
+## [1.0.0] - 2026-12-03
+
+Flick 1.0.0 is a remake. It replaces the earlier 1.0.0 release (2026-10-27) and folds the separate app Snipslate into Flick as Snip. The version number is the same, so installs of the earlier 1.0.0 do not update to this one. Install it fresh.
 
 ### Added
 
-- Five prefixes in one bar: `/` Open (apps, programs, files and folders), `>` Commands, `=` Calc, `?` Ask and `@` Projects. A prefix appears only while a feature it needs is on.
-- Plain text searches apps, programs and every enabled feature, then offers Search instead rows: find files with your text, search the web with your first web shortcut, or Ask.
-- Typed links (http and https) and drive paths get an Open row. Nothing opens until you press Enter, and a typed path opens only folders and safe document types.
-- Mode tabs above the results; `ctrl tab` and `ctrl shift tab` move between them.
-- The empty bar lists your recent picks. Pin apps, files and folders with `ctrl p` (up to 24); pins show first, under `# pinned`.
-- A detail pane for the selected row with every action and its keys, and a status line with result counts and key hints.
-- Themes with separate dark and light picks: Flick's own themes plus ported editor themes such as One Dark Pro, Dracula, Nord, Gruvbox, Solarized, Catppuccin, Tokyo Night, GitHub, Rosé Pine and Ayu. Every theme is checked for 4.5:1 text contrast. Upstream authors and licences are listed in THIRD-PARTY-THEMES.md.
-- `> theme` in the bar previews themes as you move through the list.
-- Import a VS Code colour theme file from Settings, Appearance, with a preview of where each colour comes from and whether it was raised for contrast.
-- Right-click the tray icon for a menu with the version and update status.
-- `@` recognises more project types: Python requirements, .NET, Java, Gradle, PHP, Ruby, CMake, Make, Deno, Flutter, Elixir and Haskell.
-- `=` converts number bases, for example 255 to hex.
+- Snip, a feature module in the new `crates/snip` crate. The hotkey captures the monitor under the cursor, and an overlay lets you select an area with the mouse or the keyboard.
+  - Copy text (`Ctrl+Alt+C`) reads the text with the OCR built into Windows, offline, and copies it.
+  - Translate (`Ctrl+Alt+T`) translates the text into your target language (48 languages, English by default) through your own provider.
+  - Ask about this snip (`Ctrl+Alt+A`) opens the bar in Ask with the snip attached. You see its size and recognised text before anything is sent.
+  - Pick colour (no default hotkey, `>` in the bar) shows a pixel loupe, copies the hex, and shows hex, rgb and oklch on the card.
+  - Copy image and Save PNG on every result card. PNGs are saved to `Pictures\Flick`.
+  - A result card with clear messages for no text, no OCR language, protected video, no provider, offline, provider errors and blocked capture.
+- Images in provider requests: Anthropic image blocks and OpenAI-compatible data URLs. A model without vision gets the recognised text instead, and the card says so.
+- Settings page for Snip: on or off, four hotkey fields, target language, and Send as text only.
+- Hotkey clash check across the launcher, Explain this and every Snip hotkey. Settings shows the clash and refuses to save it.
+- One-time migration from Snipslate on first run: settings and provider keys are copied, Snipslate's own keys are never deleted, and a notice lists what moved.
+- Flick Dusk and Flick Day themes, authored in OKLCH. The theme engine parses `oklch(L C H)` seeds and lifts any role that misses its contrast target.
+- `packages/tokens`, one CSS token scale shared by the app and the site. A test checks that its palette equals the Rust seeds.
+- A redesigned bar with a short arrival motion (6 px drop and fade over 120 ms) and a frame-to-card morph for Snip results.
+- A rebuilt site in `apps/web`: landing page, Snip docs, download page with hash checks, metadata, robots and sitemap, with Playwright and axe tests.
+- One quality gate, `pnpm check`, run by CI with path-split jobs and a `ci-ok` aggregator. A secret scan runs on every push.
+- Release workflow that builds the installer and a portable exe, writes `SHA256SUMS.txt`, signs it with minisign, attests build provenance, and prepares winget manifests as a draft release.
+- CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, a user guide, a data and permissions guide, DECISIONS.md and STATE.md.
 
 ### Changed
 
-- A flat look: monospace chrome, plain panels and one-pixel lines, with no glass, blur or gradients. The launcher is wider, with results on the left and details on the right, and keys are written as words.
-- Settings pages are rebuilt as rows with on and off switches; each row explains what it does.
-- First run shows its steps and progress and offers detected local AI servers as a single choice; skip keeps Ask off.
-- The tour teaches the current launcher.
-- Run as admin and Copy path appear only on results that support them.
+- Flick is now one public repository with full source. The private split and `scripts/publish.ps1` are gone.
+- Commits follow Conventional Commits. The changelog is written by hand.
+- Providers: Translate and Ask about this snip go through the same provider hub, order, fallback and Credential Manager vault as Ask.
+- Ask in the bar and Settings use one button system and the shared tokens. The first-run welcome and the tour include Snip.
+- The tagline is "Flick to anything."
+- Dependency security updates: next 16.5.0, url 2.5.9, rusqlite 0.43, cookie 0.18.3.
 
 ### Removed
 
-- The `!` prefix: apps are found by plain text and under `/`.
-- The glass strength setting and the single theme setting. An existing theme choice moves to the new dark and light picks.
+- The Projects prefix (`@`) and its feature. The bar has four prefixes: `/`, `>`, `=` and `?`.
+- git-cliff and the `feat/`, `fix/`, `up/` commit prefix scheme.
+- Snipslate's own client, provider list and keyring service. Its prompt and reply parser moved into `crates/snip`.
+- Unused dependencies, including `motion` on the site.
 
-### Fixed
+### Security
 
-- Keyboard focus stays on the replacing button when a button swaps (clear and confirm, delete and keep), and buttons that repeat on a page are named for their item.
-- Dependency security update (ctutils 0.4.4).
+- Screen pixels never reach the WebView. Capture, cropping, OCR and sending happen in Rust.
+- OCR text that looks like a secret blocks the send, with the same rule as Explain this.
+- A stored snip is dropped when a new capture starts.
+- The release signing key is scoped to the signing steps only.
+- Secret scanning (gitleaks) runs in CI.
+- The `chrono` and `chrono-tz` "unmaintained" notices (RUSTSEC-2026-0543 and RUSTSEC-2026-0555) are acknowledged in `deny.toml` by owner decision. Vulnerability advisories still fail CI. See ADR-022.
+
+## [1.0.0-previous] - 2026-10-27
+
+The earlier 1.0.0 release, replaced by the remake above: five prefixes including Projects, a flat look with ported editor themes, a detail pane, pins, and VS Code theme import.
 
 ## [0.0.1] - 2026-10-22
 
@@ -55,3 +76,6 @@ All notable changes to Flick are documented here.
 - Quick capture to Obsidian, a Markdown file, Notion or a webhook.
 - Six themes, an acrylic launcher window, a Settings window, a first-run welcome screen and an interactive tour.
 - Update notification in the tray, with a signed self-installing update.
+
+[Unreleased]: https://github.com/akshit-bansal11/flick/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/akshit-bansal11/flick/releases/tag/v1.0.0

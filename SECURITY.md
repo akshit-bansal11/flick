@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Flick is pre-1.0. Only the latest published release receives security fixes. Older releases are not patched; update to the latest release.
+Only the latest published release receives security fixes. Older releases are not patched; update to the latest release. The earlier 1.0.0 release (2026-10-27) was replaced by the 1.0.0 remake and is not supported.
 
 ## Reporting a vulnerability
 
@@ -19,9 +19,11 @@ The rules below come from [ADR-011](docs/adr/ADR-011-secret-security.md). They l
 - **Host binding.** A key is bound to the host it was entered for. It is sent only over HTTPS to that host. Plain HTTP is allowed only for `localhost` and `127.0.0.1`. Authenticated requests do not follow redirects. Changing a provider's host removes the stored key.
 - **Network location.** All network calls are made by the Rust side. The WebView makes no network calls, and its Content Security Policy blocks remote scripts, frames and images.
 - **Redaction.** Logs and the panic hook mask key-like patterns and every stored secret value.
-- **Signed updates.** Updates are signed with the maintainer's updater key (minisign, via Tauri). Flick refuses an update whose signature does not match the key built into it. This is separate from Windows code signing.
+- **Screen pixels.** Snip captures the screen in Rust and keeps the pixels there. The WebView never receives them. It sends back a rectangle, and cropping, OCR and sending happen in Rust. A stored snip is dropped when a new capture starts (ADR-017).
+- **Signed releases.** Each release publishes `SHA256SUMS.txt`, a minisign signature for it, and GitHub build provenance. The installer is not code-signed with a Windows certificate. See the README for how to verify a download. Updates are signed with the maintainer's updater key (minisign, via Tauri), and Flick refuses an update whose signature does not match the key built into it.
+- **Supply chain.** CI runs `cargo deny`, `cargo audit`, `pnpm audit` and a gitleaks secret scan. Two "unmaintained" notices for `chrono` and `chrono-tz` are acknowledged (ADR-022). Any vulnerability advisory still fails CI.
 - **Untrusted output.** Model output is rendered as sanitized Markdown with raw HTML off and no remote images. It cannot trigger any action by itself.
-- **Secret-looking text.** Text that looks like a secret is blocked from being sent to a model.
+- **Secret-looking text.** Text that looks like a secret is blocked from being sent to a model. This covers Explain this and the text read by Snip. The check is a heuristic and can miss a secret.
 - **Warning.** Adding a key shows a risk warning, and saving requires confirmation.
 
 ## Residual risk

@@ -1,0 +1,67 @@
+# Decisions
+
+Append-only. Each entry is dated, never edited or reordered. A decision that changes gets a new entry that names the old one. Longer records live in [docs/adr/](docs/adr/).
+
+## 2026-12-03: One public repository
+
+`akshit-bansal11/flick` holds the full source. `flick-root` retires and `scripts/publish.ps1` is deleted. The old history is not published, because it contains fake test keys that tripped push protection. Rejected: keeping a private repo with a publish script (a copy step that drifts), and rewriting history (needs a force-push). See ADR-016.
+
+## 2026-12-03: Version 1.0.0 stays
+
+The remake ships as 1.0.0 and replaces the earlier 1.0.0. Installs of the earlier 1.0.0 do not auto-update to it, because the number is the same. The owner accepted that. Rejected: a higher version number, which the owner did not choose for this release.
+
+## 2026-12-03: Snip lives in Flick
+
+Snipslate becomes Snip, in `crates/snip` and `features::snip`. The screen capture is taken in Rust before the overlay opens, and the WebView never receives screen pixels. Rejected: capturing in the WebView with `getDisplayMedia`, and keeping Snipslate as a second app. See ADR-017.
+
+## 2026-12-03: One provider stack
+
+Translate and Ask about this snip go through `ProviderHub`. Messages gain image parts and models gain a `vision` flag. A model without vision gets the recognised text. Snipslate's `ureq` client, `Provider` enum and keyring service are deleted. Rejected: keeping Snipslate's client for Translate. See ADR-018.
+
+## 2026-12-03: Dependency xcap
+
+Added `xcap` 0.9.8 for screen capture. One crate covers Windows, macOS and Linux, and Snipslate already used it. Rejected: calling the Windows GDI and DXGI APIs ourselves, which means more `unsafe` code to review and maintain for each OS.
+
+## 2026-12-03: Dependency image
+
+Added `image` 0.25 with only the `png` feature, for crop, resize and PNG encoding of snips. Rejected: writing PNG encoding and crop code by hand, and enabling its other codecs, which add code and attack surface Flick does not use.
+
+## 2026-12-03: Dependencies objc2, objc2-foundation and objc2-vision
+
+Added under `cfg(target_os = "macos")` in `crates/snip` for macOS text recognition through Vision. They compile only on macOS and do not enter the Windows build. macOS is not shipped in 1.0.0. Rejected: Tesseract, which needs a separate install on the user's machine, and a Swift helper process, which adds a second toolchain.
+
+## 2026-12-03: Dependency @playwright/test
+
+Added to `apps/web` for end-to-end tests of the site: pages, skip link, 320 px layout. It runs in CI only. Rejected: Vitest with jsdom, which cannot check layout or real navigation.
+
+## 2026-12-03: Dependency @axe-core/playwright
+
+Added to `apps/web` so the Playwright run also scans every page for accessibility problems. Rejected: running axe by hand before a release, which is easy to forget.
+
+## 2026-12-03: git-cliff retired
+
+CHANGELOG.md is written by hand in Keep a Changelog 1.1.0 format, and commits use Conventional Commits. `cliff.toml` is deleted. Release notes come from the changelog section for the version. Rejected: keeping git-cliff with the old `feat/` prefix scheme, which only this project used. See ADR-020.
+
+## 2026-12-03: egui dropped
+
+Snipslate's egui overlay, `arboard` clipboard retry loop, Linux clipboard holder process, egui-specific hotkey parser and `ureq` client are not ported. Flick uses its Tauri windows, clipboard plugin, global-shortcut plugin and provider hub. Rejected: running egui as a second UI stack beside Tauri. See ADR-017.
+
+## 2026-12-03: Projects prefix removed
+
+The `@` Projects prefix and its feature module (`crates/features/src/projects`) are gone from the remake. The bar has four prefixes: `/`, `>`, `=` and `?`. The change arrived with the full source import (commit ccf3d59). The reason is not recorded in the log: UNKNOWN — needs confirmation.
+
+## 2026-12-03: One quality gate
+
+`pnpm check` is the one gate (`check:js`, `check:rust`, `check:web`), and CI runs exactly its scripts. See ADR-020.
+
+## 2026-12-03: chrono and chrono-tz advisories acknowledged
+
+Owner decision. RUSTSEC-2026-0543 and RUSTSEC-2026-0555 are "unmaintained" notices with no safe upgrade, and chrono also comes in through Tauri. Both are ignored in `deny.toml` with reasons. Any vulnerability advisory still fails CI. Rejected: replacing `chrono-tz` in Calc, which does not clear the chrono notice. See ADR-022.
+
+## 2026-12-03: Snipslate migration never deletes
+
+The first run copies Snipslate's settings and keys into Flick and never changes or deletes Snipslate's data. Rejected: deleting after copy, and overwriting Flick's keys. See ADR-021.
+
+## 2026-12-03: OKLCH palette and shared tokens
+
+Flick Dusk and Flick Day are authored in OKLCH. `packages/tokens` is the one CSS scale for the app and the site, with a test that checks it against the Rust seeds. Rejected: generating CSS from the seeds, which needs a build step. See ADR-019.
