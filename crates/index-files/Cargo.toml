@@ -10,7 +10,6 @@ authors.workspace = true
 bench = false
 
 [dependencies]
-launcher-core = { workspace = true }
 jwalk = { workspace = true }
 notify = { workspace = true }
 rayon = { workspace = true }
@@ -20,6 +19,7 @@ nucleo-matcher = { workspace = true }
 serde = { workspace = true }
 
 [dev-dependencies]
+launcher-core = { workspace = true }
 tempfile = { workspace = true }
 criterion = { workspace = true }
 

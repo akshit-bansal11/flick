@@ -230,6 +230,7 @@ pub fn resolve(seed: &Seed) -> Result<Resolved, ThemeError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::theme::color::parse_hex;
 
     fn seed_with_sel(sel: &str) -> Seed {
         serde_json::from_value(serde_json::json!({
