@@ -8,6 +8,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { AppearancePatch } from "./settings/types";
 import type { Appearance, ThemeView } from "./theme";
 import type {
+  AskAttachment,
   AskEvent,
   AskRequest,
   ExplainCaptured,
@@ -120,3 +121,9 @@ export const onExplainCaptured = (cb: (c: ExplainCaptured) => void): Promise<Unl
 
 export const onHidden = (cb: () => void): Promise<UnlistenFn> =>
   listen("launcher://hidden", () => cb());
+
+export const onAskAttachment = (cb: (a: AskAttachment) => void): Promise<UnlistenFn> =>
+  listen<AskAttachment>("ask://attachment", (e) => cb(e.payload));
+
+/** Drops the snip Rust holds for the next ask. */
+export const askClearAttachment = () => invoke<void>("ask_clear_attachment");

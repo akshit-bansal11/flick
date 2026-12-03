@@ -31,92 +31,92 @@
   src: url("./fonts/plex-mono-500.woff2") format("woff2");
 }
 
-/* Raw palette (tier 1). Every colour literal lives here once; components never read --l-raw-*. */
+/* Raw palette (tier 1): the pre-theme fallback, Flick Dusk and Flick Day. Role values are copied from
+   packages/tokens/palette.css (it cannot be imported here: it keys on data-theme and has no accent-text,
+   on-accent or status roles). Every colour literal lives here once; components never read --l-raw-*.
+   day-accent-text, on-accent and the status values are chosen to pass tokens.contrast.test.ts. */
 :root {
-  /* Neutrals and the base cool palette. */
-  --l-raw-black: #000000;
-  --l-raw-white: #ffffff;
-  --l-raw-slate-950: #0c0e12;
-  --l-raw-slate-900: #14171d;
-  --l-raw-slate-850: #1b1f27;
-  --l-raw-slate-800: #262b34;
-  --l-raw-slate-700: #1d2a33;
-  --l-raw-slate-400: #b6bbc3;
-  --l-raw-slate-100: #e8ebf0;
-  --l-raw-mist-50: #f4f8fb;
-  --l-raw-mist-100: #e7eff5;
-  --l-raw-mist-200: #d0dee8;
-  --l-raw-mist-300: #d6e7ee;
-  --l-raw-mist-600: #41545f;
-  --l-raw-mist-900: #0f2333;
-  --l-raw-cyan-50: #f2fbff;
-  --l-raw-cyan-300: #5cc8e8;
-  --l-raw-cyan-200: #6cceea;
-  --l-raw-cyan-700: #0b7699;
-  --l-raw-cyan-800: #0a5873;
-  --l-raw-cyan-950: #062130;
-  --l-raw-green-400: #4cc38a;
-  --l-raw-green-800: #16583b;
-  --l-raw-red-400: #f6ada6;
-  --l-raw-red-700: #8c2c22;
-  --l-raw-amber-400: #eab85c;
-  --l-raw-amber-800: #6c4600;
+  --l-raw-dusk-bg: oklch(0.195 0.006 75);
+  --l-raw-dusk-panel: oklch(0.228 0.007 75);
+  --l-raw-dusk-surface: oklch(0.268 0.008 75);
+  --l-raw-dusk-sel: oklch(0.31 0.02 50);
+  --l-raw-dusk-line: oklch(0.36 0.008 75);
+  --l-raw-dusk-text: oklch(0.93 0.01 80);
+  --l-raw-dusk-muted: oklch(0.75 0.012 75);
+  --l-raw-dusk-accent: oklch(0.76 0.12 42);
+  --l-raw-dusk-on-accent: oklch(0.2 0.01 75);
+  --l-raw-dusk-ok: oklch(0.78 0.13 155);
+  --l-raw-dusk-err: oklch(0.78 0.11 25);
+  --l-raw-dusk-warn: oklch(0.82 0.12 85);
+  --l-raw-day-bg: oklch(0.972 0.006 85);
+  --l-raw-day-panel: oklch(0.99 0.004 85);
+  --l-raw-day-surface: oklch(0.944 0.008 82);
+  --l-raw-day-sel: oklch(0.905 0.03 55);
+  --l-raw-day-line: oklch(0.84 0.01 80);
+  --l-raw-day-text: oklch(0.25 0.01 70);
+  --l-raw-day-muted: oklch(0.47 0.012 70);
+  --l-raw-day-accent: oklch(0.55 0.15 38);
+  --l-raw-day-accent-text: oklch(0.48 0.15 38);
+  --l-raw-day-on-accent: oklch(0.99 0.004 85);
+  --l-raw-day-ok: oklch(0.45 0.1 150);
+  --l-raw-day-err: oklch(0.5 0.17 27);
+  --l-raw-day-warn: oklch(0.45 0.09 75);
 }
 
 /* Roles, dark (base). Theme and scheme rules also match plain elements (not only :root) so Settings can preview a
    swatch. data-scheme is the resolved dark/light; named theme colours come from Rust (applyTheme in theme.ts). */
 :root {
   color-scheme: dark;
-  --l-bg: var(--l-raw-slate-950);
-  --l-panel: var(--l-raw-slate-900);
-  --l-surface: var(--l-raw-slate-850);
-  --l-line: var(--l-raw-slate-800);
-  --l-text: var(--l-raw-slate-100);
-  --l-muted: var(--l-raw-slate-400);
-  --l-accent: var(--l-raw-cyan-300);
-  --l-accent-text: var(--l-raw-cyan-200);
-  --l-on-accent: var(--l-raw-cyan-950);
-  --l-sel: var(--l-raw-slate-700);
-  --l-ok: var(--l-raw-green-400);
-  --l-err: var(--l-raw-red-400);
-  --l-warn: var(--l-raw-amber-400);
+  --l-bg: var(--l-raw-dusk-bg);
+  --l-panel: var(--l-raw-dusk-panel);
+  --l-surface: var(--l-raw-dusk-surface);
+  --l-line: var(--l-raw-dusk-line);
+  --l-text: var(--l-raw-dusk-text);
+  --l-muted: var(--l-raw-dusk-muted);
+  --l-accent: var(--l-raw-dusk-accent);
+  --l-accent-text: var(--l-raw-dusk-accent);
+  --l-on-accent: var(--l-raw-dusk-on-accent);
+  --l-sel: var(--l-raw-dusk-sel);
+  --l-ok: var(--l-raw-dusk-ok);
+  --l-err: var(--l-raw-dusk-err);
+  --l-warn: var(--l-raw-dusk-warn);
 }
 
 /* Roles, light: the OS-preference fallback (no data-scheme yet), then the resolved light scheme. */
 @media (prefers-color-scheme: light) {
   :root:not([data-scheme]) {
     color-scheme: light;
-    --l-bg: var(--l-raw-mist-50);
-    --l-panel: var(--l-raw-white);
-    --l-surface: var(--l-raw-mist-100);
-    --l-line: var(--l-raw-mist-200);
-    --l-text: var(--l-raw-mist-900);
-    --l-muted: var(--l-raw-mist-600);
-    --l-accent: var(--l-raw-cyan-700);
-    --l-accent-text: var(--l-raw-cyan-800);
-    --l-on-accent: var(--l-raw-cyan-50);
-    --l-sel: var(--l-raw-mist-300);
-    --l-ok: var(--l-raw-green-800);
-    --l-err: var(--l-raw-red-700);
-    --l-warn: var(--l-raw-amber-800);
+    --l-bg: var(--l-raw-day-bg);
+    --l-panel: var(--l-raw-day-panel);
+    --l-surface: var(--l-raw-day-surface);
+    --l-line: var(--l-raw-day-line);
+    --l-text: var(--l-raw-day-text);
+    --l-muted: var(--l-raw-day-muted);
+    --l-accent: var(--l-raw-day-accent);
+    --l-accent-text: var(--l-raw-day-accent-text);
+    --l-on-accent: var(--l-raw-day-on-accent);
+    --l-sel: var(--l-raw-day-sel);
+    --l-ok: var(--l-raw-day-ok);
+    --l-err: var(--l-raw-day-err);
+    --l-warn: var(--l-raw-day-warn);
   }
 }
 
 [data-scheme="light"] {
   color-scheme: light;
-  --l-bg: var(--l-raw-mist-50);
-  --l-panel: var(--l-raw-white);
-  --l-surface: var(--l-raw-mist-100);
-  --l-line: var(--l-raw-mist-200);
-  --l-text: var(--l-raw-mist-900);
-  --l-muted: var(--l-raw-mist-600);
-  --l-accent: var(--l-raw-cyan-700);
-  --l-accent-text: var(--l-raw-cyan-800);
-  --l-on-accent: var(--l-raw-cyan-50);
-  --l-sel: var(--l-raw-mist-300);
-  --l-ok: var(--l-raw-green-800);
-  --l-err: var(--l-raw-red-700);
-  --l-warn: var(--l-raw-amber-800);
+  --l-bg: var(--l-raw-day-bg);
+  --l-panel: var(--l-raw-day-panel);
+  --l-surface: var(--l-raw-day-surface);
+  --l-line: var(--l-raw-day-line);
+  --l-text: var(--l-raw-day-text);
+  --l-muted: var(--l-raw-day-muted);
+  --l-accent: var(--l-raw-day-accent);
+  --l-accent-text: var(--l-raw-day-accent-text);
+  --l-on-accent: var(--l-raw-day-on-accent);
+  --l-sel: var(--l-raw-day-sel);
+  --l-ok: var(--l-raw-day-ok);
+  --l-err: var(--l-raw-day-err);
+  --l-warn: var(--l-raw-day-warn);
 }
 
 /* Derived roles: Rust writes the role colours; everything else is computed from them. Declared on the element so a

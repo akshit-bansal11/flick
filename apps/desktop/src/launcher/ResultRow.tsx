@@ -1,3 +1,4 @@
+import { Keycaps } from "../Keycaps";
 import type { Item } from "../types";
 import { highlight } from "./highlight";
 import { rowKind } from "./kinds";
@@ -11,7 +12,14 @@ interface Props {
   onActivate: (index: number, mods: { ctrl: boolean; shift: boolean }) => void;
 }
 
+/** The hotkey a snip row's payload names; empty when unbound or not a snip row. */
+function hotkeyOf(item: Item): string {
+  const h = item.source === "snip" ? (item.payload as { hotkey?: unknown } | null)?.hotkey : null;
+  return typeof h === "string" ? h : "";
+}
+
 export function ResultRow({ item, id, index, selected, query, onActivate }: Props) {
+  const hotkey = hotkeyOf(item);
   return (
     <div
       id={id}
@@ -34,7 +42,7 @@ export function ResultRow({ item, id, index, selected, query, onActivate }: Prop
       </span>
       {item.source !== "ui" && (
         <span className="row-meta" aria-hidden="true">
-          {rowKind(item)}
+          {hotkey ? <Keycaps caps={[hotkey]} decorative /> : rowKind(item)}
         </span>
       )}
     </div>

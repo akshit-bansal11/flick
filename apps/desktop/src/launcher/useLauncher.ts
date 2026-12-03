@@ -106,6 +106,9 @@ export function useLauncher(
             ipc.cancelAsk(ask.current.id).catch(warn);
           else cancelled.current.add(e.token);
           break;
+        case "clearSnip":
+          ipc.askClearAttachment().catch(warn);
+          break;
         case "loadThinkingModes":
           ipc
             .listThinkingModes()
@@ -202,6 +205,19 @@ export function useLauncher(
       ipc.onHidden(() => {
         dispatch({ type: "hidden" });
       }),
+      ipc.onAskAttachment((a) =>
+        dispatch({
+          type: "captured",
+          attachment: {
+            preview: a.preview,
+            length: a.preview.length,
+            sourceApp: "",
+            blocked: a.blocked,
+            reason: a.reason ?? null,
+            image: { width: a.width, height: a.height, lines: a.lines },
+          },
+        }),
+      ),
       ipc.onExplainCaptured((c) =>
         dispatch({
           type: "captured",

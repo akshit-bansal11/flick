@@ -925,6 +925,65 @@ describe("explain attachment", () => {
   });
 });
 
+describe("snip attachment", () => {
+  const snip = (o: Partial<Attachment> = {}): Attachment => ({
+    preview: "Invoice INV-1042",
+    length: 16,
+    sourceApp: "",
+    blocked: false,
+    reason: null,
+    image: { width: 1240, height: 380, lines: 6 },
+    ...o,
+  });
+  const attached = (a: Attachment) => reduce(initialState(), { type: "captured", attachment: a });
+  const clear = { type: "clearSnip" };
+
+  it("arrives in Ask with the image details and sends nothing", () => {
+    const r = attached(snip());
+    expect(r.state.mode).toBe("query");
+    expect(r.state.attachment?.image).toEqual({ width: 1240, height: 380, lines: 6 });
+    expect(r.effects).toEqual([{ type: "loadThinkingModes" }]);
+  });
+
+  it("Enter sends the question without the OCR text, then the attachment is cleared", () => {
+    const r = reduce({ ...attached(snip()).state, input: "total?" }, k("Enter"));
+    expect(r.effects).toEqual([
+      { type: "ask", token: 1, text: "total?", attachment: undefined, effort: "auto" },
+    ]);
+    expect(r.state.attachment).toBeNull();
+  });
+
+  it("a blocked snip cannot be sent", () => {
+    const s = attached(snip({ blocked: true, preview: "", reason: "secret" })).state;
+    const r = reduce({ ...s, input: "x" }, k("Enter"));
+    expect(r.effects).toEqual([]);
+    expect(r.state.query.status).toBe("idle");
+    expect(r.state.attachment?.blocked).toBe(true);
+  });
+
+  it("Remove, switching mode and hiding tell Rust to drop it", () => {
+    const s = attached(snip()).state;
+    expect(reduce(s, { type: "removeAttachment" }).effects).toContainEqual(clear);
+    expect(reduce(s, k("x", { ctrl: true, shift: true })).effects).toContainEqual(clear);
+    expect(reduce(s, { type: "tab", mode: "find" }).effects).toContainEqual(clear);
+    expect(reduce(s, { type: "hidden" }).effects).toContainEqual(clear);
+  });
+
+  it("an Explain text attachment never emits clearSnip", () => {
+    const s = reduce(initialState(), {
+      type: "captured",
+      attachment: snip({ image: undefined }),
+    }).state;
+    expect(reduce(s, { type: "removeAttachment" }).effects).not.toContainEqual(clear);
+  });
+
+  it("textonly shows a quiet note naming the provider", () => {
+    const s = streaming({ thinkingModes: { modes: tm, selected: "a/1" } });
+    const r = reduce(s, { type: "ask", token: 0, event: { type: "textonly", provider: "a" } });
+    expect(r.state.notice).toBe("Sent as text: a/1's model does not read images.");
+  });
+});
+
 describe("thinking modes", () => {
   const ctrlT = k("t", { ctrl: true });
   const shiftTab = k("Tab", { shift: true });

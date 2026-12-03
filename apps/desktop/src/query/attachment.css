@@ -50,3 +50,16 @@
   font-size: var(--l-fs-caption);
   color: var(--l-muted);
 }
+
+.attach-chip {
+  padding: var(--l-sp-1) var(--l-sp-4);
+  border-radius: var(--l-r-control);
+  background: var(--l-surface);
+  color: var(--l-text);
+}
+
+.attach-hint {
+  margin: 0;
+  font-size: var(--l-fs-caption);
+  color: var(--l-muted);
+}

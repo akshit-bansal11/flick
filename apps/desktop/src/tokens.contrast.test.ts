@@ -88,15 +88,26 @@ function resolve(name: string, mode: Mode, depth = 0): string {
   return value;
 }
 
-function toRgb(hex: string): Rgb {
-  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex);
-  const h = m?.[1];
-  if (!h) throw new Error(`not a #rgb/#rrggbb colour: ${hex}`);
-  const f = h.length === 3 ? [...h].map((c) => c + c).join("") : h;
+/** Reads `oklch(L C H)` and returns sRGB 0-255 (Ottosson's OKLab matrices), clamped to the gamut. */
+function toRgb(color: string): Rgb {
+  const m = /^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/.exec(color);
+  if (!m) throw new Error(`not an oklch(L C H) colour: ${color}`);
+  const L = Number(m[1]);
+  const C = Number(m[2]);
+  const H = (Number(m[3]) * Math.PI) / 180;
+  const a = C * Math.cos(H);
+  const b = C * Math.sin(H);
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const mm = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const enc = (v: number) => {
+    const c = Math.min(1, Math.max(0, v));
+    return 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+  };
   return [
-    Number.parseInt(f.slice(0, 2), 16),
-    Number.parseInt(f.slice(2, 4), 16),
-    Number.parseInt(f.slice(4, 6), 16),
+    enc(4.0767416621 * l - 3.3077115913 * mm + 0.2309699292 * s),
+    enc(-1.2684380046 * l + 2.6097574011 * mm - 0.3413193965 * s),
+    enc(-0.0041960863 * l - 0.7034186147 * mm + 1.707614701 * s),
   ];
 }
 

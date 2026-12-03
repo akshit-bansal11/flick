@@ -7,13 +7,18 @@ use crate::ctx::FeatureCtx;
 use crate::error::FeatureError;
 use crate::feature::Feature;
 use crate::schema::{Field, FieldKind, SettingsSchema};
+use arc_swap::ArcSwap;
 use async_trait::async_trait;
 use launcher_core::matcher::keyword_score;
 use launcher_core::{Action, ActionKind, Config, Input, Item, ItemId, ItemKind, Mode, Outcome};
+use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
+/// Live config while running, so rows can show each mode's current hotkey.
+static CONFIG: Mutex<Option<Arc<ArcSwap<Config>>>> = Mutex::new(None);
 
 /// True between `start` and `stop`; the shell binds the Snip hotkeys and captures only then.
 pub fn is_running() -> bool {
@@ -282,17 +287,28 @@ impl Feature for Snip {
         });
         SettingsSchema { fields }
     }
-    fn start(&self, _ctx: FeatureCtx) -> Result<(), FeatureError> {
+    fn start(&self, ctx: FeatureCtx) -> Result<(), FeatureError> {
+        *CONFIG.lock() = Some(ctx.config);
         RUNNING.store(true, Ordering::Release);
         Ok(())
     }
     fn stop(&self) {
         RUNNING.store(false, Ordering::Release);
+        *CONFIG.lock() = None;
     }
     fn query(&self, input: &Input) -> Vec<Item> {
         if input.text.trim().is_empty() {
             return Vec::new();
         }
+        let opts = CONFIG
+            .lock()
+            .as_ref()
+            .map(|c| SnipOptions::from_config(&c.load()));
+        let hotkey = |mode: SnipMode| {
+            opts.as_ref()
+                .and_then(|o| o.hotkeys().into_iter().find(|(m, _)| *m == mode))
+                .map_or(String::new(), |(_, h)| h.to_owned())
+        };
         ROWS.iter()
             .filter_map(|&(mode, title, keywords)| {
                 let score = std::iter::once(title)
@@ -308,7 +324,7 @@ impl Feature for Snip {
                     score,
                     source: "snip".to_owned(),
                     actions: vec![ActionKind::Custom(format!("snip:{}", mode.as_str()))],
-                    payload: serde_json::Value::Null,
+                    payload: serde_json::json!({ "hotkey": hotkey(mode) }),
                 })
             })
             .collect()

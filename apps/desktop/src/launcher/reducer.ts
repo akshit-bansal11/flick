@@ -20,13 +20,15 @@ export type { KeyInput };
 /** How long the "Copied" confirmation stays up. */
 export const COPIED_MS = 1200;
 
-/** Text captured by Explain this, shown before it is sent. */
+/** Text captured by Explain this, or a snip held in Rust (`image` set), shown before it is sent. */
 export interface Attachment {
   preview: string;
   length: number;
   sourceApp: string;
   blocked: boolean;
   reason: string | null;
+  /** Set for a snip: its size in image px and the OCR line count. */
+  image?: { width: number; height: number; lines: number };
 }
 
 /** Question used when the user sends an attachment without typing one. */
@@ -146,6 +148,7 @@ export type Effect =
       thinkingMode?: string;
     }
   | { type: "cancelAsk"; token: number }
+  | { type: "clearSnip" }
   | { type: "loadThinkingModes" }
   | { type: "loadHome" }
   | { type: "togglePin"; itemId: string }
@@ -355,6 +358,9 @@ function applyThemeRow(s: State, t: ThemeView, withScheme: boolean): Result {
   return out({ ...s, theme: { ...s.theme, painted: t.id } }, { type: "applyTheme", patch });
 }
 
+/** Rust holds a snip until the next ask; tell it to drop one whenever the bar stops showing it. */
+const dropSnip = (s: State): Effect[] => (s.attachment?.image ? [{ type: "clearSnip" }] : []);
+
 function switchMode(s: State, mode: LaunchMode, input: string): Result {
   const cancel: Effect[] =
     s.query.status === "streaming" ? [{ type: "cancelAsk", token: s.askToken }] : [];
@@ -376,7 +382,7 @@ function switchMode(s: State, mode: LaunchMode, input: string): Result {
   };
   const r = search(cleared, mode, input);
   const load: Effect[] = mode === "query" ? [{ type: "loadThinkingModes" }] : [];
-  return { state: r.state, effects: [...cancel, ...r.effects, ...load] };
+  return { state: r.state, effects: [...cancel, ...dropSnip(s), ...r.effects, ...load] };
 }
 
 function textChange(s: State, text: string): Result {
@@ -398,7 +404,7 @@ function move(s: State, delta: number): Result {
 function enter(s: State): Result {
   if (s.mode === "query") {
     const att = s.attachment;
-    // Blocked text is never sent; the Rust ask path refuses it as well.
+    // Blocked text or a blocked snip is never sent; the Rust ask path refuses it as well.
     if (att?.blocked) return out(s);
     const text = s.input.trim() || (att ? DEFAULT_QUESTION : "");
     if (!text) return out(s);
@@ -409,6 +415,8 @@ function enter(s: State): Result {
       {
         ...s,
         askToken: token,
+        // Rust consumes a snip with this ask, sent or refused.
+        attachment: att?.image ? null : s.attachment,
         query: {
           ...s.query,
           status: "streaming",
@@ -425,7 +433,8 @@ function enter(s: State): Result {
         type: "ask",
         token,
         text,
-        attachment: att?.preview,
+        // A snip travels as the image Rust holds; its OCR text is not sent twice.
+        attachment: att?.image ? undefined : att?.preview,
         effort: effectiveEffort(
           selectedMode(s.thinkingModes.modes, s.thinkingModes.selected)?.efforts ?? [],
           s.query.effort,
@@ -627,7 +636,9 @@ function key(s: State, k: KeyInput): Result {
     case "copyAnswer":
       return s.query.text === "" ? out(s) : copied(s, { type: "copyText", text: s.query.text });
     case "removeAttachment":
-      return s.attachment ? out({ ...s, attachment: null, notice: null }) : out(s);
+      return s.attachment
+        ? out({ ...s, attachment: null, notice: null }, ...dropSnip(s))
+        : out(s);
     case "effort": {
       const { modes, selected } = s.thinkingModes;
       const level = nextEffort(selectedMode(modes, selected)?.efforts ?? [], s.query.effort);
@@ -660,6 +671,13 @@ function ask(s: State, token: number, e: AskEvent): Result {
       return out({ ...s, query: { ...q, thinking: true } });
     case "delta":
       return out({ ...s, query: { ...q, thinking: false, text: q.text + e.text } });
+    case "textonly": {
+      const label = s.thinkingModes.modes.find((m) => m.providerId === e.provider)?.providerLabel;
+      return out({
+        ...s,
+        notice: `Sent as text: ${label ?? e.provider}'s model does not read images.`,
+      });
+    }
     case "done":
       return out({ ...s, query: { ...q, status: "done", provider: e.provider } });
     case "error": {
@@ -767,7 +785,7 @@ function step(s: State, ev: Event): Result {
           )
         : out(s);
     case "removeAttachment":
-      return out({ ...s, attachment: null, notice: null });
+      return out({ ...s, attachment: null, notice: null }, ...dropSnip(s));
     case "copyDone":
       return ev.ok
         ? out(
@@ -849,6 +867,7 @@ function step(s: State, ev: Event): Result {
           ? [{ type: "cancelAsk", token: s.askToken } as const]
           : []),
         ...(s.theme.painted === s.theme.activeId ? [] : [{ type: "revertTheme" } as const]),
+        ...dropSnip(s),
       ];
       return {
         state: {

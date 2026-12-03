@@ -53,14 +53,16 @@ body,
   background: var(--l-line);
 }
 
+/* The flick: the bar arrives on every show (many times a day), so it is short and already readable on frame one.
+   The duration token is 0ms under prefers-reduced-motion, which leaves no animation. */
 .launcher.show {
-  animation: launcher-in var(--l-dur) var(--l-ease-out);
+  animation: launcher-in var(--l-dur-press) var(--l-ease-out);
 }
 
 @keyframes launcher-in {
   from {
-    opacity: 0;
-    transform: scale(0.98);
+    opacity: 0.85;
+    transform: translateY(calc(-1 * var(--l-sp-3)));
   }
 }
 
@@ -202,8 +204,15 @@ body,
   gap: var(--l-sp-4);
   height: var(--l-row);
   box-sizing: border-box;
-  padding: 0 var(--l-sp-8) 0 var(--l-sp-4);
+  margin: 0 var(--l-sp-3);
+  padding: 0 var(--l-sp-6) 0 var(--l-sp-4);
+  border-radius: var(--l-r-control);
+  transition: background var(--l-dur-press) var(--l-ease-out);
   cursor: pointer;
+}
+
+.row:hover {
+  background: var(--l-hover);
 }
 
 .row.sel {
