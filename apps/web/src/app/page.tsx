@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { APP_DISPLAY_NAME, REPO_URL, siteUrl, SUBLINE, TAGLINE, VERSION } from "@/brand";
+import { APP_DISPLAY_NAME, REPO_URL, SUBLINE, siteUrl, TAGLINE, VERSION } from "@/brand";
 import { Download } from "@/components/Download";
 import { Shot } from "@/components/Shot";
 
@@ -154,8 +154,8 @@ export default function Home() {
                 in the app.
               </li>
               <li>
-                Drag a rectangle, or use the keyboard: arrows move it 8 px (with Ctrl, 1 px),
-                Shift and arrows resize it, Tab changes mode, Enter snips, Esc cancels.
+                Drag a rectangle, or use the keyboard: arrows move it 8 px (with Ctrl, 1 px), Shift
+                and arrows resize it, Tab changes mode, Enter snips, Esc cancels.
               </li>
               <li>
                 Windows reads the text on your machine with the language packs you have installed.

@@ -6,7 +6,7 @@
 //!    and bg, because the tab strip, status line and nav sit on bg and tags sit on sel.
 
 use super::color::{
-    BLACK, Rgb, WHITE, lift_all, luminance, min_ratio, mix, parse_colour, parse_hex, ratio, to_hex,
+    BLACK, Rgb, WHITE, lift_all, luminance, min_ratio, mix, parse_colour, ratio, to_hex,
 };
 use super::{Seed, ThemeError};
 

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { APP_DISPLAY_NAME, siteUrl, SUBLINE, TAGLINE } from "@/brand";
+import { APP_DISPLAY_NAME, SUBLINE, siteUrl, TAGLINE } from "@/brand";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteNav } from "@/components/SiteNav";
 import "./globals.css";
