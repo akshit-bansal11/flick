@@ -5,6 +5,13 @@ targets = ["x86_64-pc-windows-msvc"]
 
 [advisories]
 version = 2
+# Owner decision 2026-12-03: "unmaintained" notices (not vulnerabilities) with no safe upgrade.
+# chrono also arrives through Tauri's serde_with, so dropping it from our code would not clear them.
+# Any vulnerability advisory, in these crates or any other, still fails CI.
+ignore = [
+  { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; no safe upgrade; also pulled in by tauri via serde_with" },
+  { id = "RUSTSEC-2026-0555", reason = "chrono-tz unmaintained; no safe upgrade; used for calc time zones only" },
+]
 
 [licenses]
 version = 2
