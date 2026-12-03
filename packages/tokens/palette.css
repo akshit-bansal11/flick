@@ -1,0 +1,46 @@
+/* @flick/tokens palette: Flick Dusk (dark, default) and Flick Day (light) role colours, authored in OKLCH.
+   Owner: Flick maintainers. Added 2026-12-03 (MERGE-PLAN decision 13, DES-D13).
+   For the SITE only. The desktop app takes its colours from the Rust theme engine, which seeds from
+   the same strings in crates/launcher-core/src/theme/registry.rs; apps/desktop/src/palette.test.ts
+   fails when the two differ (DES-17). Change both together.
+   Roles: bg = window ground, panel = bar and cards, surface = hover rows, inputs, popovers,
+   sel = selected row, line = hairlines, text = body, muted = secondary text, accent = focus ring,
+   selection frame and primary action. */
+
+:root {
+  color-scheme: dark;
+  --l-bg: oklch(0.195 0.006 75);
+  --l-panel: oklch(0.228 0.007 75);
+  --l-surface: oklch(0.268 0.008 75);
+  --l-sel: oklch(0.31 0.02 50);
+  --l-line: oklch(0.36 0.008 75);
+  --l-text: oklch(0.93 0.01 80);
+  --l-muted: oklch(0.75 0.012 75);
+  --l-accent: oklch(0.76 0.12 42);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --l-bg: oklch(0.972 0.006 85);
+    --l-panel: oklch(0.99 0.004 85);
+    --l-surface: oklch(0.944 0.008 82);
+    --l-sel: oklch(0.905 0.03 55);
+    --l-line: oklch(0.84 0.01 80);
+    --l-text: oklch(0.25 0.01 70);
+    --l-muted: oklch(0.47 0.012 70);
+    --l-accent: oklch(0.55 0.15 38);
+  }
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --l-bg: oklch(0.972 0.006 85);
+  --l-panel: oklch(0.99 0.004 85);
+  --l-surface: oklch(0.944 0.008 82);
+  --l-sel: oklch(0.905 0.03 55);
+  --l-line: oklch(0.84 0.01 80);
+  --l-text: oklch(0.25 0.01 70);
+  --l-muted: oklch(0.47 0.012 70);
+  --l-accent: oklch(0.55 0.15 38);
+}

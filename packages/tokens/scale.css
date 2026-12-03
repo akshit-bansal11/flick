@@ -1,0 +1,114 @@
+/* @flick/tokens scale: the theme-independent tokens shared by the desktop app and the site.
+   Owner: Flick maintainers. Added 2026-12-03 (MERGE-PLAN decisions 14 and 15, DES-D13, DES-D15).
+   Colours are not here: the app takes them from the Rust theme engine, the site from palette.css.
+   Each group names where it is used. Components read these names, never literals (DES-02). */
+
+:root {
+  /* Type. --l-ui is the app chrome face; --l-prose is for the Ask answer, long help text and the site;
+     --l-mono is for keys, paths and code. Sizes pair with a line height of the same step. */
+  --l-ui: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --l-prose: "IBM Plex Sans", system-ui, "Segoe UI", sans-serif;
+  --l-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+
+  --l-fs-micro: 11px;
+  --l-lh-micro: 14px;
+  --l-fs-caption: 12px;
+  --l-lh-caption: 16px;
+  --l-fs-body: 13px;
+  --l-lh-body: 20px;
+  --l-fs-input: 18px;
+  --l-lh-input: 24px;
+  --l-fs-title: 20px;
+  --l-lh-title: 26px;
+  --l-fs-display: 32px;
+  --l-lh-display: 38px;
+  /* Site only: the landing headline. */
+  --l-fs-hero: clamp(40px, 6vw, 72px);
+  --l-lh-hero: 1.05;
+  /* The one unitless line height, for prose. */
+  --l-lh-answer: 1.6;
+
+  /* Space: padding, gaps and margins. 13 and 14 are site only. */
+  --l-sp-1: 2px;
+  --l-sp-2: 4px;
+  --l-sp-3: 6px;
+  --l-sp-4: 8px;
+  --l-sp-5: 10px;
+  --l-sp-6: 12px;
+  --l-sp-7: 14px;
+  --l-sp-8: 16px;
+  --l-sp-9: 20px;
+  --l-sp-10: 24px;
+  --l-sp-11: 32px;
+  --l-sp-12: 48px;
+  --l-sp-13: 64px;
+  --l-sp-14: 96px;
+
+  /* Radius: key = keycap, control = inputs and buttons, card = cards and popovers. */
+  --l-r-key: 4px;
+  --l-r-control: 6px;
+  --l-r-card: 10px;
+  /* The window corner is fixed by DWMWCP_ROUND on Windows 11 (8px) and Rust window.rs sets that mode,
+     so do not raise it. Cards inside it stay concentric. */
+  --l-r-window: 8px;
+  --l-r-pill: 999px;
+
+  /* Sizes of app chrome. */
+  --l-row: 34px;
+  --l-input: 56px;
+  --l-tile-lg: 32px;
+  --l-group-h: 28px;
+  --l-foot-h: 32px;
+  --l-tab-h: 32px;
+  /* Tallest panel. Rust PANEL_MAX_H in window.rs mirrors it. */
+  --l-panel-max: 540px;
+  --l-nav-w: 200px;
+  /* Left column of the two-column panel. */
+  --l-left-w: 360px;
+  /* Panel width; Rust keeps PANEL_W in window.rs equal to this. */
+  --l-panel-w: 820px;
+  /* Tray menu size: status 38 + list padding 12 + 4 items 32 + separator 9. Rust MENU_W/MENU_H mirror it. */
+  --l-menu-w: 280px;
+  --l-menu-h: 187px;
+
+  /* Motion. press = hover, press and focus feedback. reveal = the bar and menus appearing, rows entering.
+     scene = rare moments only (snip frame into card, first run). Transform and opacity only, no overshoot
+     (DES-18), and keystroke-driven animation never delays content. */
+  --l-dur-press: 120ms;
+  --l-dur-reveal: 220ms;
+  --l-dur-scene: 320ms;
+  --l-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --l-ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --l-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  /* Names the components already use, mapped onto the three steps. */
+  --l-dur-fast: var(--l-dur-press);
+  --l-dur: var(--l-dur-reveal);
+  --l-dur-slow: var(--l-dur-scene);
+  --l-dur-caret: 1s;
+  --l-stagger: 12ms;
+
+  /* Mix percentages for the selected-row, keycap and hover tints. */
+  --l-sel-mix: 14%;
+  --l-kbd-mix: 8%;
+  --l-hover-mix: 7%;
+}
+
+/* Elevation: pair with --l-border (1px solid --l-line). The shadow is the text colour (ink) at low alpha,
+   never black. Declared on [data-scheme] too so a themed child recomputes them from its own roles.
+   raised = cards and keys, overlay = menus and popovers, modal = dialogs, window = the launcher panel. */
+:root,
+[data-scheme] {
+  --l-shadow-raised: 0 1px 2px color-mix(in oklab, var(--l-text) 8%, transparent);
+  --l-shadow-overlay: 0 8px 24px color-mix(in oklab, var(--l-text) 18%, transparent);
+  --l-shadow-modal: 0 16px 48px color-mix(in oklab, var(--l-text) 28%, transparent);
+  --l-shadow-window: var(--l-shadow-overlay);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --l-dur-press: 0ms;
+    --l-dur-reveal: 0ms;
+    --l-dur-scene: 0ms;
+    --l-stagger: 0ms;
+  }
+}

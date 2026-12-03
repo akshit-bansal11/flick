@@ -1,10 +1,45 @@
 //! Acceptance tests: colour math and role derivation, public API only.
 
 use launcher_core::theme::color::{
-    BLACK, WHITE, blend_over, lift, lift_all, luminance, min_ratio, mix, parse_hex,
-    parse_hex_alpha, ratio, to_hex,
+    BLACK, WHITE, blend_over, lift, lift_all, luminance, min_ratio, mix, parse_colour, parse_hex,
+    parse_hex_alpha, parse_oklch, ratio, to_hex,
 };
 use launcher_core::theme::{Ratios, Rgb, Seed, ThemeError, resolve};
+
+#[test]
+fn parse_oklch_poles_and_red() {
+    assert_eq!(parse_oklch("oklch(1 0 0)"), Some(WHITE));
+    assert_eq!(parse_oklch("oklch(0 0 0)"), Some(BLACK));
+    assert_eq!(parse_oklch("oklch(100% 0 0)"), Some(WHITE));
+    let Rgb(r, g, b) = parse_oklch("oklch(0.6279 0.2577 29.23)").expect("red");
+    assert!(r >= 254 && g <= 1 && b <= 1, "got {r} {g} {b}");
+}
+
+#[test]
+fn parse_oklch_rejects_bad_input() {
+    for s in [
+        "oklch()",
+        "oklch(1 0)",
+        "oklch(1 0 0 0)",
+        "oklch(1.2 0 0)",
+        "oklch(-0.1 0 0)",
+        "oklch(0.5 -0.1 0)",
+        "oklch(x 0 0)",
+        "oklch(0.5 nan 0)",
+        "oklch(0.5 0 0",
+        "oklch 0.5 0 0",
+        "hsl(0 0 0)",
+    ] {
+        assert_eq!(parse_oklch(s), None, "{s:?} should be rejected");
+    }
+}
+
+#[test]
+fn parse_colour_takes_hex_and_oklch() {
+    assert_eq!(parse_colour("#fff"), Some(WHITE));
+    assert_eq!(parse_colour("oklch(1 0 0)"), Some(WHITE));
+    assert_eq!(parse_colour("red"), None);
+}
 
 fn seed(bg: &str, panel: &str, text: &str, muted: &str, accent: &str) -> Seed {
     serde_json::from_value(serde_json::json!({

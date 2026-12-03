@@ -36,6 +36,54 @@ pub fn parse_hex(s: &str) -> Option<Rgb> {
     }
 }
 
+/// Parses `oklch(L C H)`: L is 0..1 or a percentage, C is >= 0, H is degrees. Out-of-gamut
+/// colours are clamped per channel to sRGB. Anything else is `None`.
+pub fn parse_oklch(s: &str) -> Option<Rgb> {
+    let inner = s.trim().strip_prefix("oklch(")?.strip_suffix(')')?;
+    let mut parts = inner.split_whitespace();
+    let (l, c, h) = (parts.next()?, parts.next()?, parts.next()?);
+    if parts.next().is_some() {
+        return None;
+    }
+    let num = |t: &str| t.parse::<f64>().ok().filter(|v| v.is_finite());
+    let l = match l.strip_suffix('%') {
+        Some(p) => num(p)? / 100.0,
+        None => num(l)?,
+    };
+    let (c, h) = (num(c)?, num(h)?.to_radians());
+    if !(0.0..=1.0).contains(&l) || c < 0.0 {
+        return None;
+    }
+    let (a, b) = (c * h.cos(), c * h.sin());
+    let lms = [
+        l + 0.396_337_777_4 * a + 0.215_803_757_3 * b,
+        l - 0.105_561_345_8 * a - 0.063_854_172_8 * b,
+        l - 0.089_484_177_5 * a - 1.291_485_548_0 * b,
+    ]
+    .map(|v| v * v * v);
+    let [x, y, z] = lms;
+    let channel = |lin: f64| {
+        let v = lin.clamp(0.0, 1.0);
+        let g = if v <= 0.003_130_8 {
+            v * 12.92
+        } else {
+            1.055 * v.powf(1.0 / 2.4) - 0.055
+        };
+        // Clamped to 0..=1 first, so the cast cannot truncate.
+        (g * 255.0).round() as u8
+    };
+    Some(Rgb(
+        channel(4.076_741_662_1 * x - 3.307_711_591_3 * y + 0.230_969_929_2 * z),
+        channel(-1.268_438_004_6 * x + 2.609_757_401_1 * y - 0.341_319_396_5 * z),
+        channel(-0.004_196_086_3 * x - 0.703_418_614_7 * y + 1.707_614_701_0 * z),
+    ))
+}
+
+/// Parses a seed colour: `#rgb`, `#rrggbb` or `oklch(L C H)`.
+pub fn parse_colour(s: &str) -> Option<Rgb> {
+    parse_hex(s).or_else(|| parse_oklch(s))
+}
+
 /// Parses `#rgb`, `#rrggbb` or `#rrggbbaa`; alpha is 255 when absent. `#rgba` is rejected.
 pub fn parse_hex_alpha(s: &str) -> Option<(Rgb, u8)> {
     match bytes(s)?.as_slice() {

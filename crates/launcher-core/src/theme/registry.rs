@@ -25,28 +25,42 @@ pub struct Registry {
 
 fn default_seed(dark: bool) -> Seed {
     let hex = |s: &str| s.to_owned();
-    let (id, suffix, c) = if dark {
+    // Order: bg, panel, text, muted, accent, sel, line, surface. packages/tokens/palette.css
+    // repeats these strings; apps/desktop/src/palette.test.ts keeps the two equal.
+    let (id, label, c) = if dark {
         (
             DEFAULT_THEME_ID,
-            "",
+            "Dusk",
             [
-                "#0c0e12", "#14171d", "#e8ebf0", "#b6bbc3", "#5cc8e8", "#1d2a33", "#262b34",
-                "#1b1f27",
+                "oklch(0.195 0.006 75)",
+                "oklch(0.228 0.007 75)",
+                "oklch(0.93 0.01 80)",
+                "oklch(0.75 0.012 75)",
+                "oklch(0.76 0.12 42)",
+                "oklch(0.31 0.02 50)",
+                "oklch(0.36 0.008 75)",
+                "oklch(0.268 0.008 75)",
             ],
         )
     } else {
         (
             DEFAULT_THEME_LIGHT_ID,
-            " Light",
+            "Day",
             [
-                "#f4f8fb", "#ffffff", "#0f2333", "#41545f", "#0b7699", "#d6e7ee", "#d0dee8",
-                "#e7eff5",
+                "oklch(0.972 0.006 85)",
+                "oklch(0.99 0.004 85)",
+                "oklch(0.25 0.01 70)",
+                "oklch(0.47 0.012 70)",
+                "oklch(0.55 0.15 38)",
+                "oklch(0.905 0.03 55)",
+                "oklch(0.84 0.01 80)",
+                "oklch(0.944 0.008 82)",
             ],
         )
     };
     Seed {
         id: id.to_owned(),
-        name: format!("{APP_DISPLAY_NAME} Default{suffix}"),
+        name: format!("{APP_DISPLAY_NAME} {label}"),
         source: Source::Builtin,
         bg: hex(c[0]),
         panel: hex(c[1]),

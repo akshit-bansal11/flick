@@ -6,7 +6,7 @@
 //!    and bg, because the tab strip, status line and nav sit on bg and tags sit on sel.
 
 use super::color::{
-    BLACK, Rgb, WHITE, lift_all, luminance, min_ratio, mix, parse_hex, ratio, to_hex,
+    BLACK, Rgb, WHITE, lift_all, luminance, min_ratio, mix, parse_colour, parse_hex, ratio, to_hex,
 };
 use super::{Seed, ThemeError};
 
@@ -92,7 +92,7 @@ pub struct Resolved {
 }
 
 fn hex(field: &'static str, s: &str) -> Result<Rgb, ThemeError> {
-    parse_hex(s).ok_or(ThemeError::BadColour { field })
+    parse_colour(s).ok_or(ThemeError::BadColour { field })
 }
 
 fn opt(field: &'static str, s: Option<&String>) -> Result<Option<Rgb>, ThemeError> {

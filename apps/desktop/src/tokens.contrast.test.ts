@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import scale from "../../../packages/tokens/scale.css?raw";
 import css from "./tokens.css?raw";
 
 // The CSS keeps only the fallbacks; named themes come from Rust, whose tests assert their contrast.
@@ -15,7 +16,7 @@ interface Rule {
 
 const LIGHT_MEDIA = "@media (prefers-color-scheme: light)";
 
-/** Reads the rules of tokens.css in source order. Comments and at-rules other than the light media query are skipped. */
+/** Reads the rules of tokens.css and scale.css in source order. Comments and at-rules other than the light media query are skipped. */
 function parseRules(src: string, media = false): Rule[] {
   const text = src.replace(/\/\*[\s\S]*?\*\//g, "");
   const rules: Rule[] = [];
@@ -51,7 +52,8 @@ function parseRules(src: string, media = false): Rule[] {
   return rules;
 }
 
-const RULES = parseRules(css);
+const RULES = parseRules(`${css}
+${scale}`);
 
 /** True or false when the selector is in the supported grammar, null when it is not. */
 function applies(selector: string, mode: Mode): boolean | null {
@@ -174,9 +176,10 @@ describe("tokens.css contrast", () => {
     }
   });
 
-  it("is flat: square radii, mono chrome font, prose font, 13px body, no inset shadows", () => {
+  it("is flat: stepped radii, mono chrome font, prose font, 13px body, no inset shadows", () => {
     const get = (n: string) => declared(n, "dark");
-    for (const r of ["key", "control", "card"]) expect(get(`--l-r-${r}`)).toBe("2px");
+    const radii = ["key", "control", "card"].map((r) => get(`--l-r-${r}`));
+    expect(radii).toEqual(["4px", "6px", "10px"]);
     expect(get("--l-ui")).toMatch(/^"IBM Plex Mono"/);
     expect(get("--l-prose")).toMatch(/^"IBM Plex Sans"/);
     expect(get("--l-fs-body")).toBe("13px");

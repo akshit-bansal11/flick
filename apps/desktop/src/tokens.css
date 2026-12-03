@@ -1,3 +1,5 @@
+@import "@flick/tokens/scale.css";
+
 @font-face {
   font-family: "IBM Plex Sans";
   font-weight: 400;
@@ -59,84 +61,6 @@
   --l-raw-red-700: #8c2c22;
   --l-raw-amber-400: #eab85c;
   --l-raw-amber-800: #6c4600;
-
-  /* Alpha overlays: black and mist-900 (light-scheme ink), for scrims, flat shadows and key edges. */
-  --l-raw-black-30: rgb(0 0 0 / 0.3);
-  --l-raw-black-50: rgb(0 0 0 / 0.5);
-  --l-raw-mist-900-12: rgb(15 35 51 / 0.12);
-  --l-raw-mist-900-22: rgb(15 35 51 / 0.22);
-}
-
-/* Scales (theme independent): type, space, radius, sizes, motion, mixes. */
-:root {
-  --l-ui: "IBM Plex Mono", ui-monospace, Consolas, monospace;
-  /* Prose only: the Ask answer and long help text. Everything else is chrome and uses --l-ui. */
-  --l-prose: "IBM Plex Sans", system-ui, "Segoe UI", sans-serif;
-  --l-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
-
-  --l-fs-micro: 11px;
-  --l-lh-micro: 14px;
-  --l-fs-caption: 12px;
-  --l-lh-caption: 16px;
-  --l-fs-body: 13px;
-  --l-lh-body: 20px;
-  --l-fs-input: 18px;
-  --l-lh-input: 24px;
-  --l-fs-title: 20px;
-  --l-lh-title: 26px;
-  --l-fs-display: 32px;
-  --l-lh-display: 38px;
-  /* The one unitless line height, for prose. */
-  --l-lh-answer: 1.6;
-
-  --l-sp-1: 2px;
-  --l-sp-2: 4px;
-  --l-sp-3: 6px;
-  --l-sp-4: 8px;
-  --l-sp-5: 10px;
-  --l-sp-6: 12px;
-  --l-sp-7: 14px;
-  --l-sp-8: 16px;
-  --l-sp-9: 20px;
-  --l-sp-10: 24px;
-  --l-sp-11: 32px;
-  --l-sp-12: 48px;
-
-  --l-r-key: 2px;
-  --l-r-control: 2px;
-  --l-r-card: 2px;
-  /* Fixed by DWMWCP_ROUND, do not raise it; Rust window.rs sets that corner mode. */
-  --l-r-window: 8px;
-  --l-r-pill: 999px;
-
-  --l-row: 34px;
-  --l-input: 56px;
-  --l-tile-lg: 32px;
-  --l-group-h: 28px;
-  --l-foot-h: 32px;
-  --l-tab-h: 32px;
-  /* Tallest panel. Rust PANEL_MAX_H in window.rs mirrors it. */
-  --l-panel-max: 540px;
-  --l-nav-w: 200px;
-  /* Left column of the two-column panel. */
-  --l-left-w: 360px;
-  /* Panel width; Rust keeps PANEL_W in window.rs equal to this. */
-  --l-panel-w: 820px;
-  /* Tray menu size: status 38 + list padding 12 + 4 items 32 + separator 9. Rust MENU_W/MENU_H mirror it. */
-  --l-menu-w: 280px;
-  --l-menu-h: 187px;
-
-  /* Motion. Keystroke-driven animation uses fast/normal only, transform and opacity only, and never delays content. */
-  --l-dur-fast: 90ms;
-  --l-dur: 160ms;
-  --l-dur-slow: 280ms;
-  --l-dur-caret: 1s;
-  --l-stagger: 12ms;
-  --l-ease-out: cubic-bezier(0.2, 0, 0, 1);
-
-  --l-sel-mix: 14%;
-  --l-kbd-mix: 8%;
-  --l-hover-mix: 7%;
 }
 
 /* Roles, dark (base). Theme and scheme rules also match plain elements (not only :root) so Settings can preview a
@@ -156,9 +80,6 @@
   --l-ok: var(--l-raw-green-400);
   --l-err: var(--l-raw-red-400);
   --l-warn: var(--l-raw-amber-400);
-  --l-shadow-raised: 0 1px 2px var(--l-raw-black-30);
-  --l-shadow-overlay: 0 8px 24px var(--l-raw-black-50);
-  --l-shadow-window: 0 8px 24px var(--l-raw-black-50);
 }
 
 /* Roles, light: the OS-preference fallback (no data-scheme yet), then the resolved light scheme. */
@@ -178,9 +99,6 @@
     --l-ok: var(--l-raw-green-800);
     --l-err: var(--l-raw-red-700);
     --l-warn: var(--l-raw-amber-800);
-    --l-shadow-raised: 0 1px 2px var(--l-raw-mist-900-12);
-    --l-shadow-overlay: 0 8px 24px var(--l-raw-mist-900-22);
-    --l-shadow-window: 0 8px 24px var(--l-raw-mist-900-22);
   }
 }
 
@@ -199,9 +117,6 @@
   --l-ok: var(--l-raw-green-800);
   --l-err: var(--l-raw-red-700);
   --l-warn: var(--l-raw-amber-800);
-  --l-shadow-raised: 0 1px 2px var(--l-raw-mist-900-12);
-  --l-shadow-overlay: 0 8px 24px var(--l-raw-mist-900-22);
-  --l-shadow-window: 0 8px 24px var(--l-raw-mist-900-22);
 }
 
 /* Derived roles: Rust writes the role colours; everything else is computed from them. Declared on the element so a
@@ -215,13 +130,4 @@
   --l-control-edge: var(--l-muted);
   --l-hover: var(--l-surface);
   --l-border: 1px solid var(--l-line);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --l-dur-fast: 0ms;
-    --l-dur: 0ms;
-    --l-dur-slow: 0ms;
-    --l-stagger: 0ms;
-  }
 }

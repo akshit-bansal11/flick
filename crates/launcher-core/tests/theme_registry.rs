@@ -1,7 +1,7 @@
 //! Acceptance tests: built-in registry, Flick defaults, imports. Public API only.
 
 use launcher_core::brand::{DEFAULT_THEME_ID, DEFAULT_THEME_LIGHT_ID};
-use launcher_core::theme::color::{parse_hex, ratio};
+use launcher_core::theme::color::{parse_colour, parse_hex, ratio, to_hex};
 use launcher_core::theme::derive::MIN_SEL_CONTRAST;
 use launcher_core::theme::{Registry, Seed, Source};
 use std::collections::HashSet;
@@ -107,34 +107,28 @@ fn names_unique_and_non_empty() {
     }
 }
 
-#[test]
-fn flick_default_dark_roles_are_fixed() {
-    // Keep equal to the fallback block in tokens.css.
-    let reg = builtin();
-    let t = reg.get(DEFAULT_THEME_ID).expect("dark default");
-    let r = &t.resolved.roles;
-    assert!(t.resolved.dark);
-    assert_eq!(r.bg, "#0c0e12");
-    assert_eq!(r.panel, "#14171d");
-    assert_eq!(r.text, "#e8ebf0");
-    assert_eq!(r.muted, "#b6bbc3");
-    assert_eq!(r.accent, "#5cc8e8");
-    assert_eq!(r.sel, "#1d2a33");
-    assert_eq!(r.line, "#262b34");
-    assert_eq!(r.surface, "#1b1f27");
+/// The seed's colour as the engine resolves it, `#rrggbb`.
+fn seed_hex(s: &str) -> String {
+    to_hex(parse_colour(s).expect("seed colour"))
 }
 
 #[test]
-fn flick_default_light_roles_are_fixed() {
-    // Keep equal to the fallback block in tokens.css.
+fn flick_dusk_and_day_keep_their_seed_surfaces() {
+    // Surfaces are never lifted, so the resolved roles equal the OKLCH seeds converted to sRGB.
     let reg = builtin();
-    let t = reg.get(DEFAULT_THEME_LIGHT_ID).expect("light default");
-    let r = &t.resolved.roles;
-    assert!(!t.resolved.dark);
-    assert_eq!(r.bg, "#f4f8fb");
-    assert_eq!(r.panel, "#ffffff");
-    assert_eq!(r.line, "#d0dee8");
-    assert_eq!(r.surface, "#e7eff5");
+    for (id, name, dark) in [
+        (DEFAULT_THEME_ID, "Flick Dusk", true),
+        (DEFAULT_THEME_LIGHT_ID, "Flick Day", false),
+    ] {
+        let t = reg.get(id).expect("default theme");
+        let (s, r) = (&t.seed, &t.resolved.roles);
+        assert_eq!(s.name, name);
+        assert_eq!(t.resolved.dark, dark);
+        assert_eq!(r.bg, seed_hex(&s.bg));
+        assert_eq!(r.panel, seed_hex(&s.panel));
+        assert_eq!(Some(r.line.clone()), s.line.as_deref().map(seed_hex));
+        assert_eq!(Some(r.surface.clone()), s.surface.as_deref().map(seed_hex));
+    }
 }
 
 #[test]
@@ -195,12 +189,7 @@ fn with_imported_keeps_valid_drops_duplicate_and_invalid() {
     assert!(!reg.contains("imported:bad"));
     // The first import wins and the default is not overwritten.
     assert_eq!(reg.get("imported:x").expect("x").seed.bg, "#0b0f14");
-    assert_eq!(
-        reg.get(DEFAULT_THEME_ID)
-            .expect("default")
-            .resolved
-            .roles
-            .bg,
-        "#0c0e12"
-    );
+    let default = reg.get(DEFAULT_THEME_ID).expect("default");
+    assert_eq!(default.resolved.roles.bg, seed_hex(&default.seed.bg));
+    assert_ne!(default.resolved.roles.bg, "#0b0f14");
 }
