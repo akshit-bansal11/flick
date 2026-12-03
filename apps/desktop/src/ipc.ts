@@ -57,6 +57,7 @@ export function askStream(req: AskRequest, onEvent: (e: AskEvent) => void): Prom
   return invoke<string>("ask_stream", {
     text: req.text,
     attachment: req.attachment,
+    snip: req.snip === true,
     effort: req.effort,
     thinkingMode: req.thinkingMode,
     onEvent: onEventChannel,

@@ -61,7 +61,7 @@ pub(crate) fn entry_of(cfg: &Config, id: &str) -> Option<ProviderEntry> {
     })
 }
 
-fn host_of(url: &str) -> Option<String> {
+pub(crate) fn host_of(url: &str) -> Option<String> {
     Url::parse(url).ok()?.host_str().map(str::to_owned)
 }
 

@@ -10,7 +10,7 @@ import { isPinnable, themeRow } from "./kinds";
 import { MigrationNotice } from "./MigrationNotice";
 import { ModeTabs } from "./ModeTabs";
 import { LISTBOX_ID, optionId, Results } from "./Results";
-import { availableModes, DEFAULT_QUESTION, MODES, type State } from "./reducer";
+import { availableModes, DEFAULT_QUESTION, MODES, type State, UNCHECKED } from "./reducer";
 import { ShortcutSheet } from "./ShortcutSheet";
 import { StatusLine } from "./StatusLine";
 import { countsOf, statusHints } from "./status";
@@ -103,6 +103,9 @@ export function LauncherView({
             provider={provider}
             onRemove={removeAttachment}
           />
+        )}
+        {state.mode === "query" && state.attachment?.unchecked && (
+          <p className="attach-notice">{UNCHECKED}</p>
         )}
         {state.mode === "query" && state.notice && <p className="attach-notice">{state.notice}</p>}
         {state.sheet ? (

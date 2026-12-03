@@ -15,9 +15,10 @@
 //!   "no_monitor"`). The window is shown anyway so the message can be toasted.
 //!
 //! Event to the launcher window:
-//! - `ask://attachment` `{ width, height, lines, preview, blocked, reason }`: the bar opens in Ask
-//!   with a snip attached (`width`/`height` in image px, `preview` at most 2000 chars, empty when
-//!   `blocked`). The next `ask_stream` consumes it, sent or refused.
+//! - `ask://attachment` `{ width, height, lines, preview, blocked, reason, unchecked }`: the bar
+//!   opens in Ask with a snip attached (`width`/`height` in image px, `preview` at most 2000 chars,
+//!   empty when `blocked`; `unchecked` when OCR failed, so no secret check ran). The next
+//!   `ask_stream` consumes it, sent or refused, and sends it only with `snip: true`.
 //!
 //! Commands (allowed for the `snip` window only, except `ask_clear_attachment`, launcher only):
 //! - `snip_session() -> { mode, width, height, scale }`: the current capture, for a freshly loaded
@@ -26,16 +27,18 @@
 //!   Errors: `no_text`, `no_language`, `ocr`, `clipboard`, `no_selection`, `no_capture`.
 //! - `snip_translate(rect, force: bool) -> { strict, conversational, provider, model, textOnly }`:
 //!   `model` is empty after a fallback. Errors: `protected` (black crop, retry with `force: true`),
-//!   `no_provider`, `offline`, `provider`, `secret_blocked`, `cancelled`, `no_text` (text-only),
-//!   `no_language`, `ocr`, `no_selection`, `no_capture`.
+//!   `unchecked` (OCR failed so no secret check ran, retry with `force: true`), `no_provider`,
+//!   `offline`, `provider`, `secret_blocked`, `cancelled`, `no_text` (text-only), `no_language`,
+//!   `ocr`, `no_selection`, `no_capture`.
 //! - `snip_ask(rect) -> ()`: stores the attachment, hides the overlay, shows the bar, emits
-//!   `ask://attachment`. Errors: `no_selection`, `no_capture`, `encode`.
+//!   `ask://attachment`. Errors: `mode_disabled` (Ask is off), `no_selection`, `no_capture`,
+//!   `encode`.
 //! - `snip_colour(x, y) -> { hex: "#RRGGBB", rgb: [r, g, b] }`. Errors: `out_of_bounds`, `no_capture`.
 //! - `snip_loupe(x, y) -> string[]`: 81 hex colours, the 9x9 pixels around the point, row by row;
 //!   `""` outside the image. Errors: `no_capture`.
 //! - `snip_copy_text(text) -> ()`: for the card's Copy and the colour hex. Errors: `clipboard`.
 //! - `snip_copy_image(rect) -> ()`. Errors: `clipboard`, `no_selection`, `no_capture`.
-//! - `snip_save_png(rect) -> string` (the saved path, `Pictures\<App>\snip-YYYYMMDD-HHMMSS.png`).
+//! - `snip_save_png(rect) -> string` (the saved path, `Pictures\<App>\snip-YYYYMMDD-HHMMSS[-N].png`).
 //!   Errors: `save`, `no_selection`, `no_capture`.
 //! - `snip_close() -> ()`: cancels a running translation, drops the capture, hides the overlay.
 //! - `ask_clear_attachment() -> ()`: removes a stored attachment.
@@ -137,6 +140,8 @@ pub struct AttachmentEvent {
     preview: String,
     blocked: bool,
     reason: Option<String>,
+    /// OCR failed, so the image went unchecked for secrets; the bar asks for a second Enter.
+    unchecked: bool,
 }
 
 /// Result of `snip_colour`.
@@ -172,6 +177,13 @@ fn ocr_error(e: OcrError) -> CommandError {
         ),
         other => CommandError::new("ocr", other.to_string()),
     }
+}
+
+fn unchecked() -> CommandError {
+    CommandError::new(
+        "unchecked",
+        "The text in this area could not be read, so it was not checked for secrets. Send it only if it holds none.",
+    )
 }
 
 fn no_text() -> CommandError {
@@ -298,6 +310,7 @@ fn attachment(
         preview: c.preview,
         blocked: c.blocked,
         reason: c.reason,
+        unchecked: false,
     };
     ((!c.blocked).then_some(Attachment { png_b64, text }), event)
 }
@@ -310,9 +323,10 @@ pub(crate) fn attach(msg: &mut Message, att: Attachment) {
     msg.images = vec![PngImage(att.png_b64)];
 }
 
-/// Removes and returns the stored attachment; the next Ask consumes it, sent or refused.
-pub(crate) fn take_attachment() -> Option<Attachment> {
-    ATTACHMENT.lock().take()
+/// Removes the stored attachment, which the next Ask consumes, sent or refused. Returns it only
+/// when the bar showed it (`shown`); a snip the user never saw is dropped unsent.
+pub(crate) fn take_attachment(shown: bool) -> Option<Attachment> {
+    ATTACHMENT.lock().take().filter(|_| shown)
 }
 
 impl Attachment {
@@ -501,13 +515,15 @@ pub async fn snip_translate(
             ));
         }
         let png = if text_only { None } else { Some(png_b64(&img)?) };
-        // With the image attached the model can read what OCR could not (another script, no language).
+        // With the image attached the model can read what OCR could not (another script, no language),
+        // but then nothing checked it for secrets: only with `force`.
         let ocr = match ::snip::ocr::read_text(&img) {
             Ok(t) => t.as_str().to_owned(),
-            Err(e) if png.is_some() => {
+            Err(e) if png.is_some() && force => {
                 tracing::debug!(%e, "translate: OCR failed, sending the image only");
                 String::new()
             }
+            Err(_) if png.is_some() => return Err(unchecked()),
             Err(e) => return Err(ocr_error(e)),
         };
         if png.is_none() && ocr.is_empty() {
@@ -555,20 +571,27 @@ pub async fn snip_translate(
     Ok(out)
 }
 
-/// Attaches `rect` to the next Ask and opens the bar.
+/// Attaches `rect` to the next Ask and opens the bar. Refused with `mode_disabled` while Ask is off.
 #[tauri::command]
-pub async fn snip_ask(app: AppHandle, rect: SelRect) -> Result<(), CommandError> {
+pub async fn snip_ask(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+    rect: SelRect,
+) -> Result<(), CommandError> {
+    crate::commands::ask::check_enabled(state.config.load().modes.query.enabled)?;
     let (att, event) = blocking(move || {
         let img = crop(&rect)?;
-        let text = match ::snip::ocr::read_text(&img) {
-            Ok(t) => t.as_str().to_owned(),
+        let (text, unchecked) = match ::snip::ocr::read_text(&img) {
+            Ok(t) => (t.as_str().to_owned(), false),
             Err(e) => {
-                tracing::debug!(%e, "ask: OCR failed, attaching the image only");
-                String::new()
+                tracing::debug!(%e, "ask: OCR failed, attaching the image unchecked");
+                (String::new(), true)
             }
         };
         let (w, h) = img.dimensions();
-        Ok(attachment(png_b64(&img)?, text, w, h))
+        let (att, mut event) = attachment(png_b64(&img)?, text, w, h);
+        event.unchecked = unchecked;
+        Ok((att, event))
     })
     .await?;
     *ATTACHMENT.lock() = att;
@@ -642,7 +665,7 @@ pub async fn snip_copy_image(app: AppHandle, rect: SelRect) -> Result<(), Comman
     .await
 }
 
-/// Saves the selected pixels at full resolution to `Pictures\<App>\snip-YYYYMMDD-HHMMSS.png`.
+/// Saves the selected pixels at full resolution to `Pictures\<App>\snip-YYYYMMDD-HHMMSS[-N].png`.
 #[tauri::command]
 pub async fn snip_save_png(app: AppHandle, rect: SelRect) -> Result<String, CommandError> {
     blocking(move || {
@@ -656,11 +679,32 @@ pub async fn snip_save_png(app: AppHandle, rect: SelRect) -> Result<String, Comm
             .map_err(save)?
             .join(APP_DISPLAY_NAME);
         std::fs::create_dir_all(&dir).map_err(save)?;
-        let path = dir.join(format!(
-            "snip-{}.png",
-            chrono::Local::now().format("%Y%m%d-%H%M%S")
-        ));
-        img.save(&path).map_err(save)?;
+        let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
+        // create_new never overwrites: a second save in the same second gets -1, -2...
+        let (path, file) = (0..100)
+            .find_map(|i| {
+                let name = match i {
+                    0 => format!("snip-{stamp}.png"),
+                    _ => format!("snip-{stamp}-{i}.png"),
+                };
+                let path = dir.join(name);
+                match std::fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(&path)
+                {
+                    Ok(f) => Some(Ok((path, f))),
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => None,
+                    Err(e) => Some(Err(save(e))),
+                }
+            })
+            .ok_or_else(|| save("too many snips saved this second"))??;
+        if let Err(e) = img.write_to(&mut std::io::BufWriter::new(file), image::ImageFormat::Png) {
+            if let Err(rm) = std::fs::remove_file(&path) {
+                tracing::warn!(%rm, "removing a partial PNG failed");
+            }
+            return Err(save(e));
+        }
         Ok(path.to_string_lossy().into_owned())
     })
     .await
@@ -726,6 +770,20 @@ mod tests {
             "What is this?\n\n<snip>\nline one\nline two\n</snip>"
         );
         assert_eq!(msg.images, vec![PngImage("png".into())]);
+    }
+
+    #[test]
+    fn an_unshown_snip_is_dropped_unsent() {
+        let stored = || {
+            let (att, _) = attachment("png".into(), String::new(), 10, 20);
+            *ATTACHMENT.lock() = att;
+        };
+        stored();
+        assert!(take_attachment(false).is_none());
+        assert!(ATTACHMENT.lock().is_none());
+        stored();
+        assert!(take_attachment(true).is_some());
+        assert!(ATTACHMENT.lock().is_none());
     }
 
     #[test]

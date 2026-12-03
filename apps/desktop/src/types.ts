@@ -78,6 +78,8 @@ export interface CommandError {
 export interface AskRequest {
   text: string;
   attachment?: string;
+  /** True when the bar shows a snip; only then does Rust send the snip it holds. */
+  snip?: boolean;
   effort: Effort;
   thinkingMode?: string;
 }
@@ -138,4 +140,6 @@ export interface AskAttachment {
   preview: string;
   blocked: boolean;
   reason?: string | null;
+  /** OCR failed, so the snip was not checked for secrets. */
+  unchecked: boolean;
 }

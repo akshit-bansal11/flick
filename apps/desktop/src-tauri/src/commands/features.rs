@@ -101,6 +101,10 @@ pub async fn set_feature_enabled(
         .set_enabled(&id, enabled, &state.ctx)
         .await
         .map_err(map_err)?;
+    // Before persisting: a failed save must not leave a capture or attachment behind.
+    if id == "snip" && !enabled {
+        crate::snip::stop(&app);
+    }
     persist(&state, &id, cfg).await?;
     let v = view(&state, &id).await?;
     changed(&app, &v);
@@ -119,9 +123,6 @@ pub async fn set_feature_enabled(
     }
     if id == "snip" {
         sync_snip(&app, &state);
-        if !enabled {
-            crate::snip::stop(&app);
-        }
     }
     if enabled && v.status == FeatureState::Failed {
         return Err(CommandError::new(

@@ -35,6 +35,13 @@ const BY_CODE: Record<string, ErrorCopy> = {
     text: "This text looks like a secret, so it was not sent. Snip a different area.",
     fix: { kind: "again", label: "Snip again" },
   },
+  unchecked: {
+    text: "The text in this area could not be read, so it was not checked for secrets. Send it only if it holds none.",
+    fix: { kind: "force", label: "Send anyway" },
+  },
+  mode_disabled: {
+    text: "Ask is off, so the snip was not attached. Turn on Ask in Settings, Prefixes, then snip again.",
+  },
   permission: {
     text: `Windows blocked the screen capture. Check Settings > Privacy & security > Screen capture for ${APP_DISPLAY_NAME}.`,
   },

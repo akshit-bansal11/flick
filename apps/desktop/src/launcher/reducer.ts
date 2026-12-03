@@ -30,10 +30,18 @@ export interface Attachment {
   reason: string | null;
   /** Set for a snip: its size in image px and the OCR line count. */
   image?: { width: number; height: number; lines: number };
+  /** A snip whose OCR failed, so no secret check ran; Enter must be pressed twice. */
+  unchecked?: boolean;
 }
 
 /** Question used when the user sends an attachment without typing one. */
 export const DEFAULT_QUESTION = "Explain this";
+
+/** Shown under an unchecked snip. */
+export const UNCHECKED = "The text could not be checked for secrets.";
+
+/** Notice after the first Enter on an unchecked snip. */
+export const CONFIRM_UNCHECKED = "Press Enter again to send it anyway.";
 
 export interface QueryState {
   status: "idle" | "streaming" | "done" | "error";
@@ -150,6 +158,8 @@ export type Effect =
       token: number;
       text: string;
       attachment?: string;
+      /** True when the bar shows a snip, the only case Rust sends the one it holds. */
+      snip?: boolean;
       effort: Effort;
       thinkingMode?: string;
     }
@@ -416,6 +426,8 @@ function enter(s: State): Result {
     if (att?.blocked) return out(s);
     const text = s.input.trim() || (att ? DEFAULT_QUESTION : "");
     if (!text) return out(s);
+    // An unchecked snip needs a second Enter; typing in between asks again.
+    if (att?.unchecked && !s.armed) return out({ ...s, armed: true, notice: CONFIRM_UNCHECKED });
     const token = s.askToken + 1;
     const cancel: Effect[] =
       s.query.status === "streaming" ? [{ type: "cancelAsk", token: s.askToken }] : [];
@@ -423,6 +435,8 @@ function enter(s: State): Result {
       {
         ...s,
         askToken: token,
+        armed: false,
+        notice: null,
         // Rust consumes a snip with this ask, sent or refused.
         attachment: att?.image ? null : s.attachment,
         query: {
@@ -443,6 +457,7 @@ function enter(s: State): Result {
         text,
         // A snip travels as the image Rust holds; its OCR text is not sent twice.
         attachment: att?.image ? undefined : att?.preview,
+        snip: att?.image ? true : undefined,
         effort: effectiveEffort(
           selectedMode(s.thinkingModes.modes, s.thinkingModes.selected)?.efforts ?? [],
           s.query.effort,

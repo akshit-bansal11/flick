@@ -10,7 +10,7 @@
 //! `take_migration_notice() -> Option<Notice>`, so a window that was not yet listening still
 //! shows it once. The payload never holds a key value.
 
-use crate::commands::providers::{Patch, apply_patch, entry_of, expected_host, preset_of};
+use crate::commands::providers::{Patch, apply_patch, entry_of, expected_host, host_of, preset_of};
 use crate::state::AppState;
 use features::snip::{LANGUAGES, SnipOptions};
 use launcher_core::config::Config;
@@ -32,6 +32,8 @@ const PROVIDERS: [(&str, &str); 4] = [
     ("OpenRouter", "openrouter"),
     ("Custom", "custom"),
 ];
+/// Longest Snipslate setting used or shown, in characters.
+const MAX_FIELD: usize = 200;
 
 /// What the migration did, for a one-time notice. Never carries a key value.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -63,6 +65,26 @@ struct Snipslate {
     copy_hotkey: String,
 }
 
+impl Snipslate {
+    /// Clears every field longer than [`MAX_FIELD`] characters, with a note for each.
+    fn cap(&mut self, n: &mut Notice) {
+        for (what, field) in [
+            ("model", &mut self.model),
+            ("custom base URL", &mut self.custom_base_url),
+            ("target language", &mut self.target_language),
+            ("translate hotkey", &mut self.translate_hotkey),
+            ("copy hotkey", &mut self.copy_hotkey),
+        ] {
+            if field.chars().count() > MAX_FIELD {
+                field.clear();
+                n.notes.push(format!(
+                    "Snipslate's {what} was skipped: it is longer than {MAX_FIELD} characters."
+                ));
+            }
+        }
+    }
+}
+
 /// Runs the migration on `cfg` once: applies Snipslate's settings, copies its keys into
 /// `vault`, and sets `general.snipslate_migrated`. `read_key` reads Snipslate's key for a
 /// provider name (`Err` = unreadable). `None` when it already ran or there is nothing to tell.
@@ -77,15 +99,25 @@ pub(crate) fn migrate(
     }
     cfg.general.snipslate_migrated = true;
     let mut n = Notice::default();
+    let mut custom_url = String::new();
     match settings.map(serde_json::from_str::<Snipslate>) {
         None => {}
-        Some(Ok(s)) => apply_settings(cfg, vault, &s, &mut n),
+        Some(Ok(mut s)) => {
+            s.cap(&mut n);
+            apply_settings(cfg, vault, &s, &mut n);
+            custom_url = s.custom_base_url;
+        }
         Some(Err(_)) => n
             .notes
             .push("Snipslate's settings file could not be read, so only keys were checked.".into()),
     }
     for (user, id) in PROVIDERS {
-        copy_key(cfg, vault, user, id, &read_key, &mut n);
+        // The host Snipslate sent this key to: its preset's, or its own Custom base URL's.
+        let source = match id {
+            "custom" => host_of(custom_url.trim()),
+            _ => host_of(preset_of(id).default_base_url),
+        };
+        copy_key(cfg, vault, user, id, source.as_deref(), &read_key, &mut n);
     }
     (n != Notice::default()).then_some(n)
 }
@@ -181,12 +213,14 @@ fn apply_snip(cfg: &mut Config, s: &Snipslate, n: &mut Notice) {
     }
 }
 
-/// Copies one Snipslate key into the vault exactly as the Providers page stores it.
+/// Copies one Snipslate key into the vault exactly as the Providers page stores it, only when
+/// Flick sends this provider's key to `source`, the host Snipslate sent it to.
 fn copy_key(
     cfg: &mut Config,
     vault: &SecretVault,
     user: &str,
     id: &str,
+    source: Option<&str>,
     read_key: &impl Fn(&str) -> Result<Option<SecretString>, ()>,
     n: &mut Notice,
 ) {
@@ -200,7 +234,20 @@ fn copy_key(
             return;
         }
     };
-    let Some(name) = expected_host(cfg, id).and_then(|h| SecretName::provider(id, &h).ok()) else {
+    let Some(host) = expected_host(cfg, id) else {
+        n.notes.push(format!(
+            "Snipslate's {title} key was not copied: set its base URL in Flick first."
+        ));
+        return;
+    };
+    if source != Some(host.as_str()) {
+        n.notes.push(format!(
+            "Snipslate's {title} key was not copied: Flick sends {title} requests to {host}, not \
+             where Snipslate sent them."
+        ));
+        return;
+    }
+    let Ok(name) = SecretName::provider(id, &host) else {
         n.notes.push(format!(
             "Snipslate's {title} key was not copied: set its base URL in Flick first."
         ));
@@ -221,7 +268,9 @@ fn copy_key(
             return;
         }
     }
-    launcher_core::redact::global().register(value.expose_secret().trim().as_bytes());
+    // Trimmed as `set_secret` stores it.
+    let value = SecretString::from(value.expose_secret().trim().to_owned());
+    launcher_core::redact::global().register(value.expose_secret().as_bytes());
     if vault.set(&name, value).is_err() {
         n.notes
             .push(format!("Snipslate's {title} key could not be saved."));
@@ -432,6 +481,58 @@ mod tests {
         assert!(n.notes.iter().any(|t| t.contains("base URL was skipped")));
         assert!(!cfg.providers.entries["custom"].enabled);
         assert_eq!(snip, store(&["Custom"]));
+    }
+
+    #[test]
+    fn key_is_not_copied_to_another_host() {
+        let (mut cfg, v) = (Config::default(), vault());
+        let mut custom = entry_of(&cfg, "custom").unwrap();
+        custom.base_url = "https://a.example/v1".into();
+        cfg.providers.entries.insert("custom".into(), custom);
+        let mut openai = entry_of(&cfg, "openai").unwrap();
+        openai.key_host = Some("proxy.example".into());
+        cfg.providers.entries.insert("openai".into(), openai);
+        let snip = store(&["Custom", "OpenAI"]);
+        let json = r#"{"Provider":"Custom","CustomBaseUrl":"https://b.example/v1"}"#;
+        let n = migrate(&mut cfg, &v, Some(json), reader(&snip)).unwrap();
+        assert!(n.keys.is_empty());
+        assert_eq!(
+            n.notes
+                .iter()
+                .filter(|t| t.contains("not where Snipslate sent them"))
+                .count(),
+            2
+        );
+        assert!(!present(&v, "custom", "a.example"));
+        assert!(!present(&v, "openai", "proxy.example"));
+    }
+
+    #[test]
+    fn copied_key_is_trimmed() {
+        let (mut cfg, v) = (Config::default(), vault());
+        let read =
+            |u: &str| {
+                Ok((u == "OpenRouter")
+                    .then(|| SecretString::from(" sk-fake-0123456789 \n".to_owned())))
+            };
+        let n = migrate(&mut cfg, &v, None, read).unwrap();
+        assert_eq!(n.keys, ["OpenRouter"]);
+        let name = SecretName::provider("openrouter", "openrouter.ai").unwrap();
+        assert_eq!(v.info(&name).unwrap().last4.as_deref(), Some("6789"));
+    }
+
+    #[test]
+    fn overlong_fields_are_skipped_with_a_note() {
+        let (mut cfg, v) = (Config::default(), vault());
+        let json = format!(r#"{{"TargetLanguage":"{}"}}"#, "x".repeat(MAX_FIELD + 1));
+        let n = migrate(&mut cfg, &v, Some(json.as_str()), reader(&store(&[]))).unwrap();
+        assert!(!n.settings);
+        assert_eq!(n.notes.len(), 1);
+        assert!(n.notes[0].contains("target language was skipped"));
+        assert_eq!(
+            SnipOptions::from_config(&cfg).target_language,
+            SnipOptions::default().target_language
+        );
     }
 
     #[test]

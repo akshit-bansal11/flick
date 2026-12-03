@@ -10,6 +10,8 @@ describe("errorCopy", () => {
     expect(copyFor("no_text").fix?.label).toBe("Snip again");
     expect(copyFor("offline").fix?.kind).toBe("retry");
     expect(copyFor("secret_blocked").fix?.kind).toBe("again");
+    expect(copyFor("unchecked").fix).toEqual({ kind: "force", label: "Send anyway" });
+    expect(copyFor("mode_disabled").text).toContain("Turn on Ask in Settings");
   });
 
   it("gives no button for language and permission", () => {
@@ -27,7 +29,7 @@ describe("errorCopy", () => {
 
   it("writes no em dash and no filler word", () => {
     const codes = ["no_text", "no_language", "protected", "no_provider", "offline", "permission"];
-    for (const code of [...codes, "secret_blocked"]) {
+    for (const code of [...codes, "secret_blocked", "unchecked", "mode_disabled"]) {
       expect(copyFor(code).text).not.toMatch(/\u2014|\bjust\b|\bsimply\b/i);
     }
   });

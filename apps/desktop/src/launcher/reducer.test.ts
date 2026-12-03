@@ -5,6 +5,7 @@ import { groupLabel, isPinnable, PINNED_GROUP, themeRow } from "./kinds";
 import {
   type Attachment,
   availableModes,
+  CONFIRM_UNCHECKED,
   COPIED_MS,
   type Event,
   initialState,
@@ -948,9 +949,26 @@ describe("snip attachment", () => {
   it("Enter sends the question without the OCR text, then the attachment is cleared", () => {
     const r = reduce({ ...attached(snip()).state, input: "total?" }, k("Enter"));
     expect(r.effects).toEqual([
-      { type: "ask", token: 1, text: "total?", attachment: undefined, effort: "auto" },
+      { type: "ask", token: 1, text: "total?", attachment: undefined, snip: true, effort: "auto" },
     ]);
     expect(r.state.attachment).toBeNull();
+  });
+
+  it("an ask without a shown snip does not flag one, so Rust drops any it holds", () => {
+    const r = reduce({ ...inMode("query"), input: "hi" }, k("Enter"));
+    expect(r.effects).toEqual([{ type: "ask", token: 1, text: "hi", effort: "auto" }]);
+  });
+
+  it("an unchecked snip says so and needs a second Enter", () => {
+    const s = { ...attached(snip({ unchecked: true, preview: "" })).state, input: "what?" };
+    const first = reduce(s, k("Enter"));
+    expect(first.effects).toEqual([]);
+    expect(first.state.notice).toBe(CONFIRM_UNCHECKED);
+    const second = reduce(first.state, k("Enter"));
+    expect(second.effects).toMatchObject([{ type: "ask", text: "what?", snip: true }]);
+    // Typing in between asks again.
+    const typed = reduce(first.state, { type: "text", text: "what now?" }).state;
+    expect(reduce(typed, k("Enter")).effects).toEqual([]);
   });
 
   it("a blocked snip cannot be sent", () => {

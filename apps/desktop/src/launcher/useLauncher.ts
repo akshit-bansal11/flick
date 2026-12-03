@@ -88,6 +88,7 @@ export function useLauncher(
               {
                 text: e.text,
                 attachment: e.attachment,
+                snip: e.snip,
                 effort: e.effort,
                 thinkingMode: e.thinkingMode,
               },
@@ -216,6 +217,7 @@ export function useLauncher(
             blocked: a.blocked,
             reason: a.reason ?? null,
             image: { width: a.width, height: a.height, lines: a.lines },
+            unchecked: a.unchecked,
           },
         }),
       ),

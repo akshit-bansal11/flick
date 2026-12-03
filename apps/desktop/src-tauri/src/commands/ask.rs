@@ -97,7 +97,7 @@ fn refusal(text: &str, attachment: Option<&str>, no_provider: bool) -> Option<As
 }
 
 /// Query mode gate: errors with `mode_disabled` when the mode is off.
-fn check_enabled(enabled: bool) -> Result<(), CommandError> {
+pub(crate) fn check_enabled(enabled: bool) -> Result<(), CommandError> {
     if enabled {
         Ok(())
     } else {
@@ -125,12 +125,14 @@ fn request(
     Request::new(vec![msg], effort)
 }
 
-/// Streams an answer over `on_event`; returns the ask id for `cancel_ask`.
+/// Streams an answer over `on_event`; returns the ask id for `cancel_ask`. `snip` is true when
+/// the bar shows a snip attachment; only then is the stored snip sent.
 #[tauri::command]
 pub async fn ask_stream(
     state: State<'_, Arc<AppState>>,
     text: String,
     attachment: Option<String>,
+    snip: bool,
     effort: String,
     thinking_mode: Option<String>,
     on_event: Channel<AskEvent>,
@@ -138,8 +140,8 @@ pub async fn ask_stream(
     check_enabled(state.config.load().modes.query.enabled)?;
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed).to_string();
     let hub = state.ctx.providers.load_full();
-    // A stored snip goes with this ask, sent or refused. Its OCR text is checked again here.
-    let snip = crate::snip::take_attachment();
+    // A stored snip is consumed by this ask, sent or refused. Its OCR text is checked again here.
+    let snip = crate::snip::take_attachment(snip);
     let snip_text = snip.as_ref().map_or("", Attachment::text);
     if let Some(e) = refusal(&text, attachment.as_deref(), false)
         .or_else(|| refusal(snip_text, None, hub.is_empty()))
