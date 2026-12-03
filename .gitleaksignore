@@ -1,0 +1,6 @@
+# False positives in already-public history: keyboard shortcut strings (Ctrl+Shift+Tab) and fake fixtures
+# for Flick's own secret detector. Owner decision 2026-12-03. Any other finding still fails CI.
+d13cc12854d6f6cb69309859d0a98e26ee76fe59:apps/desktop/src/shortcuts.ts:generic-api-key:130
+a4518795a5d3b3e801ca1b1d2de61bbb90574c1c:apps/desktop/src/shortcuts.ts:generic-api-key:110
+a4518795a5d3b3e801ca1b1d2de61bbb90574c1c:crates/launcher-core/tests/redact.rs:private-key:65
+a4518795a5d3b3e801ca1b1d2de61bbb90574c1c:crates/launcher-core/src/detect.rs:generic-api-key:172

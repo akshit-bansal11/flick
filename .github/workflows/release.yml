@@ -72,34 +72,47 @@ jobs:
 
       # Without tagName tauri-action only builds. With it, it creates the draft and uploads the installer,
       # its .sig and latest.json.
+      # Manual runs get no signing key (tag runs only), so they build without updater artifacts, which need it.
+      - name: Manual run, no updater artifacts
+        if: env.TAG == ''
+        run: echo '{"bundle":{"createUpdaterArtifacts":false}}' > apps/desktop/no-updater.json
+
       - name: Build
         uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ env.TAG != '' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ env.TAG != '' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
         with:
           projectPath: apps/desktop
           tauriScript: pnpm tauri
-          args: --bundles nsis
+          args: --bundles nsis${{ env.TAG == '' && ' --config no-updater.json' || '' }}
           tagName: ${{ env.TAG }}
           releaseName: ${{ env.TAG }}
           releaseBody: ${{ steps.v.outputs.notes }}
           releaseDraft: true
 
       # The portable build is the app exe as built; the sums cover setup and portable, in sha256sum format (LF).
-      - name: Stage, checksum and sign
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - name: Stage and checksum
         run: |
           mkdir installer
           cp "target/release/bundle/nsis/Flick_${VERSION}_x64-setup.exe" installer/
           cp target/release/desktop-shell.exe "installer/Flick_${VERSION}_x64-portable.exe"
           (cd installer && sha256sum Flick_*.exe > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      # The only step besides Build that holds the key. Tag runs only.
+      - name: Sign checksums
+        if: env.TAG != ''
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
           # tauri writes the signature base64-encoded; minisign wants the decoded file.
           (cd apps/desktop && pnpm tauri signer sign ../../installer/SHA256SUMS.txt)
           base64 -d installer/SHA256SUMS.txt.sig > sig.tmp && mv sig.tmp installer/SHA256SUMS.txt.sig
+
+      - name: Winget manifests
+        run: |
           setup_sha=$(cut -d' ' -f1 <(grep setup installer/SHA256SUMS.txt))
           pwsh scripts/winget.ps1 -Version "$VERSION" -Sha256 "$setup_sha" \
             -InstallerUrl "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/Flick_${VERSION}_x64-setup.exe"
