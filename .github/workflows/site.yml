@@ -84,6 +84,7 @@ jobs:
         with:
           name: shots
           path: apps/web/public/shots
+      # Vercel runs from the repo root: the project's Root Directory (apps/web) already points it at the site.
       - name: Deploy to production
         if: env.HAS_VERCEL == 'true'
         env:
@@ -92,6 +93,6 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
           pnpm install --frozen-lockfile
-          pnpm dlx vercel@68.4.0 pull --yes --environment=production --cwd apps/web
-          pnpm dlx vercel@68.4.0 build --prod --cwd apps/web
-          pnpm dlx vercel@68.4.0 deploy --prebuilt --prod --cwd apps/web
+          pnpm dlx vercel@68.4.0 pull --yes --environment=production
+          pnpm dlx vercel@68.4.0 build --prod
+          pnpm dlx vercel@68.4.0 deploy --prebuilt --prod
