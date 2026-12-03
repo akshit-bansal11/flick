@@ -190,8 +190,13 @@ async function standInDesktop(page: Page) {
   });
 }
 
-const shoot = (page: Page, name: string) =>
-  page.screenshot({ path: `../web/public/shots/${name}.png` });
+/** Waits for every CSS animation and transition to end, so no shot catches a fade or a morph. */
+const shoot = async (page: Page, name: string) => {
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== "running" && a.playState !== "pending"),
+  );
+  await page.screenshot({ path: `../web/public/shots/${name}.png` });
+};
 
 async function startSnip(page: Page, mode: string) {
   await open(page, "/snip.html");
