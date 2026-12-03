@@ -1,3 +1,4 @@
+import scale from "@flick/tokens/scale.css?raw";
 import { describe, expect, it } from "vitest";
 
 const files = import.meta.glob<string>(["./**/*.{css,tsx}", "!./**/*.test.tsx"], {
@@ -28,7 +29,6 @@ const LEGACY = [
   "fs-group",
   "fs-math",
   "ease-spring",
-  "ease-in-out",
   "shadow",
   "shadow-panel",
   "shadow-settings",
@@ -55,7 +55,9 @@ describe("token hygiene", () => {
 
   it("references only tokens that are declared", () => {
     const declared = new Set(
-      all.flatMap((f) => [...f.text.matchAll(/(--l-[\w-]+)\s*:/g)].map((m) => m[1])),
+      [...all, { path: "scale.css", text: strip(scale) }].flatMap((f) =>
+        [...f.text.matchAll(/(--l-[\w-]+)\s*:/g)].map((m) => m[1]),
+      ),
     );
     const missing = all.flatMap((f) =>
       [...f.text.matchAll(/var\((--l-[\w-]+)/g)]

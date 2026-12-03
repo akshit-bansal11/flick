@@ -12,6 +12,7 @@ export default defineConfig({
       input: {
         index: "index.html",
         settings: "settings.html",
+        snip: "snip.html",
       },
     },
   },
