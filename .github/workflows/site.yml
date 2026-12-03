@@ -5,12 +5,14 @@ on:
   push:
     paths:
       - 'apps/web/**'
+      - 'apps/desktop/**'
       - 'packages/tokens/**'
       - 'docs/features/**'
       - '.github/workflows/site.yml'
   pull_request:
     paths:
       - 'apps/web/**'
+      - 'apps/desktop/**'
       - 'packages/tokens/**'
       - 'docs/features/**'
       - '.github/workflows/site.yml'
@@ -39,8 +41,16 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter web exec playwright install --with-deps chromium
 
-      # TODO(screenshots, M7b): build the desktop front end in demo mode, drive it with Playwright and save
-      # the PNGs the site build uses (MERGE-PLAN decision 18). Must run before the gate below.
+      # Screenshots are renders of the built front end with sample data (MERGE-PLAN decision 18); not committed.
+      - name: Build the desktop front end
+        run: pnpm --filter desktop build
+      - name: Render the site screenshots (sample data, mocked shell)
+        run: pnpm --filter desktop shots
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: shots
+          path: apps/web/public/shots/*.png
+          if-no-files-found: error
 
       - name: Web gate
         run: pnpm check:web
@@ -68,7 +78,17 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
-      # Vercel builds in its own cloud (project root directory apps/web); the token is passed by env only.
+      # The shots are gitignored renders from the gate job, so the build happens here, with them present,
+      # and only the prebuilt output is uploaded. The token is passed by env only.
+      - if: env.VERCEL_TOKEN != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: shots
+          path: apps/web/public/shots
       - name: Deploy to production
         if: env.VERCEL_TOKEN != ''
-        run: pnpm dlx vercel@68.4.0 deploy --prod --yes
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm dlx vercel@68.4.0 pull --yes --environment=production --cwd apps/web
+          pnpm dlx vercel@68.4.0 build --prod --cwd apps/web
+          pnpm dlx vercel@68.4.0 deploy --prebuilt --prod --cwd apps/web

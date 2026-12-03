@@ -65,3 +65,7 @@ The first run copies Snipslate's settings and keys into Flick and never changes 
 ## 2026-12-03: OKLCH palette and shared tokens
 
 Flick Dusk and Flick Day are authored in OKLCH. `packages/tokens` is the one CSS scale for the app and the site, with a test that checks it against the Rust seeds. Rejected: generating CSS from the seeds, which needs a build step. See ADR-019.
+
+## 2026-12-03: Site screenshots are CI renders, with Playwright in apps/desktop
+
+The site's screenshots are rendered in GitHub Actions from the built desktop front end, with a mocked Tauri shell and sample data (MERGE-PLAN decision 18). They are not committed. `@playwright/test` is a devDependency of apps/desktop (the same package apps/web already uses) because the spec must import it from its own package. Rejected: committing PNGs, which go stale against the UI, and driving the real Tauri app, which needs a Windows runner and the screen.

@@ -1,6 +1,6 @@
-/** Screenshots, single source. CI writes the files into public/shots. */
+/** Screenshots, single source. CI writes the files into public/shots (apps/desktop/e2e/shots.e2e.ts). */
 export const SHOT_CAPTION =
-  "Flick's interface, rendered in CI from the app's code with sample data.";
+  "Renders of Flick's interface made in CI from the app's code, with sample data. The snip shots sit on a stand-in desktop.";
 
 export const SHOTS = {
   "launcher-dark": "The Flick bar in the dark theme, showing app results and a detail pane.",
