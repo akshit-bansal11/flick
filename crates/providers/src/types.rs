@@ -22,6 +22,31 @@ pub struct Message {
     pub role: Role,
     /// Message text.
     pub content: String,
+    /// Screenshots attached to this turn. Callers also put the image's OCR text in
+    /// `content`, so a model without vision still gets the text.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<PngImage>,
+}
+
+impl Message {
+    /// A user turn with text only.
+    pub fn user(content: impl Into<String>) -> Self {
+        Self {
+            role: Role::User,
+            content: content.into(),
+            images: Vec::new(),
+        }
+    }
+}
+
+/// A base64-encoded PNG. `Debug` prints the length only, never the data.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PngImage(pub String);
+
+impl std::fmt::Debug for PngImage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "PngImage({} bytes b64)", self.0.len())
+    }
 }
 
 /// Effort levels a request may carry, ordered low to max.
@@ -58,15 +83,18 @@ pub struct Request {
     pub effort: Option<String>,
     /// Output token cap.
     pub max_tokens: u32,
+    /// System prompt; `None` = the provider's default prompt.
+    pub system: Option<String>,
 }
 
 impl Request {
-    /// Request with the default 1024 token cap.
+    /// Request with the default 1024 token cap and the default system prompt.
     pub fn new(messages: Vec<Message>, effort: Option<String>) -> Self {
         Self {
             messages,
             effort,
             max_tokens: 1024,
+            system: None,
         }
     }
 }
@@ -100,6 +128,30 @@ pub enum Wire {
     OpenAi,
     /// Anthropic messages.
     Anthropic,
+}
+
+/// Model-name fragments (lowercase) of OpenAI-compatible models known to accept images.
+const VISION_MODELS: [&str; 13] = [
+    "gpt-4o",
+    "gpt-4.1",
+    "gpt-5",
+    "o3",
+    "o4",
+    "vision",
+    "-vl",
+    "llava",
+    "gemma3",
+    "pixtral",
+    "minicpm-v",
+    "claude",
+    "gemini",
+];
+
+/// Whether `model` on `wire` is expected to accept images.
+// ponytail: name heuristic; upgrade: read input modalities from the model list
+pub fn supports_vision(wire: Wire, model: &str) -> bool {
+    let model = model.to_lowercase();
+    wire == Wire::Anthropic || VISION_MODELS.iter().any(|m| model.contains(m))
 }
 
 /// Static description of one provider.
@@ -136,7 +188,24 @@ pub struct ProbeResult {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_effort;
+    use super::{PngImage, Wire, parse_effort, supports_vision};
+
+    #[test]
+    fn vision_by_wire_and_model_name() {
+        assert!(supports_vision(Wire::Anthropic, "anything"));
+        assert!(supports_vision(Wire::OpenAi, "GPT-4o-mini"));
+        assert!(supports_vision(Wire::OpenAi, "llama3.2-vision"));
+        assert!(supports_vision(Wire::OpenAi, "qwen2.5-VL-7b"));
+        assert!(!supports_vision(Wire::OpenAi, "llama3.1"));
+        assert!(!supports_vision(Wire::OpenAi, "gpt-3.5-turbo"));
+    }
+
+    #[test]
+    fn png_debug_hides_data() {
+        let s = format!("{:?}", PngImage("QUJD".into()));
+        assert!(!s.contains("QUJD"));
+        assert!(s.contains('4'));
+    }
 
     #[test]
     fn parse_effort_maps_stored_values() {

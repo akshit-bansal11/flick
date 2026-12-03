@@ -2,8 +2,8 @@
 
 use futures::StreamExt;
 use providers::{
-    Delta, KeySource, Message, NoKeys, OpenAiCompat, Provider, ProviderConfig, ProviderError,
-    Request, Role, Wire,
+    Delta, KeySource, Message, NoKeys, OpenAiCompat, PngImage, Provider, ProviderConfig,
+    ProviderError, Request, Wire,
 };
 use secrecy::SecretString;
 use std::sync::Arc;
@@ -32,13 +32,7 @@ fn client(server: &MockServer, effort: bool, keys: Arc<dyn KeySource>) -> OpenAi
 }
 
 fn req(effort: Option<&str>) -> Request {
-    Request::new(
-        vec![Message {
-            role: Role::User,
-            content: "hi".into(),
-        }],
-        effort.map(str::to_owned),
-    )
+    Request::new(vec![Message::user("hi")], effort.map(str::to_owned))
 }
 
 fn sse(body: &str) -> ResponseTemplate {
@@ -136,6 +130,27 @@ async fn status_errors() {
 
 async fn last_request(s: &MockServer) -> wiremock::Request {
     s.received_requests().await.unwrap().pop().unwrap()
+}
+
+#[tokio::test]
+async fn image_url_follows_text_and_system_override_is_used() {
+    let s = MockServer::start().await;
+    mount(&s, sse(include_str!("fixtures/openai_basic.sse"))).await;
+    let mut m = Message::user("what is this");
+    m.images.push(PngImage("QUJD".into()));
+    let mut r = Request::new(vec![m], None);
+    r.system = Some("Translate.".into());
+    let _ = client(&s, false, Arc::new(NoKeys))
+        .stream(r, CancellationToken::new())
+        .collect::<Vec<_>>()
+        .await;
+    let body: serde_json::Value = serde_json::from_slice(&last_request(&s).await.body).unwrap();
+    assert_eq!(body["messages"][0]["content"], "Translate.");
+    let c = &body["messages"][1]["content"];
+    assert_eq!(c[0]["type"], "text");
+    assert_eq!(c[0]["text"], "what is this");
+    assert_eq!(c[1]["type"], "image_url");
+    assert_eq!(c[1]["image_url"]["url"], "data:image/png;base64,QUJD");
 }
 
 #[tokio::test]

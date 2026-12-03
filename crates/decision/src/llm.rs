@@ -5,7 +5,7 @@ use crate::systemone::DecisionEngine;
 use crate::{ChoiceAnswer, ChoiceQuestion, EngineError, ProbeResult};
 use async_trait::async_trait;
 use futures::StreamExt;
-use providers::{Delta, Message, Provider, Request, Role};
+use providers::{Delta, Message, Provider, Request};
 use serde::Deserialize;
 use std::sync::Arc;
 use std::time::Duration;
@@ -63,13 +63,7 @@ impl LlmPicker {
     }
 
     async fn collect(&self, q: &ChoiceQuestion) -> Result<String, EngineError> {
-        let req = Request::new(
-            vec![Message {
-                role: Role::User,
-                content: prompt(q),
-            }],
-            None,
-        );
+        let req = Request::new(vec![Message::user(prompt(q))], None);
         let mut stream = self.provider.stream(req, CancellationToken::new());
         let mut out = String::new();
         while let Some(d) = stream.next().await {

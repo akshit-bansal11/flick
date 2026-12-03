@@ -106,12 +106,26 @@ fn role_str(r: Role) -> &'static str {
     }
 }
 
+/// A turn's content: the plain string, or the text part then one `image_url` per image.
+fn content_of(m: &Message) -> Value {
+    if m.images.is_empty() {
+        return json!(m.content);
+    }
+    let mut parts = vec![json!({"type": "text", "text": m.content})];
+    parts.extend(m.images.iter().map(|i| {
+        json!({"type": "image_url",
+            "image_url": {"url": format!("data:image/png;base64,{}", i.0)}})
+    }));
+    json!(parts)
+}
+
 fn build_body(cfg: &ProviderConfig, req: &Request) -> Value {
-    let mut msgs = vec![json!({"role": "system", "content": SYSTEM_PROMPT})];
+    let system = req.system.as_deref().unwrap_or(SYSTEM_PROMPT);
+    let mut msgs = vec![json!({"role": "system", "content": system})];
     msgs.extend(
         req.messages
             .iter()
-            .map(|Message { role, content }| json!({"role": role_str(*role), "content": content})),
+            .map(|m| json!({"role": role_str(m.role), "content": content_of(m)})),
     );
     let mut body = json!({
         "model": cfg.model, "messages": msgs, "stream": true, "max_tokens": req.max_tokens

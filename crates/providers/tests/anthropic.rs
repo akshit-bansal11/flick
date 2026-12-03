@@ -3,7 +3,8 @@
 use futures::StreamExt;
 use providers::anthropic::{ANTHROPIC_VERSION, Anthropic};
 use providers::{
-    Delta, KeySource, Message, NoKeys, Provider, ProviderConfig, ProviderError, Request, Role, Wire,
+    Delta, KeySource, Message, NoKeys, PngImage, Provider, ProviderConfig, ProviderError, Request,
+    Role, Wire,
 };
 use secrecy::SecretString;
 use std::sync::Arc;
@@ -34,18 +35,12 @@ fn client(server: &MockServer, keys: Arc<dyn KeySource>) -> Anthropic {
 fn req(effort: Option<&str>) -> Request {
     Request::new(
         vec![
-            Message {
-                role: Role::User,
-                content: "hi".into(),
-            },
+            Message::user("hi"),
             Message {
                 role: Role::Assistant,
-                content: "hello".into(),
+                ..Message::user("hello")
             },
-            Message {
-                role: Role::User,
-                content: "again".into(),
-            },
+            Message::user("again"),
         ],
         effort.map(str::to_owned),
     )
@@ -132,13 +127,36 @@ async fn request_body_rules() {
 }
 
 #[tokio::test]
+async fn image_blocks_precede_text_and_system_override_is_used() {
+    let s = MockServer::start().await;
+    mount(&s, sse(include_str!("fixtures/anthropic_basic.sse"))).await;
+    let mut m = Message::user("what is this");
+    m.images.push(PngImage("QUJD".into()));
+    let mut r = Request::new(vec![m], None);
+    r.system = Some("Translate.".into());
+    let _ = client(&s, Arc::new(NoKeys))
+        .stream(r, CancellationToken::new())
+        .collect::<Vec<_>>()
+        .await;
+    let body: serde_json::Value = serde_json::from_slice(&last_request(&s).await.body).unwrap();
+    assert_eq!(body["system"], "Translate.");
+    let c = &body["messages"][0]["content"];
+    assert_eq!(c[0]["type"], "image");
+    assert_eq!(c[0]["source"]["type"], "base64");
+    assert_eq!(c[0]["source"]["media_type"], "image/png");
+    assert_eq!(c[0]["source"]["data"], "QUJD");
+    assert_eq!(c[1]["type"], "text");
+    assert_eq!(c[1]["text"], "what is this");
+}
+
+#[tokio::test]
 async fn assistant_last_is_rejected_without_request() {
     let s = MockServer::start().await;
     mount(&s, sse(include_str!("fixtures/anthropic_basic.sse"))).await;
     let r = Request::new(
         vec![Message {
             role: Role::Assistant,
-            content: "prefill".into(),
+            ..Message::user("prefill")
         }],
         None,
     );

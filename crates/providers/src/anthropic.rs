@@ -9,7 +9,7 @@ use crate::http;
 use crate::sse::SseEvent;
 use crate::stream::{self, WireState};
 use crate::{
-    Delta, EFFORT_LEVELS, KeySource, MAX_FETCHED_MODELS, ModelInfo, ProbeResult, Provider,
+    Delta, EFFORT_LEVELS, KeySource, MAX_FETCHED_MODELS, Message, ModelInfo, ProbeResult, Provider,
     ProviderConfig, ProviderError, Request, Role, Usage,
 };
 use async_trait::async_trait;
@@ -123,12 +123,29 @@ async fn authorize(
     Ok(rb.header("x-api-key", http::sensitive(key.expose_secret())?))
 }
 
+/// A user turn's content: the plain string, or image blocks then the text block.
+fn user_content(m: &Message) -> Value {
+    if m.images.is_empty() {
+        return json!(m.content);
+    }
+    let mut blocks: Vec<Value> = m
+        .images
+        .iter()
+        .map(|i| {
+            json!({"type": "image",
+                "source": {"type": "base64", "media_type": "image/png", "data": i.0}})
+        })
+        .collect();
+    blocks.push(json!({"type": "text", "text": m.content}));
+    json!(blocks)
+}
+
 fn build_body(cfg: &ProviderConfig, req: &Request) -> Result<Value, ProviderError> {
     let msgs: Vec<Value> = req
         .messages
         .iter()
         .filter_map(|m| match m.role {
-            Role::User => Some(json!({"role": "user", "content": m.content})),
+            Role::User => Some(json!({"role": "user", "content": user_content(m)})),
             Role::Assistant => Some(json!({"role": "assistant", "content": m.content})),
             Role::System => None,
         })
@@ -138,7 +155,8 @@ fn build_body(cfg: &ProviderConfig, req: &Request) -> Result<Value, ProviderErro
         return Err(ProviderError::Decode("last message must be from the user"));
     }
     let mut body = json!({
-        "model": cfg.model, "max_tokens": req.max_tokens, "system": SYSTEM_PROMPT,
+        "model": cfg.model, "max_tokens": req.max_tokens,
+        "system": req.system.as_deref().unwrap_or(SYSTEM_PROMPT),
         "messages": msgs, "stream": true
     });
     // Adaptive thinking is the model default: send only the chosen level, if any.

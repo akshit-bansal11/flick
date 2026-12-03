@@ -5,10 +5,10 @@ use futures::StreamExt;
 use futures::stream::{self, BoxStream};
 use providers::hub::{HubEvent, ProviderHub};
 use providers::{
-    Delta, Message, NoKeys, OpenAiCompat, ProbeResult, Provider, ProviderConfig, ProviderError,
-    Request, Role, Usage, Wire,
+    Delta, Message, NoKeys, OpenAiCompat, PngImage, ProbeResult, Provider, ProviderConfig,
+    ProviderError, Request, Usage, Wire,
 };
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 use wiremock::matchers::method;
@@ -47,13 +47,7 @@ fn ok_body() -> ResponseTemplate {
 }
 
 fn req() -> Request {
-    Request::new(
-        vec![Message {
-            role: Role::User,
-            content: "q".into(),
-        }],
-        None,
-    )
+    Request::new(vec![Message::user("q")], None)
 }
 
 async fn collect(hub: &ProviderHub) -> Vec<HubEvent> {
@@ -139,6 +133,101 @@ fn fake(id: &str, items: Vec<Result<Delta, ProviderError>>, hang: bool) -> Arc<d
         items,
         hang,
     })
+}
+
+/// Records the request it receives; fails with 503 or finishes at once.
+struct Spy {
+    cfg: ProviderConfig,
+    fail: bool,
+    seen: Arc<Mutex<Option<Request>>>,
+}
+
+#[async_trait]
+impl Provider for Spy {
+    fn config(&self) -> &ProviderConfig {
+        &self.cfg
+    }
+    fn stream(
+        &self,
+        r: Request,
+        _: CancellationToken,
+    ) -> BoxStream<'static, Result<Delta, ProviderError>> {
+        *self.seen.lock().unwrap() = Some(r);
+        let item = if self.fail {
+            Err(ProviderError::Status { code: 503 })
+        } else {
+            Ok(Delta::Done(Usage::default()))
+        };
+        stream::iter([item]).boxed()
+    }
+    async fn probe(&self) -> ProbeResult {
+        unreachable!()
+    }
+}
+
+type Seen = Arc<Mutex<Option<Request>>>;
+
+fn spy(id: &str, model: &str, fail: bool) -> (Arc<dyn Provider>, Seen) {
+    let seen = Seen::default();
+    let mut c = cfg(id, "http://localhost:1/v1");
+    c.model = model.into();
+    let p = Spy {
+        cfg: c,
+        fail,
+        seen: seen.clone(),
+    };
+    (Arc::new(p), seen)
+}
+
+fn image_count(seen: &Seen) -> usize {
+    let r = seen.lock().unwrap();
+    r.as_ref()
+        .unwrap()
+        .messages
+        .iter()
+        .map(|m| m.images.len())
+        .sum()
+}
+
+fn image_req() -> Request {
+    let mut m = Message::user("q");
+    m.images.push(PngImage("QUJD".into()));
+    Request::new(vec![m], None)
+}
+
+#[tokio::test]
+async fn non_vision_provider_gets_text_only() {
+    let (a, seen) = spy("a", "llama3.1", false);
+    let ev: Vec<_> = ProviderHub::new(vec![a])
+        .ask(image_req(), CancellationToken::new())
+        .collect()
+        .await;
+    assert_eq!(
+        ev[1],
+        HubEvent::TextOnly {
+            provider: "a".into()
+        }
+    );
+    assert_eq!(image_count(&seen), 0);
+}
+
+#[tokio::test]
+async fn images_survive_fallback_to_a_vision_provider() {
+    let (a, seen_a) = spy("a", "llama3.1", true);
+    let (b, seen_b) = spy("b", "gpt-4o", false);
+    let ev: Vec<_> = ProviderHub::new(vec![a, b])
+        .ask(image_req(), CancellationToken::new())
+        .collect()
+        .await;
+    let text_only = ev
+        .iter()
+        .filter(|e| matches!(e, HubEvent::TextOnly { .. }))
+        .count();
+    assert_eq!(text_only, 1);
+    assert!(ev.iter().any(|e| matches!(e, HubEvent::Fallback { .. })));
+    assert!(matches!(ev.last(), Some(HubEvent::Done { provider }) if provider == "b"));
+    assert_eq!(image_count(&seen_a), 0);
+    assert_eq!(image_count(&seen_b), 1);
 }
 
 #[tokio::test]

@@ -26,7 +26,7 @@ use launcher_core::{Action, ActionKind, Config, Input, Item, ItemId, ItemKind, M
 use parking_lot::Mutex;
 use parse::Parsed;
 use providers::secret::SecretVault;
-use providers::{Delta, Message, Provider, Request, Role};
+use providers::{Delta, Message, Provider, Request};
 use reqwest::RequestBuilder;
 use secrecy::SecretString;
 use serde::Deserialize;
@@ -346,13 +346,7 @@ async fn ask_provider(p: Arc<dyn Provider>, rest: &str) -> Option<String> {
         "Extract fields from this note. Reply with strict JSON only: \
          {{\"amount\": <number or null>, \"tags\": [<short words>], \"date\": <\"YYYY-MM-DD\" or null>}}.\nNote: {rest}"
     );
-    let req = Request::new(
-        vec![Message {
-            role: Role::User,
-            content: prompt,
-        }],
-        None,
-    );
+    let req = Request::new(vec![Message::user(prompt)], None);
     let mut stream = p.stream(req, CancellationToken::new());
     let mut out = String::new();
     while let Some(d) = stream.next().await {
