@@ -4,6 +4,7 @@ pub mod brand;
 pub mod config;
 pub mod detect;
 pub mod error;
+pub mod hotkeys;
 pub mod matcher;
 pub mod ranking;
 pub mod redact;

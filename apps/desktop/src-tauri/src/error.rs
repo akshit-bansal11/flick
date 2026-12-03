@@ -3,7 +3,7 @@ use std::fmt;
 
 /// Serializable command error. `message` must never contain secrets, key
 /// material or captured user text; it is shown in the UI and logged.
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, Clone, serde::Serialize)]
 pub struct CommandError {
     /// Stable machine-readable code.
     pub code: String,

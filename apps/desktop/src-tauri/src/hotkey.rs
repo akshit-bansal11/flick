@@ -1,5 +1,6 @@
 //! Global hotkey registration (Rust-side only).
 use features::explain;
+use features::snip::{SnipMode, SnipOptions};
 use serde_json::json;
 use tauri::{AppHandle, Emitter};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
@@ -12,18 +13,23 @@ use crate::window;
 /// Default launcher accelerator.
 pub const DEFAULT: &str = "Alt+Space";
 
-/// Builds the global-shortcut plugin; any registered shortcut press toggles the launcher.
+/// Builds the global-shortcut plugin: the Explain and Snip hotkeys run their features; any other
+/// registered shortcut toggles the launcher.
 pub fn plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
     tauri_plugin_global_shortcut::Builder::new()
         .with_handler(|app, shortcut, event| {
             if event.state() != ShortcutState::Pressed {
                 return;
             }
-            let is_explain = explain_active()
-                .and_then(|a| a.parse::<Shortcut>().ok())
-                .is_some_and(|s| s == *shortcut);
-            if is_explain {
+            let pressed = |a: &str| a.parse::<Shortcut>().is_ok_and(|s| s == *shortcut);
+            let snip = snip_active()
+                .into_iter()
+                .find(|(_, a)| pressed(a))
+                .map(|(m, _)| m);
+            if explain_active().is_some_and(|a| pressed(&a)) {
                 crate::explain::on_hotkey(app);
+            } else if let Some(mode) = snip {
+                crate::snip::start(app, mode);
             } else {
                 window::toggle(app, "hotkey");
             }
@@ -119,6 +125,77 @@ pub fn sync_explain(app: &AppHandle, accelerator: &str) -> Result<(), CommandErr
     Ok(())
 }
 
+/// The Snip accelerators this app holds right now, by mode; empty while the feature is off.
+static SNIP: Mutex<Vec<(SnipMode, String)>> = Mutex::new(Vec::new());
+
+fn snip_active() -> Vec<(SnipMode, String)> {
+    SNIP.lock().unwrap_or_else(|p| p.into_inner()).clone()
+}
+
+/// Makes the Snip bindings match the feature: every non-empty hotkey in `opts` while it runs, none
+/// when it is off. Keys no longer wanted are released first; a key that fails to register is left
+/// out and its error returned after the rest are bound.
+pub fn sync_snip(app: &AppHandle, opts: &SnipOptions) -> Result<(), CommandError> {
+    let want: Vec<(SnipMode, String)> = if features::snip::is_running() {
+        opts.hotkeys()
+            .into_iter()
+            .filter(|(_, a)| !a.is_empty())
+            .map(|(m, a)| (m, a.to_owned()))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    for (_, a) in &want {
+        validate(a)?;
+    }
+    let prev = snip_active();
+    if prev == want {
+        return Ok(());
+    }
+    for (_, p) in &prev {
+        if !want.iter().any(|(_, w)| w == p)
+            && let Err(err) = app.global_shortcut().unregister(p.as_str())
+        {
+            tracing::warn!(%err, "unregistering old snip hotkey failed");
+        }
+    }
+    let mut held = Vec::new();
+    let mut failed = None;
+    for (m, a) in want {
+        if prev.iter().any(|(_, p)| *p == a) || register(app, "snip", &a).is_ok() {
+            held.push((m, a));
+        } else {
+            failed = Some(a);
+        }
+    }
+    *SNIP.lock().unwrap_or_else(|p| p.into_inner()) = held;
+    match failed {
+        Some(a) => Err(CommandError::new(
+            "hotkey_conflict",
+            format!("{a} could not be registered; another app may use it."),
+        )),
+        None => Ok(()),
+    }
+}
+
+/// Refuses bindings where two of launcher, Explain and the Snip modes share one accelerator, e.g.
+/// "Ctrl+Alt+T is used by Explain this and Translate. Pick another key for one of them."
+pub fn check_clashes(
+    launcher: &str,
+    explain: &str,
+    snip: &SnipOptions,
+) -> Result<(), CommandError> {
+    let mut all = vec![("Launcher", launcher), ("Explain this", explain)];
+    all.extend(snip.hotkeys().map(|(m, a)| (m.label(), a)));
+    match launcher_core::hotkeys::conflicts(&all).into_iter().next() {
+        Some((a, b, accel)) => Err(CommandError::new(
+            "hotkey_clash",
+            format!("{accel} is used by {a} and {b}. Pick another key for one of them."),
+        )),
+        None => Ok(()),
+    }
+}
+
 /// Registers `accelerator`; on failure emits `hotkey://conflict` and returns the error.
 pub fn register(app: &AppHandle, which: &str, accelerator: &str) -> Result<(), anyhow::Error> {
     app.global_shortcut()
@@ -141,8 +218,8 @@ pub fn register(app: &AppHandle, which: &str, accelerator: &str) -> Result<(), a
 /// True while the tour holds the global hotkeys released so its demo can see the keys.
 static PAUSED: Mutex<bool> = Mutex::new(false);
 
-/// Releases (`true`) or restores (`false`) the launcher and Explain global shortcuts.
-/// The bindings in `ACTIVE`/`EXPLAIN` stay put, so resume restores exactly what was held.
+/// Releases (`true`) or restores (`false`) the launcher, Explain and Snip global shortcuts.
+/// The bindings in `ACTIVE`/`EXPLAIN`/`SNIP` stay put, so resume restores exactly what was held.
 /// Idempotent: pausing twice or resuming while running does nothing.
 pub fn set_paused(app: &AppHandle, paused: bool) {
     let mut flag = PAUSED.lock().unwrap_or_else(|p| p.into_inner());
@@ -150,7 +227,11 @@ pub fn set_paused(app: &AppHandle, paused: bool) {
         return;
     }
     *flag = paused;
-    for (which, acc) in [("launcher", active()), ("explain", explain_active())] {
+    let snip = snip_active().into_iter().map(|(_, a)| ("snip", Some(a)));
+    for (which, acc) in [("launcher", active()), ("explain", explain_active())]
+        .into_iter()
+        .chain(snip)
+    {
         let Some(acc) = acc else { continue };
         if paused {
             match app.global_shortcut().unregister(acc.as_str()) {
@@ -175,7 +256,19 @@ pub fn set_hotkeys_paused(app: AppHandle, paused: bool) -> Result<(), CommandErr
 
 #[cfg(test)]
 mod tests {
-    use super::validate;
+    use super::{SnipOptions, check_clashes, validate};
+
+    #[test]
+    fn clash_names_both_bindings() {
+        let snip = SnipOptions::default();
+        let e = check_clashes("Alt+Space", "control+alt+t", &snip).unwrap_err();
+        assert_eq!(e.code, "hotkey_clash");
+        assert_eq!(
+            e.message,
+            "Ctrl+Alt+T is used by Explain this and Translate. Pick another key for one of them."
+        );
+        assert!(check_clashes("Alt+Space", "Alt+Shift+Space", &snip).is_ok());
+    }
 
     #[test]
     fn requires_a_modifier() {

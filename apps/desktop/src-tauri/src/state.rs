@@ -968,6 +968,10 @@ pub fn start(app: &AppHandle) {
         if let Err(err) = crate::hotkey::sync_explain(&handle, &cfg.general.explain_hotkey) {
             tracing::warn!(%err.message, "explain hotkey not bound");
         }
+        let snip = features::snip::SnipOptions::from_config(&cfg);
+        if let Err(err) = crate::hotkey::sync_snip(&handle, &snip) {
+            tracing::warn!(%err.message, "snip hotkeys not bound");
+        }
     });
     let s = state;
     tauri::async_runtime::spawn(async move {

@@ -8,6 +8,7 @@ mod icons;
 mod logging;
 mod meta_store;
 mod nlhost;
+mod snip;
 mod state;
 mod tray;
 mod update;
@@ -140,7 +141,18 @@ pub fn run() {
             commands::themes::preview_vscode_theme,
             commands::themes::save_imported_theme,
             commands::themes::delete_imported_theme,
-            hotkey::set_hotkeys_paused
+            hotkey::set_hotkeys_paused,
+            snip::snip_session,
+            snip::snip_ocr,
+            snip::snip_translate,
+            snip::snip_ask,
+            snip::snip_colour,
+            snip::snip_loupe,
+            snip::snip_copy_text,
+            snip::snip_copy_image,
+            snip::snip_save_png,
+            snip::snip_close,
+            snip::ask_clear_attachment
         ])
         .build(tauri::generate_context!());
     match result {

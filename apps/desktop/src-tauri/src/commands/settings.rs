@@ -259,6 +259,16 @@ pub async fn set_general(
     scan_programs: Option<bool>,
     check_updates: Option<bool>,
 ) -> Result<SettingsView, CommandError> {
+    {
+        let cfg = state.config.load();
+        hotkey::check_clashes(
+            hotkey_launcher.as_deref().unwrap_or(&cfg.general.hotkey),
+            hotkey_explain
+                .as_deref()
+                .unwrap_or(&cfg.general.explain_hotkey),
+            &features::snip::SnipOptions::from_config(&cfg),
+        )?;
+    }
     if let Some(h) = &hotkey_explain {
         hotkey::sync_explain(&app, h)?;
     }

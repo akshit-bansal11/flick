@@ -1,11 +1,12 @@
 //! The `ask_stream` and `cancel_ask` commands (Query mode).
 use crate::error::CommandError;
+use crate::snip::Attachment;
 use crate::state::AppState;
 use futures::StreamExt;
 use launcher_core::detect::looks_secret;
 use parking_lot::Mutex;
 use providers::hub::HubEvent;
-use providers::{Message, Request, Role};
+use providers::{Message, Request};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -34,6 +35,12 @@ pub enum AskEvent {
         /// Short reason.
         reason: String,
     },
+    /// Images were dropped: this provider's model has no vision.
+    // NOTE: the UI does not handle `textonly` yet; it comes with the Snip UI.
+    TextOnly {
+        /// Provider id.
+        provider: String,
+    },
     /// The model is reasoning.
     Thinking,
     /// Answer text.
@@ -60,6 +67,7 @@ impl From<HubEvent> for AskEvent {
         match e {
             HubEvent::Started { provider, model } => Self::Started { provider, model },
             HubEvent::Fallback { from, to, reason } => Self::Fallback { from, to, reason },
+            HubEvent::TextOnly { provider } => Self::TextOnly { provider },
             HubEvent::Thinking => Self::Thinking,
             HubEvent::Delta { text } => Self::Delta { text },
             HubEvent::Done { provider } => Self::Done { provider },
@@ -100,18 +108,21 @@ fn check_enabled(enabled: bool) -> Result<(), CommandError> {
     }
 }
 
-fn request(text: &str, attachment: Option<&str>, effort: Option<String>) -> Request {
+fn request(
+    text: &str,
+    attachment: Option<&str>,
+    snip: Option<Attachment>,
+    effort: Option<String>,
+) -> Request {
     let content = match attachment {
         Some(a) if !a.is_empty() => format!("{text}\n\n{a}"),
         _ => text.to_owned(),
     };
-    Request::new(
-        vec![Message {
-            role: Role::User,
-            content,
-        }],
-        effort,
-    )
+    let mut msg = Message::user(content);
+    if let Some(s) = snip {
+        crate::snip::attach(&mut msg, s);
+    }
+    Request::new(vec![msg], effort)
 }
 
 /// Streams an answer over `on_event`; returns the ask id for `cancel_ask`.
@@ -127,7 +138,12 @@ pub async fn ask_stream(
     check_enabled(state.config.load().modes.query.enabled)?;
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed).to_string();
     let hub = state.ctx.providers.load_full();
-    if let Some(e) = refusal(&text, attachment.as_deref(), hub.is_empty()) {
+    // A stored snip goes with this ask, sent or refused. Its OCR text is checked again here.
+    let snip = crate::snip::take_attachment();
+    let snip_text = snip.as_ref().map_or("", Attachment::text);
+    if let Some(e) = refusal(&text, attachment.as_deref(), false)
+        .or_else(|| refusal(snip_text, None, hub.is_empty()))
+    {
         if let Err(err) = on_event.send(e) {
             tracing::warn!(%err, "ask event send failed");
         }
@@ -144,7 +160,7 @@ pub async fn ask_stream(
         (first, effort)
     };
     let mut events = hub.ask_with(
-        request(&text, attachment.as_deref(), effort),
+        request(&text, attachment.as_deref(), snip, effort),
         cancel.clone(),
         first,
     );

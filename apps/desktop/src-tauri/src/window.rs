@@ -395,7 +395,7 @@ fn place(app: &AppHandle, win: &WebviewWindow) -> anyhow::Result<()> {
 }
 
 /// The monitor containing the physical point `(x, y)`, else the first monitor.
-fn monitor_at(app: &AppHandle, x: f64, y: f64) -> tauri::Result<Option<Monitor>> {
+pub(crate) fn monitor_at(app: &AppHandle, x: f64, y: f64) -> tauri::Result<Option<Monitor>> {
     let mut monitors = app.available_monitors()?;
     let found = monitors.iter().position(|m| {
         let (p, s) = (m.position(), m.size());
@@ -418,7 +418,7 @@ fn place_panel(win: &WebviewWindow, m: &Monitor) -> tauri::Result<()> {
     set_bounds(win, PhysicalPosition::new(x, y), PhysicalSize::new(w, h))
 }
 
-fn set_bounds(
+pub(crate) fn set_bounds(
     win: &WebviewWindow,
     pos: PhysicalPosition<i32>,
     size: PhysicalSize<u32>,

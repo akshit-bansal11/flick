@@ -2,6 +2,7 @@
 use super::blocking;
 use crate::error::CommandError;
 use crate::state::{self, AppState};
+use features::snip::SnipOptions;
 use features::{FeatureError, FeatureState, FeatureView};
 use launcher_core::{Action, ActionKind, Outcome};
 use serde::Serialize;
@@ -116,6 +117,12 @@ pub async fn set_feature_enabled(
             }
         }
     }
+    if id == "snip" {
+        sync_snip(&app, &state);
+        if !enabled {
+            crate::snip::stop(&app);
+        }
+    }
     if enabled && v.status == FeatureState::Failed {
         return Err(CommandError::new(
             "start_failed",
@@ -134,6 +141,16 @@ pub async fn set_feature_options(
     options: serde_json::Value,
 ) -> Result<FeatureView, CommandError> {
     let table = json_to_table(options)?;
+    if id == "snip" {
+        let snip = SnipOptions::from_table(&table);
+        for (_, a) in snip.hotkeys() {
+            if !a.is_empty() {
+                crate::hotkey::validate(a)?;
+            }
+        }
+        let g = state.config.load().general.clone();
+        crate::hotkey::check_clashes(&g.hotkey, &g.explain_hotkey, &snip)?;
+    }
     let cfg = state
         .registry
         .set_options(&id, table, &state.ctx)
@@ -142,7 +159,19 @@ pub async fn set_feature_options(
     persist(&state, &id, cfg).await?;
     let v = view(&state, &id).await?;
     changed(&app, &v);
+    if id == "snip" {
+        sync_snip(&app, &state);
+    }
     Ok(v)
+}
+
+/// Re-binds the Snip hotkeys to the saved options. The change is saved; a registration problem
+/// is already logged and emitted as `hotkey://conflict`.
+fn sync_snip(app: &AppHandle, state: &AppState) {
+    let opts = SnipOptions::from_config(&state.config.load());
+    if let Err(err) = crate::hotkey::sync_snip(app, &opts) {
+        tracing::warn!(%err, "snip hotkey sync failed");
+    }
 }
 
 /// Pure rule: which modes may be toggled.

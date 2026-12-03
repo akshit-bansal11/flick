@@ -57,6 +57,17 @@ fn main() {
         "save_imported_theme",
         "delete_imported_theme",
         "set_hotkeys_paused",
+        "snip_session",
+        "snip_ocr",
+        "snip_translate",
+        "snip_ask",
+        "snip_colour",
+        "snip_loupe",
+        "snip_copy_text",
+        "snip_copy_image",
+        "snip_save_png",
+        "snip_close",
+        "ask_clear_attachment",
     ];
     let attrs = tauri_build::Attributes::new()
         .app_manifest(tauri_build::AppManifest::new().commands(commands));

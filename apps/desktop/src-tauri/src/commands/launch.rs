@@ -186,6 +186,17 @@ pub async fn launch(
             blocking_com(move || ia::open_path(&p)).await?;
             Outcome::HideLauncher
         }
+        IdRef::Other if it.source == "snip" => {
+            let mode = it
+                .actions
+                .first()
+                .and_then(features::snip::SnipMode::from_action)
+                .ok_or_else(not_found)?;
+            // Hidden before the capture so the bar is not in the snip.
+            crate::window::hide_now(&app);
+            crate::snip::start(&app, mode);
+            Outcome::HideLauncher
+        }
         IdRef::Other if it.payload.get("open_settings").is_some() => {
             // A feature row that points at a Settings section (for example "Set up quick capture").
             let section = it.payload["open_settings"].as_str();

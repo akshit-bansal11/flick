@@ -22,6 +22,7 @@
     "allow-run-system-command",
     "allow-ask-stream",
     "allow-cancel-ask",
+    "allow-ask-clear-attachment",
     "allow-list-thinking-modes",
     "allow-set-thinking-mode",
     "allow-set-effort",

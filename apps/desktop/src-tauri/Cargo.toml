@@ -43,3 +43,6 @@ reqwest = { workspace = true }
 tauri-plugin-clipboard-manager = "2.5.0"
 tokio-util = { workspace = true }
 futures = { workspace = true }
+snip = { workspace = true }
+image = { workspace = true }
+chrono = { workspace = true }
