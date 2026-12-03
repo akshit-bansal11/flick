@@ -3,6 +3,9 @@ name: Lock
 # Regenerates pnpm-lock.yaml on GitHub, because nothing runs pnpm on the maintainer's laptop.
 # Run: gh workflow run lock.yml --ref <branch>, then gh run download <run-id> -n pnpm-lock and commit it.
 on:
+  # A manifest change on any branch produces the matching lock file as an artifact.
+  push:
+    paths: ["**/package.json", "pnpm-workspace.yaml", ".github/workflows/lock.yml"]
   workflow_dispatch:
 
 permissions:
