@@ -35,7 +35,7 @@ export function HotkeyField({ label, onCombo, clearable, value }: Props) {
   };
   // One element for both states, so focus stays on it when capture ends.
   return (
-    <>
+    <span className="hk">
       <button
         type="button"
         className="btn"
@@ -56,6 +56,6 @@ export function HotkeyField({ label, onCombo, clearable, value }: Props) {
           Clear
         </button>
       )}
-    </>
+    </span>
   );
 }

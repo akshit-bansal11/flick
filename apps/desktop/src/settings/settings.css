@@ -132,6 +132,11 @@ body,
 .sr:focus-within .sr-mark {
   visibility: visible;
 }
+/* A hotkey's recorder and Clear share the row's one control cell. */
+.hk {
+  display: flex;
+  gap: var(--l-sp-3);
+}
 .sr-val {
   overflow: hidden;
   color: var(--l-accent-text);
