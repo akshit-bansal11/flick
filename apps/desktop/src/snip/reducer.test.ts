@@ -150,11 +150,10 @@ describe("snip reducer", () => {
   });
 
   it("retries with force: true as a new job", () => {
-    const failed = run(
-      started("translate"),
-      key("Enter"),
-      { type: "fail", error: { code: "protected", message: "" } },
-    );
+    const failed = run(started("translate"), key("Enter"), {
+      type: "fail",
+      error: { code: "protected", message: "" },
+    });
     const again = reduce(failed, { type: "retry", force: true });
     expect(again).toMatchObject({ phase: "working", error: null });
     expect(again.job).toMatchObject({ id: 2, mode: "translate", force: true, rect: failed.rect });

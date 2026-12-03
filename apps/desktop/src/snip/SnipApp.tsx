@@ -1,8 +1,8 @@
 import { useEffect, useReducer, useRef } from "react";
 import { applyTheme } from "../theme";
 import { Loupe } from "./Loupe";
-import { initialState, reduce, showsCard } from "./reducer";
 import { ResultCard } from "./ResultCard";
+import { initialState, reduce, showsCard } from "./reducer";
 import { Frame, Scrim } from "./Selection";
 import * as ipc from "./snipIpc";
 import { MODE_LABEL, type SnipError, type SnipSession } from "./types";

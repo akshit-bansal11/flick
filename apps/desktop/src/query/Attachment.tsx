@@ -40,9 +40,7 @@ export function Attachment({ attachment: a, provider, onRemove }: Props) {
       ) : (
         <>
           {a.preview !== "" && <pre className="attach-text">{a.preview}</pre>}
-          {a.image && (
-            <p className="attach-hint">Enter sends the image to {to} · Esc cancels</p>
-          )}
+          {a.image && <p className="attach-hint">Enter sends the image to {to} · Esc cancels</p>}
         </>
       )}
     </section>

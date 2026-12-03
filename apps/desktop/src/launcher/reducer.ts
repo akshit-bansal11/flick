@@ -636,9 +636,7 @@ function key(s: State, k: KeyInput): Result {
     case "copyAnswer":
       return s.query.text === "" ? out(s) : copied(s, { type: "copyText", text: s.query.text });
     case "removeAttachment":
-      return s.attachment
-        ? out({ ...s, attachment: null, notice: null }, ...dropSnip(s))
-        : out(s);
+      return s.attachment ? out({ ...s, attachment: null, notice: null }, ...dropSnip(s)) : out(s);
     case "effort": {
       const { modes, selected } = s.thinkingModes;
       const level = nextEffort(selectedMode(modes, selected)?.efforts ?? [], s.query.effort);
