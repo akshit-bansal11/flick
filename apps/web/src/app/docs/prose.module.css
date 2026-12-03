@@ -37,6 +37,7 @@
 }
 .prose a {
   color: var(--l-accent);
+  text-decoration: underline;
 }
 .prose code {
   padding: 0 var(--l-sp-2);

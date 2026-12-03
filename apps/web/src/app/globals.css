@@ -320,8 +320,9 @@ kbd {
   padding: var(--l-sp-6) var(--l-sp-8);
   background: var(--l-surface);
   border-radius: var(--l-r-control);
-  overflow-x: auto;
-  white-space: pre;
+  /* Wraps instead of scrolling: no horizontal scroll at 320 px, no unfocusable scroll region. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .note {
   margin-top: var(--l-sp-10);
