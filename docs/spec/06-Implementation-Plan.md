@@ -75,10 +75,10 @@ Columns: ID, title, owner (crate or folder the card may edit), model, dependenci
 
 | ID | Title | Owner | Model | Depends on | Done when |
 |---|---|---|---|---|---|
-| T0.1 | Toolchain check | none (read-only) | haiku | none | Versions printed for rustup (msvc target), MSVC Build Tools, WebView2, Node 20+, pnpm, git, gh, vercel, git-cliff. Install MSVC or WebView2 with winget if missing; if that needs admin, note it under Needs Akshit and continue |
+| T0.1 | Toolchain check | none (read-only) | haiku | none | Versions printed for rustup (msvc target), MSVC Build Tools, WebView2, Node 20+, pnpm, git, gh, vercel. Install MSVC or WebView2 with winget if missing; if that needs admin, note it under Needs Akshit and continue |
 | T0.2 | Rust workspace | `Cargo.toml`, `rust-toolchain.toml`, `crates/*` | haiku | T0.1 | Eight empty crates pass `cargo check -p <crate>` |
 | T0.3 | JS workspace, Tauri app, Next.js app | `package.json`, `pnpm-workspace.yaml`, `biome.json`, `apps/*` | haiku | T0.1 | `pnpm install` works. Desktop typecheck passes. Web build passes. Tauri opens a blank hidden window |
-| T0.4 | CI and repo files | `.github/workflows/ci.yml`, `cliff.toml`, `LICENSE`, `.gitignore`, `.editorconfig` | haiku | T0.1 | CI has the seven required steps. `git cliff` groups feat/, fix/, up/, rem/, sm/, add/, add-p/, hide/, init/. LICENSE is MIT, Akshit Bansal |
+| T0.4 | CI and repo files | `.github/workflows/ci.yml`, `LICENSE`, `.gitignore`, `.editorconfig` | haiku | T0.1 | CI has the seven required steps. `CHANGELOG.md` starts with the Keep a Changelog 1.1.0 header. LICENSE is MIT, Akshit Bansal |
 | T0.5 | Supply-chain checks in CI | `deny.toml`, `ci.yml` (audit steps) | haiku | T0.4 | CI runs cargo-deny, cargo-audit and `pnpm audit`. Lockfiles committed (FR-SEC-09) |
 | T0.6 | First commit | controller, git | none | T0.2 to T0.5 | `cargo check --workspace` passes. One commit holds `CLAUDE.md`, `KICKOFF.md` and `.claude/`. `.agent/` is ignored |
 
@@ -170,7 +170,7 @@ Each feature card also adds its criterion bench for `query()`. The target is 0.5
 | T6.5 | CONTRIBUTING, SECURITY, roadmap | three files | haiku | none | Roadmap lists the later ideas |
 | T6.6 | Landing page with live demo | `apps/web` (page, demo) | sonnet | W5 | Hero uses the same tokens. Download button points to the latest release |
 | T6.7 | `/docs` and `/changelog` | `apps/web` (docs, changelog) | sonnet | T6.6 | Web build passes |
-| T6.8 | `release.ps1` | `scripts/release.ps1` | sonnet | W5 | Sets versions, runs git-cliff, commits, tags |
+| T6.8 | `release.ps1` | `scripts/release.ps1` | sonnet | W5 | Sets versions, commits, tags |
 | T6.9 | `release.yml` | `.github/workflows/release.yml` | sonnet | T6.8 | tauri-action builds NSIS and attaches a SHA-256 checksum |
 | T6.10 | Whole-repo review | read-only | opus | T6.1 to T6.9 | Findings against KICKOFF and CLAUDE.md |
 | T6.11 | Fix BLOCKERs | per finding | sonnet | T6.10 | Re-review of the fixes is clean |
@@ -259,7 +259,7 @@ Waves run in order. Inside a wave, cards run in parallel when the table allows i
 |---|---|
 | Card | Owned files only changed. Accept commands pass. Tester says PASS. Public items have doc comments. No `unwrap()` or `expect()` outside tests. Clippy clean with `-D warnings`. No brand name outside the brand files. No secret in code, logs or fixtures. One commit |
 | Wave | Every card passed and committed. Reviewer ran. No open BLOCKER. SHOULD-FIX batched. NITs in `docs/followups.md`. Pushed if gh is logged in. Handoff rewritten |
-| Release | Every FR for the release passes, including FR-SEC-01 to 12. NFR-01 to NFR-08 measured in `docs/performance.md`. Audits clean. Runs with no paid keys. CHANGELOG from git-cliff. Installer and checksum attached |
+| Release | Every FR for the release passes, including FR-SEC-01 to 12. NFR-01 to NFR-08 measured in `docs/performance.md`. Audits clean. Runs with no paid keys. CHANGELOG.md written by hand (Keep a Changelog 1.1.0). Installer and checksum attached |
 
 ## 6. Testing plan per wave
 

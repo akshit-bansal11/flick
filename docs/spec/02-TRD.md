@@ -109,7 +109,7 @@ flowchart TB
 | Time zones | `chrono-tz` | Full IANA database. | `jiff` (KICKOFF names chrono-tz). |
 | Processes | `sysinfo` | Name, memory, start time, command line. | Raw Toolhelp (more `unsafe`). |
 | Website | Next.js on Vercel | Locked by ADR-008. | Astro, Docusaurus. |
-| Changelog | `git-cliff` | Regex rules map the owner's commit prefixes to sections. | `release-please` (strict Conventional Commits). |
+| Changelog | Hand-written `CHANGELOG.md` | Keep a Changelog 1.1.0 format. Commits use Conventional Commits. | `git-cliff` (retired) and `release-please`. |
 | Release | `tauri-action` | Builds NSIS, attaches to a GitHub release. | Hand-written bundler steps. |
 
 **Decision:** supporting crates are `tokio`, `tokio-util`, `serde`, `toml`, `thiserror`, `tracing`, `quick-xml` (ECB XML), `rayon`, `arc-swap`, `async-trait`, `criterion`, `wiremock`. Reason: small and common.
@@ -391,9 +391,9 @@ Manual release checks: multi-monitor and DPI, UAC launch, Store app launch, radi
 
 Benchmarks do not run in CI (shared runners are noisy). They run on the owner's machine.
 
-**`release.yml`** runs on tags `v*` on `windows-latest`. `tauri-action` builds the NSIS installer and creates the GitHub release. A PowerShell step writes `<installer>.sha256` with `Get-FileHash` and uploads it. Release notes come from `git cliff --latest`. Pin action versions and check their docs when writing the file.
+**`release.yml`** runs on tags `v*` on `windows-latest`. `tauri-action` builds the NSIS installer and creates the GitHub release. A PowerShell step writes `<installer>.sha256` with `Get-FileHash` and uploads it. Release notes are the version's section in `CHANGELOG.md`. Pin action versions and check their docs when writing the file.
 
-**Versioning.** Semantic versions: 0.0.1 (core and F01 to F05), then 0.1.0 (F06 to F10). `scripts/release.ps1 <version>` sets the version in the Cargo workspace, `tauri.conf.json` and every `package.json`, runs `git-cliff`, commits and tags. `CHANGELOG.md` is never edited by hand. `cliff.toml` maps the prefixes feat/, fix/, up/, rem/, sm/, add/, add-p/, hide/, init/ to sections. Vercel builds `apps/web` separately.
+**Versioning.** Semantic versions: 0.0.1 (core and F01 to F05), then 0.1.0 (F06 to F10). `scripts/release.ps1 <version>` sets the version in the Cargo workspace, `tauri.conf.json` and every `package.json`, commits and tags. `CHANGELOG.md` is written by hand in Keep a Changelog 1.1.0 format. Commits follow Conventional Commits. Vercel builds `apps/web` separately.
 
 ## 12. Compatibility
 
