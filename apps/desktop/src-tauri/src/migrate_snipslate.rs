@@ -107,14 +107,6 @@ fn apply_settings(cfg: &mut Config, vault: &SecretVault, s: &Snipslate, n: &mut 
         if touches && apply_patch(vault, cfg, id, patch).is_ok() {
             n.provider = Some(title.to_owned());
             n.settings = true;
-            // A first base URL has no old host to move from, so bind the key to the new one.
-            if let Some(e) = cfg.providers.entries.get_mut(id)
-                && e.key_host.as_deref().is_none_or(str::is_empty)
-            {
-                e.key_host = url::Url::parse(&e.base_url)
-                    .ok()
-                    .and_then(|u| u.host_str().map(str::to_owned));
-            }
         } else if touches {
             n.notes.push(format!(
                 "Snipslate's {title} base URL was skipped: only https, or http on this computer, works."

@@ -264,12 +264,15 @@ pub(crate) fn apply_patch(
         let host = url.host_str().ok_or_else(invalid_url)?.to_owned();
         http::check_url(&url, &host).map_err(|_| invalid_url())?;
         new.base_url = u;
+        let mut rebind = new.key_host.as_deref().is_none_or(str::is_empty);
         if let (Some(o), Some(n)) = (provider_cfg(id, &old), provider_cfg(id, &new)) {
             key_needed = http::on_base_url_change(vault, &o, &n)
                 .map_err(|e| CommandError::new("store_failed", e.to_string()))?;
-            if host_changed(&o, &n) {
-                new.key_host = Some(host);
-            }
+            rebind |= host_changed(&o, &n);
+        }
+        // Custom starts unbound (`Some("")`): its first URL picks the host its key is bound to.
+        if rebind {
+            new.key_host = Some(host);
         }
     }
     cfg.providers.entries.insert(id.to_owned(), new);
@@ -627,6 +630,23 @@ mod tests {
         );
         let e = entry_of(&cfg, "openrouter").unwrap();
         assert!(view(&v, &cfg, "openrouter", &e).key.is_none());
+    }
+
+    #[test]
+    fn custom_first_url_binds_its_host() {
+        let v = vault();
+        let mut cfg = Config::default();
+        apply_patch(
+            &v,
+            &mut cfg,
+            "custom",
+            url_patch("https://llm.example.net/v1"),
+        )
+        .unwrap();
+        assert_eq!(
+            expected_host(&cfg, "custom").as_deref(),
+            Some("llm.example.net")
+        );
     }
 
     #[test]
