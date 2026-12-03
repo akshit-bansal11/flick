@@ -1,0 +1,74 @@
+name: Site
+
+# The marketing site (apps/web): quality gate on every change, Vercel deploy on main only.
+on:
+  push:
+    paths:
+      - 'apps/web/**'
+      - 'packages/tokens/**'
+      - 'docs/features/**'
+      - '.github/workflows/site.yml'
+  pull_request:
+    paths:
+      - 'apps/web/**'
+      - 'packages/tokens/**'
+      - 'docs/features/**'
+      - '.github/workflows/site.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web exec playwright install --with-deps chromium
+
+      # TODO(screenshots, M7b): build the desktop front end in demo mode, drive it with Playwright and save
+      # the PNGs the site build uses (MERGE-PLAN decision 18). Must run before the gate below.
+
+      - name: Web gate
+        run: pnpm check:web
+
+  deploy:
+    needs: gate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - name: Skip when Vercel is not set up
+        if: env.VERCEL_TOKEN == ''
+        run: echo "::notice::VERCEL_TOKEN is not set; the site is not deployed."
+      - if: env.VERCEL_TOKEN != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: env.VERCEL_TOKEN != ''
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - if: env.VERCEL_TOKEN != ''
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      # Vercel builds in its own cloud (project root directory apps/web); the token is passed by env only.
+      - name: Deploy to production
+        if: env.VERCEL_TOKEN != ''
+        run: pnpm dlx vercel@68.4.0 deploy --prod --yes
