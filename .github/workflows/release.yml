@@ -30,9 +30,8 @@ jobs:
   release:
     runs-on: windows-latest
     timeout-minutes: 60
+    # The signing key is scoped to the two steps that sign, never to install or scripts.
     env:
-      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
       TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
     defaults:
       run:
@@ -77,6 +76,8 @@ jobs:
         uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: apps/desktop
           tauriScript: pnpm tauri
@@ -88,6 +89,9 @@ jobs:
 
       # The portable build is the app exe as built; the sums cover setup and portable, in sha256sum format (LF).
       - name: Stage, checksum and sign
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           mkdir installer
           cp "target/release/bundle/nsis/Flick_${VERSION}_x64-setup.exe" installer/

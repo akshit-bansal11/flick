@@ -781,6 +781,8 @@ function step(s: State, ev: Event): Result {
               attachment: ev.attachment,
               notice: ev.attachment ? null : "No text selected",
             },
+            // A new capture replaces a stored snip, so its image must not ride along.
+            ...dropSnip(s),
             { type: "loadThinkingModes" },
           )
         : out(s);
