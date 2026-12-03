@@ -33,7 +33,7 @@ Free, open-source, keyboard-first Windows launcher: four prefixes in one bar (Op
 
 - Libraries use `thiserror` error enums. `anyhow` only in apps/desktop/src-tauri.
 - No `unwrap()` or `expect()` outside tests. Errors carry context.
-- `unsafe` only in crates/index-apps and crates/win, each block with a `// SAFETY:` comment stating the invariant.
+- `unsafe` only in crates/index-apps, crates/win and crates/snip, each block with a `// SAFETY:` comment stating the invariant.
 - No blocking calls inside async code; use `spawn_blocking` for COM, disk scans and SQLite.
 - Public items have doc comments. Clippy is clean with `-D warnings`.
 - The brand name lives only in crates/launcher-core/src/brand.rs.

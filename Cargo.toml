@@ -8,6 +8,7 @@ members = [
     "crates/decision",
     "crates/features",
     "crates/win",
+    "crates/snip",
     "apps/desktop/src-tauri",
 ]
 
@@ -57,6 +58,8 @@ uuid = { version = "1.28", features = ["v4"] }
 parking_lot = "0.12"
 bytes = "1.12"
 percent-encoding = "2.3"
+xcap = "0.9.8"
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 launcher-core = { path = "crates/launcher-core" }
 index-apps = { path = "crates/index-apps" }
@@ -65,6 +68,7 @@ providers = { path = "crates/providers" }
 decision = { path = "crates/decision" }
 features = { path = "crates/features" }
 win = { path = "crates/win" }
+snip = { path = "crates/snip" }
 
 [profile.release]
 lto = "thin"

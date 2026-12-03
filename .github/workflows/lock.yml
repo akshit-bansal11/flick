@@ -1,11 +1,11 @@
 name: Lock
 
-# Regenerates pnpm-lock.yaml on GitHub, because nothing runs pnpm on the maintainer's laptop.
-# Run: gh workflow run lock.yml --ref <branch>, then gh run download <run-id> -n pnpm-lock and commit it.
+# Regenerates pnpm-lock.yaml and Cargo.lock on GitHub, because nothing runs pnpm or cargo on the maintainer's laptop.
+# Run: gh workflow run lock.yml --ref <branch>, then gh run download <run-id> -n locks and commit both files.
 on:
   # A manifest change on any branch produces the matching lock file as an artifact.
   push:
-    paths: ["**/package.json", "pnpm-workspace.yaml", ".github/workflows/lock.yml"]
+    paths: ["**/package.json", "pnpm-workspace.yaml", "**/Cargo.toml", ".github/workflows/lock.yml"]
   workflow_dispatch:
 
 permissions:
@@ -26,10 +26,14 @@ jobs:
         with:
           node-version: 24
 
-      - name: Regenerate the lock file
-        run: pnpm install --lockfile-only --ignore-scripts
+      - name: Regenerate the lock files
+        run: |
+          pnpm install --lockfile-only --ignore-scripts
+          cargo metadata --format-version 1 > /dev/null
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: pnpm-lock
-          path: pnpm-lock.yaml
+          name: locks
+          path: |
+            pnpm-lock.yaml
+            Cargo.lock
