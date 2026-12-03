@@ -6,13 +6,24 @@ interface Props {
   label: string;
   /** Called with the captured combo, e.g. "Ctrl+Alt+C". Validation is the caller's job. */
   onCombo: (combo: string) => void;
+  /** Allow unbinding: with a non-empty `value`, a Clear button (and Backspace/Delete) calls onCombo(""). */
+  clearable?: boolean;
+  /** The current combo; only used to decide whether Clear shows. */
+  value?: string;
 }
 
 /** One button that records a key combination: click it, press the keys, Esc cancels. */
-export function HotkeyField({ label, onCombo }: Props) {
+export function HotkeyField({ label, onCombo, clearable, value }: Props) {
   const [capturing, setCapturing] = useState(false);
+  const canClear = clearable && !!value;
   const onKeyDown = (e: KeyboardEvent) => {
-    if (!capturing) return;
+    if (!capturing) {
+      if (canClear && (e.key === "Backspace" || e.key === "Delete")) {
+        e.preventDefault();
+        onCombo("");
+      }
+      return;
+    }
     e.preventDefault();
     // The window handler must not see these as Esc / Ctrl+W / Ctrl+Tab.
     e.stopPropagation();
@@ -24,15 +35,27 @@ export function HotkeyField({ label, onCombo }: Props) {
   };
   // One element for both states, so focus stays on it when capture ends.
   return (
-    <button
-      type="button"
-      className="btn"
-      aria-label={capturing ? undefined : `Change ${label}`}
-      onClick={() => setCapturing(true)}
-      onKeyDown={onKeyDown}
-      onBlur={() => setCapturing(false)}
-    >
-      {capturing ? "Press keys… (Esc cancels)" : "change"}
-    </button>
+    <>
+      <button
+        type="button"
+        className="btn"
+        aria-label={capturing ? undefined : `Change ${label}`}
+        onClick={() => setCapturing(true)}
+        onKeyDown={onKeyDown}
+        onBlur={() => setCapturing(false)}
+      >
+        {capturing ? "Press keys… (Esc cancels)" : "change"}
+      </button>
+      {canClear && (
+        <button
+          type="button"
+          className="btn"
+          aria-label={`Clear ${label} hotkey`}
+          onClick={() => onCombo("")}
+        >
+          Clear
+        </button>
+      )}
+    </>
   );
 }

@@ -94,7 +94,19 @@ describe("Snip settings", () => {
       expect(within(group).getByRole("button", { name: `Change ${n}` })).toBeTruthy();
     }
     expect(within(group).getByText("Ctrl+Alt+C")).toBeTruthy();
-    expect(within(group).getByText("none")).toBeTruthy();
+    expect(within(group).getByText("Not set")).toBeTruthy();
+  });
+
+  it("Clear saves an empty hotkey; unbound rows have no Clear", async () => {
+    await mount();
+    expect(screen.queryByRole("button", { name: "Clear Pick colour hotkey" })).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Clear Copy text hotkey" }));
+    });
+    expect(api.setFeatureOptions).toHaveBeenCalledWith(
+      "snip",
+      expect.objectContaining({ copy_hotkey: "" }),
+    );
   });
 
   it("shows the clash message from Rust until a save works", async () => {

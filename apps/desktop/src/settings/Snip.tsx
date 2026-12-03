@@ -84,7 +84,7 @@ export function Snip() {
   };
 
   const setHotkey = (key: string, combo: string) => {
-    const bad = validateCombo(combo, "");
+    const bad = combo && validateCombo(combo, "");
     if (bad) err(key, bad);
     else void save(key, combo);
   };
@@ -105,8 +105,13 @@ export function Snip() {
           const combo = text(f.key);
           return (
             <Fragment key={f.key}>
-              <SettingRow label={f.label} value={combo && displayCombo(combo)} hint="none">
-                <HotkeyField label={f.label} onCombo={(c) => setHotkey(f.key, c)} />
+              <SettingRow label={f.label} value={combo && displayCombo(combo)} hint="Not set">
+                <HotkeyField
+                  label={f.label}
+                  value={combo}
+                  clearable
+                  onCombo={(c) => setHotkey(f.key, c)}
+                />
               </SettingRow>
               {fail(f.key)}
             </Fragment>
