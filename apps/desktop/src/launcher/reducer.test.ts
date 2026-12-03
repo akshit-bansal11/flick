@@ -44,12 +44,17 @@ const inMode = (mode: LaunchMode, extra: Partial<State> = {}): State => ({
   ...extra,
 });
 
+const EFFORTS: Record<string, string[]> = {
+  "a/1": ["low", "medium", "high"],
+  "b/2": ["low", "max"],
+};
 const tm = ["a/1", "b/2", "c/3"].map((id) => ({
   id,
   providerId: id.slice(0, 1),
   providerLabel: id,
   model: id.slice(2),
   local: false,
+  efforts: EFFORTS[id] ?? [],
 }));
 const withModes = (selected: string | null, mode: LaunchMode = "query") =>
   inMode(mode, { thinkingModes: { modes: tm, selected } });
@@ -168,7 +173,7 @@ describe("reducer", () => {
       expect(r.state.query.status).toBe("streaming");
       expect(r.effects).toEqual([
         { type: "loadThinkingModes" },
-        { type: "ask", token: 1, text: "cats", effort: "fast" },
+        { type: "ask", token: 1, text: "cats", effort: "auto" },
       ]);
     });
 
@@ -314,17 +319,34 @@ describe("reducer", () => {
     }
   });
 
-  it("Ctrl+Shift+C copies a Commands result value, and nothing without one", () => {
-    const withValue = {
-      ...inMode("commands"),
-      items: [
-        { ...item("r"), actions: [{ type: "copyResult" } as const], payload: { value: "42" } },
-      ],
-    };
-    const r = reduce(withValue, k("C", { ctrl: true, shift: true }));
-    expect(r.effects[0]).toEqual({ type: "copyText", text: "42" });
+  const resultRow = (): Item => ({
+    ...item("r"),
+    kind: "result",
+    actions: [{ type: "copyResult" }],
+    payload: { value: "42" },
+  });
+
+  it("Enter copies a result value in Calc, Commands and All; a row with no value launches", () => {
+    for (const mode of ["calc", "commands", "none"] as const) {
+      const s = { ...inMode(mode), items: [resultRow()] };
+      expect(reduce(s, k("Enter")).effects, mode).toEqual([{ type: "copyText", text: "42" }]);
+    }
     const plain = withItems(inMode("commands"));
-    expect(reduce(plain, k("C", { ctrl: true, shift: true })).effects).toEqual([]);
+    expect(reduce(plain, k("Enter")).effects).toEqual([
+      { type: "launch", itemId: "i0", admin: false },
+    ]);
+  });
+
+  it("Ctrl+Shift+C does nothing on a result row in Calc", () => {
+    const s = { ...inMode("calc"), items: [resultRow()] };
+    expect(reduce(s, k("C", { ctrl: true, shift: true })).effects).toEqual([]);
+  });
+
+  it("clicking a result row copies it", () => {
+    const s = { ...inMode("calc"), items: [resultRow()] };
+    expect(reduce(s, { type: "activate", index: 0 }).effects).toEqual([
+      { type: "copyText", text: "42" },
+    ]);
   });
 
   it("Ctrl+Shift+C copies the Ask answer once there is one", () => {
@@ -336,7 +358,7 @@ describe("reducer", () => {
     expect(reduce(inMode("query"), k("C", { ctrl: true, shift: true })).effects).toEqual([]);
   });
 
-  it("Ctrl+1..5 enter modes, carry typed text and respect disabled modes", () => {
+  it("Ctrl+1..4 enter modes, carry typed text and respect disabled modes", () => {
     const typed = { ...initialState(), input: "abc" };
     const r = reduce(typed, k("1", { ctrl: true }));
     expect(r.state).toMatchObject({ mode: "find", input: "abc" });
@@ -344,7 +366,6 @@ describe("reducer", () => {
     expect(reduce(typed, k("2", { ctrl: true })).state.mode).toBe("commands");
     expect(reduce(typed, k("3", { ctrl: true })).state.mode).toBe("calc");
     expect(reduce(typed, k("4", { ctrl: true })).state.mode).toBe("query");
-    expect(reduce(typed, k("5", { ctrl: true })).state.mode).toBe("projects");
     const off = initialState(["syscmd"]);
     expect(reduce(off, k("1", { ctrl: true })).state).toBe(off);
     expect(reduce(off, k("4", { ctrl: true })).state).toBe(off);
@@ -353,7 +374,7 @@ describe("reducer", () => {
   it("a prefix is offered only while one of its needs is live", () => {
     expect(availableModes(initialState(["apps"]).enabledSources)).toEqual(["find"]);
     expect(availableModes(["apps", "syscmd"])).toEqual(["find", "commands"]);
-    expect(availableModes(null)).toEqual(["find", "commands", "calc", "query", "projects"]);
+    expect(availableModes(null)).toEqual(["find", "commands", "calc", "query"]);
   });
 
   it("? stays text when ask is not live", () => {
@@ -422,7 +443,6 @@ describe("reducer", () => {
     ["/", "find", "find", ["apps", "files", "nlfind"]],
     [">", "commands", "command", ["syscmd", "web", "media", "ports", "capture", "links"]],
     ["=", "calc", "command", ["math"]],
-    ["@", "projects", "command", ["projects"]],
   ] as const)("prefix %s enters %s, is consumed, and searches", (ch, mode, wire, sources) => {
     const r = reduce(initialState(), { type: "text", text: ch });
     expect(r.state.mode).toBe(mode);
@@ -437,7 +457,7 @@ describe("reducer", () => {
   });
 
   it("prefix table is one-to-one", () => {
-    expect(Object.values(MODES).map((m) => m.prefix)).toEqual(["/", ">", "=", "?", "@"]);
+    expect(Object.values(MODES).map((m) => m.prefix)).toEqual(["/", ">", "=", "?"]);
   });
 
   it("a prefix typed on an empty field in another mode switches mode", () => {
@@ -532,16 +552,16 @@ describe("reducer", () => {
   it("Ctrl+Tab cycles the tabs with all first and wraps", () => {
     let s = initialState();
     const seen: LaunchMode[] = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 5; i++) {
       s = reduce(s, k("Tab", { ctrl: true })).state;
       seen.push(s.mode);
     }
-    expect(seen).toEqual(["find", "commands", "calc", "query", "projects", "none"]);
+    expect(seen).toEqual(["find", "commands", "calc", "query", "none"]);
   });
 
   it("Ctrl+Shift+Tab cycles backwards and wraps from all to the last tab", () => {
     const back = k("Tab", { ctrl: true, shift: true });
-    expect(reduce(initialState(), back).state.mode).toBe("projects");
+    expect(reduce(initialState(), back).state.mode).toBe("query");
     expect(reduce(inMode("find"), back).state.mode).toBe("none");
     expect(reduce(inMode("calc"), back).state.mode).toBe("commands");
   });
@@ -590,6 +610,16 @@ describe("reducer", () => {
     expect(kept.items).toBe(away.items);
     expect(kept.home.map((i) => i.id)).toEqual(["n0"]);
   });
+  it("homeReady starts false, turns true on homeLoaded and survives show and hide", () => {
+    expect(initialState().homeReady).toBe(false);
+    const loaded = reduce(initialState(), { type: "homeLoaded", items: [], pins: [] }).state;
+    expect(loaded.homeReady).toBe(true);
+    const away = reduce(withItems(inMode("find")), { type: "homeLoaded", items: [], pins: [] });
+    expect(away.state.homeReady).toBe(true);
+    const hidden = reduce(loaded, { type: "hidden" }).state;
+    expect(hidden.homeReady).toBe(true);
+    expect(reduce(hidden, { type: "shown" }).state.homeReady).toBe(true);
+  });
 
   it("homeLoaded keeps the selection on the same item when a pin reorders the list", () => {
     const old = [item("a"), item("b"), item("c")];
@@ -620,7 +650,7 @@ describe("reducer", () => {
   it("Query Enter submits the question with effort", () => {
     const s = inMode("query", { input: " why? " });
     const r = reduce(s, k("Enter"));
-    expect(r.effects[0]).toEqual({ type: "ask", token: 1, text: "why?", effort: "fast" });
+    expect(r.effects[0]).toEqual({ type: "ask", token: 1, text: "why?", effort: "auto" });
     expect(r.state.query.status).toBe("streaming");
   });
 
@@ -650,13 +680,6 @@ describe("reducer", () => {
     expect(r.effects).toEqual([
       { type: "search", seq: 1, mode: "command", text: "", sources: MODES.commands.sources },
     ]);
-  });
-
-  it("Ctrl+T toggles Fast/Think in Query only", () => {
-    const a = reduce(inMode("query"), k("t", { ctrl: true })).state;
-    expect(a.query.effort).toBe("think");
-    expect(reduce(a, k("t", { ctrl: true })).state.query.effort).toBe("fast");
-    expect(reduce(inMode("commands"), k("t", { ctrl: true })).state.query.effort).toBe("fast");
   });
 
   it("Ctrl+P is not a thinking-mode key (the browser prints on it)", () => {
@@ -709,7 +732,7 @@ describe("reducer", () => {
     const r = reduce(streaming({ input: "next" }), k("Enter"));
     expect(r.effects.slice(0, 2)).toEqual([
       { type: "cancelAsk", token: 0 },
-      { type: "ask", token: 1, text: "next", effort: "fast" },
+      { type: "ask", token: 1, text: "next", effort: "auto" },
     ]);
     const late = reduce(r.state, { type: "ask", token: 0, event: { type: "delta", text: "x" } });
     expect(late.state.query.text).toBe("");
@@ -870,7 +893,7 @@ describe("explain attachment", () => {
   it("Enter sends the default question with the attached text", () => {
     const r = reduce(captured(att()), k("Enter"));
     expect(r.effects).toEqual([
-      { type: "ask", token: 1, text: "Explain this", attachment: "some text", effort: "fast" },
+      { type: "ask", token: 1, text: "Explain this", attachment: "some text", effort: "auto" },
     ]);
   });
 
@@ -903,20 +926,81 @@ describe("explain attachment", () => {
 });
 
 describe("thinking modes", () => {
-  it("Tab cycles forward and wraps, Shift+Tab back, each persisted", () => {
-    let r = reduce(withModes("a/1"), k("Tab"));
+  const ctrlT = k("t", { ctrl: true });
+  const shiftTab = k("Tab", { shift: true });
+  const withEffort = (selected: string, effort: string, mode: LaunchMode = "query"): State => {
+    const s = withModes(selected, mode);
+    return { ...s, query: { ...s.query, effort } };
+  };
+
+  it("Ctrl+T cycles forward and wraps, each persisted", () => {
+    const r = reduce(withModes("a/1"), ctrlT);
     expect(r.state.thinkingModes.selected).toBe("b/2");
     expect(r.effects).toEqual([{ type: "setThinkingMode", id: "b/2" }]);
-    expect(reduce(withModes("c/3"), k("Tab")).state.thinkingModes.selected).toBe("a/1");
-    r = reduce(withModes("a/1"), k("Tab", { shift: true }));
-    expect(r.state.thinkingModes.selected).toBe("c/3");
+    expect(reduce(withModes("c/3"), ctrlT).state.thinkingModes.selected).toBe("a/1");
   });
 
-  it("is a no-op with one mode, none, or outside query", () => {
+  it("Ctrl+T is a no-op with one mode, none, or outside query", () => {
     const one = inMode("query", { thinkingModes: { modes: tm.slice(0, 1), selected: "a/1" } });
-    expect(reduce(one, k("Tab")).effects).toEqual([]);
-    expect(reduce(inMode("query"), k("Tab")).effects).toEqual([]);
-    expect(reduce(withModes("a/1", "find"), k("Tab")).effects).toEqual([]);
+    expect(reduce(one, ctrlT).effects).toEqual([]);
+    expect(reduce(inMode("query"), ctrlT).effects).toEqual([]);
+    expect(reduce(withModes("a/1", "find"), ctrlT).effects).toEqual([]);
+  });
+
+  it("plain Tab and Shift+Tab no longer move the model", () => {
+    expect(reduce(withModes("a/1"), k("Tab")).effects).toEqual([]);
+    expect(reduce(withModes("a/1"), k("Tab")).state.thinkingModes.selected).toBe("a/1");
+  });
+
+  it("Shift+Tab cycles auto, the levels, then auto, emitting setEffort each time", () => {
+    let s = withModes("a/1");
+    const seen: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const r = reduce(s, shiftTab);
+      s = r.state;
+      seen.push(s.query.effort);
+      expect(r.effects).toEqual([{ type: "setEffort", level: s.query.effort }]);
+    }
+    expect(seen).toEqual(["low", "medium", "high", "auto"]);
+  });
+
+  it("Shift+Tab does nothing when the model has no levels or outside query", () => {
+    const none = reduce(withModes("c/3"), shiftTab);
+    expect(none.effects).toEqual([]);
+    expect(none.state.query.effort).toBe("auto");
+    expect(reduce(withModes("a/1", "find"), shiftTab).effects).toEqual([]);
+  });
+
+  it("a stored level the model lacks counts as auto, and is not sent", () => {
+    const s = withEffort("a/1", "max");
+    expect(reduce(s, shiftTab).state.query.effort).toBe("low");
+    const ask = reduce({ ...s, input: "hi" }, k("Enter"));
+    expect(ask.effects).toContainEqual(expect.objectContaining({ type: "ask", effort: "auto" }));
+  });
+
+  it("the ask carries the stored level only if the selected model supports it", () => {
+    const ask = (s: State) =>
+      reduce({ ...s, input: "hi" }, k("Enter")).effects.find((e) => e.type === "ask");
+    expect(ask(withEffort("a/1", "high"))).toMatchObject({ effort: "high" });
+    expect(ask(withEffort("b/2", "high"))).toMatchObject({ effort: "auto" });
+    expect(ask(withEffort("b/2", "max"))).toMatchObject({ effort: "max" });
+  });
+
+  it("switching to a model with another list keeps the level only when supported", () => {
+    const s = withEffort("a/1", "low");
+    const next = reduce(s, ctrlT).state;
+    expect(next.thinkingModes.selected).toBe("b/2");
+    expect(reduce(next, shiftTab).state.query.effort).toBe("max");
+    const lost = reduce(withEffort("a/1", "medium"), ctrlT).state;
+    expect(reduce(lost, shiftTab).state.query.effort).toBe("low");
+  });
+
+  it("the stored effort survives shown and hidden, and the thinkingModes event sets it", () => {
+    const s = withEffort("a/1", "high");
+    expect(reduce(s, { type: "shown" }).state.query.effort).toBe("high");
+    expect(reduce(s, { type: "hidden" }).state.query.effort).toBe("high");
+    const ev: Event = { type: "thinkingModes", modes: tm, selected: "a/1", effort: "medium" };
+    expect(reduce(initialState(), ev).state.query.effort).toBe("medium");
   });
 
   it("ask carries the selected thinkingMode", () => {
@@ -928,7 +1012,7 @@ describe("thinking modes", () => {
     const typed = reduce(initialState(["apps", "ask"]), { type: "text", text: "cats" }).state;
     const titles = (s: State) => s.items.filter((i) => i.id === "ui:ask").map((i) => i.title);
     expect(titles(typed)).toEqual(["Ask your AI: “cats”"]);
-    const r = reduce(typed, { type: "thinkingModes", modes: tm, selected: "b/2" });
+    const r = reduce(typed, { type: "thinkingModes", modes: tm, selected: "b/2", effort: "auto" });
     expect(titles(r.state)).toEqual(["Ask b/2 · 2: “cats”"]);
   });
 
@@ -936,7 +1020,8 @@ describe("thinking modes", () => {
     expect(reduce(initialState(), { type: "tab", mode: "query" }).effects).toContainEqual({
       type: "loadThinkingModes",
     });
-    const r = reduce(initialState(), { type: "thinkingModes", modes: tm, selected: "c/3" });
+    const ev: Event = { type: "thinkingModes", modes: tm, selected: "c/3", effort: "high" };
+    const r = reduce(initialState(), ev);
     expect(r.state.thinkingModes.selected).toBe("c/3");
   });
 });

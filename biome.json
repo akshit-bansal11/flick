@@ -4,6 +4,8 @@
   "files": {
     "includes": [
       "**",
+      "!.agent",
+      "!docs/spec/design-lab.html",
       "!**/target",
       "!**/node_modules",
       "!**/.next",

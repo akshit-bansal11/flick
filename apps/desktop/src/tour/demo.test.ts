@@ -45,14 +45,10 @@ describe("demoSearch", () => {
     expect(demoSearch("command", plain, "lock")[0]?.id).toBe("cmd:lock");
     expect(demoSearch("command", plain, "report")).toEqual([]);
   });
-  it("lists apps, programs, files, folders and projects in order", () => {
+  it("lists apps, programs, files and folders in order", () => {
     const ids = demoSearch("find", ["apps", "files"], "").map((i) => i.id);
     expect(ids.indexOf("prog:notepadpp")).toBeGreaterThan(ids.indexOf("app:notepad"));
     expect(ids.indexOf("file:reports")).toBeGreaterThan(ids.indexOf("file:budget"));
-    expect(demoSearch("command", ["projects"], "").map((i) => i.title)).toEqual([
-      "flick",
-      "notes-app",
-    ]);
   });
 });
 
@@ -92,14 +88,14 @@ describe("demo runner", () => {
   });
   it("streams the canned answer and stops on cancel", () => {
     const { dispatched, runner } = setup();
-    runner.run({ type: "ask", token: 1, text: "q", effort: "fast" });
+    runner.run({ type: "ask", token: 1, text: "q", effort: "auto" });
     vi.advanceTimersByTime(2000);
     const deltas = dispatched.filter((e) => e.type === "ask" && e.event.type === "delta");
     expect(deltas).toHaveLength(DEMO_ANSWER.length);
     expect(dispatched.at(-1)).toMatchObject({ event: { type: "done" } });
 
     const second = setup();
-    second.runner.run({ type: "ask", token: 2, text: "q", effort: "fast" });
+    second.runner.run({ type: "ask", token: 2, text: "q", effort: "auto" });
     second.runner.run({ type: "cancelAsk", token: 2 });
     vi.advanceTimersByTime(2000);
     expect(second.dispatched).toEqual([]);
@@ -120,7 +116,6 @@ describe("tourEventOf", () => {
     expect(ev({ type: "launch", itemId: "app:chrome", admin: false })).toBe("launchApp");
     expect(ev({ type: "launch", itemId: "file:report", admin: false })).toBe("openFile");
     expect(ev({ type: "launch", itemId: "cmd:lock", admin: false })).toBe("runCommand");
-    expect(ev({ type: "launch", itemId: "projects:flick", admin: false })).toBe("openProject");
     expect(ev({ type: "reveal", itemId: "file:report" })).toBe("openFile");
     expect(ev({ type: "copyText", text: "1" })).toBe("copied");
     expect(ev({ type: "setThinkingMode", id: "x" })).toBe("modelSwitched");

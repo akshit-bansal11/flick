@@ -1,4 +1,4 @@
-import type { Ref, RefObject } from "react";
+import type { RefObject } from "react";
 import { Attachment } from "../query/Attachment";
 import type { LaunchMode } from "../types";
 import "../query/attachment.css";
@@ -8,16 +8,16 @@ import { InputBar } from "./InputBar";
 import { isPinnable, themeRow } from "./kinds";
 import { ModeTabs } from "./ModeTabs";
 import { LISTBOX_ID, optionId, Results } from "./Results";
-import { availableModes, DEFAULT_QUESTION, type State } from "./reducer";
+import { availableModes, DEFAULT_QUESTION, MODES, type State } from "./reducer";
 import { ShortcutSheet } from "./ShortcutSheet";
 import { StatusLine } from "./StatusLine";
 import { countsOf, statusHints } from "./status";
+import { Welcome } from "./Welcome";
 
 /** What the launcher panel needs: a reducer state and the callbacks that feed events back. */
 export interface LauncherViewProps {
   state: State;
   inputRef: RefObject<HTMLInputElement | null>;
-  panelRef?: Ref<HTMLDivElement>;
   removeAttachment: () => void;
   selectTab: (mode: LaunchMode) => void;
   setText: (text: string) => void;
@@ -32,7 +32,6 @@ export interface LauncherViewProps {
 export function LauncherView({
   state,
   inputRef,
-  panelRef,
   removeAttachment,
   selectTab,
   setText,
@@ -66,10 +65,18 @@ export function LauncherView({
       ? { ...base, text: `previewing ${pick.theme.name}` }
       : base;
   const hints = availableModes(state.enabledSources);
+  // Blank all tab with nothing pinned or recent, once home has loaded (no flash before it).
+  const blank = state.mode === "none" && state.input.trim() === "";
+  const welcome = blank && state.homeReady && state.home.length === 0;
   const activeId = state.items.length > 0 ? optionId(state.selected) : undefined;
+  // A mode tab with nothing typed: say what the mode does instead of leaving the list blank.
+  const hint =
+    state.mode !== "none" && state.mode !== "query" && state.input.trim() === ""
+      ? MODES[state.mode].desc
+      : undefined;
 
   return (
-    <div ref={panelRef} className={state.visible ? "launcher show" : "launcher"}>
+    <div className={state.visible ? "launcher show" : "launcher"}>
       <InputBar
         mode={state.mode}
         value={state.input}
@@ -109,12 +116,15 @@ export function LauncherView({
             onOpenSettings={() => openSettings("providers")}
             onOpenLink={openLink}
           />
+        ) : welcome ? (
+          <Welcome modes={hints} />
         ) : (
           <Results
             items={state.items}
             selected={state.selected}
             query={state.input}
             pending={state.pending}
+            hint={hint}
             onActivate={activate}
             detail={selected && <DetailPane item={selected} ctx={ctx} onPress={press} />}
           />

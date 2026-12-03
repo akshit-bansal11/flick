@@ -12,6 +12,8 @@ body,
 .launcher {
   position: relative;
   width: 100%;
+  /* The window is sized once per show and never resizes, so the panel fills it. */
+  height: 100vh;
   max-height: var(--l-panel-max);
   display: flex;
   flex-direction: column;
@@ -33,6 +35,8 @@ body,
 .launcher-body {
   flex: 1 1 auto;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
 }
 
@@ -169,6 +173,7 @@ body,
 
 .split {
   display: flex;
+  flex: 1 1 auto;
   min-height: 0;
 }
 
@@ -471,4 +476,46 @@ body,
 
 .sheet-when {
   color: var(--l-muted);
+}
+
+.welcome {
+  padding: var(--l-sp-9) var(--l-sp-10);
+  color: var(--l-muted);
+}
+
+.welcome-title {
+  margin: 0 0 var(--l-sp-3);
+  font-size: var(--l-fs-title);
+  font-weight: 600;
+  color: var(--l-text);
+}
+
+.welcome p {
+  margin: 0 0 var(--l-sp-6);
+}
+
+.welcome-list {
+  margin: 0 0 var(--l-sp-6);
+  padding: 0;
+  list-style: none;
+}
+
+.welcome-list li {
+  padding: var(--l-sp-1) 0;
+}
+
+.welcome-list kbd {
+  font: inherit;
+  display: inline-block;
+  min-width: var(--l-sp-9);
+  color: var(--l-accent-text);
+}
+
+.welcome-desc {
+  margin-left: var(--l-sp-6);
+}
+
+.welcome-keys kbd {
+  font: inherit;
+  color: var(--l-accent-text);
 }

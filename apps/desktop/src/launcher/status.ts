@@ -25,7 +25,6 @@ const NOUN: Record<ItemKind, readonly [string, string]> = {
   command: ["command", "commands"],
   file: ["file", "files"],
   folder: ["folder", "folders"],
-  project: ["project", "projects"],
   process: ["process", "processes"],
   result: ["result", "results"],
   media: ["media item", "media items"],
@@ -59,7 +58,11 @@ export function statusHints(
 ): Status {
   const scoped = inScope(mode)
     .filter((s) => s.foot && (!s.when || ctx[s.when]))
-    .map((s) => ({ id: s.id, keys: keyWords(s.keys), label: s.foot ?? "" }));
+    .map((s) => ({
+      id: s.id,
+      keys: keyWords(s.keys),
+      label: s.id === "open" && ctx.copyValue ? "copy" : (s.foot ?? ""),
+    }));
   // Ask mode has no list to move through.
   const move = { id: "move", keys: "↑↓", label: "move" };
   const hints = mode === "query" ? scoped : [move, ...scoped];

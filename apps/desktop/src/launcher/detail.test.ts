@@ -57,12 +57,6 @@ describe("detailOf facts", () => {
     expect(detailOf(folder).tag).toBe("folder");
   });
 
-  it("takes a project's path from its subtitle", () => {
-    const p = make("project", { subtitle: "D:/code/p" });
-    expect(detailOf(p).facts).toEqual([{ label: "path", value: "D:/code/p" }]);
-    expect(detailOf(make("project")).facts).toEqual([]);
-  });
-
   it("takes a command or process subtitle as about", () => {
     const c = make("command", { subtitle: "Lock the PC" });
     expect(detailOf(c).facts).toEqual([{ label: "about", value: "Lock the PC" }]);
@@ -133,7 +127,18 @@ describe("detailOf actions", () => {
     const actions: ActionKind[] = [{ type: "primary" }, { type: "copyResult" }];
     const d = detailOf(make("command", { actions }));
     expect(d.actions[0]).toEqual({ id: "run", label: "run", keys: "enter", primary: true });
-    expect(d.actions[1]?.id).toBe("copyResult");
+    expect(d.actions[1]?.id).toBe("open");
+    expect(d.actions[1]?.label).toBe("copy result");
+  });
+
+  it("a result row's first action is copy result on Enter", () => {
+    const d = detailOf(make("command", { actions: [{ type: "copyResult" }] }));
+    expect(d.actions[0]).toEqual({
+      id: "open",
+      label: "copy result",
+      keys: "enter",
+      primary: true,
+    });
   });
 
   it("labels a custom primary action run", () => {

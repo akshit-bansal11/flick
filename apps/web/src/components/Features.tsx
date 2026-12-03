@@ -28,12 +28,6 @@ const FEATURES: Feature[] = [
     since: "v0.0.1",
   },
   {
-    title: "Project launcher",
-    line: "Open a project in your editor or terminal by name.",
-    example: "@ flick",
-    since: "v0.0.1",
-  },
-  {
     title: "Links and paths",
     line: "Type a web address or a folder path and press Enter to open it.",
     example: "github.com/flick",
@@ -130,13 +124,12 @@ const MODES = [
     key: "?",
     line: "Answers from your AI providers, labelled with provider and model.",
   },
-  { name: "Projects", key: "@", line: "Code folders under your dev roots." },
 ];
 
 export function Features() {
   return (
     <section aria-labelledby="features">
-      <h2 className="mb-2 text-2xl font-semibold">Five prefixes, one bar</h2>
+      <h2 className="mb-2 text-2xl font-semibold">Four prefixes, one bar</h2>
       <p className="mb-4 text-muted">
         Type a prefix first to narrow the search. Plain text with no prefix searches apps and
         commands and always offers Find, Web and Ask.

@@ -14,6 +14,7 @@ import {
   type Scope,
   SHORTCUTS,
   scopesOf,
+  shortcut,
 } from "./shortcuts";
 
 const key = (k: string, o: object = {}) => ({
@@ -115,7 +116,7 @@ describe("shortcut table", () => {
   });
 
   it("shares no chord inside one effective scope", () => {
-    const modes: Scope[] = ["none", "find", "commands", "calc", "query", "projects"];
+    const modes: Scope[] = ["none", "find", "commands", "calc", "query"];
     const effective = [...modes.map((m): Scope[] => [m, "launcher"]), ["settings"] as Scope[]];
     for (const scopes of effective) {
       const chords = scopes.flatMap((s) => inScope(s).map((x) => x.keys));
@@ -147,6 +148,8 @@ describe("chordOf and matches", () => {
     expect(idFor("find", key("Enter"))).toBe("open");
     expect(idFor("query", key("Enter"))).toBe("ask");
     expect(idFor("none", key("Enter"))).toBe("open");
+    expect(idFor("calc", key("Enter"))).toBe("open");
+    expect(idFor("calc", key("C", { ctrl: true, shift: true }))).toBeUndefined();
     expect(idFor("commands", key("1", { ctrl: true }))).toBe("go:find");
     expect(idFor("settings", key("w", { ctrl: true }))).toBe("closeSettingsW");
     expect(idFor("find", key("Backspace", { ctrl: true }))).toBeUndefined();
@@ -155,15 +158,19 @@ describe("chordOf and matches", () => {
 
 describe("mode tab cycling", () => {
   it("maps Ctrl+Tab and Ctrl+Shift+Tab to tabNext and tabPrev in every launcher mode", () => {
-    for (const mode of ["none", "find", "commands", "calc", "query", "projects"] as const) {
+    for (const mode of ["none", "find", "commands", "calc", "query"] as const) {
       expect(idFor(mode, key("Tab", { ctrl: true })), mode).toBe("tabNext");
       expect(idFor(mode, key("Tab", { ctrl: true, shift: true })), mode).toBe("tabPrev");
     }
   });
 
-  it("keeps Tab alone on the model shortcut in the query scope", () => {
-    expect(idFor("query", key("Tab"))).toBe("model");
-    expect(idFor("query", key("Tab", { shift: true }))).toBe("modelPrev");
+  it("binds Ctrl+T to the next model and Shift+Tab to the next effort in the query scope", () => {
+    expect(idFor("query", key("t", { ctrl: true }))).toBe("model");
+    expect(idFor("query", key("Tab", { shift: true }))).toBe("effort");
+    expect(idFor("query", key("Tab"))).toBeUndefined();
+    expect(() => shortcut("modelPrev")).toThrow();
+    expect(isReserved("Ctrl+T", "query")).toBe(false);
+    expect(isReserved("Shift+Tab", "query")).toBe(false);
   });
 
   it("keeps Settings page cycling on the same chords", () => {

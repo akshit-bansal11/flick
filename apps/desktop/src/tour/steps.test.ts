@@ -26,24 +26,23 @@ describe("tour steps", () => {
   it("run open to done with unique ids", () => {
     expect(TOUR_STEPS[0]?.id).toBe("open");
     expect(TOUR_STEPS.at(-1)?.id).toBe("done");
-    expect(TOUR_STEPS).toHaveLength(11);
+    expect(TOUR_STEPS).toHaveLength(10);
     expect(new Set(TOUR_STEPS.map((s) => s.id)).size).toBe(TOUR_STEPS.length);
   });
-  it("follow the prefix order and end with the five prefixes", () => {
+  it("follow the prefix order and end with the four prefixes", () => {
     expect(TOUR_STEPS.map((s) => s.id)).toEqual([
       "open",
       "plain",
       "find",
       "commands",
       "calc",
-      "projects",
       "ask",
       "explain",
       "around",
       "themes",
       "done",
     ]);
-    expect(TOUR_STEPS.at(-1)?.keys).toEqual(["/", ">", "=", "?", "@"]);
+    expect(TOUR_STEPS.at(-1)?.keys).toEqual(["/", ">", "=", "?"]);
   });
   it("next ends after the last step; back stops at the first", () => {
     expect(nextStep(0)).toBe(1);
@@ -65,8 +64,6 @@ describe("tour steps", () => {
     expect(goalMet(at("calc"), view({ mode: "calc", seen: ["copied"] }))).toBe(true);
     expect(goalMet(at("calc"), view({ mode: "commands", seen: ["copied"] }))).toBe(false);
     expect(goalMet(at("calc"), view({ mode: "calc" }))).toBe(false);
-    expect(goalMet(at("projects"), view({ seen: ["openProject"] }))).toBe(true);
-    expect(goalMet(at("projects"), view({ seen: ["launchApp"] }))).toBe(false);
     expect(goalMet(at("ask"), view({ seen: ["modelSwitched"] }))).toBe(false);
     expect(goalMet(at("ask"), view({ seen: ["modelSwitched", "askSent"] }))).toBe(true);
     expect(goalMet(at("explain"), view({ seen: ["captured"] }))).toBe(false);
@@ -78,13 +75,14 @@ describe("tour steps", () => {
   });
   it("step text reads its shortcuts from the table", () => {
     const body = (id: string) => TOUR_STEPS[at(id)]?.body ?? "";
-    expect(body("calc")).toContain("ctrl shift c");
+    expect(body("calc")).toContain("press enter to copy");
     expect(body("around")).toContain("f1");
     expect(body("around")).toContain("backspace");
     expect(body("around")).toContain("ctrl tab");
     expect(body("around")).toContain("ctrl shift tab");
     expect(body("plain")).toContain("recent");
     expect(TOUR_STEPS[at("ask")]?.keys).toContain("Tab");
+    expect(TOUR_STEPS[at("ask")]?.keys).toContain("Shift");
   });
   it("ghostInput sends the prefix first, then the text after it", () => {
     expect(ghostInput("/")).toBe("/");

@@ -2,7 +2,6 @@ fn main() {
     let commands = &[
         "report_shown",
         "hide_launcher",
-        "resize_launcher",
         "open_settings",
         "tray_action",
         "search",
@@ -19,6 +18,7 @@ fn main() {
         "cancel_ask",
         "list_thinking_modes",
         "set_thinking_mode",
+        "set_effort",
         "get_settings",
         "set_general",
         "get_appearance",
@@ -34,6 +34,7 @@ fn main() {
         "probe_providers",
         "set_provider",
         "set_provider_order",
+        "refresh_provider_models",
         "list_engines",
         "probe_decision_engines",
         "set_engine",

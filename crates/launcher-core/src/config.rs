@@ -425,7 +425,7 @@ pub struct FindMode {
 pub struct QueryMode {
     /// Query mode enabled.
     pub enabled: bool,
-    /// `fast` or `think`.
+    /// `auto` or an effort level; old `fast`/`think` still load (see `providers::parse_effort`).
     pub effort: String,
     /// Output token cap.
     pub max_tokens: u32,
@@ -455,6 +455,9 @@ pub struct ProviderEntry {
     /// Optional per-provider effort override.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub effort: Option<String>,
+    /// Supported effort levels per model id, low to max; filled by the model refresh.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub efforts: BTreeMap<String, Vec<String>>,
 }
 
 /// `[providers]`: an `order` list plus one table per provider id.
@@ -610,7 +613,7 @@ impl Default for QueryMode {
     fn default() -> Self {
         Self {
             enabled: true,
-            effort: "fast".into(),
+            effort: "auto".into(),
             max_tokens: 1024,
             thinking_mode: None,
         }
@@ -632,6 +635,7 @@ fn provider(wire: &str, base_url: &str, key_host: Option<&str>, model: &str) -> 
         models: Vec::new(),
         key_host: key_host.map(String::from),
         effort: None,
+        efforts: BTreeMap::new(),
     }
 }
 
@@ -766,7 +770,6 @@ fn shortcut(keyword: &str, name: &str, url: &str) -> toml::Value {
 }
 
 fn default_features() -> BTreeMap<String, toml::Table> {
-    let strings = |v: &[&str]| toml::Value::Array(v.iter().map(|s| (*s).into()).collect());
     let shortcuts = vec![
         shortcut("g", "Google", "https://www.google.com/search?q={q}"),
         shortcut("amz", "Amazon.in", "https://www.amazon.in/s?k={q}"),
@@ -783,24 +786,6 @@ fn default_features() -> BTreeMap<String, toml::Table> {
             "https://en.wikipedia.org/w/index.php?search={q}",
         ),
     ];
-    let projects = opts(vec![
-        (
-            "roots",
-            strings(&["D:\\dev", "%USERPROFILE%\\source\\repos"]),
-        ),
-        (
-            "markers",
-            strings(&[
-                ".git",
-                "package.json",
-                "Cargo.toml",
-                "pyproject.toml",
-                "go.mod",
-            ]),
-        ),
-        ("editor", "vscode".into()),
-        ("include_vscode_recents", true.into()),
-    ]);
     BTreeMap::from([
         (
             "frecency".to_string(),
@@ -818,7 +803,6 @@ fn default_features() -> BTreeMap<String, toml::Table> {
             "web".into(),
             opts(vec![("shortcuts", toml::Value::Array(shortcuts))]),
         ),
-        ("projects".into(), projects),
         ("nlfind".into(), opts(vec![])),
         ("ports".into(), opts(vec![])),
         ("media".into(), opts(vec![])),
@@ -948,6 +932,26 @@ first_run_done = true
                 .unwrap()
                 .contains("models")
         );
+    }
+
+    #[test]
+    fn efforts_default_absent_old_effort_loads_and_round_trips() {
+        let mut pre = Config::default();
+        pre.modes.query.effort = "think".into();
+        let text = toml::to_string(&pre).unwrap();
+        assert!(!text.contains("efforts"));
+        let old: Config = toml::from_str(&text).unwrap();
+        assert_eq!(old.modes.query.effort, "think");
+        assert!(old.providers.entries["ollama"].efforts.is_empty());
+        let mut c = Config::default();
+        c.providers
+            .entries
+            .get_mut("ollama")
+            .unwrap()
+            .efforts
+            .insert("m".into(), vec!["low".into(), "max".into()]);
+        let back: Config = toml::from_str(&toml::to_string(&c).unwrap()).unwrap();
+        assert_eq!(back, c);
     }
 
     #[test]
@@ -1107,6 +1111,23 @@ threshold = 0.7
 #[cfg(test)]
 mod find_drive_tests {
     use super::*;
+
+    #[test]
+    fn old_config_with_projects_table_still_loads() {
+        let old = "[general]
+first_run_done = true
+
+[features.projects]
+roots = ['D:\\dev']
+";
+        let c: Config = toml::from_str(old).unwrap();
+        assert!(c.general.first_run_done);
+        assert!(c.features.contains_key("projects"));
+        assert_eq!(
+            c.modes.find.include_drives,
+            Config::default().modes.find.include_drives
+        );
+    }
 
     #[test]
     fn old_config_defaults_include_drives() {

@@ -68,6 +68,8 @@ export const homeItems = () => invoke<HomeView>("home_items");
 /** Pins or unpins an item; returns the refreshed home view. Rejects with `pin_failed` when refused. */
 export const togglePin = (itemId: string) => invoke<HomeView>("toggle_pin", { itemId });
 
+export const setEffort = (level: string) => invoke<void>("set_effort", { level });
+
 export const setThinkingMode = (id: string) => invoke<void>("set_thinking_mode", { id });
 
 export const cancelAsk = (askId: string) => invoke<void>("cancel_ask", { askId });
@@ -77,8 +79,6 @@ export const openLink = (url: string) => invoke<void>("open_link", { url });
 export const webSearch = (text: string) => invoke<Outcome>("web_search", { text });
 
 export const hideLauncher = () => invoke<void>("hide_launcher");
-
-export const resizeLauncher = (height: number) => invoke<void>("resize_launcher", { height });
 
 export const reportShown = (shownId: number) => invoke<void>("report_shown", { shownId });
 

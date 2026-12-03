@@ -86,7 +86,6 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             window::report_shown,
             window::hide_launcher,
-            window::resize_launcher,
             tray::open_settings,
             tray::tray_action,
             commands::search::search,
@@ -104,8 +103,10 @@ pub fn run() {
             commands::providers::probe_providers,
             commands::providers::set_provider,
             commands::providers::set_provider_order,
+            commands::providers::refresh_provider_models,
             commands::providers::list_thinking_modes,
             commands::providers::set_thinking_mode,
+            commands::providers::set_effort,
             commands::engines::list_engines,
             commands::engines::probe_decision_engines,
             commands::engines::set_engine,

@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,6 +6,7 @@ import * as ipc from "../ipc";
 import type { Appearance, ThemeRoles, ThemeView } from "../theme";
 import type { ExplainCaptured, Item } from "../types";
 import { Launcher } from "./Launcher";
+import { MODES } from "./reducer";
 
 vi.mock("../ipc", () => ({
   search: vi.fn(),
@@ -15,10 +16,11 @@ vi.mock("../ipc", () => ({
   runSystemCommand: vi.fn(),
   askStream: vi.fn(),
   cancelAsk: vi.fn(),
-  listThinkingModes: vi.fn(() => Promise.resolve({ modes: [], selected: null })),
+  listThinkingModes: vi.fn(() => Promise.resolve({ modes: [], selected: null, effort: "auto" })),
   homeItems: vi.fn(() => Promise.resolve({ items: [], pins: [] })),
   togglePin: vi.fn(() => Promise.resolve({ items: [], pins: [] })),
   setThinkingMode: vi.fn(() => Promise.resolve()),
+  setEffort: vi.fn(() => Promise.resolve()),
   hideLauncher: vi.fn(() => Promise.resolve()),
   reportShown: vi.fn(() => Promise.resolve()),
   openSettings: vi.fn(),
@@ -67,6 +69,13 @@ const APPEARANCE: Appearance = {
   active: { id: "t", dark: true, roles: ROLE_FIXTURE },
 };
 
+const PREFIXES = [
+  ["/", "open"],
+  [">", "commands"],
+  ["=", "calc"],
+  ["?", "ask"],
+] as const;
+
 let root: Root | undefined;
 
 async function mount() {
@@ -81,13 +90,6 @@ async function mount() {
 
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  );
 });
 afterEach(() => {
   localStorage.clear();
@@ -115,7 +117,7 @@ const type = (text: string) =>
 describe("Launcher", () => {
   it("starts on the all tab with the mode tab strip and no search", async () => {
     await mount();
-    expect(screen.getByPlaceholderText("Search apps and commands, or type / > = ? @")).toBeTruthy();
+    expect(screen.getByPlaceholderText("Search apps and commands, or type / > = ?")).toBeTruthy();
     expect(screen.getByRole("tablist", { name: "Modes" })).toBeTruthy();
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
       "all",
@@ -123,12 +125,54 @@ describe("Launcher", () => {
       ">commands",
       "=calc",
       "?ask",
-      "@projects",
     ]);
     expect(screen.getByRole("tab", { name: "all" }).getAttribute("aria-selected")).toBe("true");
     expect(screen.queryByRole("listbox", { name: "Modes" })).toBeNull();
     expect(ipc.search).not.toHaveBeenCalled();
     expect(screen.getByTestId("prompt").textContent).toBe("›");
+  });
+
+  it("fresh install shows the welcome block", async () => {
+    await mount();
+    const region = screen.getByRole("region", { name: "Welcome" });
+    expect(within(region).getByRole("heading", { name: "Flick" })).toBeTruthy();
+    const rows = within(region)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent ?? "");
+    expect(rows).toHaveLength(4);
+    PREFIXES.forEach(([prefix, label], i) => {
+      expect(rows[i]?.startsWith(`${prefix} ${label}`)).toBe(true);
+    });
+    expect(region.textContent).toContain("ctrl+, settings");
+    expect(region.textContent).toContain("f1 shortcuts");
+    expect(region.textContent).not.toContain("@");
+  });
+
+  it("typing hides the welcome block", async () => {
+    await mount();
+    await type("a");
+    expect(screen.queryByRole("region", { name: "Welcome" })).toBeNull();
+  });
+
+  it("home items hide the welcome block", async () => {
+    vi.mocked(ipc.homeItems).mockResolvedValue({
+      items: [{ ...item("r1", "Recent One"), payload: { home: "recent" } }],
+      pins: [],
+    });
+    await mount();
+    expect(screen.queryByRole("region", { name: "Welcome" })).toBeNull();
+    expect(screen.getByText("# recent")).toBeTruthy();
+  });
+
+  it("a disabled prefix is not listed in the welcome block", async () => {
+    vi.mocked(ipc.onShown).mockImplementationOnce((cb) => {
+      cb({ shownId: 1, reason: "hotkey", sources: ["apps"], appearance: APPEARANCE });
+      return Promise.resolve(() => {});
+    });
+    await mount();
+    const rows = within(screen.getByRole("region", { name: "Welcome" })).getAllByRole("listitem");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.textContent).toContain("/ open");
   });
 
   it("shown loads the recent picks and lists them under # recent", async () => {
@@ -374,6 +418,18 @@ describe("Launcher", () => {
     expect(screen.getByTestId("prompt").textContent).toBe("/");
   });
 
+  it("a mode tab with nothing typed shows what the mode does", async () => {
+    await mount();
+    vi.mocked(ipc.search).mockImplementation((req) =>
+      Promise.resolve({ seq: req.seq, items: [], group: null }),
+    );
+    act(() => {
+      fireEvent.click(screen.getByRole("tab", { name: ">commands" }));
+    });
+    await act(async () => {});
+    expect(document.querySelector(".right .empty")?.textContent).toBe(MODES.commands.desc);
+  });
+
   it("shows group label, subtitle and mode footer", async () => {
     await mount();
     await type(">");
@@ -442,7 +498,7 @@ describe("Launcher", () => {
     expect(screen.getByRole("tab", { name: "all" }).getAttribute("aria-selected")).toBe("true");
   });
 
-  it.each(["/", ">", "=", "?", "@"])("the prompt shows %s in its mode", async (prefix) => {
+  it.each(["/", ">", "=", "?"])("the prompt shows %s in its mode", async (prefix) => {
     await mount();
     await type(prefix);
     expect(screen.getByTestId("prompt").textContent).toBe(prefix);
@@ -500,6 +556,30 @@ describe("Launcher", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("Enter on a Calc result copies it and shows Copied", async () => {
+    await mount();
+    vi.mocked(ipc.search).mockImplementation((req) =>
+      Promise.resolve({
+        seq: req.seq,
+        items: [
+          {
+            ...item("calc:r", "4"),
+            kind: "result",
+            actions: [{ type: "copyResult" }],
+            payload: { value: "4" },
+          },
+        ],
+        group: null,
+      }),
+    );
+    await type("=2+2");
+    await act(async () => {
+      fireEvent.keyDown(window, { key: "Enter" });
+    });
+    expect(ipc.copyText).toHaveBeenCalledWith("4");
+    expect(screen.getByRole("status").textContent).toBe("Copied");
   });
 
   it("a failed copy shows Copy failed, never Copied", async () => {

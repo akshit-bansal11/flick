@@ -106,6 +106,12 @@ body,
   align-items: center;
   column-gap: var(--l-sp-4);
   padding: var(--l-sp-3) var(--l-sp-5);
+  /* A line above each setting; its help, list or form stays under it, inside the same block. */
+  border-top: var(--l-border);
+}
+.sec + .sr,
+.sr:first-child {
+  border-top: none;
 }
 .sr:hover,
 .sr:focus-within {

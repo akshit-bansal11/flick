@@ -1,18 +1,17 @@
 // Mirrors crates/launcher-core/src/types.rs (serde camelCase).
 
 // `search` takes source ids with the mode: "apps", "files", "features", or one feature id
-// (math syscmd web media ports capture projects nlfind links frecency explain).
+// (math syscmd web media ports capture nlfind links frecency explain).
 export type Mode = "command" | "find" | "query";
 
 /** UI mode: "none" is the prefix-hint state; the others map onto a wire `Mode` and its sources. */
-export type LaunchMode = "none" | "find" | "commands" | "calc" | "query" | "projects";
+export type LaunchMode = "none" | "find" | "commands" | "calc" | "query";
 
 export type ItemKind =
   | "app"
   | "command"
   | "file"
   | "folder"
-  | "project"
   | "result"
   | "process"
   | "media"
@@ -52,7 +51,10 @@ export type Outcome =
   | { type: "needsConfirm"; token: string; expiresMs: number }
   | { type: "showItems"; items: Item[] };
 
-export type Effort = "fast" | "think";
+/** `auto` (the model default) or an effort level such as `low` or `high`. */
+export type Effort = string;
+
+export const EFFORT_AUTO = "auto";
 
 export interface SearchResponse {
   seq: number;
@@ -79,6 +81,8 @@ export interface ThinkingMode {
   providerLabel: string;
   model: string;
   local: boolean;
+  /** Effort levels this model supports, low to max; empty when it has none. */
+  efforts: string[];
 }
 
 /** Reply to `home_items`: recent picks and pinned item ids. */
@@ -90,6 +94,8 @@ export interface HomeView {
 export interface ThinkingModes {
   modes: ThinkingMode[];
   selected: string | null;
+  /** Stored effort: `auto` or a level. */
+  effort: string;
 }
 
 export type AskEvent =

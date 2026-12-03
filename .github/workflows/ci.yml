@@ -1,8 +1,9 @@
 name: CI
 
 on:
+  # Every branch: work happens on branches (remake) and main gets only green merges.
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
     branches: [main]
   # Manual run (gh workflow run ci.yml): every job, whatever changed.
@@ -49,6 +50,20 @@ jobs:
           out js "$ci|$pkg|^biome\.json$|^apps/desktop/|\.(jsx?|tsx?|mjs|cjs|jsonc?|css|html)$"
           out web "$ci|$pkg|^apps/web/"
           cat "$GITHUB_OUTPUT"
+
+  # The repo is public: every push is scanned for committed secrets (keys, tokens, .env values).
+  # Fake test keys are split with concat! so they never match as one literal.
+  secrets:
+    name: secrets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   rust:
     name: rust
