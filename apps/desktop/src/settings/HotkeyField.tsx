@@ -53,7 +53,7 @@ export function HotkeyField({ label, onCombo, clearable, value }: Props) {
           aria-label={`Clear ${label} hotkey`}
           onClick={() => onCombo("")}
         >
-          Clear
+          clear
         </button>
       )}
     </span>
