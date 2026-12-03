@@ -7,6 +7,7 @@ mod hotkey;
 mod icons;
 mod logging;
 mod meta_store;
+mod migrate_snipslate;
 mod nlhost;
 mod snip;
 mod state;
@@ -52,6 +53,7 @@ pub fn run() {
             tray::setup(app)?;
             state::phase("tray built");
             update::start(app.handle());
+            migrate_snipslate::start(app.handle());
             // A conflict is already logged and emitted; fall back to the default.
             let saved = app
                 .state::<std::sync::Arc<state::AppState>>()
@@ -152,7 +154,8 @@ pub fn run() {
             snip::snip_copy_image,
             snip::snip_save_png,
             snip::snip_close,
-            snip::ask_clear_attachment
+            snip::ask_clear_attachment,
+            migrate_snipslate::take_migration_notice
         ])
         .build(tauri::generate_context!());
     match result {

@@ -68,6 +68,7 @@ fn main() {
         "snip_save_png",
         "snip_close",
         "ask_clear_attachment",
+        "take_migration_notice",
     ];
     let attrs = tauri_build::Attributes::new()
         .app_manifest(tauri_build::AppManifest::new().commands(commands));

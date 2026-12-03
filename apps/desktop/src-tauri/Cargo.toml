@@ -23,7 +23,7 @@ tauri-plugin-notification = "2.7.0"
 # (RUSTSEC-2026-0367/0368/0369); Flick ships the signed NSIS .exe. native-tls matches the workspace reqwest.
 tauri-plugin-updater = { version = "2.14.0", default-features = false, features = ["native-tls", "system-proxy"] }
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+tracing-subscriber = { workspace = true }
 anyhow = "1"
 launcher-core = { workspace = true }
 index-apps = { workspace = true }
@@ -46,3 +46,4 @@ futures = { workspace = true }
 snip = { workspace = true }
 image = { workspace = true }
 chrono = { workspace = true }
+keyring = { workspace = true }

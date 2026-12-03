@@ -281,6 +281,8 @@ pub struct General {
     pub tutorial_done: bool,
     /// Ask GitHub at most once a day whether a newer release exists.
     pub check_updates: bool,
+    /// Whether the one-time import of Snipslate's settings and keys has run.
+    pub snipslate_migrated: bool,
 }
 
 /// Colour schemes.
@@ -579,6 +581,7 @@ impl Default for General {
             first_run_done: false,
             tutorial_done: false,
             check_updates: true,
+            snipslate_migrated: false,
         }
     }
 }

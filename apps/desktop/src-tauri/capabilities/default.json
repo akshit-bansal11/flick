@@ -30,6 +30,7 @@
     "allow-complete-first-run",
     "allow-probe-providers",
     "allow-list-themes",
-    "allow-set-appearance"
+    "allow-set-appearance",
+    "allow-take-migration-notice"
   ]
 }
