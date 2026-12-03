@@ -1,4 +1,3 @@
-import type { Appearance } from "../theme";
 import type { Rgb } from "./colour";
 import type { Point, Rect } from "./geometry";
 
@@ -15,13 +14,12 @@ export const MODE_LABEL: Record<SnipMode, string> = {
   image: "Copy image",
 };
 
-/** `snip://start` and `snip_session()`; `appearance` is optional until the shell sends it. */
+/** `snip://start` and `snip_session()`. The theme comes from `get_appearance`. */
 export interface SnipSession {
   mode: SnipMode;
   width: number;
   height: number;
   scale: number;
-  appearance?: Appearance;
 }
 
 /** What every command rejects with; `message` is the copy to show. */

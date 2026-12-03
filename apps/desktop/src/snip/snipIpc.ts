@@ -2,11 +2,15 @@
 // flat, as src/ipc.ts documents. Rectangles are CSS px from the overlay's top-left.
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { Appearance } from "../theme";
 import type { Rgb } from "./colour";
 import type { Point, Rect } from "./geometry";
 import type { Job, SnipError, SnipResult, SnipSession, Translation } from "./types";
 
 export const session = () => invoke<SnipSession>("snip_session");
+
+/** The saved theme, the same command Settings uses. */
+export const appearance = () => invoke<Appearance>("get_appearance");
 
 export const onStart = (cb: (s: SnipSession) => void): Promise<UnlistenFn> =>
   listen<SnipSession>("snip://start", (e) => cb(e.payload));

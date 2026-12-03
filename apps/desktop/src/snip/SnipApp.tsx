@@ -24,10 +24,13 @@ export function SnipApp() {
 
   useEffect(() => {
     const begin = (s: SnipSession) => {
-      if (s.appearance) applyTheme(document.documentElement, s.appearance.active);
       dispatch({ type: "start", mode: s.mode, screen: { w: s.width, h: s.height } });
     };
     const fail = (error: SnipError) => dispatch({ type: "fail", error });
+    ipc
+      .appearance()
+      .then((a) => applyTheme(document.documentElement, a.active))
+      .catch((e: unknown) => console.warn("get_appearance failed", e));
     const unlisten = [ipc.onStart(begin), ipc.onError(fail)];
     // A page loaded after snip://start asks for the capture instead; a bare page has none yet.
     ipc

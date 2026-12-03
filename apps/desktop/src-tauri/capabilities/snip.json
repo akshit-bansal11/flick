@@ -8,6 +8,7 @@
     "core:event:allow-unlisten",
     "allow-open-settings",
     "allow-snip-session",
+    "allow-get-appearance",
     "allow-snip-ocr",
     "allow-snip-translate",
     "allow-snip-ask",
