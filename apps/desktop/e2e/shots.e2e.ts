@@ -159,6 +159,8 @@ const BASE: Fixture = {
     list_features: { features: [FEATURE_SNIP], onCount: 1 },
     get_about: { version: "1.0.0" },
     snip_translate: {
+      source: "最寄りの駅はどこですか？",
+      target: "English",
       strict: "Where is the nearest train station?",
       conversational: "Where's the closest train station?",
       provider: "Sample",

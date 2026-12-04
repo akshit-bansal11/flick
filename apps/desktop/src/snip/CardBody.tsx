@@ -1,7 +1,8 @@
+import { Keycaps } from "../Keycaps";
 import { oklchText, type Rgb, rgbText } from "./colour";
 import type { Translation } from "./types";
 
-const SKELETON_LINES = ["a", "b", "c"];
+const SKELETON_LINES = ["a", "b", "c", "d", "e", "f"];
 
 /** Placeholder lines at the real line height, so the card does not jump when text arrives. */
 export function Skeleton({ label }: { label: string }) {
@@ -17,22 +18,81 @@ export function Skeleton({ label }: { label: string }) {
   );
 }
 
-/** The two renderings, then the disclosure (UX-09) and the text-only notice (decision 8). */
-export function Translated({ t }: { t: Translation }) {
+interface Copyable {
+  /** Accessible name, such as "Copy natural". */
+  name: string;
+  run: () => void;
+}
+
+interface SectionProps {
+  title: string;
+  text: string;
+  copy: Copyable;
+  primary?: boolean;
+}
+
+function Section({ title, text, copy, primary }: SectionProps) {
+  return (
+    <section className="snip-sec">
+      <div className="snip-sec-head">
+        <h3 className="snip-card-label">{title}</h3>
+        <button
+          type="button"
+          className={primary ? "snip-btn snip-btn--primary" : "snip-btn"}
+          aria-label={copy.name}
+          aria-keyshortcuts={primary ? "Enter" : undefined}
+          onClick={copy.run}
+        >
+          Copy
+          {primary && <Keycaps caps={["enter"]} decorative />}
+        </button>
+      </div>
+      <p className="snip-card-text">{text}</p>
+    </section>
+  );
+}
+
+interface TranslatedProps {
+  t: Translation;
+  natural: Copyable;
+  literal: Copyable;
+}
+
+/** What was read, then the natural and literal renderings, each with its own Copy. */
+export function Translated({ t, natural, literal }: TranslatedProps) {
   return (
     <>
-      <h3 className="snip-card-label">Strict</h3>
-      <p className="snip-card-text">{t.strict}</p>
-      <h3 className="snip-card-label">Natural</h3>
-      <p className="snip-card-text">{t.conversational}</p>
+      <section className="snip-sec">
+        <h3 className="snip-card-label">Original</h3>
+        {t.source ? (
+          <p className="snip-source">{t.source}</p>
+        ) : (
+          <p className="snip-source snip-source--empty">Read from the image.</p>
+        )}
+      </section>
+      <Section title="Natural" text={t.conversational} copy={natural} primary />
+      <Section title="Literal" text={t.strict} copy={literal} />
+    </>
+  );
+}
+
+/** The disclosure (UX-09) and the text-only notice (decision 8). */
+export function Disclosure({ t }: { t: Translation }) {
+  return (
+    <div className="snip-card-meta">
       <p className="snip-card-note">
         AI generated · {t.provider}
-        {t.model ? ` · ${t.model}` : ""}
+        {t.model && (
+          <>
+            {" · "}
+            <span className="snip-mono">{t.model}</span>
+          </>
+        )}
       </p>
       {t.textOnly && (
         <p className="snip-card-note">Sent as text: this model does not read images.</p>
       )}
-    </>
+    </div>
   );
 }
 

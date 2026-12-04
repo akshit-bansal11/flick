@@ -1,7 +1,7 @@
 import { type Dispatch, useEffect, useLayoutEffect, useRef, useState } from "react";
 import * as launcher from "../ipc";
 import { Keycaps } from "../Keycaps";
-import { ColourRows, Skeleton, Translated } from "./CardBody";
+import { ColourRows, Disclosure, Skeleton, Translated } from "./CardBody";
 import { oklchText, rgbText } from "./colour";
 import { errorCopy, type FixKind } from "./copy";
 import { cardPosition, centred, morphFrom } from "./geometry";
@@ -47,8 +47,8 @@ function actionsFor(state: State, dispatch: Dispatch<Event>, say: (p: Promise<st
   }
   if (result?.kind !== "translate" || !rect) return [];
   return [
-    copy("Copy", result.conversational),
-    copy("Copy strict", result.strict),
+    copy("Copy natural", result.conversational),
+    copy("Copy literal", result.strict),
     { label: "Copy image", run: () => say(ipc.copyImage(rect).then(() => "Image copied.")) },
     { label: "Save PNG", run: () => say(ipc.savePng(rect).then((p) => `Saved to ${p}`)) },
     { label: "Ask about this", run: () => dispatch({ type: "ask" }) },
@@ -145,13 +145,21 @@ export function ResultCard({ state, dispatch }: { state: State; dispatch: Dispat
     );
   }
 
+  const t = result?.kind === "translate" ? result : null;
+  // A translation puts its two copies inside the sections; the footer keeps the rest.
+  const footer = t ? actions.slice(2) : actions;
+  const copyOf = (i: number) => ({ name: actions[i].label, run: actions[i].run });
+
   return (
     <section {...shared} className="snip-card">
       <header className="snip-card-head">
-        <h2 id="card-title">{titleOf(state)}</h2>
+        <div className="snip-card-title">
+          <h2 id="card-title">{titleOf(state)}</h2>
+          {t?.target && <span className="snip-pill">Into {t.target}</span>}
+        </div>
         <button
           type="button"
-          className="snip-btn"
+          className="snip-btn snip-btn--ghost"
           aria-keyshortcuts="Escape"
           onClick={() => dispatch({ type: "close" })}
         >
@@ -161,24 +169,27 @@ export function ResultCard({ state, dispatch }: { state: State; dispatch: Dispat
       <div className="snip-card-body" aria-live="polite">
         {phase === "working" && <Skeleton label="Translating…" />}
         {error && <p className="snip-card-text">{errorCopy(error).text}</p>}
-        {result?.kind === "translate" && <Translated t={result} />}
+        {t && <Translated t={t} natural={copyOf(0)} literal={copyOf(1)} />}
         {result?.kind === "colour" && <ColourRows hex={result.hex} rgb={result.rgb} />}
         {note && <p className="snip-card-note">{note}</p>}
       </div>
-      {actions.length > 0 && (
+      {(t || footer.length > 0) && (
         <footer className="snip-card-foot">
-          {actions.map((a, i) => (
-            <button
-              key={a.label}
-              type="button"
-              className={i === 0 ? "snip-btn snip-btn--primary" : "snip-btn"}
-              aria-keyshortcuts={i === 0 ? "Enter" : undefined}
-              onClick={a.run}
-            >
-              {a.label}
-              {i === 0 && <Keycaps caps={["enter"]} decorative />}
-            </button>
-          ))}
+          {t && <Disclosure t={t} />}
+          <div className="snip-card-actions">
+            {footer.map((a, i) => (
+              <button
+                key={a.label}
+                type="button"
+                className={!t && i === 0 ? "snip-btn snip-btn--primary" : "snip-btn"}
+                aria-keyshortcuts={!t && i === 0 ? "Enter" : undefined}
+                onClick={a.run}
+              >
+                {a.label}
+                {!t && i === 0 && <Keycaps caps={["enter"]} decorative />}
+              </button>
+            ))}
+          </div>
         </footer>
       )}
     </section>

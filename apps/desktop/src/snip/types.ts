@@ -29,6 +29,9 @@ export interface SnipError {
 }
 
 export interface Translation {
+  /** The text read from the image; empty when only the image was sent. */
+  source: string;
+  target: string;
   strict: string;
   conversational: string;
   provider: string;

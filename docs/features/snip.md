@@ -7,7 +7,7 @@ Select an area of your screen and Flick reads it. Copy the text, translate it, a
 | Mode | Default hotkey | What it does | Needs |
 | --- | --- | --- | --- |
 | Copy text | `Ctrl+Alt+C` | Reads the text in the area and copies it | Nothing. Works offline. |
-| Translate | `Ctrl+Alt+T` | Reads the text and shows a translation into your target language (English by default) | An AI provider |
+| Translate | `Ctrl+Alt+T` | Reads the text and shows the original with a natural and a literal translation into your target language (English by default), each with its own Copy | An AI provider |
 | Ask about this snip | `Ctrl+Alt+A` | Opens the bar in Ask with the snip attached | An AI provider |
 | Pick colour | none | A loupe shows the pixels under the cursor; Enter copies the hex. The card shows hex, rgb and oklch. | Nothing |
 

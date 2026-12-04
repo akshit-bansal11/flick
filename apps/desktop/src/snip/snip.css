@@ -13,7 +13,7 @@ body,
 .snip {
   /* Scrim strength from MERGE-PLAN section 3: while selecting, then while a card is open. */
   --snip-scrim: 42%;
-  --snip-card-w: 440px;
+  --snip-card-w: 520px;
   position: fixed;
   inset: 0;
   cursor: crosshair;
@@ -189,6 +189,7 @@ body,
   max-width: 100%;
   max-height: 70vh;
   padding: var(--l-sp-8);
+  font-family: var(--l-prose);
   background: var(--l-panel);
   border: var(--l-border);
   border-radius: var(--l-r-card);
@@ -233,11 +234,28 @@ body,
   gap: var(--l-sp-6);
 }
 
+.snip-card-title {
+  display: flex;
+  align-items: center;
+  gap: var(--l-sp-4);
+  min-width: 0;
+}
+
 .snip-card-head h2 {
   margin: 0;
   font-size: var(--l-fs-title);
   line-height: var(--l-lh-title);
   font-weight: 500;
+}
+
+.snip-pill {
+  padding: 0 var(--l-sp-4);
+  background: var(--l-surface);
+  border-radius: var(--l-r-pill);
+  color: var(--l-muted);
+  font-size: var(--l-fs-caption);
+  line-height: var(--l-lh-caption);
+  white-space: nowrap;
 }
 
 .snip-card-body {
@@ -255,18 +273,61 @@ body,
 
 .snip-card-status,
 .snip-card-note,
-.snip-card-label {
-  color: var(--l-muted);
-  font-size: var(--l-fs-caption);
-  line-height: var(--l-lh-caption);
-  font-weight: 400;
-}
+
 
 .snip-card-text {
+  margin: 0;
   font-family: var(--l-prose);
   line-height: var(--l-lh-answer);
   user-select: text;
   white-space: pre-wrap;
+}
+
+/* One labelled part of the translation; a hairline separates it from the one above. */
+.snip-sec {
+  display: grid;
+  gap: var(--l-sp-3);
+  padding-top: var(--l-sp-6);
+}
+
+.snip-sec:first-child {
+  padding-top: 0;
+}
+
+.snip-sec + .snip-sec {
+  margin-top: var(--l-sp-6);
+  border-top: var(--l-border);
+}
+
+.snip-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--l-sp-6);
+}
+
+/* The text that was read: quieter than the translation, four lines then it scrolls. */
+.snip-source {
+  box-sizing: border-box;
+  max-height: calc(var(--l-lh-body) * 4 + var(--l-sp-4) * 2);
+  margin: 0;
+  padding: var(--l-sp-4) var(--l-sp-6);
+  overflow: auto;
+  background: var(--l-surface);
+  border-radius: var(--l-r-control);
+  color: var(--l-muted);
+  font-family: var(--l-prose);
+  line-height: var(--l-lh-body);
+  user-select: text;
+  white-space: pre-wrap;
+}
+
+.snip-source--empty {
+  user-select: none;
+}
+
+.snip-mono {
+  font-family: var(--l-mono);
 }
 
 .snip-skeleton {
@@ -283,21 +344,40 @@ body,
 
 .snip-card-foot {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--l-sp-4);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--l-sp-6);
+  padding-top: var(--l-sp-6);
+  border-top: var(--l-border);
+}
+
+.snip-card-meta {
+  display: grid;
+  flex: 1;
+  gap: var(--l-sp-1);
+  min-width: 0;
+}
+
+.snip-card-actions {
+  display: flex;
+  flex: none;
+  gap: var(--l-sp-3);
+  margin-left: auto;
 }
 
 .snip-btn {
   display: inline-flex;
   align-items: center;
   gap: var(--l-sp-3);
-  min-height: var(--l-tab-h);
+  min-height: var(--l-control-h);
   padding: 0 var(--l-sp-6);
   background: transparent;
   border: var(--l-border);
   border-radius: var(--l-r-control);
   color: var(--l-text);
   font: inherit;
+  font-family: var(--l-prose);
+  white-space: nowrap;
   cursor: pointer;
   transition: background var(--l-dur-press) var(--l-ease-out);
 }
@@ -309,6 +389,11 @@ body,
 .snip-btn:focus-visible {
   outline: 2px solid var(--l-focus);
   outline-offset: 2px;
+}
+
+.snip-btn--ghost {
+  border-color: transparent;
+  color: var(--l-muted);
 }
 
 .snip-btn--primary {

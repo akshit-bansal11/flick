@@ -25,7 +25,8 @@
 //!   page that missed `snip://start`. Errors: the capture error, `no_capture`.
 //! - `snip_ocr(rect) -> { text, lines, words }`: Copy mode also writes `text` to the clipboard.
 //!   Errors: `no_text`, `no_language`, `ocr`, `clipboard`, `no_selection`, `no_capture`.
-//! - `snip_translate(rect, force: bool) -> { strict, conversational, provider, model, textOnly }`:
+//! - `snip_translate(rect, force: bool) -> { source, target, strict, conversational, provider,
+//!   model, textOnly }`: `source` is the checked OCR text (empty if only the image was sent).
 //!   `model` is empty after a fallback. Errors: `protected` (black crop, retry with `force: true`),
 //!   `unchecked` (OCR failed so no secret check ran, retry with `force: true`), `no_provider`,
 //!   `offline`, `provider`, `secret_blocked`, `cancelled`, `no_text` (text-only), `no_language`,
@@ -124,6 +125,10 @@ pub struct OcrResult {
 #[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TranslateResult {
+    /// The text read from the image (already secret-checked); empty when only the image was sent.
+    source: String,
+    /// The language translated into.
+    target: String,
     strict: String,
     conversational: String,
     provider: String,
@@ -537,6 +542,8 @@ pub async fn snip_translate(
     }
     let mut events = hub.ask(translate_request(&ocr, png, &opts.target_language), cancel);
     let mut out = TranslateResult {
+        source: ocr,
+        target: opts.target_language.clone(),
         text_only,
         ..TranslateResult::default()
     };
