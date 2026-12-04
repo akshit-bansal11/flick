@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { validateCombo } from "../firstrun/hotkeyRules";
+import { displayCombo, validateCombo } from "../firstrun/hotkeyRules";
+import { Keycaps } from "../Keycaps";
+import { capsOf } from "../shortcuts";
 import * as api from "./api";
-import "./features.css";
 import { HotkeyField } from "./HotkeyField";
 import { OnOff } from "./OnOff";
 import { SettingRow } from "./Row";
+import { PageHeader, Section } from "./Section";
 import { errorText, type GeneralPatch, type SettingsView } from "./types";
 import { useSwapFocus } from "./useSwapFocus";
 
@@ -112,245 +114,304 @@ export function General({ settings, onChange, onTour }: Props) {
   };
   const toggleEdit = (k: "skip" | "roots") => setEditing(editing === k ? null : k);
   const skipFolders = settings.programSkip.filter((s) => !DRIVE_RE.test(s));
+  const folderValue = (k: "skip" | "roots", list: string[]) => {
+    if (editing === k) return null;
+    return list.length ? (
+      <span className="s-mono">{list.join("  ")}</span>
+    ) : (
+      <span className="s-muted">None</span>
+    );
+  };
   const programsNote = `${settings.programsCount} found.${settings.programsCapped ? " A drive hit its limit, so some programs are missing." : ""}`;
   const programsHelp = `Scans every fixed and removable drive for exe, msi, apk and other installers. Network and optical drives are never touched. ${programsNote}`;
 
   return (
-    <section>
-      <h1 className="s-title">General</h1>
-      <p className="s-desc">Hotkey and where Find looks.</p>
+    <>
+      <PageHeader icon="general" title="General">
+        The launcher hotkey, startup, and where Find looks.
+      </PageHeader>
 
-      <h2 className="sec"># launcher</h2>
-      <SettingRow label="hotkey" value={settings.hotkeyLauncher}>
-        <HotkeyField label="launcher hotkey" onCombo={onCombo} />
-      </SettingRow>
-      {fail("hotkey")}
-      <SettingRow label="launch at startup">
-        <OnOff
-          label="launch at startup"
-          checked={settings.launchAtStartup}
-          onChange={(on) => void patch("startup", { launchAtStartup: on })}
-        />
-      </SettingRow>
-      {fail("startup")}
-      <SettingRow
-        label="check for updates"
-        description="Once a day, asks GitHub whether a newer release exists. Nothing else is sent."
-      >
-        <OnOff
-          label="check for updates"
-          checked={settings.checkUpdates}
-          onChange={(on) => void patch("updates", { checkUpdates: on })}
-        />
-      </SettingRow>
-      {fail("updates")}
-
-      <h2 className="sec"># where find looks</h2>
-      <SettingRow
-        label="index all drives"
-        description="Fixed, non-system drives. System folders like Windows and Program Files are skipped."
-      >
-        <OnOff
-          label="index all drives"
-          checked={settings.includeDrives}
-          onChange={(on) => void toggleDrives(on)}
-        />
-      </SettingRow>
-      {fail("drives")}
-      <SettingRow label="find programs on all drives" description={programsHelp}>
-        <OnOff
-          label="find programs on all drives"
-          checked={settings.scanPrograms}
-          onChange={(on) => void patch("programs", { scanPrograms: on })}
-        />
-      </SettingRow>
-      {fail("programs")}
-      <SettingRow
-        label="drives"
-        description="Untick a drive and the program scan skips it. Needs program scanning on."
-      />
-      <ul className="s-list s-editor">
-        {settings.drives.map((d) => (
-          <li key={d.root} className="s-list-item">
-            <label className="s-path">
-              <input
-                type="checkbox"
-                disabled={!settings.scanPrograms}
-                checked={!settings.programSkip.some((s) => sameDrive(s, d.root))}
-                onChange={(e) =>
-                  void editSkip(
-                    "skipDrives",
-                    e.target.checked
-                      ? settings.programSkip.filter((s) => !sameDrive(s, d.root))
-                      : [...settings.programSkip, d.root],
-                  )
-                }
-              />{" "}
-              {d.root} · {d.kind}
-              {d.present ? "" : " (not connected)"}
-            </label>
-          </li>
-        ))}
-      </ul>
-      {fail("skipDrives")}
-      <SettingRow label="excluded folders" value={skipFolders.join("  ")} description="none">
-        <button
-          type="button"
-          className="btn"
-          aria-label="Edit excluded folders"
-          aria-expanded={editing === "skip"}
-          onClick={() => toggleEdit("skip")}
+      <Section title="Launcher">
+        <SettingRow
+          label="Hotkey"
+          description="Opens the launcher from anywhere. Press Change, then the new keys."
+          value={<Keycaps caps={capsOf(displayCombo(settings.hotkeyLauncher))} />}
+          body={fail("hotkey")}
         >
-          edit
-        </button>
-      </SettingRow>
-      {editing === "skip" && (
-        <div className="s-roots s-editor">
-          <ul className="s-list">
-            {skipFolders.map((s) => (
-              <li key={s} className="s-list-item">
-                <span className="s-path">{s}</span>
-                <button
-                  type="button"
-                  className="btn"
-                  aria-label={`Remove ${s}`}
-                  disabled={!settings.scanPrograms}
-                  onClick={(ev) => {
-                    focusAfterRemove(ev.currentTarget);
-                    void editSkip(
-                      "skip",
-                      settings.programSkip.filter((x) => x !== s),
-                    );
-                  }}
-                >
-                  remove
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="s-add">
-            <input
-              className="s-input"
-              aria-label="Exclude"
-              placeholder="D:\Games"
-              disabled={!settings.scanPrograms}
-              value={skipInput}
-              onChange={(e) => setSkipInput(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && void addSkip()}
-            />
-            <button
-              type="button"
-              className="btn"
-              disabled={!settings.scanPrograms}
-              onClick={() => void addSkip()}
-            >
-              add
-            </button>
-          </div>
-        </div>
-      )}
-      {fail("skip")}
-      <SettingRow label="indexed folders" value={settings.extraRoots.join("  ")} description="none">
-        <button
-          type="button"
-          className="btn"
-          aria-label="Edit indexed folders"
-          aria-expanded={editing === "roots"}
-          onClick={() => toggleEdit("roots")}
-        >
-          edit
-        </button>
-      </SettingRow>
-      {editing === "roots" && (
-        <div className="s-roots s-editor">
-          <ul className="s-list">
-            {settings.extraRoots.map((r) => (
-              <li key={r} className="s-list-item">
-                <span className="s-path">{r}</span>
-                <button
-                  type="button"
-                  className="btn"
-                  aria-label={`Remove ${r}`}
-                  onClick={(ev) => {
-                    focusAfterRemove(ev.currentTarget);
-                    void run("roots", api.setRoots(settings.extraRoots.filter((x) => x !== r)));
-                  }}
-                >
-                  remove
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="s-add">
-            <input
-              className="s-input"
-              aria-label="Folder path"
-              placeholder="C:\Projects"
-              value={rootInput}
-              onChange={(e) => setRootInput(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && void addRoot()}
-            />
-            <button type="button" className="btn" onClick={() => void addRoot()}>
-              add
-            </button>
-          </div>
-        </div>
-      )}
-      {fail("roots")}
+          <HotkeyField label="Launcher hotkey" onCombo={onCombo} />
+        </SettingRow>
+      </Section>
 
-      <h2 className="sec"># maintenance</h2>
-      <SettingRow
-        label="history"
-        description={cleared ? "history cleared" : "forgets which results you picked"}
-      >
-        {confirming ? (
-          <span className="s-add">
-            <button
-              type="button"
-              className="btn danger"
-              ref={swap.whenOn}
-              onClick={() => void clear()}
-            >
-              confirm clear
-            </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                swap.arm();
-                setConfirming(false);
-              }}
-            >
-              cancel
-            </button>
-          </span>
-        ) : (
+      <Section title="Startup and updates">
+        <SettingRow
+          label="Launch at startup"
+          description="Starts the launcher in the background when you sign in to Windows."
+          body={fail("startup")}
+        >
+          <OnOff
+            label="Launch at startup"
+            checked={settings.launchAtStartup}
+            onChange={(on) => void patch("startup", { launchAtStartup: on })}
+          />
+        </SettingRow>
+        <SettingRow
+          label="Check for updates"
+          description="Once a day, asks GitHub whether a newer release exists. Nothing else is sent."
+          body={fail("updates")}
+        >
+          <OnOff
+            label="Check for updates"
+            checked={settings.checkUpdates}
+            onChange={(on) => void patch("updates", { checkUpdates: on })}
+          />
+        </SettingRow>
+      </Section>
+
+      <Section title="Where Find looks">
+        <SettingRow
+          label="Index all drives"
+          description="Fixed, non-system drives. System folders like Windows and Program Files are skipped."
+          body={fail("drives")}
+        >
+          <OnOff
+            label="Index all drives"
+            checked={settings.includeDrives}
+            onChange={(on) => void toggleDrives(on)}
+          />
+        </SettingRow>
+        <SettingRow
+          label="Find programs on all drives"
+          description={programsHelp}
+          body={fail("programs")}
+        >
+          <OnOff
+            label="Find programs on all drives"
+            checked={settings.scanPrograms}
+            onChange={(on) => void patch("programs", { scanPrograms: on })}
+          />
+        </SettingRow>
+        <SettingRow
+          label="Drives"
+          description="Untick a drive and the program scan skips it. Needs program scanning on."
+          body={
+            <>
+              <ul className="s-list">
+                {settings.drives.map((d) => (
+                  <li key={d.root} className="s-list-item">
+                    <label className="s-path">
+                      <input
+                        type="checkbox"
+                        disabled={!settings.scanPrograms}
+                        checked={!settings.programSkip.some((s) => sameDrive(s, d.root))}
+                        onChange={(e) =>
+                          void editSkip(
+                            "skipDrives",
+                            e.target.checked
+                              ? settings.programSkip.filter((s) => !sameDrive(s, d.root))
+                              : [...settings.programSkip, d.root],
+                          )
+                        }
+                      />{" "}
+                      {d.root} · {d.kind}
+                      {d.present ? "" : " (not connected)"}
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              {fail("skipDrives")}
+            </>
+          }
+        />
+        <SettingRow
+          label="Excluded folders"
+          description="Folders the program scan never looks inside."
+          value={folderValue("skip", skipFolders)}
+          body={
+            <>
+              {editing === "skip" && (
+                <div className="s-roots">
+                  <ul className="s-list">
+                    {skipFolders.map((s) => (
+                      <li key={s} className="s-list-item">
+                        <span className="s-path">{s}</span>
+                        <button
+                          type="button"
+                          className="btn"
+                          aria-label={`Remove ${s}`}
+                          disabled={!settings.scanPrograms}
+                          onClick={(ev) => {
+                            focusAfterRemove(ev.currentTarget);
+                            void editSkip(
+                              "skip",
+                              settings.programSkip.filter((x) => x !== s),
+                            );
+                          }}
+                        >
+                          Remove
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="s-add">
+                    <input
+                      className="s-input s-mono"
+                      aria-label="Exclude"
+                      placeholder="D:\Games"
+                      disabled={!settings.scanPrograms}
+                      value={skipInput}
+                      onChange={(e) => setSkipInput(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && void addSkip()}
+                    />
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={!settings.scanPrograms}
+                      onClick={() => void addSkip()}
+                    >
+                      Add folder
+                    </button>
+                  </div>
+                </div>
+              )}
+              {fail("skip")}
+            </>
+          }
+        >
           <button
             type="button"
             className="btn"
-            ref={swap.whenOff}
-            onClick={() => {
-              setCleared(false);
-              swap.arm();
-              setConfirming(true);
-            }}
+            aria-label="Edit excluded folders"
+            aria-expanded={editing === "skip"}
+            onClick={() => toggleEdit("skip")}
           >
-            clear
+            Edit
           </button>
-        )}
-      </SettingRow>
-      {fail("history")}
-      <SettingRow label="indexes" description="rebuild apps and files">
-        <button type="button" className="btn" disabled={reindexing} onClick={() => void reindex()}>
-          {reindexing ? "reindexing…" : "reindex"}
-        </button>
-      </SettingRow>
-      {fail("reindex")}
-      <SettingRow label="tour" description="a 2-minute tour of every mode">
-        <button type="button" className="btn" onClick={onTour}>
-          take the tour
-        </button>
-      </SettingRow>
-    </section>
+        </SettingRow>
+        <SettingRow
+          label="Indexed folders"
+          description="Extra folders Find indexes besides your drives."
+          value={folderValue("roots", settings.extraRoots)}
+          body={
+            <>
+              {editing === "roots" && (
+                <div className="s-roots">
+                  <ul className="s-list">
+                    {settings.extraRoots.map((r) => (
+                      <li key={r} className="s-list-item">
+                        <span className="s-path">{r}</span>
+                        <button
+                          type="button"
+                          className="btn"
+                          aria-label={`Remove ${r}`}
+                          onClick={(ev) => {
+                            focusAfterRemove(ev.currentTarget);
+                            void run(
+                              "roots",
+                              api.setRoots(settings.extraRoots.filter((x) => x !== r)),
+                            );
+                          }}
+                        >
+                          Remove
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="s-add">
+                    <input
+                      className="s-input s-mono"
+                      aria-label="Folder path"
+                      placeholder="C:\Projects"
+                      value={rootInput}
+                      onChange={(e) => setRootInput(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && void addRoot()}
+                    />
+                    <button type="button" className="btn" onClick={() => void addRoot()}>
+                      Add folder
+                    </button>
+                  </div>
+                </div>
+              )}
+              {fail("roots")}
+            </>
+          }
+        >
+          <button
+            type="button"
+            className="btn"
+            aria-label="Edit indexed folders"
+            aria-expanded={editing === "roots"}
+            onClick={() => toggleEdit("roots")}
+          >
+            Edit
+          </button>
+        </SettingRow>
+      </Section>
+
+      <Section title="Maintenance">
+        <SettingRow
+          label="History"
+          description={cleared ? "History cleared." : "Forgets which results you picked."}
+          body={fail("history")}
+        >
+          {confirming ? (
+            <span className="s-add">
+              <button
+                type="button"
+                className="btn danger"
+                ref={swap.whenOn}
+                onClick={() => void clear()}
+              >
+                Confirm clear
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  swap.arm();
+                  setConfirming(false);
+                }}
+              >
+                Cancel
+              </button>
+            </span>
+          ) : (
+            <button
+              type="button"
+              className="btn danger"
+              ref={swap.whenOff}
+              onClick={() => {
+                setCleared(false);
+                swap.arm();
+                setConfirming(true);
+              }}
+            >
+              Clear history
+            </button>
+          )}
+        </SettingRow>
+        <SettingRow
+          label="Indexes"
+          description="Rebuilds the app index, and the file index when Find is on."
+          body={fail("reindex")}
+        >
+          <button
+            type="button"
+            className="btn"
+            disabled={reindexing}
+            onClick={() => void reindex()}
+          >
+            {reindexing ? "Rebuilding…" : "Rebuild index"}
+          </button>
+        </SettingRow>
+      </Section>
+
+      <Section title="Help">
+        <SettingRow label="Tour" description="A 2-minute tour of every mode.">
+          <button type="button" className="btn" onClick={onTour}>
+            Take the tour
+          </button>
+        </SettingRow>
+      </Section>
+    </>
   );
 }

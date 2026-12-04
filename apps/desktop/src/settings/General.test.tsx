@@ -67,7 +67,7 @@ describe("General index all drives", () => {
     vi.mocked(api.setIncludeDrives).mockRejectedValueOnce({ code: "x", message: "scan failed" });
     const onChange = vi.fn();
     render(<General settings={settings} onChange={onChange} />);
-    fireEvent.click(onOff("index all drives"));
+    fireEvent.click(onOff("Index all drives"));
     expect(api.setIncludeDrives).toHaveBeenCalledWith(false);
     expect(onChange).toHaveBeenNthCalledWith(1, { ...settings, includeDrives: false });
     expect((await screen.findByRole("alert")).textContent).toBe("scan failed");
@@ -80,7 +80,7 @@ describe("General take the tour", () => {
   it("asks the window to open the tour", () => {
     const onTour = vi.fn();
     render(<General settings={settings} onChange={() => {}} onTour={onTour} />);
-    fireEvent.click(screen.getByText("take the tour"));
+    fireEvent.click(screen.getByText("Take the tour"));
     expect(onTour).toHaveBeenCalled();
   });
 });
@@ -155,8 +155,8 @@ describe("General switches", () => {
   afterEach(cleanup);
   it("uses the one OnOff component for every switch", () => {
     render(<General settings={settings} onChange={() => {}} />);
-    expect(screen.getByRole("switch", { name: "launch at startup" })).toBeTruthy();
-    expect(screen.getByRole("switch", { name: "check for updates" })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "Launch at startup" })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "Check for updates" })).toBeTruthy();
   });
 });
 
@@ -164,22 +164,22 @@ describe("General history", () => {
   afterEach(cleanup);
   it("cancel returns to clear without clearing", () => {
     render(<General settings={settings} onChange={() => {}} />);
-    fireEvent.click(screen.getByText("clear"));
-    expect(screen.getByText("confirm clear")).toBeTruthy();
-    fireEvent.click(screen.getByText("cancel"));
-    expect(screen.getByText("clear")).toBeTruthy();
-    expect(screen.queryByText("confirm clear")).toBeNull();
+    fireEvent.click(screen.getByText("Clear history"));
+    expect(screen.getByText("Confirm clear")).toBeTruthy();
+    fireEvent.click(screen.getByText("Cancel"));
+    expect(screen.getByText("Clear history")).toBeTruthy();
+    expect(screen.queryByText("Confirm clear")).toBeNull();
     expect(api.clearHistory).not.toHaveBeenCalled();
   });
 
   it("confirm clear clears once and says so", async () => {
     render(<General settings={settings} onChange={() => {}} />);
-    fireEvent.click(screen.getByText("clear"));
-    fireEvent.click(screen.getByText("confirm clear"));
-    expect(await screen.findByText("history cleared")).toBeTruthy();
+    fireEvent.click(screen.getByText("Clear history"));
+    fireEvent.click(screen.getByText("Confirm clear"));
+    expect(await screen.findByText("History cleared.")).toBeTruthy();
     expect(api.clearHistory).toHaveBeenCalledTimes(1);
     expect(api.clearHistory).toHaveBeenCalledWith("all");
-    expect(screen.getByText("clear")).toBeTruthy();
+    expect(screen.getByText("Clear history")).toBeTruthy();
   });
 });
 
@@ -187,7 +187,7 @@ describe("programs scan toggle", () => {
   afterEach(cleanup);
   it("sends scanPrograms", () => {
     render(<General settings={settings} onChange={() => {}} />);
-    fireEvent.click(onOff("find programs on all drives"));
+    fireEvent.click(onOff("Find programs on all drives"));
     expect(api.setGeneral).toHaveBeenCalledWith({ scanPrograms: false });
   });
 });
@@ -198,10 +198,10 @@ describe("General focus and help", () => {
 
   it("focus follows clear to confirm clear and back to clear on cancel", () => {
     render(<General settings={settings} onChange={() => {}} />);
-    fireEvent.click(btn("clear"));
-    expect(document.activeElement).toBe(btn("confirm clear"));
-    fireEvent.click(btn("cancel"));
-    expect(document.activeElement).toBe(btn("clear"));
+    fireEvent.click(btn("Clear history"));
+    expect(document.activeElement).toBe(btn("Confirm clear"));
+    fireEvent.click(btn("Cancel"));
+    expect(document.activeElement).toBe(btn("Clear history"));
   });
 
   it("removing a folder focuses the next remove button, the last one the add input", () => {
@@ -221,7 +221,7 @@ describe("General focus and help", () => {
       /Scans every fixed and removable drive.* 42 found\./,
       /Untick a drive and the program scan skips it/,
     ]) {
-      expect(screen.getByText(text).className).toContain("s-help");
+      expect(screen.getByText(text).className).toContain("sr-desc");
     }
   });
 });

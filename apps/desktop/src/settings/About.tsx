@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { APP_DISPLAY_NAME } from "../brand";
 import * as api from "./api";
 import { SettingRow } from "./Row";
+import { PageHeader, Section } from "./Section";
 import type { About as AboutInfo } from "./types";
-import "./features.css";
 
 /** Version, license and links; links open through Rust, which validates http/https. */
 export function About() {
@@ -19,34 +19,43 @@ export function About() {
     ["Theme credits", about.links.themes, "Authors and licences of the bundled theme ports."],
   ];
   return (
-    <section aria-label="About">
-      <h1 className="s-title">About</h1>
-      <p className="s-desc s-prose">{`${APP_DISPLAY_NAME} is free and open source.`}</p>
-      <h2 className="sec"># about</h2>
-      <SettingRow
-        label="Version"
-        value={about.version}
-        description={`The installed ${APP_DISPLAY_NAME} version.`}
-      />
-      <SettingRow
-        label="Licence"
-        value={about.license}
-        description={`${APP_DISPLAY_NAME} is released under this licence.`}
-      />
-      <h2 className="sec"># links</h2>
-      <p className="s-desc s-prose">Some themes are ports of editor themes; see the credits.</p>
-      {links.map(([label, url, body]) => (
-        <SettingRow key={label} label={label} description={body} value={url}>
-          <button
-            type="button"
-            className="btn"
-            aria-label={`Open ${label.toLowerCase()}`}
-            onClick={() => api.openLink(url)}
+    <>
+      <PageHeader icon="about" title="About">
+        {`${APP_DISPLAY_NAME} is free and open source.`}
+      </PageHeader>
+
+      <Section title="Version and licence">
+        <SettingRow
+          label="Version"
+          description={`The installed ${APP_DISPLAY_NAME} version.`}
+          value={<span className="s-mono">{about.version}</span>}
+        />
+        <SettingRow
+          label="Licence"
+          description={`${APP_DISPLAY_NAME} is released under this licence.`}
+          value={<span className="s-mono">{about.license}</span>}
+        />
+      </Section>
+
+      <Section title="Links" description="Some themes are ports of editor themes; see the credits.">
+        {links.map(([label, url, body]) => (
+          <SettingRow
+            key={label}
+            label={label}
+            description={body}
+            value={<span className="s-mono">{url}</span>}
           >
-            open
-          </button>
-        </SettingRow>
-      ))}
-    </section>
+            <button
+              type="button"
+              className="btn"
+              aria-label={`Open ${label.toLowerCase()}`}
+              onClick={() => api.openLink(url)}
+            >
+              Open
+            </button>
+          </SettingRow>
+        ))}
+      </Section>
+    </>
   );
 }
