@@ -17,7 +17,7 @@
   overflow-y: auto;
   background: var(--l-bg);
   color: var(--l-text);
-  font: var(--l-fs-body) / var(--l-lh-body) var(--l-ui);
+  font: var(--l-fs-body) / var(--l-lh-body) var(--l-prose);
 }
 
 .tour-stage {
@@ -77,6 +77,8 @@
 .tour-title {
   margin: 0;
   font-size: var(--l-fs-title);
+  line-height: var(--l-lh-title);
+  font-weight: 600;
 }
 
 .tour-body {

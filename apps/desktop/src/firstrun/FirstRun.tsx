@@ -18,7 +18,7 @@ export interface FirstRunState {
 export const getFirstRun = () => invoke<FirstRunState>("get_first_run");
 export const completeFirstRun = () => invoke<void>("complete_first_run");
 
-const STEPS = ["welcome", "tour", "hotkey", "ask"];
+const STEPS = ["Welcome", "Tour", "Hotkey", "Ask"];
 
 export function FirstRun() {
   const [state, setState] = useState<FirstRunState | null>(null);
@@ -44,7 +44,7 @@ export function FirstRun() {
   if (!state) {
     return (
       <main className="fr-shell">
-        <p className="s-help" role={err ? "alert" : undefined}>
+        <p className="s-muted" role={err ? "alert" : undefined}>
           {err ?? "Loading…"}
         </p>
       </main>
@@ -66,7 +66,7 @@ export function FirstRun() {
     );
   }
 
-  const at = STEPS.indexOf(step === 1 ? "hotkey" : "ask");
+  const at = STEPS.indexOf(step === 1 ? "Hotkey" : "Ask");
 
   return (
     <main className="fr-main">
@@ -87,15 +87,15 @@ export function FirstRun() {
           {STEPS.map((s, i) => (
             <li key={s} className="fr-st" aria-current={i === at ? "step" : undefined}>
               <span className="fr-mark" aria-hidden="true">
-                {i < at ? "✓" : i === at ? "›" : ""}
+                {i < at ? "✓" : ""}
               </span>
               {s}
-              {s === "tour" && skipped && <span className="fr-skipped">skipped</span>}
+              {s === "Tour" && skipped && <span className="fr-skipped">Skipped</span>}
             </li>
           ))}
         </ol>
         <div className="fr-body">
-          <h1 className="s-title">
+          <h1 className="s-h1">
             {step === 1 ? `Pick your ${APP_DISPLAY_NAME} shortcut` : "How should Ask answer?"}
           </h1>
           {step === 1 ? (
@@ -115,14 +115,14 @@ export function FirstRun() {
           )}
           <div className="fr-foot">
             <span className="fr-step">
-              step {at + 1} of {STEPS.length}
+              Step {at + 1} of {STEPS.length}
             </span>
             <div className="fr-actions">
               {step === 1 ? (
                 <>
                   {state.hotkeyRegistered && (
                     <button type="button" className="btn" onClick={() => setStep(2)}>
-                      skip
+                      Skip
                     </button>
                   )}
                   <button
@@ -131,12 +131,12 @@ export function FirstRun() {
                     disabled={!valid}
                     onClick={() => setStep(2)}
                   >
-                    next
+                    Next
                   </button>
                 </>
               ) : (
                 <button type="button" className="btn pri" onClick={finish}>
-                  finish
+                  Finish
                 </button>
               )}
             </div>

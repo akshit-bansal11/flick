@@ -1,28 +1,40 @@
+/* First run: a welcoming card centred in the window, in the sans face. */
 .fr-shell {
+  display: grid;
+  place-items: center;
   min-height: 100vh;
   box-sizing: border-box;
-  padding: var(--l-sp-10) max(var(--l-sp-10), calc((100% - 520px) / 2));
-  display: flex;
-  flex-direction: column;
-  gap: var(--l-sp-8);
+  padding: var(--l-sp-10);
   background: var(--l-bg);
   color: var(--l-text);
-  font-family: var(--l-mono);
+  font-family: var(--l-prose);
   font-size: var(--l-fs-body);
   line-height: var(--l-lh-body);
 }
-.fr-shell .s-help {
-  font-family: var(--l-prose);
+.fr-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--l-sp-8);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--l-panel-w);
+  padding: var(--l-sp-11);
+  border: var(--l-border);
+  border-radius: var(--l-r-card);
+  background: var(--l-panel);
+}
+.fr-card p {
+  margin: 0;
 }
 
-/* Hotkey and ask steps: progress on top, steps on the left, body on the right. */
+/* Hotkey and ask steps: progress on top, steps on the left, body on the right, all in one card. */
 .fr-main {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
   background: var(--l-bg);
   color: var(--l-text);
-  font-family: var(--l-mono);
+  font-family: var(--l-prose);
   font-size: var(--l-fs-body);
   line-height: var(--l-lh-body);
 }
@@ -33,7 +45,7 @@
   flex: none;
 }
 .fr-prog span {
-  height: 3px;
+  height: var(--l-sp-1);
   background: var(--l-line);
 }
 .fr-prog span[data-done="true"] {
@@ -41,16 +53,23 @@
 }
 .fr-frame {
   display: flex;
-  flex: 1;
-  min-height: 0;
+  flex: none;
+  width: calc(100% - var(--l-sp-10) * 2);
+  max-width: var(--l-panel-w);
+  margin: auto;
+  overflow: hidden;
+  border: var(--l-border);
+  border-radius: var(--l-r-card);
+  background: var(--l-panel);
 }
 .fr-steps {
   display: flex;
   flex-direction: column;
+  gap: var(--l-sp-1);
   flex: none;
   width: 200px;
   margin: 0;
-  padding: var(--l-sp-9) 0;
+  padding: var(--l-sp-9) var(--l-sp-6);
   list-style: none;
   border-right: var(--l-border);
 }
@@ -58,8 +77,9 @@
   display: flex;
   align-items: center;
   gap: var(--l-sp-4);
-  height: 30px;
-  padding: 0 var(--l-sp-8) 0 var(--l-sp-4);
+  min-height: var(--l-row);
+  padding: 0 var(--l-sp-6);
+  border-radius: var(--l-r-control);
   color: var(--l-muted);
 }
 .fr-st[aria-current="step"] {
@@ -67,7 +87,7 @@
   color: var(--l-text);
 }
 .fr-mark {
-  width: 12px;
+  width: var(--l-sp-7);
   color: var(--l-accent-text);
 }
 .fr-skipped {
@@ -77,9 +97,10 @@
 .fr-body {
   display: flex;
   flex-direction: column;
+  gap: var(--l-sp-8);
   flex: 1;
   min-width: 0;
-  padding: var(--l-sp-10) var(--l-sp-11) var(--l-sp-9);
+  padding: var(--l-sp-11);
 }
 .fr-foot {
   display: flex;
@@ -96,20 +117,21 @@
 .fr-hotkey {
   display: flex;
   flex-direction: column;
+  gap: var(--l-sp-3);
   align-items: flex-start;
 }
 .fr-field {
   display: block;
   box-sizing: border-box;
   min-width: 220px;
-  min-height: var(--l-row);
-  margin-top: var(--l-sp-3);
+  min-height: var(--l-control-h);
   padding: 0 var(--l-sp-8);
-  border: var(--l-border);
+  border: 1px solid var(--l-control-edge);
   border-radius: var(--l-r-control);
-  background: none;
+  background: var(--l-bg);
   color: var(--l-text);
-  font: inherit;
+  font-family: var(--l-mono);
+  font-size: inherit;
   cursor: pointer;
 }
 .fr-field[data-capturing="true"] {
@@ -136,13 +158,14 @@
   gap: var(--l-sp-4);
 }
 
-/* Terminal radios: the native input stays focusable, a mark draws (•) / ( ). */
+/* Radio group: the native input stays focusable, a ring draws the choice. */
 .tr {
   min-width: 0;
   margin: 0 0 var(--l-sp-6);
   padding: 0;
-  border: 0;
-  border-top: 1px dashed var(--l-line);
+  border: var(--l-border);
+  border-radius: var(--l-r-control);
+  overflow: hidden;
 }
 .tr-legend {
   padding: 0;
@@ -152,12 +175,15 @@
 .tr-opt {
   position: relative;
   display: grid;
-  grid-template-columns: 4ch 220px minmax(0, 1fr);
+  grid-template-columns: auto auto minmax(0, 1fr);
   align-items: center;
-  height: 42px;
-  padding: 0 var(--l-sp-4);
-  border-bottom: 1px dashed var(--l-line);
+  gap: var(--l-sp-6);
+  min-height: var(--l-row);
+  padding: var(--l-sp-3) var(--l-sp-7);
   cursor: pointer;
+}
+.tr-opt + .tr-opt {
+  border-top: var(--l-border);
 }
 .tr-opt:has(input:checked) {
   background: var(--l-sel);
@@ -173,16 +199,16 @@
   opacity: 0;
 }
 .tr-mark {
-  color: var(--l-muted);
-}
-.tr-mark::before {
-  content: "( )";
+  box-sizing: border-box;
+  width: var(--l-sp-8);
+  height: var(--l-sp-8);
+  border: 1px solid var(--l-control-edge);
+  border-radius: var(--l-r-pill);
 }
 input:checked + .tr-mark {
-  color: var(--l-accent-text);
-}
-input:checked + .tr-mark::before {
-  content: "(•)";
+  border-color: var(--l-accent);
+  background: var(--l-accent);
+  box-shadow: inset 0 0 0 var(--l-sp-2) var(--l-panel);
 }
 .tr-hint {
   overflow: hidden;

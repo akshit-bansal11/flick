@@ -30,35 +30,42 @@ function Primary({ onClick, children }: { onClick: () => void; children: string 
 export function Welcome({ note, onTour, onSkip, onContinue }: Props) {
   if (note) {
     return (
-      <main className="fr-shell fr-welcome">
-        <p className="s-title fr-rise">
-          No problem. You can take the tour any time from Settings &gt; General &gt; Take the tour.
-        </p>
-        <Primary onClick={onContinue}>continue</Primary>
+      <main className="fr-shell">
+        <div className="fr-card fr-welcome">
+          <p className="s-h1 fr-rise">
+            No problem. You can take the tour any time from Settings &gt; General &gt; Take the
+            tour.
+          </p>
+          <div className="fr-actions">
+            <Primary onClick={onContinue}>Continue</Primary>
+          </div>
+        </div>
       </main>
     );
   }
   return (
-    <main className="fr-shell fr-welcome">
-      <Logo size={96} animated />
-      <h1 className="s-title fr-rise">{APP_DISPLAY_NAME} to anything.</h1>
-      <p className="s-help">
-        Apps, files, answers and the text on your screen, one keystroke away.
-      </p>
-      <div className="fr-chips">
-        {CHIPS.map((m, i) => (
-          <span key={m.prefix} className="fr-chip" style={{ "--i": i + 1 } as CSSProperties}>
-            <Keycaps caps={[m.prefix]} /> {m.label}
-          </span>
-        ))}
-      </div>
-      <p className="s-help">Ctrl+Alt+C copies text from anywhere on screen, offline.</p>
-      <p>Take a 2-minute interactive tour?</p>
-      <div className="fr-actions">
-        <button type="button" className="btn" onClick={onSkip}>
-          not now
-        </button>
-        <Primary onClick={onTour}>take the tour</Primary>
+    <main className="fr-shell">
+      <div className="fr-card fr-welcome">
+        <Logo size={96} animated />
+        <h1 className="s-h1 fr-rise">{APP_DISPLAY_NAME} to anything.</h1>
+        <p className="s-muted">
+          Apps, files, answers and the text on your screen, one keystroke away.
+        </p>
+        <div className="fr-chips">
+          {CHIPS.map((m, i) => (
+            <span key={m.prefix} className="fr-chip" style={{ "--i": i + 1 } as CSSProperties}>
+              <Keycaps caps={[m.prefix]} /> {m.label}
+            </span>
+          ))}
+        </div>
+        <p className="s-muted">Ctrl+Alt+C copies text from anywhere on screen, offline.</p>
+        <p>Take a 2-minute interactive tour?</p>
+        <div className="fr-actions">
+          <button type="button" className="btn" onClick={onSkip}>
+            Not now
+          </button>
+          <Primary onClick={onTour}>Take the tour</Primary>
+        </div>
       </div>
     </main>
   );

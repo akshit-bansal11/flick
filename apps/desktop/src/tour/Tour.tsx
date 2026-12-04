@@ -18,7 +18,7 @@ interface Props {
 type CssVars = CSSProperties & Record<`--${string}`, string | number>;
 const cssVars = (vars: CssVars): CSSProperties => vars;
 
-const SHOW_LABEL = { type: "show me", hotkey: "show me", select: "show me", theme: "next theme" };
+const SHOW_LABEL = { type: "Show me", hotkey: "Show me", select: "Show me", theme: "Next theme" };
 
 /** Caps with a unique id each, since a chord list can repeat a cap ("Ctrl" twice). */
 const capList = (keys: string[]) =>
@@ -121,10 +121,10 @@ export function Tour({ onDone }: Props) {
             </button>
           )}
           <button type="button" className="btn" onClick={t.back} disabled={t.step === 0}>
-            back
+            Back
           </button>
           <button type="button" className="btn pri" onClick={t.next}>
-            {last ? "finish" : "next"}
+            {last ? "Finish" : "Next"}
           </button>
         </div>
       </nav>

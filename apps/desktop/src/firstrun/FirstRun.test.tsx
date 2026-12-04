@@ -198,28 +198,28 @@ describe("FirstRun", () => {
   it("yes: welcome, tour, hotkey, models, finish", async () => {
     await setup();
     expect(host.textContent).toContain("Take a 2-minute interactive tour?");
-    await click(byText("take the tour"));
+    await click(byText("Take the tour"));
     await click(host.querySelector('[data-testid="tour"]'));
-    expect(host.textContent).toContain("step 3 of 4");
-    await click(byText("skip"));
-    expect(host.textContent).toContain("step 4 of 4");
+    expect(host.textContent).toContain("Step 3 of 4");
+    await click(byText("Skip"));
+    expect(host.textContent).toContain("Step 4 of 4");
     expect(host.textContent).toContain("How should Ask answer?");
-    await click(byText("finish"));
+    await click(byText("Finish"));
     expect(core.invoke).toHaveBeenCalledWith("complete_first_run");
   });
 
   it("no: note, then hotkey step", async () => {
     await setup();
-    await click(byText("not now"));
+    await click(byText("Not now"));
     expect(host.textContent).toContain("Settings > General > Take the tour");
-    await click(byText("continue"));
-    expect(host.textContent).toContain("step 3 of 4");
+    await click(byText("Continue"));
+    expect(host.textContent).toContain("Step 3 of 4");
   });
 
   it("progress bar and current step follow hotkey then ask", async () => {
     await setup();
-    await click(byText("not now"));
-    await click(byText("continue"));
+    await click(byText("Not now"));
+    await click(byText("Continue"));
     const bar = () => host.querySelector('[role="progressbar"]');
     const current = () => host.querySelector('[aria-current="step"]');
     expect(bar()?.getAttribute("aria-label")).toBe("Setup progress");
@@ -227,16 +227,16 @@ describe("FirstRun", () => {
     expect(bar()?.getAttribute("aria-valuemax")).toBe("4");
     expect(bar()?.getAttribute("aria-valuenow")).toBe("3");
     expect(host.querySelectorAll('[aria-current="step"]')).toHaveLength(1);
-    expect(current()?.textContent).toContain("hotkey");
-    await click(byText("skip"));
+    expect(current()?.textContent).toContain("Hotkey");
+    await click(byText("Skip"));
     expect(bar()?.getAttribute("aria-valuenow")).toBe("4");
-    expect(current()?.textContent).toContain("ask");
+    expect(current()?.textContent).toContain("Ask");
   });
 
   it("hides the step marks from assistive tech", async () => {
     await setup();
-    await click(byText("not now"));
-    await click(byText("continue"));
+    await click(byText("Not now"));
+    await click(byText("Continue"));
     const marks = [...host.querySelectorAll(".fr-mark")];
     expect(marks.length).toBeGreaterThan(0);
     for (const m of marks) expect(m.getAttribute("aria-hidden")).toBe("true");
@@ -244,14 +244,14 @@ describe("FirstRun", () => {
 
   it("marks the tour skipped only when it was skipped", async () => {
     await setup();
-    await click(byText("not now"));
-    await click(byText("continue"));
-    expect(host.querySelector(".fr-steps")?.textContent).toContain("skipped");
+    await click(byText("Not now"));
+    await click(byText("Continue"));
+    expect(host.querySelector(".fr-steps")?.textContent).toContain("Skipped");
     act(() => root?.unmount());
     root = null;
     await setup();
-    await click(byText("take the tour"));
+    await click(byText("Take the tour"));
     await click(host.querySelector('[data-testid="tour"]'));
-    expect(host.querySelector(".fr-steps")?.textContent).not.toContain("skipped");
+    expect(host.querySelector(".fr-steps")?.textContent).not.toContain("Skipped");
   });
 });

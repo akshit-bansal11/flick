@@ -51,7 +51,10 @@ describe("Integrations", () => {
     for (const t of ["Spotify", "YouTube", "Obsidian", "Markdown file", "Notion"]) {
       expect(screen.getAllByText(t).length).toBeGreaterThan(0);
     }
-    expect(screen.getByRole("heading", { name: "# webhooks" })).toBeTruthy();
+    for (const t of ["Media", "Quick capture", "Webhooks"]) {
+      expect(screen.getByRole("heading", { name: t, level: 2 })).toBeTruthy();
+    }
+    expect(screen.getByRole("heading", { name: "Webhooks" })).toBeTruthy();
     expect(screen.getByText("http://127.0.0.1:43919/callback")).toBeTruthy();
     const connect = screen.getByRole("button", { name: "Connect Spotify" }) as HTMLButtonElement;
     expect(connect.disabled).toBe(true);
@@ -74,7 +77,7 @@ describe("Integrations", () => {
     fireEvent.change(screen.getByLabelText("API key"), { target: { value: "ntn-test" } });
     fireEvent.click(screen.getByRole("checkbox", { name: /understand/ }));
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "save" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
     });
     expect(api.setSecret).toHaveBeenCalledWith(
       "integration.notion@api.notion.com",
@@ -88,7 +91,7 @@ describe("Integrations", () => {
     fireEvent.change(screen.getByLabelText("Webhook name"), { target: { value: "deploy" } });
     fireEvent.change(screen.getByLabelText("Webhook host"), { target: { value: "x.test" } });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "add webhook" }));
+      fireEvent.click(screen.getByRole("button", { name: "Add webhook" }));
     });
     expect(api.setIntegration).toHaveBeenCalledWith("webhook", { name: "deploy", host: "x.test" });
 
@@ -100,7 +103,7 @@ describe("Integrations", () => {
     });
     fireEvent.click(screen.getByRole("checkbox", { name: /understand/ }));
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "save" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
     });
     expect(api.setSecret).toHaveBeenCalledWith(
       "integration.webhook.ci@hooks.test",

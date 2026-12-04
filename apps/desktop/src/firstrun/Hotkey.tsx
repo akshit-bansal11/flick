@@ -69,7 +69,7 @@ export function Hotkey({ initial, initialConflict, explainHotkey, onValid }: Pro
 
   return (
     <div className="fr-hotkey">
-      <span id="fr-hotkey-label" className="s-label">
+      <span id="fr-hotkey-label" className="sr-label">
         Launcher shortcut
       </span>
       <button

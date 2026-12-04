@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { AddKeyDialog } from "./AddKeyDialog";
 import * as api from "./api";
 import { OnOff } from "./OnOff";
 import { SettingRow } from "./Row";
+import { PageHeader, Section } from "./Section";
 import {
   errorText,
   type IntegrationPatch,
@@ -10,7 +11,6 @@ import {
   type IntegrationTarget,
 } from "./types";
 import "./features.css";
-import "./providers.css";
 
 const NOTION_HOST = "api.notion.com";
 const YOUTUBE_HOST = "www.googleapis.com";
@@ -29,34 +29,53 @@ interface FieldProps {
   value: string;
   save: (v: string) => void;
   help?: string;
+  /** A path or other literal value: shown in the monospace face. */
+  mono?: boolean;
+  placeholder?: string;
 }
 
-/** Text field with its own save button, shown only once the value differs. */
-function Field({ label, value, save, help }: FieldProps) {
+/** Labelled text field with its own Save button, shown only once the value differs. */
+function Field({ label, value, save, help, mono, placeholder }: FieldProps) {
+  const id = useId();
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
   return (
-    <div className="f-form">
-      <label className="f-field">
-        {label}
-        <input className="s-input" value={v} onChange={(ev) => setV(ev.target.value)} />
-      </label>
-      {v !== value && (
-        <div className="s-add">
+    <div className="f-field">
+      <label htmlFor={id}>{label}</label>
+      <div className="s-add">
+        <input
+          id={id}
+          className={mono ? "s-input s-mono" : "s-input"}
+          value={v}
+          placeholder={placeholder}
+          onChange={(ev) => setV(ev.target.value)}
+        />
+        {v !== value && (
           <button
             type="button"
             className="btn"
             aria-label={`Save ${label.toLowerCase()}`}
             onClick={() => save(v)}
           >
-            save
+            Save
           </button>
-        </div>
-      )}
-      {help && <p className="s-prose">{help}</p>}
+        )}
+      </div>
+      {help && <p className="sr-desc">{help}</p>}
     </div>
   );
 }
+
+/** A muted literal (path or host) in the monospace face; nothing when empty. */
+const mono = (text: string) => (text ? <span className="s-mono s-muted">{text}</span> : undefined);
+
+/** "Stored for host" status, shown once a secret exists. */
+const stored = (present: boolean, host: string) =>
+  present ? (
+    <span className="s-muted">
+      Stored for <span className="s-mono">{host}</span>
+    </span>
+  ) : undefined;
 
 interface KeyButtonsProps {
   title: string;
@@ -65,7 +84,7 @@ interface KeyButtonsProps {
   onDelete: () => void;
 }
 
-/** Add or replace, plus delete when a key is stored. Buttons only; the row shows the status. */
+/** Add or replace, plus remove when a key is stored. Buttons only; the row shows the status. */
 function KeyButtons({ title, present, onAdd, onDelete }: KeyButtonsProps) {
   return (
     <>
@@ -75,16 +94,16 @@ function KeyButtons({ title, present, onAdd, onDelete }: KeyButtonsProps) {
         aria-label={`${present ? "Replace" : "Add"} key for ${title}`}
         onClick={onAdd}
       >
-        {present ? "replace" : "add key"}
+        {present ? "Replace key" : "Add key"}
       </button>
       {present && (
         <button
           type="button"
-          className="btn"
-          aria-label={`Delete key for ${title}`}
+          className="btn danger"
+          aria-label={`Remove key for ${title}`}
           onClick={onDelete}
         >
-          delete
+          Remove
         </button>
       )}
     </>
@@ -114,10 +133,10 @@ function TestButton({ id, label, name }: { id: string; label: string; name: stri
         disabled={busy}
         onClick={run}
       >
-        {label.toLowerCase()}
+        {label}
       </button>
       {res && (
-        <span className={res.ok ? "s-help" : "s-error"} role={res.ok ? "status" : "alert"}>
+        <span className={res.ok ? "s-muted" : "s-error"} role={res.ok ? "status" : "alert"}>
           {res.text}
         </span>
       )}
@@ -163,53 +182,53 @@ function Spotify({ v, apply }: { v: IntegrationsView["spotify"]; apply: Apply })
       (e) => setErr(errorText(e)),
     );
   return (
-    <>
-      <SettingRow
-        label="Spotify"
-        value={connected ? (name ? `Connected as ${name}` : "connected") : undefined}
-        description="Playing, queueing and moving playback need Spotify Premium."
-      >
-        <span className="s-add">
-          {connected ? (
-            <button
-              type="button"
-              className="btn"
-              aria-label="Disconnect Spotify"
-              onClick={disconnect}
-            >
-              disconnect
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="btn"
-              aria-label={busy ? undefined : "Connect Spotify"}
-              disabled={!v.client_id || busy}
-              onClick={connect}
-            >
-              {busy ? "waiting for the browser…" : "connect"}
-            </button>
+    <SettingRow
+      label="Spotify"
+      value={
+        connected ? (
+          <span className="s-muted">{name ? `Connected as ${name}` : "Connected"}</span>
+        ) : undefined
+      }
+      description="Playing, queueing and moving playback need Spotify Premium."
+      body={
+        <>
+          <ol className="sr-desc">
+            <li>Open the Spotify developer dashboard and create an app.</li>
+            <li>
+              Add this redirect URI: <code className="s-mono">{v.redirect_uri}</code>
+            </li>
+            <li>Copy the app's Client ID and paste it below.</li>
+          </ol>
+          <Field
+            label="Spotify Client ID"
+            value={v.client_id}
+            mono
+            save={(x) => apply("spotify", { clientId: x })}
+          />
+          {err && (
+            <p className="s-error" role="alert">
+              {err}
+            </p>
           )}
-        </span>
-      </SettingRow>
-      <ol className="s-prose">
-        <li>Open the Spotify developer dashboard and create an app.</li>
-        <li>
-          Add this redirect URI: <code>{v.redirect_uri}</code>
-        </li>
-        <li>Copy the app's Client ID and paste it below.</li>
-      </ol>
-      <Field
-        label="Spotify Client ID"
-        value={v.client_id}
-        save={(x) => apply("spotify", { clientId: x })}
-      />
-      {err && (
-        <p className="s-error" role="alert">
-          {err}
-        </p>
+        </>
+      }
+    >
+      {connected ? (
+        <button type="button" className="btn" aria-label="Disconnect Spotify" onClick={disconnect}>
+          Disconnect
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="btn pri"
+          aria-label={busy ? undefined : "Connect Spotify"}
+          disabled={!v.client_id || busy}
+          onClick={connect}
+        >
+          {busy ? "Waiting for the browser…" : "Connect"}
+        </button>
       )}
-    </>
+    </SettingRow>
   );
 }
 
@@ -241,12 +260,14 @@ export function Integrations() {
 
   if (!v) {
     return (
-      <section aria-label="Integrations">
-        <h1 className="s-title">Integrations</h1>
-        <p className="s-prose" role={err ? "alert" : undefined}>
-          {err ?? "Loading…"}
-        </p>
-      </section>
+      <>
+        <PageHeader icon="integrations" title="Integrations" />
+        <Section title="Integrations">
+          <p className="sr" role={err ? "alert" : "status"}>
+            {err ?? "Loading…"}
+          </p>
+        </Section>
+      </>
     );
   }
   const notion = `integration.notion@${NOTION_HOST}`;
@@ -254,26 +275,24 @@ export function Integrations() {
   const hookName = (name: string, host: string) => `integration.webhook.${name}@${host}`;
 
   return (
-    <section aria-label="Integrations">
-      <h1 className="s-title">Integrations</h1>
-      <p className="s-desc s-prose">
+    <>
+      <PageHeader icon="integrations" title="Integrations">
         Nothing here is required. Each integration uses your own account and credentials, which are
         stored in Windows Credential Manager and sent only to their own host.
-      </p>
+      </PageHeader>
       {err && (
         <p className="s-error" role="alert">
           {err}
         </p>
       )}
 
-      <h2 className="sec"># media</h2>
-      <Spotify v={v.spotify} apply={apply} />
-      <SettingRow
-        label="YouTube"
-        value={v.youtube_key_present ? `Stored for ${YOUTUBE_HOST}` : undefined}
-        description="no key"
-      >
-        <span className="s-add">
+      <Section title="Media">
+        <Spotify v={v.spotify} apply={apply} />
+        <SettingRow
+          label="YouTube"
+          value={stored(v.youtube_key_present, YOUTUBE_HOST)}
+          description="Optional. Add your own YouTube API key, then switch on the API."
+        >
           <KeyButtons
             title="YouTube"
             present={v.youtube_key_present}
@@ -292,53 +311,74 @@ export function Integrations() {
             label="Use the YouTube API"
             onChange={(on) => void apply("youtube", { enabled: on })}
           />
-        </span>
-      </SettingRow>
+        </SettingRow>
+      </Section>
 
-      <h2 className="sec"># quick capture</h2>
-      <SettingRow label="Obsidian" value={v.obsidian_vault || undefined} description="no vault">
-        {v.obsidian_vault && (
-          <span className="s-add">
-            <TestButton id="obsidian" label="Test" name="Obsidian" />
-          </span>
-        )}
-      </SettingRow>
-      <Field
-        label="Vault folder"
-        value={v.obsidian_vault}
-        save={(x) => apply("obsidian", { vault: x })}
-        help="An existing folder on this PC."
-      />
-      <Field
-        label="Daily note folder"
-        value={v.obsidian_daily_folder}
-        save={(x) => apply("obsidian", { dailyFolder: x })}
-        help="Relative to the vault. Leave empty for the vault root."
-      />
-      <Field
-        label="Daily note format"
-        value={v.obsidian_daily_format}
-        save={(x) => apply("obsidian", { dailyFormat: x })}
-      />
-      <SettingRow label="Markdown file" value={v.markdown_file || undefined} description="no file">
-        {v.markdown_file && (
-          <span className="s-add">
-            <TestButton id="markdown" label="Test" name="Markdown file" />
-          </span>
-        )}
-      </SettingRow>
-      <Field
-        label="Markdown file"
-        value={v.markdown_file}
-        save={(x) => apply("markdown", { file: x })}
-        help="Notes are appended here. The file's folder must exist."
-      />
-      <SettingRow
-        label="Notion"
-        value={v.notion_token_present ? `Stored for ${NOTION_HOST}` : undefined}
-        description="no token"
-      >
-        <span className="s-add">
+      <Section title="Quick capture">
+        <SettingRow
+          label="Obsidian"
+          value={mono(v.obsidian_vault)}
+          description="Append notes to your vault's daily note."
+          body={
+            <div className="s-roots">
+              <Field
+                label="Vault folder"
+                value={v.obsidian_vault}
+                mono
+                save={(x) => apply("obsidian", { vault: x })}
+                help="An existing folder on this PC."
+              />
+              <Field
+                label="Daily note folder"
+                value={v.obsidian_daily_folder}
+                mono
+                save={(x) => apply("obsidian", { dailyFolder: x })}
+                help="Relative to the vault. Leave empty for the vault root."
+              />
+              <Field
+                label="Daily note format"
+                value={v.obsidian_daily_format}
+                mono
+                save={(x) => apply("obsidian", { dailyFormat: x })}
+              />
+            </div>
+          }
+        >
+          {v.obsidian_vault && <TestButton id="obsidian" label="Test" name="Obsidian" />}
+        </SettingRow>
+        <SettingRow
+          label="Markdown file"
+          value={mono(v.markdown_file)}
+          description="Append notes to one Markdown file."
+          body={
+            <div className="s-roots">
+              <Field
+                label="File path"
+                value={v.markdown_file}
+                mono
+                save={(x) => apply("markdown", { file: x })}
+                help="Notes are appended here. The file's folder must exist."
+              />
+            </div>
+          }
+        >
+          {v.markdown_file && <TestButton id="markdown" label="Test" name="Markdown file" />}
+        </SettingRow>
+        <SettingRow
+          label="Notion"
+          value={stored(v.notion_token_present, NOTION_HOST)}
+          description="Add notes to a Notion database with your own integration token."
+          body={
+            <div className="s-roots">
+              <Field
+                label="Notion database ID"
+                value={v.notion_database_id}
+                mono
+                save={(x) => apply("notion", { databaseId: x })}
+              />
+            </div>
+          }
+        >
           <KeyButtons
             title="Notion"
             present={v.notion_token_present}
@@ -355,27 +395,20 @@ export function Integrations() {
           {v.notion_token_present && v.notion_database_id && (
             <TestButton id="notion" label="Test" name="Notion" />
           )}
-        </span>
-      </SettingRow>
-      <Field
-        label="Notion database ID"
-        value={v.notion_database_id}
-        save={(x) => apply("notion", { databaseId: x })}
-      />
+        </SettingRow>
+      </Section>
 
-      <h2 className="sec"># webhooks</h2>
-      <p className="s-prose">
-        The webhook URL is a secret, so it is stored like a key. Enter the host first, then add the
-        URL. "Send test" posts one test message to it.
-      </p>
-      {v.webhooks.map((w) => (
-        <SettingRow
-          key={w.name}
-          label={w.name}
-          value={w.url_present ? `URL stored for ${w.host}` : undefined}
-          description={`no URL (${w.host})`}
-        >
-          <span className="s-add">
+      <Section
+        title="Webhooks"
+        description="The webhook URL is a secret, so it is stored like a key. Enter the host first, then add the URL. Send test posts one test message to it."
+      >
+        {v.webhooks.map((w) => (
+          <SettingRow
+            key={w.name}
+            label={w.name}
+            value={mono(w.host)}
+            description={w.url_present ? "URL stored." : "No URL yet."}
+          >
             <button
               type="button"
               className="btn"
@@ -389,59 +422,67 @@ export function Integrations() {
                 })
               }
             >
-              {w.url_present ? "replace url" : "add url"}
+              {w.url_present ? "Replace URL" : "Add URL"}
             </button>
             {w.url_present && w.enabled && (
               <TestButton id={`webhook.${w.name}`} label="Send test" name={w.name} />
             )}
             <button
               type="button"
-              className="btn"
+              className="btn danger"
               aria-label={`Remove webhook ${w.name}`}
               onClick={() => apply("webhook", { name: w.name, remove: true })}
             >
-              remove
+              Remove
             </button>
             <OnOff
               checked={w.enabled}
               label={`Enable webhook ${w.name}`}
               onChange={(on) => void apply("webhook", { name: w.name, enabled: on })}
             />
-          </span>
-        </SettingRow>
-      ))}
-      <div className="f-form">
-        <label className="f-field">
-          Webhook name
-          <input
-            className="s-input"
-            value={hook.name}
-            onChange={(ev) => setHook({ ...hook, name: ev.target.value })}
-          />
-        </label>
-        <label className="f-field">
-          Webhook host
-          <input
-            className="s-input"
-            value={hook.host}
-            placeholder="hooks.example.com"
-            onChange={(ev) => setHook({ ...hook, host: ev.target.value })}
-          />
-        </label>
-        <div className="s-add">
-          <button
-            type="button"
-            className="btn pri"
-            disabled={!hook.name || !hook.host}
-            onClick={async () => {
-              await apply("webhook", hook);
-              setHook({ name: "", host: "" });
-            }}
-          >
-            add webhook
-          </button>
-        </div>
-      </div>
+          </SettingRow>
+        ))}
+        <SettingRow
+          label="Add a webhook"
+          description="Give it a name and the host it posts to."
+          body={
+            <div className="s-roots">
+              <div className="f-field">
+                <label htmlFor="hook-name">Webhook name</label>
+                <input
+                  id="hook-name"
+                  className="s-input"
+                  value={hook.name}
+                  onChange={(ev) => setHook({ ...hook, name: ev.target.value })}
+                />
+              </div>
+              <div className="f-field">
+                <label htmlFor="hook-host">Webhook host</label>
+                <input
+                  id="hook-host"
+                  className="s-input s-mono"
+                  value={hook.host}
+                  placeholder="hooks.example.com"
+                  onChange={(ev) => setHook({ ...hook, host: ev.target.value })}
+                />
+              </div>
+              <div className="s-add">
+                <button
+                  type="button"
+                  className="btn pri"
+                  disabled={!hook.name || !hook.host}
+                  onClick={async () => {
+                    await apply("webhook", hook);
+                    setHook({ name: "", host: "" });
+                  }}
+                >
+                  Add webhook
+                </button>
+              </div>
+            </div>
+          }
+        />
+      </Section>
 
       {dialog && (
         <AddKeyDialog
@@ -457,6 +498,6 @@ export function Integrations() {
           }}
         />
       )}
-    </section>
+    </>
   );
 }

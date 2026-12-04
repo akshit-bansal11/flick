@@ -58,11 +58,11 @@ export function Detect() {
   return (
     <div className="fr-detect">
       {found === null ? (
-        <p className="s-help" role="status">
+        <p className="s-muted" role="status">
           Looking for local servers…
         </p>
       ) : found.length === 0 ? (
-        <p className="s-help">{NONE_FOUND}</p>
+        <p className="s-muted">{NONE_FOUND}</p>
       ) : (
         <TermRadio
           legend="Ask provider"
@@ -75,7 +75,7 @@ export function Detect() {
               label: TITLES[p.id] ?? p.id,
               hint: p.models.join(", ") || "No models listed",
             })),
-            { value: SKIP, label: "skip, keep ask off", hint: "turn it on later in settings" },
+            { value: SKIP, label: "Skip, keep Ask off", hint: "Turn it on later in Settings" },
           ]}
         />
       )}
@@ -85,7 +85,7 @@ export function Detect() {
         </p>
       )}
       <button type="button" className="btn" onClick={probe}>
-        check again
+        Check again
       </button>
     </div>
   );
