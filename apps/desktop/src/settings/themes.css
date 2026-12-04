@@ -1,32 +1,71 @@
-/* Settings > Appearance theme picker. Theme colours arrive as --tm-* inline properties. */
-.tp {
+/* Settings > Appearance: the mode control and the theme picker. Theme colours arrive as --tm-* inline properties. */
+.seg {
+  display: inline-flex;
   min-width: 0;
   margin: 0;
   padding: 0;
-  border: 0;
+  overflow: hidden;
+  border: 1px solid var(--l-control-edge);
+  border-radius: var(--l-r-control);
 }
-.tp .sec {
-  margin: var(--l-sp-7) 0 var(--l-sp-2);
+.seg-legend {
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+  overflow: hidden;
+}
+.seg-opt {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--l-control-h);
+  padding: 0 var(--l-sp-7);
   color: var(--l-muted);
-  font-size: var(--l-fs-caption);
+  font-weight: 500;
+  cursor: pointer;
+}
+.seg-opt input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.seg-opt:hover {
+  background: var(--l-hover);
+}
+.seg-opt:has(input:checked) {
+  background: var(--l-accent);
+  color: var(--l-on-accent);
+  font-weight: 600;
+}
+.seg-opt:has(input:focus-visible) {
+  outline: 2px solid var(--l-focus);
+  outline-offset: -2px;
+}
+
+.tp {
+  display: flex;
+  flex-direction: column;
+  gap: var(--l-sp-6);
+  min-width: 0;
+  margin: 0;
+  padding: var(--l-sp-7) var(--l-sp-9);
+  border: 0;
 }
 
 .tp-filter {
   display: flex;
   align-items: center;
   gap: var(--l-sp-4);
-  height: var(--l-tile-lg);
+  min-height: var(--l-control-h);
   padding: 0 var(--l-sp-5);
-  border: var(--l-border);
+  border: 1px solid var(--l-control-edge);
   border-radius: var(--l-r-control);
   background: var(--l-bg);
 }
 .tp-filter:focus-within {
   border-color: var(--l-focus);
-}
-.tp-pr {
-  color: var(--l-accent-text);
-  font-weight: 600;
 }
 .tp-filter input {
   flex: 1;
@@ -47,85 +86,93 @@
 .tp-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--l-sp-2);
-  margin: var(--l-sp-4) 0 var(--l-sp-2);
+  gap: var(--l-sp-3);
 }
 .tp-chip {
-  height: var(--l-sp-10);
-  padding: 0 var(--l-sp-4);
-  border: var(--l-border);
-  border-radius: var(--l-r-control);
+  min-height: var(--l-sp-10);
+  padding: 0 var(--l-sp-5);
+  border: 1px solid var(--l-control-edge);
+  border-radius: var(--l-r-pill);
   background: none;
   color: var(--l-muted);
   font: inherit;
   font-size: var(--l-fs-caption);
   cursor: pointer;
 }
+.tp-chip:hover {
+  background: var(--l-hover);
+}
 .tp-chip[aria-pressed="true"] {
   border-color: var(--l-accent);
+  background: var(--l-sel);
   color: var(--l-text);
+  font-weight: 600;
 }
 .tp-chip:focus-visible {
   outline: 2px solid var(--l-focus);
   outline-offset: 2px;
 }
 
-.tp-body {
-  display: flex;
-  gap: var(--l-sp-9);
-  align-items: flex-start;
-}
 .tp-list {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  max-height: calc(var(--l-tile-lg) * 8);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--l-tile-lg) * 5), 1fr));
+  gap: var(--l-sp-5);
+  max-height: calc(var(--l-tile-lg) * 9);
   overflow-y: auto;
 }
 .tp-empty {
+  grid-column: 1 / -1;
   margin: var(--l-sp-4) 0;
   color: var(--l-muted);
 }
 .tp-opt {
   display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--l-sp-5);
-  height: var(--l-tile-lg);
-  padding: 0 var(--l-sp-5) 0 var(--l-sp-2);
+  flex-direction: column;
+  gap: var(--l-sp-3);
+  min-width: 0;
+  padding: var(--l-sp-5);
+  border: 1px solid var(--l-line);
+  border-radius: var(--l-r-control);
+  background: var(--l-surface);
   cursor: pointer;
 }
 .tp-opt:hover {
   background: var(--l-hover);
 }
 .tp-opt[aria-selected="true"] {
+  border-color: var(--l-accent);
   background: var(--l-sel);
 }
-.tp-opt b {
-  flex: 1;
+.tp-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--l-sp-3);
+  min-width: 0;
+}
+.tp-name b {
   min-width: 0;
   overflow: hidden;
   font-weight: 500;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.tp-mark {
-  width: 1ch;
+.tp-check {
   color: var(--l-accent-text);
+  font-weight: 700;
 }
 .tp-sw {
   display: flex;
-  gap: var(--l-sp-1);
+  overflow: hidden;
+  border-radius: var(--l-r-key);
+  box-shadow: 0 0 0 1px var(--tm-line);
 }
 .tp-sw i {
-  width: var(--l-sp-6);
-  height: var(--l-sp-6);
-  box-shadow: 0 0 0 1px var(--l-line);
+  flex: 1;
+  height: var(--l-sp-9);
 }
 .tp-sw i:nth-child(1) {
   background: var(--tm-panel);
-  box-shadow: 0 0 0 1px var(--tm-line);
 }
 .tp-sw i:nth-child(2) {
   background: var(--tm-sel);
@@ -139,23 +186,31 @@
 .tp-sw i:nth-child(5) {
   background: var(--tm-accent);
 }
-.tp-cur {
-  color: var(--l-ok);
-  font-size: var(--l-fs-caption);
-}
-.tp-tag {
+.tp-meta {
+  display: flex;
+  gap: var(--l-sp-4);
   color: var(--l-muted);
   font-size: var(--l-fs-caption);
 }
+.tp-cur {
+  color: var(--l-ok);
+}
 
 .tp-prev {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  width: var(--l-prev-w);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--l-sp-9);
+  align-items: start;
+  padding-top: var(--l-sp-6);
+  border-top: var(--l-border);
   font-size: var(--l-fs-caption);
 }
-.tp-prev h3 {
+.tp-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tp-info h3 {
   margin: 0 0 var(--l-sp-1);
   font-size: var(--l-fs-body);
   font-weight: 600;
@@ -183,15 +238,16 @@
 }
 .tp-btns {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--l-sp-3);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--l-sp-4);
   margin-top: var(--l-sp-7);
 }
 
 /* Mini launcher drawn from the theme's roles. */
 .tm {
-  margin-top: var(--l-sp-6);
+  overflow: hidden;
+  border-radius: var(--l-r-control);
   background: var(--tm-panel);
   box-shadow: 0 0 0 1px var(--tm-line);
   color: var(--tm-text);

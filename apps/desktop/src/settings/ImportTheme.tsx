@@ -12,15 +12,15 @@ interface Props {
 
 const FOCUSABLE = "button:not(:disabled)";
 
-/** "used as is", "raised to N:1" (muted and accent_text notes in `adjusted`) or "fallback". */
+/** "Used as is", "Raised to N:1" (muted and accent_text notes in `adjusted`) or "Fallback". */
 function resultOf(row: MappingRow, adjusted: string[]): string {
-  if (!row.used) return "fallback";
+  if (!row.used) return "Fallback";
   const note = adjusted.find((a) => a.startsWith(`${row.role} `));
   const to = note?.split("->")[1];
-  return to ? `raised to ${to}:1` : "used as is";
+  return to ? `Raised to ${to}:1` : "Used as is";
 }
 
-/** The `import VS Code theme…` button: picks a file, previews it, opens the confirm dialog. */
+/** The `Import VS Code theme…` button: picks a file, previews it, opens the confirm dialog. */
 export function ImportTheme({ onImported }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -61,7 +61,7 @@ export function ImportTheme({ onImported }: Props) {
         onChange={pick}
       />
       <button type="button" ref={button} className="btn" onClick={() => input.current?.click()}>
-        import VS Code theme…
+        Import VS Code theme…
       </button>
       {error && (
         <span role="alert" className="s-error">
@@ -143,10 +143,10 @@ function PreviewDialog({ preview, fileName, onCancel, onImported }: DialogProps)
         <table className="imp-map">
           <thead>
             <tr>
-              <th scope="col">flick role</th>
+              <th scope="col">Flick role</th>
               <th scope="col">VS Code key</th>
-              <th scope="col">colour</th>
-              <th scope="col">result</th>
+              <th scope="col">Colour</th>
+              <th scope="col">Result</th>
             </tr>
           </thead>
           <tbody>
@@ -181,10 +181,10 @@ function PreviewDialog({ preview, fileName, onCancel, onImported }: DialogProps)
         )}
         <div className="key-dialog-actions">
           <button type="button" className="btn" onClick={onCancel}>
-            cancel
+            Cancel
           </button>
           <button type="button" className="btn pri" disabled={busy} onClick={confirm}>
-            {`import as "${preview.name}"`}
+            {`Import as "${preview.name}"`}
           </button>
         </div>
       </div>

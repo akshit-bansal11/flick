@@ -80,9 +80,9 @@ const cur: AppearanceView = {
 };
 
 const bg = () => document.documentElement.style.getPropertyValue(ROLE_VARS.bg);
-const changeButtons = () => screen.getAllByRole("button", { name: "change" });
+const changeButtons = () => screen.getAllByRole("button", { name: "Change" });
 const openDark = async () => {
-  fireEvent.click((await screen.findAllByRole("button", { name: "change" }))[0]);
+  fireEvent.click((await screen.findAllByRole("button", { name: "Change" }))[0]);
   return screen.findByRole("combobox", { name: "Filter themes" });
 };
 const optionNames = () =>
@@ -102,34 +102,34 @@ afterEach(() => {
 });
 
 describe("Appearance page", () => {
-  it("a scheme button saves { scheme }", async () => {
+  it("a scheme radio saves { scheme }", async () => {
     render(<Appearance />);
     const group = await screen.findByRole("group", { name: "Colour scheme" });
-    expect(within(group).getByRole("button", { name: "system" }).getAttribute("aria-pressed")).toBe(
-      "true",
-    );
-    fireEvent.click(within(group).getByRole("button", { name: "dark" }));
+    const radio = (name: string) => within(group).getByRole<HTMLInputElement>("radio", { name });
+    expect(radio("System").checked).toBe(true);
+    expect(radio("Dark").checked).toBe(false);
+    fireEvent.click(radio("Dark"));
     await waitFor(() => expect(api.setAppearance).toHaveBeenCalledWith({ scheme: "dark" }));
   });
 
-  it("shows the current theme names and no picker until change is pressed", async () => {
+  it("shows the current theme names and no picker until Change is pressed", async () => {
     render(<Appearance />);
-    await screen.findAllByRole("button", { name: "change" });
+    await screen.findAllByRole("button", { name: "Change" });
     expect(screen.getByText("Night")).toBeTruthy();
     expect(screen.getByText("Paper")).toBeTruthy();
     expect(screen.queryByRole("combobox", { name: "Filter themes" })).toBeNull();
   });
 
-  it("change opens the picker for the dark slot", async () => {
+  it("Change opens the picker for the dark slot", async () => {
     render(<Appearance />);
     await openDark();
     expect(screen.getByRole("group", { name: "Choose dark theme" })).toBeTruthy();
     expect(optionNames()).toEqual(["Night", "Harbor"]);
   });
 
-  it("change opens the picker for the light slot", async () => {
+  it("Change opens the picker for the light slot", async () => {
     render(<Appearance />);
-    await screen.findAllByRole("button", { name: "change" });
+    await screen.findAllByRole("button", { name: "Change" });
     fireEvent.click(changeButtons()[1]);
     expect(await screen.findByRole("group", { name: "Choose light theme" })).toBeTruthy();
     expect(optionNames()).toEqual(["Paper", "Sage"]);
@@ -169,7 +169,7 @@ describe("theme picker", () => {
 
   it("Enter in the light picker saves the light slot", async () => {
     render(<Appearance />);
-    await screen.findAllByRole("button", { name: "change" });
+    await screen.findAllByRole("button", { name: "Change" });
     fireEvent.click(changeButtons()[1]);
     const input = await screen.findByRole("combobox", { name: "Filter themes" });
     fireEvent.keyDown(input, { key: "ArrowDown" });
@@ -188,7 +188,7 @@ describe("theme picker", () => {
     expect(api.setAppearance).not.toHaveBeenCalled();
   });
 
-  it("closing the picker with the change button drops an unapplied preview", async () => {
+  it("closing the picker with the Change button drops an unapplied preview", async () => {
     render(<Appearance />);
     const input = await openDark();
     fireEvent.keyDown(input, { key: "ArrowDown" });
@@ -229,7 +229,7 @@ describe("theme picker", () => {
   it("renders a count on every chip", async () => {
     render(<Appearance />);
     await openDark();
-    for (const name of ["all 4", "dark 2", "light 2", "flick 2", "ide ports 1", "imported 1"]) {
+    for (const name of ["All 4", "Dark 2", "Light 2", "Flick 2", "IDE ports 1", "Imported 1"]) {
       expect(screen.getByRole("button", { name })).toBeTruthy();
     }
   });
@@ -237,11 +237,11 @@ describe("theme picker", () => {
   it("a chip filters the list", async () => {
     render(<Appearance />);
     await openDark();
-    fireEvent.click(screen.getByRole("button", { name: "all 4" }));
+    fireEvent.click(screen.getByRole("button", { name: "All 4" }));
     expect(optionNames()).toEqual(["Night", "Harbor", "Paper", "Sage"]);
-    fireEvent.click(screen.getByRole("button", { name: "ide ports 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "IDE ports 1" }));
     expect(optionNames()).toEqual(["Harbor"]);
-    expect(screen.getByRole("button", { name: "ide ports 1" }).getAttribute("aria-pressed")).toBe(
+    expect(screen.getByRole("button", { name: "IDE ports 1" }).getAttribute("aria-pressed")).toBe(
       "true",
     );
   });
@@ -256,20 +256,20 @@ describe("theme picker", () => {
     expect(screen.queryByText(/raised for contrast/)).toBeNull();
     fireEvent.keyDown(input, { key: "ArrowDown" });
     expect(screen.getByText("15.8:1")).toBeTruthy();
-    expect(screen.getByText("raised for contrast: muted")).toBeTruthy();
+    expect(screen.getByText("Raised for contrast: muted")).toBeTruthy();
     expect(screen.getByText("from github.com/example/harbor")).toBeTruthy();
   });
 
   it("the import button is enabled and the old stub text is gone", async () => {
     render(<Appearance />);
     await openDark();
-    const btn = screen.getByRole("button", { name: /import VS Code theme/ });
+    const btn = screen.getByRole("button", { name: /Import VS Code theme/ });
     expect(btn.hasAttribute("disabled")).toBe(false);
     expect(screen.queryByText("Importing arrives in a later update.")).toBeNull();
   });
 
   const openSage = async () => {
-    fireEvent.click((await screen.findAllByRole("button", { name: "change" }))[1]);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Change" }))[1]);
     const input = await screen.findByRole("combobox", { name: "Filter themes" });
     fireEvent.keyDown(input, { key: "ArrowDown" });
   };

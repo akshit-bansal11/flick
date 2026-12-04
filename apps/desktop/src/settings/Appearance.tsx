@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { type ActiveTheme, applyTheme, type Scheme, type ThemeView } from "../theme";
 import * as api from "./api";
+import { ImportTheme } from "./ImportTheme";
 import { SettingRow } from "./Row";
+import { PageHeader, Section } from "./Section";
 import { ThemeList } from "./ThemeList";
 import type { ThemeSlot } from "./themePicker";
 import { type AppearancePatch, type AppearanceView, errorText } from "./types";
 
 const SCHEMES: Scheme[] = ["system", "dark", "light"];
+const SCHEME_LABEL: Record<Scheme, string> = { system: "System", dark: "Dark", light: "Light" };
 const nameOf = (themes: ThemeView[], id: string) => themes.find((t) => t.id === id)?.name ?? id;
 
 /** Settings > Appearance: colour scheme, the theme for each scheme, and the theme picker. */
@@ -40,9 +43,14 @@ export function Appearance() {
 
   if (!a) {
     return (
-      <p className="s-help" role={error ? "alert" : undefined}>
-        {error ?? "Loading…"}
-      </p>
+      <>
+        <PageHeader icon="appearance" title="Appearance" />
+        <Section title="Appearance">
+          <p className="sr" role={error ? "alert" : "status"}>
+            {error ?? "Loading…"}
+          </p>
+        </Section>
+      </>
     );
   }
 
@@ -73,64 +81,20 @@ export function Appearance() {
     setThemes(list);
     setFresh((f) => ({ n: f.n + 1, id }));
     const t = list.find((x) => x.id === id);
-    if (t) applyTheme(document.documentElement, { id: t.id, dark: t.dark, roles: t.roles });
-    else applyTheme(document.documentElement, saved.current);
+    if (t) {
+      applyTheme(document.documentElement, { id: t.id, dark: t.dark, roles: t.roles });
+      // The imported theme is only previewed: open its picker so Esc or a save settles it.
+      setPicking(t.dark ? "darkTheme" : "lightTheme");
+    } else applyTheme(document.documentElement, saved.current);
   };
 
-  const slotRow = (slot: ThemeSlot, label: string, id: string) => (
-    <SettingRow
-      label={label}
-      value={nameOf(themes, id)}
-      description={`The theme used when the scheme is ${slot === "darkTheme" ? "dark" : "light"}. Change opens a filterable list with a live preview.`}
-    >
-      <button
-        type="button"
-        className="btn"
-        aria-expanded={picking === slot}
-        onClick={() => setPicking(picking === slot ? null : slot)}
-      >
-        change
-      </button>
-    </SettingRow>
-  );
-
-  return (
-    <section>
-      <h1 className="s-title">Appearance</h1>
-      <p className="s-desc">{themes.length} themes. Pick one, or one for dark and one for light.</p>
-      {error && (
-        <div className="s-error" role="alert">
-          {error}
-        </div>
-      )}
-
-      <SettingRow
-        label="scheme"
-        description="System follows the Windows setting; dark and light force one of the two themes below."
-      >
-        <fieldset className="tg" aria-label="Colour scheme">
-          {SCHEMES.map((s) => (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={a.scheme === s}
-              onClick={() => {
-                if (a.scheme !== s) void save({ scheme: s });
-              }}
-            >
-              {s}
-            </button>
-          ))}
-        </fieldset>
-      </SettingRow>
-      {slotRow("darkTheme", "dark theme", a.darkTheme)}
-      {slotRow("lightTheme", "light theme", a.lightTheme)}
-
-      {picking && (
+  const picker = (slot: ThemeSlot, title: string) =>
+    picking === slot && (
+      <Section title={title}>
         <ThemeList
           key={`${picking}-${fresh.n}`}
           themes={themes}
-          slot={picking}
+          slot={slot}
           darkId={a.darkTheme}
           lightId={a.lightTheme}
           saved={a.active}
@@ -139,7 +103,78 @@ export function Appearance() {
           onThemes={onThemes}
           onClose={() => setPicking(null)}
         />
+      </Section>
+    );
+
+  const slotSection = (slot: ThemeSlot, title: string, id: string) => (
+    <>
+      <Section title={title}>
+        <SettingRow
+          label="Current theme"
+          value={nameOf(themes, id)}
+          description={`Used when the colour scheme is ${slot === "darkTheme" ? "dark" : "light"}. Change opens a filterable list with a live preview.`}
+        >
+          <button
+            type="button"
+            className="btn"
+            aria-expanded={picking === slot}
+            onClick={() => setPicking(picking === slot ? null : slot)}
+          >
+            Change
+          </button>
+        </SettingRow>
+      </Section>
+      {picker(slot, `Choose ${slot === "darkTheme" ? "dark" : "light"} theme`)}
+    </>
+  );
+
+  return (
+    <>
+      <PageHeader icon="appearance" title="Appearance">
+        {themes.length} themes. Pick one, or one for dark and one for light.
+      </PageHeader>
+      {error && (
+        <div className="s-error" role="alert">
+          {error}
+        </div>
       )}
-    </section>
+
+      <Section title="Mode">
+        <SettingRow
+          label="Colour scheme"
+          description="System follows the Windows setting; dark and light force one of the two themes below."
+        >
+          <fieldset className="seg">
+            <legend className="seg-legend">Colour scheme</legend>
+            {SCHEMES.map((s) => (
+              <label key={s} className="seg-opt">
+                <input
+                  type="radio"
+                  name="scheme"
+                  value={s}
+                  checked={a.scheme === s}
+                  onChange={() => {
+                    if (a.scheme !== s) void save({ scheme: s });
+                  }}
+                />
+                <span>{SCHEME_LABEL[s]}</span>
+              </label>
+            ))}
+          </fieldset>
+        </SettingRow>
+      </Section>
+
+      {slotSection("darkTheme", "Dark theme", a.darkTheme)}
+      {slotSection("lightTheme", "Light theme", a.lightTheme)}
+
+      <Section title="Import">
+        <SettingRow
+          label="VS Code theme"
+          description="Reads a theme file, shows how each colour maps, and saves it after you confirm."
+        >
+          <ImportTheme onImported={onThemes} />
+        </SettingRow>
+      </Section>
+    </>
   );
 }

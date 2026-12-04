@@ -1,7 +1,6 @@
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { type ActiveTheme, applyTheme, type ThemeView } from "../theme";
 import * as api from "./api";
-import { ImportTheme } from "./ImportTheme";
 import { ThemeMini, themeVars } from "./ThemeMini";
 import {
   chipCounts,
@@ -22,17 +21,17 @@ import { useSwapFocus } from "./useSwapFocus";
 import "./themes.css";
 
 const CHIP_LABEL: Record<PickerChip, string> = {
-  all: "all",
-  dark: "dark",
-  light: "light",
-  flick: "flick",
-  ide: "ide ports",
-  imported: "imported",
+  all: "All",
+  dark: "Dark",
+  light: "Light",
+  flick: "Flick",
+  ide: "IDE ports",
+  imported: "Imported",
 };
 const SOURCE_TAG: Record<ThemeView["source"], string> = {
-  builtin: "flick",
-  port: "ide",
-  imported: "imported",
+  builtin: "Flick",
+  port: "IDE",
+  imported: "Imported",
 };
 /** Keys the filter input hands to the reducer (Home and End stay caret keys in a text field). */
 const INPUT_KEYS: readonly string[] = ["ArrowUp", "ArrowDown", "Enter"];
@@ -59,7 +58,7 @@ interface Props {
   onClose: () => void;
 }
 
-/** Filter, chips and a listbox of themes with a live preview of the highlighted one. */
+/** Filter, chips and a listbox of theme tiles with a live preview of the highlighted one. */
 export function ThemeList(props: Props) {
   const { themes, slot, darkId, lightId, saved, selectId, onSave, onThemes, onClose } = props;
   const isDark = slot === "darkTheme";
@@ -158,11 +157,7 @@ export function ThemeList(props: Props) {
 
   return (
     <fieldset ref={wrap} className="tp" aria-label={`Choose ${heading} theme`}>
-      <div className="sec"># choose {heading} theme</div>
       <div className="tp-filter">
-        <span className="tp-pr" aria-hidden="true">
-          ›
-        </span>
         <input
           ref={input}
           type="text"
@@ -172,14 +167,14 @@ export function ThemeList(props: Props) {
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={pk.selected ? optionId(pk.selected) : undefined}
-          placeholder="filter themes"
+          placeholder="Filter themes"
           autoComplete="off"
           spellCheck={false}
           value={pk.query}
           onChange={(e) => dispatch({ type: "query", query: e.target.value })}
           onKeyDown={onInputKey}
         />
-        <span className="tp-keys">↑↓ preview · enter apply · esc revert</span>
+        <span className="tp-keys">↑↓ preview · Enter apply · Esc revert</span>
       </div>
       <div className="tp-chips">
         {PICKER_CHIPS.map((c) => (
@@ -194,70 +189,74 @@ export function ThemeList(props: Props) {
           </button>
         ))}
       </div>
-      <div className="tp-body">
-        <div id={listId} className="tp-list" role="listbox" aria-label={`${heading} themes`}>
-          {list.length === 0 && <p className="tp-empty">No theme matches.</p>}
-          {list.map((t) => {
-            const on = t.id === pk.selected;
-            return (
-              // Keys go through the filter input (aria-activedescendant); click is a pointer shortcut.
-              <div
-                key={t.id}
-                id={optionId(t.id)}
-                role="option"
-                aria-selected={on}
-                tabIndex={-1}
-                className="tp-opt"
-                style={themeVars(t.roles)}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => dispatch({ type: "pick", id: t.id })}
-                onDoubleClick={() => dispatch({ type: "key", key: "Enter" })}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && on) dispatch({ type: "key", key: "Enter" });
-                  else if (e.key === "Enter" || e.key === " ") {
-                    dispatch({ type: "pick", id: t.id });
-                  }
-                }}
-              >
-                <span className="tp-mark" aria-hidden="true">
-                  {on ? "›" : ""}
-                </span>
-                <span className="tp-sw" aria-hidden="true">
-                  <i />
-                  <i />
-                  <i />
-                  <i />
-                  <i />
-                </span>
+      <div id={listId} className="tp-list" role="listbox" aria-label={`${heading} themes`}>
+        {list.length === 0 && <p className="tp-empty">No theme matches.</p>}
+        {list.map((t) => {
+          const on = t.id === pk.selected;
+          return (
+            // Keys go through the filter input (aria-activedescendant); click is a pointer shortcut.
+            <div
+              key={t.id}
+              id={optionId(t.id)}
+              role="option"
+              aria-selected={on}
+              tabIndex={-1}
+              className="tp-opt"
+              style={themeVars(t.roles)}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => dispatch({ type: "pick", id: t.id })}
+              onDoubleClick={() => dispatch({ type: "key", key: "Enter" })}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && on) dispatch({ type: "key", key: "Enter" });
+                else if (e.key === "Enter" || e.key === " ") {
+                  dispatch({ type: "pick", id: t.id });
+                }
+              }}
+            >
+              <span className="tp-sw" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
+              <span className="tp-name">
                 <b>{t.name}</b>
-                <span className="tp-cur">
-                  {t.id === darkId || t.id === lightId ? "current" : ""}
+                <span className="tp-check" aria-hidden="true">
+                  {on ? "✓" : ""}
                 </span>
-                <span className="tp-tag">{SOURCE_TAG[t.source]}</span>
-              </div>
-            );
-          })}
-        </div>
-        {sel && (
-          <div className="tp-prev" aria-live="polite">
+              </span>
+              <span className="tp-meta">
+                <span>{SOURCE_TAG[t.source]}</span>
+                {(t.id === darkId || t.id === lightId) && (
+                  <span className="tp-cur">Current</span>
+                )}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      {sel && (
+        <div className="tp-prev" aria-live="polite">
+          <ThemeMini roles={sel.roles} />
+          <div className="tp-info">
             <h3>{sel.name}</h3>
             <span className="tp-sub">
-              {SOURCE_TAG[sel.source]} · {sel.dark ? "dark" : "light"}
+              {SOURCE_TAG[sel.source]} · {sel.dark ? "Dark" : "Light"}
             </span>
             {sel.upstream && <span className="tp-sub">from {sel.upstream}</span>}
-            <ThemeMini roles={sel.roles} />
             <dl className="tp-ratios">
-              <dt>text</dt>
+              <dt>Text</dt>
               <dd>{ratio(sel.ratios.text)}</dd>
-              <dt>muted</dt>
+              <dt>Muted</dt>
               <dd>{ratio(sel.ratios.muted)}</dd>
-              <dt>accent</dt>
+              <dt>Accent</dt>
               <dd>{ratio(sel.ratios.accentText)}</dd>
-              <dt>on accent</dt>
+              <dt>On accent</dt>
               <dd>{ratio(sel.ratios.onAccent)}</dd>
             </dl>
             {sel.adjusted.length > 0 && (
-              <p className="tp-fix">raised for contrast: {sel.adjusted.join(", ")}</p>
+              <p className="tp-fix">Raised for contrast: {sel.adjusted.join(", ")}</p>
             )}
             <div className="tp-btns">
               <button
@@ -265,7 +264,7 @@ export function ThemeList(props: Props) {
                 className="btn pri"
                 onClick={() => run({ type: "apply", id: sel.id, slot: slotOf(sel) })}
               >
-                use as {sel.dark ? "dark" : "light"} theme
+                Use as {sel.dark ? "dark" : "light"} theme
               </button>
               {sel.source === "imported" &&
                 (confirming ? (
@@ -277,7 +276,7 @@ export function ThemeList(props: Props) {
                       aria-label={`Confirm delete ${sel.name}`}
                       onClick={() => void del(sel.id)}
                     >
-                      confirm delete
+                      Confirm delete
                     </button>
                     <button
                       type="button"
@@ -285,7 +284,7 @@ export function ThemeList(props: Props) {
                       aria-label={`Keep ${sel.name}`}
                       onClick={() => toggleConfirm(false)}
                     >
-                      keep
+                      Keep
                     </button>
                   </>
                 ) : (
@@ -296,10 +295,9 @@ export function ThemeList(props: Props) {
                     aria-label={`Delete ${sel.name}`}
                     onClick={() => toggleConfirm(true)}
                   >
-                    delete
+                    Delete
                   </button>
                 ))}
-              <ImportTheme onImported={onThemes} />
               {error && (
                 <span role="alert" className="s-error">
                   {error}
@@ -307,8 +305,8 @@ export function ThemeList(props: Props) {
               )}
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </fieldset>
   );
 }

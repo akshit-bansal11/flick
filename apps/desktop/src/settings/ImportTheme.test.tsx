@@ -38,9 +38,9 @@ function pick(file: File) {
   fireEvent.change(input);
 }
 
-const importBtn = () => screen.getByRole("button", { name: "import VS Code theme…" });
-const cancelBtn = () => screen.getByRole("button", { name: "cancel" });
-const confirmBtn = () => screen.getByRole("button", { name: 'import as "Sage Night"' });
+const importBtn = () => screen.getByRole("button", { name: "Import VS Code theme…" });
+const cancelBtn = () => screen.getByRole("button", { name: "Cancel" });
+const confirmBtn = () => screen.getByRole("button", { name: 'Import as "Sage Night"' });
 
 async function openDialog(onImported = vi.fn()) {
   render(<ImportTheme onImported={onImported} />);
@@ -75,9 +75,9 @@ describe("ImportTheme", () => {
     const dialog = await screen.findByRole("dialog", { name: "Import sage.json" });
     expect(api.previewVscodeTheme).toHaveBeenCalledWith('{"a":1}', "sage.json");
     expect(dialog.querySelectorAll("tbody tr")).toHaveLength(3);
-    expect(screen.getByText("used as is")).toBeTruthy();
-    expect(screen.getByText("raised to 4.5:1")).toBeTruthy();
-    expect(screen.getByText("fallback")).toBeTruthy();
+    expect(screen.getByText("Used as is")).toBeTruthy();
+    expect(screen.getByText("Raised to 4.5:1")).toBeTruthy();
+    expect(screen.getByText("Fallback")).toBeTruthy();
     expect(screen.getByText("editor.foreground")).toBeTruthy();
     expect(screen.getByText("Ignored 3 token colours.")).toBeTruthy();
     expect(screen.getByText(/Missing keys fall back to related colours/)).toBeTruthy();
