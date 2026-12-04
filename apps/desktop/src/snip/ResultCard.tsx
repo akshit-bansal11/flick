@@ -1,11 +1,11 @@
 import { type Dispatch, useEffect, useLayoutEffect, useRef, useState } from "react";
 import * as launcher from "../ipc";
 import { Keycaps } from "../Keycaps";
-import { ColourRows, Disclosure, Skeleton, Translated } from "./CardBody";
+import { ColourRows, CopyFace, Disclosure, Skeleton, Translated } from "./CardBody";
 import { oklchText, rgbText } from "./colour";
 import { errorCopy, type FixKind } from "./copy";
 import { cardPosition, centred, morphFrom } from "./geometry";
-import { type Event, type State, TOAST_MS } from "./reducer";
+import { COPIED_MS, type Event, type State, TOAST_MS } from "./reducer";
 import * as ipc from "./snipIpc";
 import type { SnipResult } from "./types";
 
@@ -17,11 +17,13 @@ interface Action {
 const warn = (e: unknown) => console.error(e);
 
 /** The card's actions; the first is Enter's. `say` puts an outcome in the live region. */
-function actionsFor(state: State, dispatch: Dispatch<Event>, say: (p: Promise<string>) => void) {
+type Say = (p: Promise<string>, copied?: string) => void;
+
+function actionsFor(state: State, dispatch: Dispatch<Event>, say: Say) {
   const { result, error, rect } = state;
   const copy = (label: string, text: string): Action => ({
     label,
-    run: () => say(ipc.copyText(text).then(() => "Copied.")),
+    run: () => say(ipc.copyText(text).then(() => "Copied."), label),
   });
   const fix = (kind: FixKind) => {
     if (kind === "provider") {
@@ -49,7 +51,10 @@ function actionsFor(state: State, dispatch: Dispatch<Event>, say: (p: Promise<st
   return [
     copy("Copy natural", result.conversational),
     copy("Copy literal", result.strict),
-    { label: "Copy image", run: () => say(ipc.copyImage(rect).then(() => "Image copied.")) },
+    {
+      label: "Copy image",
+      run: () => say(ipc.copyImage(rect).then(() => "Image copied."), "Copy image"),
+    },
     { label: "Save PNG", run: () => say(ipc.savePng(rect).then((p) => `Saved to ${p}`)) },
     { label: "Ask about this", run: () => dispatch({ type: "ask" }) },
   ];
@@ -72,8 +77,16 @@ export function ResultCard({ state, dispatch }: { state: State; dispatch: Dispat
   const ref = useRef<HTMLElement>(null);
   const [held, setHeld] = useState(false);
   const [note, setNote] = useState("");
+  const [copied, setCopied] = useState<string | null>(null);
   const toast = phase === "result" && (result?.kind === "copy" || result?.kind === "image");
-  const say = (p: Promise<string>) => p.then(setNote, (e) => setNote(ipc.asError(e).message));
+  const say: Say = (p, label) =>
+    p.then(
+      (n) => {
+        setNote(n);
+        if (label) setCopied(label);
+      },
+      (e) => setNote(ipc.asError(e).message),
+    );
   const actions = actionsFor(state, dispatch, say);
   const primary = useRef(actions[0]);
   primary.current = actions[0];
@@ -84,6 +97,13 @@ export function ResultCard({ state, dispatch }: { state: State; dispatch: Dispat
     const timer = setTimeout(() => dispatch({ type: "close" }), TOAST_MS);
     return () => clearTimeout(timer);
   }, [toast, held, dispatch]);
+
+  // The "Copied" face reverts on its own.
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(null), COPIED_MS);
+    return () => clearTimeout(timer);
+  }, [copied]);
 
   // Below the selection if it fits, else above; keeps the morph's start in step with the size.
   useLayoutEffect(() => {
@@ -148,7 +168,11 @@ export function ResultCard({ state, dispatch }: { state: State; dispatch: Dispat
   const t = result?.kind === "translate" ? result : null;
   // A translation puts its two copies inside the sections; the footer keeps the rest.
   const footer = t ? actions.slice(2) : actions;
-  const copyOf = (i: number) => ({ name: actions[i].label, run: actions[i].run });
+  const copyOf = (i: number) => ({
+    name: actions[i].label,
+    run: actions[i].run,
+    copied: copied === actions[i].label,
+  });
 
   return (
     <section {...shared} className="snip-card">
@@ -183,10 +207,13 @@ export function ResultCard({ state, dispatch }: { state: State; dispatch: Dispat
                 type="button"
                 className={!t && i === 0 ? "snip-btn snip-btn--primary" : "snip-btn"}
                 aria-keyshortcuts={!t && i === 0 ? "Enter" : undefined}
+                aria-label={a.label}
                 onClick={a.run}
               >
-                {a.label}
-                {!t && i === 0 && <Keycaps caps={["enter"]} decorative />}
+                <CopyFace copied={copied === a.label}>
+                  {a.label}
+                  {!t && i === 0 && <Keycaps caps={["enter"]} decorative />}
+                </CopyFace>
               </button>
             ))}
           </div>

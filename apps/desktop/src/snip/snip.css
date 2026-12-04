@@ -463,3 +463,25 @@ body,
 .snip-colour-rows dd {
   margin: 0;
 }
+
+.snip-face {
+  display: grid;
+}
+
+.snip-face-part {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--l-sp-3);
+}
+
+.snip-face-part--off {
+  visibility: hidden;
+}
+
+.snip-check {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}

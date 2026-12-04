@@ -18,6 +18,9 @@ import { type Job, MODES, type SnipError, type SnipMode, type SnipResult } from 
 /** How long a toast card stays up unless hovered or focused. */
 export const TOAST_MS = 1500;
 
+/** How long a Copy button shows "Copied" before it reverts. */
+export const COPIED_MS = 1500;
+
 export type Phase = "waiting" | "idle" | "selecting" | "working" | "result" | "error";
 
 export interface State {

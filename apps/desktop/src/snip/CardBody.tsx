@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Keycaps } from "../Keycaps";
 import { oklchText, type Rgb, rgbText } from "./colour";
 import type { Translation } from "./types";
@@ -22,6 +23,38 @@ interface Copyable {
   /** Accessible name, such as "Copy natural". */
   name: string;
   run: () => void;
+  /** True for a moment after this action copied. */
+  copied: boolean;
+}
+
+/** A button's face: its content, or a check and "Copied". Both share one grid cell, so the button never resizes. */
+export function CopyFace({ copied, children }: { copied: boolean; children: ReactNode }) {
+  return (
+    <span className="snip-face">
+      <span className={copied ? "snip-face-part snip-face-part--off" : "snip-face-part"}>
+        {children}
+      </span>
+      <span
+        className={copied ? "snip-face-part" : "snip-face-part snip-face-part--off"}
+        aria-hidden="true"
+      >
+        <svg
+          className="snip-check"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+        Copied
+      </span>
+    </span>
+  );
 }
 
 interface SectionProps {
@@ -43,8 +76,10 @@ function Section({ title, text, copy, primary }: SectionProps) {
           aria-keyshortcuts={primary ? "Enter" : undefined}
           onClick={copy.run}
         >
-          Copy
-          {primary && <Keycaps caps={["enter"]} decorative />}
+          <CopyFace copied={copy.copied}>
+            Copy
+            {primary && <Keycaps caps={["enter"]} decorative />}
+          </CopyFace>
         </button>
       </div>
       <p className="snip-card-text">{text}</p>
@@ -63,7 +98,9 @@ export function Translated({ t, natural, literal }: TranslatedProps) {
   return (
     <>
       <section className="snip-sec">
-        <h3 className="snip-card-label">Original</h3>
+        <h3 className="snip-card-label">
+          {t.sourceLanguage ? `Original · ${t.sourceLanguage}` : "Original"}
+        </h3>
         {t.source ? (
           <p className="snip-source">{t.source}</p>
         ) : (

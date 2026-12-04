@@ -160,6 +160,7 @@ const BASE: Fixture = {
     get_about: { version: "1.0.0" },
     snip_translate: {
       source: "最寄りの駅はどこですか？",
+      sourceLanguage: "Japanese",
       target: "English",
       strict: "Where is the nearest train station?",
       conversational: "Where's the closest train station?",

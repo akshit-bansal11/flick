@@ -25,8 +25,8 @@
 //!   page that missed `snip://start`. Errors: the capture error, `no_capture`.
 //! - `snip_ocr(rect) -> { text, lines, words }`: Copy mode also writes `text` to the clipboard.
 //!   Errors: `no_text`, `no_language`, `ocr`, `clipboard`, `no_selection`, `no_capture`.
-//! - `snip_translate(rect, force: bool) -> { source, target, strict, conversational, provider,
-//!   model, textOnly }`: `source` is the checked OCR text (empty if only the image was sent).
+//! - `snip_translate(rect, force: bool) -> { source, sourceLanguage, target, strict, conversational,
+//!   provider, model, textOnly }`: `source` is the checked OCR text, else the model's transcription.
 //!   `model` is empty after a fallback. Errors: `protected` (black crop, retry with `force: true`),
 //!   `unchecked` (OCR failed so no secret check ran, retry with `force: true`), `no_provider`,
 //!   `offline`, `provider`, `secret_blocked`, `cancelled`, `no_text` (text-only), `no_language`,
@@ -125,8 +125,10 @@ pub struct OcrResult {
 #[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TranslateResult {
-    /// The text read from the image (already secret-checked); empty when only the image was sent.
+    /// The text read from the image (already secret-checked), else the model's transcription.
     source: String,
+    /// The language the snip is written in, as named by the model; empty if unknown.
+    source_language: String,
     /// The language translated into.
     target: String,
     strict: String,
@@ -575,6 +577,10 @@ pub async fn snip_translate(
     }
     let t = ::snip::translate::parse_translation(&reply);
     (out.strict, out.conversational) = (t.strict, t.conversational);
+    out.source_language = t.source_language;
+    if out.source.is_empty() {
+        out.source = t.original;
+    }
     Ok(out)
 }
 
