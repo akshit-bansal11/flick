@@ -146,8 +146,7 @@ body,
   width: 22px;
   height: 22px;
 }
-.s-h1,
-.s-title {
+.s-h1 {
   margin: 0;
   font-size: var(--l-fs-title);
   line-height: var(--l-lh-title);
@@ -213,6 +212,9 @@ body,
   grid-column: 1 / -1;
   margin-top: var(--l-sp-5);
 }
+.sr-body:empty {
+  display: none;
+}
 /* A hotkey's recorder and Clear share the row's one control cell. */
 .hk {
   display: flex;
@@ -271,50 +273,29 @@ body,
 }
 
 /* Buttons. Control edges use --l-control-edge: 3:1 against the ground, unlike the hairline --l-line. */
-.btn,
-.tg button {
-  min-height: var(--l-control-h);
-  padding: 0 var(--l-sp-7);
-  border: 0;
-  background: none;
-  color: var(--l-text);
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-}
 .btn {
   display: inline-flex;
   align-items: center;
   gap: var(--l-sp-3);
+  min-height: var(--l-control-h);
+  padding: 0 var(--l-sp-7);
   border: 1px solid var(--l-control-edge);
   border-radius: var(--l-r-control);
   background: var(--l-surface);
+  color: var(--l-text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
   transition: background-color var(--l-dur-press) var(--l-ease-out);
 }
-.tg {
-  display: inline-flex;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--l-control-edge);
-  border-radius: var(--l-r-control);
-}
-.tg button {
-  color: var(--l-muted);
-}
-.btn:hover:not(:disabled),
-.tg button:hover:not(:disabled) {
+.btn:hover:not(:disabled) {
   background: var(--l-hover);
-}
-.btn.pri,
-.tg button[aria-pressed="true"] {
-  background: var(--l-accent);
-  color: var(--l-on-accent);
-  font-weight: 600;
 }
 .btn.pri {
   border-color: var(--l-accent);
+  background: var(--l-accent);
+  color: var(--l-on-accent);
+  font-weight: 600;
 }
 .btn.pri:hover:not(:disabled) {
   background: var(--l-accent);
@@ -324,8 +305,7 @@ body,
   border-color: var(--l-err);
   color: var(--l-err);
 }
-.btn:disabled,
-.tg button:disabled {
+.btn:disabled {
   opacity: 0.5;
   cursor: default;
 }
@@ -333,13 +313,6 @@ body,
 /* Shared form rules used by the settings pages. */
 .s-row-label {
   font-weight: 500;
-}
-.s-desc {
-  max-width: 72ch;
-  margin: 0 0 var(--l-sp-9);
-  color: var(--l-muted);
-  font-size: var(--l-fs-caption);
-  line-height: var(--l-lh-caption);
 }
 .s-help {
   color: var(--l-muted-strong);
@@ -366,7 +339,6 @@ body,
   display: flex;
   flex-direction: column;
   gap: var(--l-sp-4);
-  min-width: 320px;
 }
 .s-list {
   margin: 0;
@@ -394,7 +366,6 @@ body,
 
 .s-nav-item:focus-visible,
 .btn:focus-visible,
-.tg button:focus-visible,
 .sw input:focus-visible,
 .s-select:focus-visible,
 .s-input:focus-visible {

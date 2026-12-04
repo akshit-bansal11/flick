@@ -102,7 +102,7 @@ describe("Snip settings", () => {
     const headings = (level: number) =>
       screen.getAllByRole("heading", { level }).map((h) => h.textContent);
     expect(headings(1)).toEqual(["Snip"]);
-    expect(headings(2)).toEqual(["Snip", "Hotkeys", "Translation"]);
+    expect(headings(2)).toEqual(["Feature", "Hotkeys", "Translation"]);
   });
 
   it("Clear saves an empty hotkey; unbound rows have no Clear", async () => {

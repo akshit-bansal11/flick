@@ -1,21 +1,3 @@
-/* Settings pages: shared prose and editor helpers, Prefixes group heading and module options. */
-.s-prose {
-  font-family: var(--l-prose);
-}
-.s-editor {
-  margin: 0;
-  padding: var(--l-sp-2) var(--l-sp-5) var(--l-sp-4) calc(1ch + var(--l-snav-w) + var(--l-sp-8));
-}
-.s-fields {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.s-fields legend {
-  padding: 0;
-}
-
 /* Prefixes: the prefix glyph as a keycap beside the group name. */
 .f-head {
   display: flex;
@@ -49,7 +31,6 @@
 }
 .f-form .s-roots {
   align-self: stretch;
-  min-width: 0;
 }
 .f-form .btn[type="submit"] {
   align-self: flex-start;

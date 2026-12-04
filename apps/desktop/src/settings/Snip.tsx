@@ -102,9 +102,11 @@ export function Snip() {
 
   return (
     <>
-      <PageHeader icon="snip" title="Snip">{feature.description}</PageHeader>
+      <PageHeader icon="snip" title="Snip">
+        {feature.description}
+      </PageHeader>
 
-      <Section title="Snip">
+      <Section title="Feature">
         <SettingRow
           label="Snip"
           description="Turns the hotkeys and the commands on or off."

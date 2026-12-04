@@ -122,7 +122,7 @@ describe("SettingsApp", () => {
     await mount();
     const nav = screen.getByRole("navigation", { name: "Settings" });
     const order = [...nav.children].slice(1).map((e) => e.textContent ?? "");
-    const group = (t: string) => order.findIndex((x) => x === t);
+    const group = (t: string) => order.indexOf(t);
     const item = (t: string) => order.findIndex((x) => x.startsWith(t));
     expect(order.at(0)).toBe("Launcher");
     expect(["General", "Appearance", "Prefixes", "Snip"].map(item)).toEqual([1, 2, 3, 4]);

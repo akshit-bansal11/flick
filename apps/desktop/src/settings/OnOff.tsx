@@ -15,6 +15,7 @@ export function OnOff({ checked, onChange, label, disabled, describedBy }: Props
         type="checkbox"
         role="switch"
         aria-label={label}
+        aria-checked={checked}
         aria-describedby={describedBy}
         checked={checked}
         disabled={disabled}
