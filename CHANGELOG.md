@@ -4,6 +4,10 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- Snip no longer flashes the previous snip's frame or card when a new snip starts. The overlay paints empty before it hides, including after Ask about this snip.
+
 ## [1.0.0] - 2026-12-04
 
 Flick 1.0.0 is a remake. It replaces the earlier 1.0.0 release (2026-10-27) and folds the separate app Snipslate into Flick as Snip. The version number is the same, so installs of the earlier 1.0.0 do not update to this one. Install it fresh.

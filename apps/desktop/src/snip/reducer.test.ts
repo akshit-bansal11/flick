@@ -182,6 +182,8 @@ describe("snip reducer", () => {
     expect(showsCard(done)).toBe(true);
     const asked = reduce(copying, { type: "done", id: 1, result: { kind: "asked" } });
     expect(showsCard(asked)).toBe(false);
+    expect(asked.closing).toBe(true);
+    expect(done.closing).toBe(false);
     const failed = reduce(copying, { type: "fail", error: { code: "ocr", message: "" } });
     expect(showsCard(failed)).toBe(true);
   });

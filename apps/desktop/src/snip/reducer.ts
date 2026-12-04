@@ -156,9 +156,9 @@ export function reduce(s: State, e: Event): State {
     case "key":
       return key(s, e.key);
     case "done":
-      return s.job?.id === e.id && s.phase === "working"
-        ? { ...s, phase: "result", result: e.result }
-        : s;
+      if (s.job?.id !== e.id || s.phase !== "working") return s;
+      // Ask hands the snip to the bar: the overlay closes through the same blank-then-hide path.
+      return { ...s, phase: "result", result: e.result, closing: e.result.kind === "asked" };
     case "fail":
       if (e.error.code === "cancelled" || (e.id !== undefined && e.id !== s.job?.id)) return s;
       return { ...s, phase: "error", anchor: null, error: e.error };

@@ -70,7 +70,13 @@ export function SnipApp() {
   }, []);
 
   useEffect(() => {
-    if (closing) ipc.close().catch(warn);
+    if (!closing) return;
+    // Hide only after an empty frame has painted: WebView2 keeps the last frame of a hidden window
+    // and shows it again on the next snip, so a frame or card painted now would flash back then.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => ipc.close().catch(warn));
+    });
+    return () => cancelAnimationFrame(frame);
   }, [closing]);
 
   useEffect(() => {
@@ -83,6 +89,7 @@ export function SnipApp() {
 
   const card = showsCard(state);
   const hint = mode === "colour" ? COLOUR_HINT : AREA_HINT;
+  if (closing) return <main className="snip" aria-label={`Snip: ${MODE_LABEL[mode]}`} />;
   return (
     <main className={card ? "snip snip--card" : "snip"} aria-label={`Snip: ${MODE_LABEL[mode]}`}>
       <Scrim key={state.epoch} rect={rect} screen={screen} />

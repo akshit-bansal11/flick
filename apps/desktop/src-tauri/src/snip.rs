@@ -30,7 +30,7 @@
 //!   `unchecked` (OCR failed so no secret check ran, retry with `force: true`), `no_provider`,
 //!   `offline`, `provider`, `secret_blocked`, `cancelled`, `no_text` (text-only), `no_language`,
 //!   `ocr`, `no_selection`, `no_capture`.
-//! - `snip_ask(rect) -> ()`: stores the attachment, hides the overlay, shows the bar, emits
+//! - `snip_ask(rect) -> ()`: stores the attachment, drops the capture, shows the bar, emits
 //!   `ask://attachment`. Errors: `mode_disabled` (Ask is off), `no_selection`, `no_capture`,
 //!   `encode`.
 //! - `snip_colour(x, y) -> { hex: "#RRGGBB", rgb: [r, g, b] }`. Errors: `out_of_bounds`, `no_capture`.
@@ -595,7 +595,8 @@ pub async fn snip_ask(
     })
     .await?;
     *ATTACHMENT.lock() = att;
-    close(&app);
+    // The overlay hides itself (snip_close) after painting empty, so no stale frame is kept.
+    end_session();
     window::show(&app, "snip");
     if let Err(err) = app.emit_to(window::LABEL, "ask://attachment", event) {
         tracing::warn!(%err, "emit failed");
