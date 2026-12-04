@@ -69,3 +69,7 @@ Flick Dusk and Flick Day are authored in OKLCH. `packages/tokens` is the one CSS
 ## 2026-12-03: Site screenshots are CI renders, with Playwright in apps/desktop
 
 The site's screenshots are rendered in GitHub Actions from the built desktop front end, with a mocked Tauri shell and sample data (MERGE-PLAN decision 18). They are not committed. `@playwright/test` is a devDependency of apps/desktop (the same package apps/web already uses) because the spec must import it from its own package. Rejected: committing PNGs, which go stale against the UI, and driving the real Tauri app, which needs a Windows runner and the screen.
+
+## 2026-12-04: Release pipeline follows Edgepad's
+
+Owner decision: "follow the exact system as that of edgepad". A tag publishes the release; a manual run makes a private draft named `<label>-<run number>`. The build runs the desktop gate and builds with no key on the runner. The installer's updater signature and the `SHA256SUMS.txt` signature are made by two jobs in the `release` environment, which waits for the owner's approval; they use the distribution's minisign and pin the updater public key. `latest.json` is written by the workflow. Rejected: the tag-to-draft flow with the key in the build job (tauri-action), where every build script ran beside the key.

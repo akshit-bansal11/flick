@@ -19,9 +19,8 @@ Snapshot. Rewritten in place at the end of each task.
 
 ## Dark or not done
 
-- Site screenshots: `site.yml` has a TODO for the CI render step. `apps/web/public/shots/` is empty, so the site shows none.
-- Release secrets (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) are not confirmed set, so no signed release can be built yet.
-- Vercel deploy needs `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`. Without them `site.yml` skips the deploy. The site's public URL is UNKNOWN — needs confirmation.
+- The release signs in the `release` environment (owner approval), like Edgepad. The repo-level copy of `TAURI_SIGNING_PRIVATE_KEY` is removed once a release has signed from the environment.
+- The site deploys from `site.yml` to https://flick-nine-sepia.vercel.app.
 - winget: the package is not submitted. The README says "once the package is accepted".
 - macOS and Linux builds are not shipped. Snip's macOS OCR code compiles behind `cfg` and is not tested on a Mac.
 - UNVERIFIED on a device (CI cannot check): overlay on a real monitor, DPI 150%, OCR language packs, clipboard, the first-run migration on a machine with Snipslate, hotkey clashes with other apps.

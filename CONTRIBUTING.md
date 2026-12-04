@@ -60,7 +60,7 @@ CI runs exactly these scripts on every push and pull request. Jobs are split by 
 
 Do not suppress a finding to make the gate pass. Fix it.
 
-Releases (`release.yml`) need the repo secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` to sign the release.
+Releases (`release.yml`) sign in the `release` environment, which waits for the owner's approval. It holds `TAURI_SIGNING_PRIVATE_KEY`; `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` is a repo secret.
 
 ## Code rules
 

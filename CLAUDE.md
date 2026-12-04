@@ -28,7 +28,7 @@ Free, open-source, keyboard-first Windows launcher: four prefixes in one bar (Op
 - Web: `pnpm --filter web dev`, `pnpm --filter web build`
 - Quality gate: `pnpm check` (check:js, check:rust, check:web). CI runs exactly these scripts; do not run them locally on the laptop.
 - Release: `pwsh -File scripts/release.ps1 <version>` (needs HEAD pushed and green in CI; builds nothing locally)
-- Test installer, built on GitHub: `gh workflow run release.yml`, then `gh run download <run-id> -n installer`. Never build installers locally.
+- Test installer, built on GitHub: `gh workflow run release.yml -f label=test-build`, approve the two `release` environment jobs, then `gh release download test-build-<run number> --dir .` (a private draft). Never build installers locally.
 
 ## Rust
 

@@ -4,7 +4,7 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-12-03
+## [1.0.0] - 2026-12-04
 
 Flick 1.0.0 is a remake. It replaces the earlier 1.0.0 release (2026-10-27) and folds the separate app Snipslate into Flick as Snip. The version number is the same, so installs of the earlier 1.0.0 do not update to this one. Install it fresh.
 
@@ -26,7 +26,7 @@ Flick 1.0.0 is a remake. It replaces the earlier 1.0.0 release (2026-10-27) and 
 - A redesigned bar with a short arrival motion (6 px drop and fade over 120 ms) and a frame-to-card morph for Snip results.
 - A rebuilt site in `apps/web`: landing page, Snip docs, download page with hash checks, metadata, robots and sitemap, with Playwright and axe tests.
 - One quality gate, `pnpm check`, run by CI with path-split jobs and a `ci-ok` aggregator. A secret scan runs on every push.
-- Release workflow that builds the installer and a portable exe, writes `SHA256SUMS.txt`, signs it with minisign, attests build provenance, and prepares winget manifests as a draft release.
+- Release workflow that builds the installer and a portable exe, writes `SHA256SUMS.txt`, signs it with minisign, attests build provenance, and prepares winget manifests. The signing jobs wait for the owner's approval; a tag publishes, a manual run makes a private draft.
 - CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, a user guide, a data and permissions guide, DECISIONS.md and STATE.md.
 
 ### Changed

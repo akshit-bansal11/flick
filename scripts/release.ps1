@@ -6,8 +6,8 @@ The quality gate and the installer build run on GitHub: this script refuses unle
 and its CI run succeeded. It sets the version in Cargo.toml [workspace.package], tauri.conf.json
 and every package.json that has a version, refreshes Cargo.lock (no compile), then
 commits "up/ release: v<version>", creates an annotated tag and pushes main and the tag. The tag
-starts .github/workflows/release.yml, which builds the draft installer.
-For a test installer without a release: gh workflow run release.yml, then gh run download <id> -n installer.
+starts .github/workflows/release.yml, which builds, waits for the owner to approve signing, and publishes.
+For a test installer without a release: gh workflow run release.yml, which makes a private draft.
 Refuses when CHANGELOG.md (written by hand, Keep a Changelog) has no "## [<version>]" section, on a dirty tree, a branch other than main, a non-greater version, an existing tag, or a
 HEAD that is unpushed or not green in CI.
 Never force-pushes. With -DryRun every refusal is reported as WOULD REFUSE and nothing changes.

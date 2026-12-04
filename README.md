@@ -91,7 +91,7 @@ pnpm --filter desktop test
 pnpm --filter web dev
 ```
 
-Installers are built by GitHub Actions: `gh workflow run release.yml`, then `gh run download <run-id> -n installer`.
+Installers are built by GitHub Actions. A test build: `gh workflow run release.yml -f label=test-build`, approve the signing jobs, then `gh release download test-build-<run number> --dir .` (a private draft).
 
 ## Quality gate
 
