@@ -87,7 +87,7 @@ export function Prefixes() {
   const modeRow = (label: string, key: ModeToggle) => (
     <SettingRow
       label={label}
-      description="Turn it off and the prefix stops completely; with nothing on it is hidden from the launcher."
+      description="Turns this search on or off. Off stops it completely."
       body={fail(key)}
     >
       <OnOff checked={modes[key]} label={label} onChange={(v) => void toggleMode(key, v)} />
@@ -126,7 +126,7 @@ export function Prefixes() {
                 <SettingRow
                   key={f.id}
                   label={f.title}
-                  description={f.description}
+                  description={sentence(f.description)}
                   body={
                     <>
                       {fail(f.id)}
