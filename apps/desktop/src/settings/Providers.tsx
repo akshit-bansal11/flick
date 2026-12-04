@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { AddKeyDialog } from "./AddKeyDialog";
 import * as api from "./api";
-import { MaskedKey } from "./MaskedKey";
+import { MaskedKey, StatusPill } from "./MaskedKey";
 import { OnOff } from "./OnOff";
 import { SettingRow } from "./Row";
+import { PageHeader, Section } from "./Section";
 import { errorText, type ProbeResult, type ProviderGroup, type ProviderView } from "./types";
-import "./features.css";
 import "./providers.css";
 
 const GROUPS: [ProviderGroup, string][] = [
-  ["local", "local"],
-  ["free", "free gateways"],
-  ["own_key", "your own key"],
+  ["local", "Local"],
+  ["free", "Free gateways"],
+  ["own_key", "Your own key"],
 ];
 
 function hostOf(url: string): string {
@@ -26,11 +26,16 @@ function hostOf(url: string): string {
 const secretName = (p: ProviderView) => `provider.${p.id}@${hostOf(p.base_url)}`;
 
 function statusText(p: ProviderView, probe?: ProbeResult): string {
-  if (p.key_required) return p.key ? "key set" : "no key";
-  if (!probe) return "not probed";
-  return probe.reachable
-    ? `detected${probe.models[0] ? ` · ${probe.models[0]}` : ""}`
-    : "not running";
+  if (p.key_required) return p.key ? "Key saved" : "No key";
+  if (!probe) return "Not probed";
+  return probe.reachable ? "Detected" : "Not running";
+}
+
+function describe(p: ProviderView): string {
+  const host = hostOf(p.base_url);
+  if (p.key_required) return `Uses your own API key, sent only to ${host}.`;
+  if (p.group === "local") return `Runs on this computer at ${host}.`;
+  return `Free gateway at ${host}. No key needed.`;
 }
 
 interface RowProps {
@@ -81,54 +86,15 @@ function Row({ p, probe, canUp, canDown, onMove, reload }: RowProps) {
     }
   };
 
-  const status = statusText(p, probe);
   const ok = p.key_required ? !!p.key : !!probe?.reachable;
+  const detected = !p.key_required && probe?.reachable ? probe.models[0] : undefined;
+  const shownModel = p.model || detected;
 
-  return (
+  const body = (open || err) && (
     <>
-      <SettingRow
-        label={p.title}
-        value={ok ? status : undefined}
-        description={ok ? undefined : status}
-      >
-        <span className="s-add">
-          {p.key_required && !p.key && (
-            <button
-              type="button"
-              className="btn"
-              aria-label={`Add key for ${p.title}`}
-              onClick={() => setDialog("add")}
-            >
-              add key
-            </button>
-          )}
-          <button
-            type="button"
-            className="btn"
-            aria-label={`Options for ${p.title}`}
-            aria-expanded={open}
-            onClick={() => setOpen(!open)}
-          >
-            options
-          </button>
-          <OnOff
-            checked={p.enabled}
-            label={`Enable ${p.title}`}
-            onChange={(v) => void run(() => api.setProvider(p.id, { enabled: v }))}
-          />
-        </span>
-      </SettingRow>
-      {p.key && (
-        <MaskedKey
-          title={p.title}
-          info={p.key}
-          onReplace={() => setDialog("replace")}
-          onDeleted={reload}
-        />
-      )}
       {open && (
-        <div className="f-form">
-          <label className="f-field">
+        <div className="pv-form">
+          <label className="pv-field">
             Base URL
             <input className="s-input" value={url} onChange={(e) => setUrl(e.target.value)} />
           </label>
@@ -137,11 +103,11 @@ function Row({ p, probe, canUp, canDown, onMove, reload }: RowProps) {
               Changing the host deletes the stored key for this provider when you save.
             </p>
           )}
-          <label className="f-field">
+          <label className="pv-field">
             Model
             <input className="s-input" value={model} onChange={(e) => setModel(e.target.value)} />
           </label>
-          <label className="f-field">
+          <label className="pv-field">
             Extra models
             <input
               className="s-input"
@@ -150,10 +116,10 @@ function Row({ p, probe, canUp, canDown, onMove, reload }: RowProps) {
               onChange={(e) => setExtra(e.target.value)}
             />
           </label>
-          <div className="s-add">
+          <div className="pv-actions">
             <button
               type="button"
-              className="btn"
+              className="btn pri"
               aria-label={`Save options for ${p.title}`}
               onClick={() =>
                 run(() =>
@@ -168,7 +134,7 @@ function Row({ p, probe, canUp, canDown, onMove, reload }: RowProps) {
                 )
               }
             >
-              save options
+              Save options
             </button>
             <button
               type="button"
@@ -190,7 +156,7 @@ function Row({ p, probe, canUp, canDown, onMove, reload }: RowProps) {
             </button>
             <span className="s-help">Fallback order</span>
           </div>
-          <div className="s-add">
+          <div className="pv-actions">
             <button
               type="button"
               className="btn"
@@ -198,7 +164,7 @@ function Row({ p, probe, canUp, canDown, onMove, reload }: RowProps) {
               disabled={busy}
               onClick={refresh}
             >
-              {busy ? "refreshing" : "refresh models"}
+              {busy ? "Refreshing…" : "Refresh models"}
             </button>
             {note && (
               <span className="s-help" role="status">
@@ -215,6 +181,55 @@ function Row({ p, probe, canUp, canDown, onMove, reload }: RowProps) {
         <p className="s-error" role="alert">
           {err}
         </p>
+      )}
+    </>
+  );
+
+  return (
+    <>
+      <SettingRow
+        label={p.title}
+        description={describe(p)}
+        value={
+          <>
+            {shownModel && <span className="s-mono">{shownModel}</span>}
+            <StatusPill ok={ok}>{statusText(p, probe)}</StatusPill>
+          </>
+        }
+        body={body}
+      >
+        {p.key_required && !p.key && (
+          <button
+            type="button"
+            className="btn"
+            aria-label={`Add key for ${p.title}`}
+            onClick={() => setDialog("add")}
+          >
+            Add key
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn"
+          aria-label={`Options for ${p.title}`}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          Options
+        </button>
+        <OnOff
+          checked={p.enabled}
+          label={`Enable ${p.title}`}
+          onChange={(v) => void run(() => api.setProvider(p.id, { enabled: v }))}
+        />
+      </SettingRow>
+      {p.key && (
+        <MaskedKey
+          title={p.title}
+          info={p.key}
+          onReplace={() => setDialog("replace")}
+          onDeleted={reload}
+        />
       )}
       {dialog && (
         <AddKeyDialog
@@ -273,37 +288,44 @@ export function Providers() {
   };
 
   return (
-    <section aria-label="AI providers">
-      <h1 className="s-title">AI providers</h1>
-      <p className="s-desc s-prose">
+    <>
+      <PageHeader icon="providers" title="AI providers">
         Choose where answers come from. Keys stay in Windows Credential Manager.
-      </p>
-      <button type="button" className="btn pri" onClick={probe}>
-        probe local servers
-      </button>
+      </PageHeader>
       {err && (
         <p className="s-error" role="alert">
           {err}
         </p>
       )}
-      {GROUPS.map(([g, label]) => (
-        <div key={g}>
-          <h2 className="sec">{`# ${label}`}</h2>
-          {list.map((p, i) =>
-            p.group === g ? (
-              <Row
-                key={p.id}
-                p={p}
-                probe={probes[p.id]}
-                canUp={list.slice(0, i).some((x) => x.group === g)}
-                canDown={list.slice(i + 1).some((x) => x.group === g)}
-                onMove={(d) => move(i, d)}
-                reload={reload}
-              />
-            ) : null,
-          )}
-        </div>
-      ))}
-    </section>
+      <Section title="Detection">
+        <SettingRow
+          label="Detect local servers"
+          description="Checks which of the local providers are running on this computer."
+        >
+          <button type="button" className="btn pri" onClick={probe}>
+            Probe local servers
+          </button>
+        </SettingRow>
+      </Section>
+      {GROUPS.map(([g, label]) =>
+        list.some((p) => p.group === g) ? (
+          <Section key={g} title={label}>
+            {list.map((p, i) =>
+              p.group === g ? (
+                <Row
+                  key={p.id}
+                  p={p}
+                  probe={probes[p.id]}
+                  canUp={list.slice(0, i).some((x) => x.group === g)}
+                  canDown={list.slice(i + 1).some((x) => x.group === g)}
+                  onMove={(d) => move(i, d)}
+                  reload={reload}
+                />
+              ) : null,
+            )}
+          </Section>
+        ) : null,
+      )}
+    </>
   );
 }

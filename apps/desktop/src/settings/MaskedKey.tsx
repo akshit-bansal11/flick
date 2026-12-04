@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import * as api from "./api";
-import "./features.css";
 import { SettingRow } from "./Row";
 import { errorText, type SecretInfo } from "./types";
 import { useSwapFocus } from "./useSwapFocus";
+import "./providers.css";
 
 interface Props {
   /** Provider name, so the repeated buttons are distinguishable to a screen reader. */
@@ -17,6 +17,16 @@ interface Props {
 export const keyHelp = (host: string) =>
   `Stored in Windows Credential Manager and only sent to ${host}. The key itself is never shown.`;
 
+/** A small status pill: a glyph and text, never colour alone. */
+export function StatusPill({ ok, children }: { ok: boolean; children: ReactNode }) {
+  return (
+    <span className="pv-pill" data-ok={ok}>
+      <span aria-hidden="true">{ok ? "✓" : "–"}</span>
+      {children}
+    </span>
+  );
+}
+
 function relative(ts: number | null): string {
   if (ts === null) return "never";
   const s = Math.max(0, Date.now() / 1000 - (ts > 1e12 ? ts / 1000 : ts));
@@ -26,7 +36,7 @@ function relative(ts: number | null): string {
   return `${Math.floor(s / 86400)} d ago`;
 }
 
-/** Key metadata row: last4, host, last use, with Test / Replace / Delete. Never holds the key. */
+/** Key metadata row: last4, host, last use, with Test / Replace / Remove. Never holds the key. */
 export function MaskedKey({ title, info, onReplace, onDeleted }: Props) {
   const [confirming, setConfirming] = useState(false);
   const swap = useSwapFocus(confirming);
@@ -63,62 +73,59 @@ export function MaskedKey({ title, info, onReplace, onDeleted }: Props) {
   };
 
   return (
-    <>
-      <SettingRow
-        label="key"
-        value={`•••• ${info.last4 ?? ""} · ${info.host} · last used ${relative(info.last_used)}`}
-        description={keyHelp(info.host)}
+    <SettingRow
+      label="API key"
+      description={keyHelp(info.host)}
+      value={
+        <span className="s-mono">
+          {`•••• ${info.last4 ?? ""} · ${info.host} · last used ${relative(info.last_used)}`}
+        </span>
+      }
+      body={
+        result && (
+          <div role="status" className="s-help">
+            {result}
+          </div>
+        )
+      }
+    >
+      <button type="button" className="btn" aria-label={`Test key for ${title}`} onClick={test}>
+        Test
+      </button>
+      <button
+        type="button"
+        className="btn"
+        aria-label={`Replace key for ${title}`}
+        onClick={onReplace}
       >
-        <span className="s-add">
-          <button type="button" className="btn" aria-label={`Test key for ${title}`} onClick={test}>
-            test
-          </button>
+        Replace key
+      </button>
+      {confirming ? (
+        <>
           <button
             type="button"
-            className="btn"
-            aria-label={`Replace key for ${title}`}
-            onClick={onReplace}
+            className="btn danger"
+            ref={swap.whenOn}
+            aria-label={`Confirm remove key for ${title}`}
+            onClick={del}
           >
-            replace
+            Confirm remove
           </button>
-          {confirming ? (
-            <>
-              <button
-                type="button"
-                className="btn danger"
-                ref={swap.whenOn}
-                aria-label={`Confirm delete key for ${title}`}
-                onClick={del}
-              >
-                confirm delete
-              </button>
-              <button
-                type="button"
-                className="btn"
-                aria-label={`Keep key for ${title}`}
-                onClick={keep}
-              >
-                keep
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="btn"
-              ref={swap.whenOff}
-              aria-label={`Delete key for ${title}`}
-              onClick={ask}
-            >
-              delete
-            </button>
-          )}
-        </span>
-      </SettingRow>
-      {result && (
-        <div role="status" className="s-help s-editor">
-          {result}
-        </div>
+          <button type="button" className="btn" aria-label={`Keep key for ${title}`} onClick={keep}>
+            Keep
+          </button>
+        </>
+      ) : (
+        <button
+          type="button"
+          className="btn danger"
+          ref={swap.whenOff}
+          aria-label={`Remove key for ${title}`}
+          onClick={ask}
+        >
+          Remove key
+        </button>
       )}
-    </>
+    </SettingRow>
   );
 }

@@ -15,26 +15,29 @@
   color: var(--l-text);
   border: var(--l-border);
   border-radius: var(--l-r-card);
-  font-family: var(--l-ui);
+  box-shadow: var(--l-shadow-modal);
+  font-family: var(--l-prose);
   font-size: var(--l-fs-body);
   line-height: var(--l-lh-body);
 }
 .key-dialog h2 {
   margin: 0;
   font-size: var(--l-fs-title);
+  font-weight: 600;
   line-height: var(--l-lh-title);
 }
 .key-dialog p {
   margin: 0;
   color: var(--l-muted);
-  font-family: var(--l-prose);
+}
+.key-dialog-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--l-sp-2);
+  font-weight: 500;
 }
 .key-dialog input[type="password"] {
-  padding: var(--l-sp-4) var(--l-sp-6);
-  background: var(--l-bg);
-  color: var(--l-text);
-  border: var(--l-border);
-  border-radius: var(--l-r-control);
+  flex: none;
   font-family: var(--l-mono);
 }
 .key-dialog-ack {

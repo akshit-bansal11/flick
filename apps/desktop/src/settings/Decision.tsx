@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { AddKeyDialog } from "./AddKeyDialog";
 import * as api from "./api";
-import { keyHelp } from "./MaskedKey";
+import { keyHelp, StatusPill } from "./MaskedKey";
 import { OnOff } from "./OnOff";
 import { SettingRow } from "./Row";
+import { PageHeader, Section } from "./Section";
 import { type EnginePatch, type EngineProbe, type EngineView, errorText } from "./types";
-import "./features.css";
 import "./providers.css";
 
 const STATUS: Record<EngineProbe["status"], string> = {
-  reachable: "reachable",
-  not_running: "not running",
-  no_key: "no key",
-  no_provider: "no provider",
+  reachable: "Reachable",
+  not_running: "Not running",
+  no_key: "No key",
+  no_provider: "No provider",
 };
 
 /** What each engine does, shown under the engine name. */
@@ -28,7 +28,7 @@ const secretName = (e: EngineView) => `engine.${e.id}@${e.key_host ?? ""}`;
 
 function statusText(e: EngineView, probe?: EngineProbe): string {
   if (e.needs_key && !e.key_present) return STATUS.no_key;
-  if (!probe) return e.enabled ? "checking…" : "off";
+  if (!probe) return e.enabled ? "Checking…" : "Off";
   return STATUS[probe.status];
 }
 
@@ -46,72 +46,71 @@ function Row({ e, probe, apply, reload }: RowProps) {
   const hasUrl = e.id !== "llm";
   const canKey = hasUrl && !!e.key_host;
 
-  const status = statusText(e, probe);
   return (
     <>
-      <SettingRow label={e.title} value={status} description={ABOUT[e.id]}>
-        <span className="s-add">
-          {canKey && !e.key_present && (
-            <button
-              type="button"
-              className="btn"
-              aria-label={`Add key for ${e.title}`}
-              onClick={() => setDialog(true)}
-            >
-              add key
-            </button>
-          )}
-          <OnOff
-            checked={e.enabled}
-            label={`Enable ${e.title}`}
-            onChange={(v) => void apply(e.id, { enabled: v })}
-          />
-        </span>
+      <SettingRow
+        label={e.title}
+        description={ABOUT[e.id]}
+        value={<StatusPill ok={probe?.status === "reachable"}>{statusText(e, probe)}</StatusPill>}
+      >
+        {canKey && !e.key_present && (
+          <button
+            type="button"
+            className="btn"
+            aria-label={`Add key for ${e.title}`}
+            onClick={() => setDialog(true)}
+          >
+            Add key
+          </button>
+        )}
+        <OnOff
+          checked={e.enabled}
+          label={`Enable ${e.title}`}
+          onChange={(v) => void apply(e.id, { enabled: v })}
+        />
       </SettingRow>
       {hasUrl && (
-        <div className="f-form">
-          <label className="f-field">
-            {`${e.title} base URL`}
-            <input className="s-input" value={url} onChange={(ev) => setUrl(ev.target.value)} />
-          </label>
+        <SettingRow label={`${e.title} base URL`}>
+          <input
+            className="s-input s-mono"
+            aria-label={`${e.title} base URL`}
+            value={url}
+            onChange={(ev) => setUrl(ev.target.value)}
+          />
           {url !== e.base_url && (
-            <div className="s-add">
-              <button
-                type="button"
-                className="btn"
-                aria-label={`Save ${e.title} URL`}
-                onClick={() => apply(e.id, { baseUrl: url })}
-              >
-                save url
-              </button>
-            </div>
+            <button
+              type="button"
+              className="btn pri"
+              aria-label={`Save ${e.title} URL`}
+              onClick={() => apply(e.id, { baseUrl: url })}
+            >
+              Save URL
+            </button>
           )}
-        </div>
+        </SettingRow>
       )}
       {e.key_present && (
         <SettingRow
-          label="key"
-          value={`Key stored for ${e.key_host}`}
+          label="API key"
+          value={<span className="s-mono">{`Key stored for ${e.key_host}`}</span>}
           description={keyHelp(e.key_host ?? "")}
         >
-          <span className="s-add">
-            <button
-              type="button"
-              className="btn"
-              aria-label={`Replace key for ${e.title}`}
-              onClick={() => setDialog(true)}
-            >
-              replace
-            </button>
-            <button
-              type="button"
-              className="btn"
-              aria-label={`Delete key for ${e.title}`}
-              onClick={() => api.deleteSecret(secretName(e)).then(reload, () => undefined)}
-            >
-              delete
-            </button>
-          </span>
+          <button
+            type="button"
+            className="btn"
+            aria-label={`Replace key for ${e.title}`}
+            onClick={() => setDialog(true)}
+          >
+            Replace key
+          </button>
+          <button
+            type="button"
+            className="btn danger"
+            aria-label={`Remove key for ${e.title}`}
+            onClick={() => api.deleteSecret(secretName(e)).then(reload, () => undefined)}
+          >
+            Remove key
+          </button>
         </SettingRow>
       )}
       {dialog && (
@@ -168,60 +167,65 @@ export function Decision() {
   };
 
   return (
-    <section aria-label="Decision engine">
-      <h1 className="s-title">Decision engine</h1>
-      <p className="s-desc s-prose">
+    <>
+      <PageHeader icon="engine" title="Decision engine">
         The built-in parser always runs, offline. Engines are only asked about ambiguous requests,
         and receive file names and parent folders only, never file contents or keys.
-      </p>
+      </PageHeader>
       {err && (
         <p className="s-error" role="alert">
           {err}
         </p>
       )}
-      <h2 className="sec"># engines</h2>
-      <SettingRow
-        label="Built-in parser"
-        value="always on"
-        description="Always runs, offline. Engines are only asked when it cannot decide."
-      >
-        <OnOff checked label="Enable Built-in parser" disabled onChange={() => undefined} />
-      </SettingRow>
-      {[...list]
-        .sort((a, b) => a.order - b.order)
-        .map((e) => (
-          <Row key={e.id} e={e} probe={probes[e.id]} apply={apply} reload={reload} />
-        ))}
-      <h2 className="sec"># limits</h2>
-      <div className="f-form">
-        <label className="f-field">
-          Candidates (1 to 8)
+      <Section title="Engines">
+        <SettingRow
+          label="Built-in parser"
+          description="Always runs, offline. Engines are only asked when it cannot decide."
+          value={<StatusPill ok>Always on</StatusPill>}
+        >
+          <OnOff checked label="Enable Built-in parser" disabled onChange={() => undefined} />
+        </SettingRow>
+        {[...list]
+          .sort((a, b) => a.order - b.order)
+          .map((e) => (
+            <Row key={e.id} e={e} probe={probes[e.id]} apply={apply} reload={reload} />
+          ))}
+      </Section>
+      <Section title="Limits">
+        <SettingRow
+          label="Candidates"
+          description="How many matches an engine is asked to rank, 1 to 8."
+        >
           <input
             className="s-input"
+            aria-label="Candidates (1 to 8)"
             value={cand}
             inputMode="numeric"
             onChange={(ev) => setCand(ev.target.value)}
           />
-        </label>
-        <label className="f-field">
-          Threshold (0 to 1)
+        </SettingRow>
+        <SettingRow
+          label="Threshold"
+          description="The lowest engine score that counts as a match, 0 to 1."
+        >
           <input
             className="s-input"
+            aria-label="Threshold (0 to 1)"
             value={thr}
             inputMode="decimal"
             onChange={(ev) => setThr(ev.target.value)}
           />
-        </label>
-        <div className="s-add">
+        </SettingRow>
+        <SettingRow label="Apply limits" description="Saves both values.">
           <button
             type="button"
             className="btn pri"
             onClick={() => apply("laya", { candidates: Number(cand), threshold: Number(thr) })}
           >
-            save limits
+            Save limits
           </button>
-        </div>
-      </div>
-    </section>
+        </SettingRow>
+      </Section>
+    </>
   );
 }

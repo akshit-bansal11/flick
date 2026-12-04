@@ -78,14 +78,14 @@ describe("Decision", () => {
 
   it("Jev without a key shows Add key and saves under the engine name", async () => {
     await mount();
-    expect(screen.getByText("no key")).toBeTruthy();
+    expect(screen.getByText("No key")).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Add key for Jev" }));
     });
     fireEvent.change(screen.getByLabelText("API key"), { target: { value: "jv-test" } });
     fireEvent.click(screen.getByRole("checkbox", { name: /understand/ }));
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "save" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
     });
     expect(api.setSecret).toHaveBeenCalledWith("engine.jev@api.typesafe.ai", "jv-test", true);
   });

@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 const key = () => screen.getByLabelText("API key") as HTMLInputElement;
-const save = () => screen.getByRole("button", { name: "save" }) as HTMLButtonElement;
+const save = () => screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
 
 describe("AddKeyDialog", () => {
   it("shows the exact warning and checkbox text", () => {

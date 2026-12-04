@@ -89,14 +89,17 @@ function Dialog({ providerName, host, mode, onSave, onCancel }: Props) {
         <p>
           {`Your key is stored in Windows Credential Manager and is only sent to ${host}. No storage is completely safe: malware on your account, a compromised extension or a breach at the provider could still expose it. Add it at your own risk. Before saving, set a spending or usage limit in your provider's dashboard, and use a key created only for ${APP_DISPLAY_NAME} so you can revoke it on its own.`}
         </p>
-        <input
-          type="password"
-          aria-label="API key"
-          autoComplete="off"
-          spellCheck={false}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-        />
+        <label className="key-dialog-field">
+          API key
+          <input
+            className="s-input"
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+          />
+        </label>
         <label className="key-dialog-ack">
           <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
           {"I understand the risk and have set a usage limit."}
@@ -108,7 +111,7 @@ function Dialog({ providerName, host, mode, onSave, onCancel }: Props) {
         )}
         <div className="key-dialog-actions">
           <button type="button" className="btn" onClick={cancel}>
-            cancel
+            Cancel
           </button>
           <button
             type="button"
@@ -117,7 +120,7 @@ function Dialog({ providerName, host, mode, onSave, onCancel }: Props) {
             aria-busy={busy}
             onClick={save}
           >
-            {busy ? "saving…" : "save"}
+            {busy ? "Saving…" : "Save"}
           </button>
         </div>
       </div>

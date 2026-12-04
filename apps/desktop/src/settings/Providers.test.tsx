@@ -93,16 +93,16 @@ describe("Providers", () => {
     await click("Add key for OpenAI");
     fireEvent.change(screen.getByLabelText("API key"), { target: { value: "sk-test" } });
     fireEvent.click(screen.getByRole("checkbox", { name: /understand/ }));
-    await click("save");
+    await click("Save");
     expect(api.setSecret).toHaveBeenCalledWith("provider.openai@api.openai.com", "sk-test", true);
   });
 
   it("masks the key and delete needs two steps", async () => {
     await mount();
     expect(screen.getByText(/•••• wxyz · api\.anthropic\.com/)).toBeTruthy();
-    await click("Delete key for Anthropic");
+    await click("Remove key for Anthropic");
     expect(api.deleteSecret).not.toHaveBeenCalled();
-    await click("Confirm delete key for Anthropic");
+    await click("Confirm remove key for Anthropic");
     expect(api.deleteSecret).toHaveBeenCalledWith("provider.anthropic@api.anthropic.com");
   });
 
@@ -111,14 +111,14 @@ describe("Providers", () => {
     for (const name of ["Test key for Anthropic", "Replace key for Anthropic"]) {
       expect(screen.getByRole("button", { name })).toBeTruthy();
     }
-    await click("Delete key for Anthropic");
+    await click("Remove key for Anthropic");
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Confirm delete key for Anthropic" }),
+      screen.getByRole("button", { name: "Confirm remove key for Anthropic" }),
     );
     await click("Keep key for Anthropic");
     expect(api.deleteSecret).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Delete key for Anthropic" }),
+      screen.getByRole("button", { name: "Remove key for Anthropic" }),
     );
     await click("Options for Anthropic");
     expect(screen.getByRole("button", { name: "Save options for Anthropic" })).toBeTruthy();
@@ -127,7 +127,7 @@ describe("Providers", () => {
   it("shows the key help sentence without hover", async () => {
     await mount();
     const help = screen.getByText(/only sent to api\.anthropic\.com/);
-    expect(help.className).toContain("s-help");
+    expect(help.className).toContain("sr-desc");
   });
 
   it("warns when the base URL host changes on a keyed provider", async () => {
@@ -144,7 +144,7 @@ describe("Providers", () => {
     await click("Add key for OpenAI");
     fireEvent.change(screen.getByLabelText("API key"), { target: { value: "k" } });
     fireEvent.click(screen.getByRole("checkbox", { name: /understand/ }));
-    await click("save");
+    await click("Save");
     expect(api.setSecret).toHaveBeenLastCalledWith("provider.ported@api.acme.test", "k", true);
   });
 
@@ -226,7 +226,7 @@ describe("Providers", () => {
     await click("Add key for OpenAI");
     fireEvent.change(screen.getByLabelText("API key"), { target: { value: "sk-test" } });
     fireEvent.click(screen.getByRole("checkbox", { name: /understand/ }));
-    await click("save");
+    await click("Save");
     expect(api.refreshProviderModels).toHaveBeenCalledWith("openai");
     expect(screen.queryByLabelText("API key")).toBeNull();
     expect(screen.getByRole("alert").textContent).toMatch(/\S/);
