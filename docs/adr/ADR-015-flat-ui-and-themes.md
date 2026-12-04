@@ -17,7 +17,9 @@ checked for a few hand-written palettes only, and users could not bring their ow
   (8px). `tokens.hygiene.test.ts` fails the test run on `gradient(`, `backdrop-filter`,
   `mask-composite`, inset box shadows, `Lens` or `LiquidFilter` imports, and `data-glass`.
 - **Type.** Chrome uses IBM Plex Mono (`--l-ui`). Prose, such as the Ask answer and long help text,
-  uses IBM Plex Sans (`--l-prose`). Body size is 13px.
+  uses IBM Plex Sans (`--l-prose`). Body size is 13px. Amended 2026-12-04: the Settings window,
+  first run and tour use IBM Plex Sans throughout, with mono only for literal values (hotkeys,
+  paths, model ids). The launcher keeps Plex Mono.
 - **Launcher layout.** 820px wide (`PANEL_W` in `window.rs`, `--l-panel-w` in `tokens.css`). A mode
   tab strip (Open, Commands, Calc, Ask, Projects), then two panes: the list on the left and the
   detail pane on the right, then a status line. Ask shows models and effort on the left and the
