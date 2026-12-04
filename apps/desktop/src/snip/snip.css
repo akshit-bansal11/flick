@@ -273,7 +273,25 @@ body,
 
 .snip-card-status,
 .snip-card-note,
+.snip-card-label {
+  margin: 0;
+  color: var(--l-muted);
+  font-size: var(--l-fs-caption);
+  line-height: var(--l-lh-caption);
+  font-weight: 400;
+}
 
+/* Section names (Original, Natural, Literal) are small labels, not headings that compete with the text. */
+.snip-card-label {
+  font-weight: 600;
+}
+
+/* The disclosure stays one line; a long model id ends in an ellipsis. */
+.snip-card-meta .snip-card-note {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 
 .snip-card-text {
   margin: 0;
