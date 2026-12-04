@@ -83,9 +83,7 @@ export function SchemaForm({ fields, options, onSave }: Props) {
     const k = f.kind;
     switch (k.type) {
       case "bool":
-        return (
-          <OnOff checked={v === true} label={f.label} onChange={(on) => set(f.key, on)} />
-        );
+        return <OnOff checked={v === true} label={f.label} onChange={(on) => set(f.key, on)} />;
       case "number":
         return (
           <input

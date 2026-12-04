@@ -215,6 +215,14 @@ body,
 .sr-body:empty {
   display: none;
 }
+/* A hotkey in a row reads as a keycap chip. */
+.sr-ctl .key {
+  padding: var(--l-sp-2) var(--l-sp-4);
+  border: var(--l-border);
+  border-radius: var(--l-r-key);
+  background: var(--l-surface);
+  font-size: var(--l-fs-caption);
+}
 /* A hotkey's recorder and Clear share the row's one control cell. */
 .hk {
   display: flex;

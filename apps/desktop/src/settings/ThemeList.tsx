@@ -228,9 +228,7 @@ export function ThemeList(props: Props) {
               </span>
               <span className="tp-meta">
                 <span>{SOURCE_TAG[t.source]}</span>
-                {(t.id === darkId || t.id === lightId) && (
-                  <span className="tp-cur">Current</span>
-                )}
+                {(t.id === darkId || t.id === lightId) && <span className="tp-cur">Current</span>}
               </span>
             </div>
           );
