@@ -4,6 +4,10 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- Settings is redesigned: a sidebar with an icon for each page, a header on every page, titled sections with one card of rows each, a description under every setting, real on/off switches and sentence-case buttons, in the sans face. Hotkeys show as keycaps. Appearance picks themes from a tile grid, and Light, Dark and System are one segmented control. First run and the tour match.
+
 ### Fixed
 
 - Snip no longer flashes the previous snip's frame or card when a new snip starts. The overlay paints empty before it hides, including after Ask about this snip.
