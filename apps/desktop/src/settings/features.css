@@ -1,21 +1,10 @@
-/* Settings pages: section header, inline editors, Prefixes module options. */
-.sec {
-  margin: var(--l-sp-9) 0 var(--l-sp-2) var(--l-sp-5);
-  color: var(--l-muted);
-  font: inherit;
-  font-size: var(--l-fs-caption);
-  font-weight: 400;
-}
-.f-sub {
-  margin-left: var(--l-sp-4);
-  line-height: var(--l-lh-caption);
-}
+/* Settings pages: shared prose and editor helpers, Prefixes group heading and module options. */
 .s-prose {
   font-family: var(--l-prose);
 }
 .s-editor {
   margin: 0;
-  padding: var(--l-sp-2) var(--l-sp-5) var(--l-sp-4) calc(1ch + var(--l-nav-w) + var(--l-sp-8));
+  padding: var(--l-sp-2) var(--l-sp-5) var(--l-sp-4) calc(1ch + var(--l-snav-w) + var(--l-sp-8));
 }
 .s-fields {
   min-width: 0;
@@ -26,19 +15,42 @@
 .s-fields legend {
   padding: 0;
 }
+
+/* Prefixes: the prefix glyph as a keycap beside the group name. */
+.f-head {
+  display: flex;
+  align-items: center;
+  gap: var(--l-sp-4);
+}
+.f-key {
+  min-width: 2ch;
+  padding: var(--l-sp-1) var(--l-sp-3);
+  border: 1px solid var(--l-control-edge);
+  border-radius: var(--l-r-control);
+  background: var(--l-surface);
+  font-size: var(--l-fs-caption);
+  text-align: center;
+}
+
+/* A module's generated options: an indented sub-form, labels above their controls. */
 .f-form {
   display: flex;
   flex-direction: column;
   gap: var(--l-sp-6);
-  padding: var(--l-sp-6) var(--l-sp-5) var(--l-sp-4) calc(1ch + var(--l-nav-w) + var(--l-sp-8));
-  border-top: var(--l-border);
+  margin-top: var(--l-sp-4);
+  padding-left: var(--l-sp-7);
+  border-left: 2px solid var(--l-control-edge);
 }
 .f-field {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: var(--l-sp-2);
 }
-.f-form input[type="checkbox"]:focus-visible {
-  outline: 2px solid var(--l-focus);
-  outline-offset: 2px;
+.f-form .s-roots {
+  align-self: stretch;
+  min-width: 0;
+}
+.f-form .btn[type="submit"] {
+  align-self: flex-start;
 }

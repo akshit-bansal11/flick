@@ -34,7 +34,7 @@ export const PREFIX_GROUPS: readonly PrefixGroup[] = [
     id: "everywhere",
     mode: null,
     title: "Everywhere",
-    desc: "applies to every search",
+    desc: "Applies to every search",
     features: ["frecency"],
   },
 ];
@@ -47,6 +47,6 @@ export const OTHER_GROUP: PrefixGroup = {
   id: "other",
   mode: null,
   title: "Other",
-  desc: "modules without a prefix",
+  desc: "Modules without a prefix",
   features: [],
 };

@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { MODES } from "../launcher/reducer";
 import * as api from "./api";
 import "./features.css";
@@ -6,7 +6,10 @@ import { OnOff } from "./OnOff";
 import { OTHER_GROUP, OWN_PAGE, PREFIX_GROUPS, type PrefixGroup } from "./prefixGroups";
 import { SettingRow } from "./Row";
 import { SchemaForm } from "./SchemaForm";
+import { PageHeader } from "./Section";
 import { errorText, type FeatureView, type ModeToggle } from "./types";
+
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Settings > Prefixes: one section per launcher prefix, with its mode switch and its modules. Takes no props. */
 export function Prefixes() {
@@ -82,24 +85,20 @@ export function Prefixes() {
     );
 
   const modeRow = (label: string, key: ModeToggle) => (
-    <>
-      <SettingRow
-        label={label}
-        description="Turn it off and the prefix stops completely; with nothing on it is hidden from the launcher."
-      >
-        <OnOff checked={modes[key]} label={label} onChange={(v) => void toggleMode(key, v)} />
-      </SettingRow>
-      {fail(key)}
-    </>
+    <SettingRow
+      label={label}
+      description="Turn it off and the prefix stops completely; with nothing on it is hidden from the launcher."
+      body={fail(key)}
+    >
+      <OnOff checked={modes[key]} label={label} onChange={(v) => void toggleMode(key, v)} />
+    </SettingRow>
   );
 
   return (
-    <section>
-      <h1 className="s-title">Prefixes</h1>
-      <p className="s-desc s-prose">
-        Each prefix searches its own modules. Turn a module off and it stops completely; a prefix
-        with nothing on is hidden from the launcher.
-      </p>
+    <>
+      <PageHeader icon="prefixes" title="Prefixes">
+        Each prefix searches its own modules. A module that is off stops completely.
+      </PageHeader>
       {errors.page && (
         <div className="s-error" role="alert">
           {errors.page}
@@ -109,48 +108,60 @@ export function Prefixes() {
         const items = itemsOf(g);
         if (items.length === 0 && !g.toggle) return null;
         const def = g.mode ? MODES[g.mode] : null;
+        const id = `f-head-${g.id}`;
         return (
-          <section key={g.id} aria-labelledby={`f-head-${g.id}`}>
-            <h2 className="sec" id={`f-head-${g.id}`}>
-              {`# ${(def?.label ?? g.title ?? g.id).toLowerCase()}`}
-              <span className="f-sub">{def?.desc ?? g.desc}</span>
+          <section key={g.id} className="s-sec" aria-labelledby={id}>
+            <h2 id={id} className="s-h2 f-head">
+              {def && (
+                <span className="s-mono f-key" aria-hidden="true">
+                  {def.prefix}
+                </span>
+              )}
+              {def?.label ?? g.title ?? g.id}
             </h2>
-            {g.toggle && modeRow(g.toggle.label, g.toggle.key)}
-            {items.map((f) => (
-              <Fragment key={f.id}>
-                <SettingRow label={f.title} description={f.description}>
-                  <span className="s-add">
-                    {f.schema.fields.length > 0 && (
-                      <button
-                        type="button"
-                        className="btn"
-                        aria-expanded={open === f.id}
-                        aria-label={`Options for ${f.title}`}
-                        onClick={() => setOpen(open === f.id ? null : f.id)}
-                      >
-                        options
-                      </button>
-                    )}
-                    <OnOff
-                      checked={f.enabled}
-                      label={`Enable ${f.title}`}
-                      onChange={(v) => void toggleFeature(f, v)}
-                    />
-                  </span>
-                </SettingRow>
-                {fail(f.id)}
-                {open === f.id && (
-                  <SchemaForm
-                    fields={f.schema.fields}
-                    options={f.options}
-                    onSave={(o) => saveOptions(f.id, o)}
+            <p className="s-cap">{sentence(def?.desc ?? g.desc ?? "")}</p>
+            <div className="s-card">
+              {g.toggle && modeRow(g.toggle.label, g.toggle.key)}
+              {items.map((f) => (
+                <SettingRow
+                  key={f.id}
+                  label={f.title}
+                  description={f.description}
+                  body={
+                    <>
+                      {fail(f.id)}
+                      {open === f.id && (
+                        <SchemaForm
+                          fields={f.schema.fields}
+                          options={f.options}
+                          onSave={(o) => saveOptions(f.id, o)}
+                        />
+                      )}
+                    </>
+                  }
+                >
+                  {f.schema.fields.length > 0 && (
+                    <button
+                      type="button"
+                      className="btn"
+                      aria-expanded={open === f.id}
+                      aria-label={`Options for ${f.title}`}
+                      onClick={() => setOpen(open === f.id ? null : f.id)}
+                    >
+                      Options
+                    </button>
+                  )}
+                  <OnOff
+                    checked={f.enabled}
+                    label={`Enable ${f.title}`}
+                    onChange={(v) => void toggleFeature(f, v)}
                   />
-                )}
-              </Fragment>
-            ))}
+                </SettingRow>
+              ))}
+            </div>
           </section>
         );
       })}
-    </section>
+    </>
   );
 }

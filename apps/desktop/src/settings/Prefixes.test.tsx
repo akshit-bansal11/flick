@@ -53,9 +53,9 @@ let root: Root | undefined;
 
 const onOff = (label: string) => screen.getByRole<HTMLInputElement>("switch", { name: label });
 
-// The heading's first child is its `# name` text; the description span follows it.
+// The heading ends with its label text; the prefix glyph badge comes first.
 const headings = () =>
-  screen.getAllByRole("heading", { level: 2 }).map((h) => h.firstChild?.textContent);
+  screen.getAllByRole("heading", { level: 2 }).map((h) => h.lastChild?.textContent);
 
 async function mount(features: FeatureView[] = [feature]) {
   vi.mocked(api.getSettings).mockResolvedValue({ findEnabled: true, queryEnabled: false } as never);
@@ -79,14 +79,14 @@ describe("Prefixes", () => {
   it("renders groups in prefix order, each feature once", async () => {
     const all = PREFIX_GROUPS.flatMap((g) => g.features).map((id) => make(id, `Mod ${id}`));
     await mount(all);
-    expect(headings()).toEqual(["# open", "# commands", "# calc", "# ask", "# everywhere"]);
+    expect(headings()).toEqual(["Open", "Commands", "Calc", "Ask", "Everywhere"]);
     for (const m of all) expect(screen.getAllByText(m.title)).toHaveLength(1);
-    expect(headings()).not.toContain("# other");
+    expect(headings()).not.toContain("Other");
   });
 
   it("puts an unknown feature in Other", async () => {
     await mount([feature, make("brand-new", "Brand new")]);
-    expect(headings().at(-1)).toBe("# other");
+    expect(headings().at(-1)).toBe("Other");
     expect(screen.getByRole("switch", { name: "Enable Brand new" })).toBeTruthy();
   });
 
@@ -126,7 +126,7 @@ describe("Prefixes", () => {
       fireEvent.click(screen.getByRole("button", { name: "Options for Demo" }));
     });
     act(() => {
-      fireEvent.click(screen.getByRole("checkbox", { name: "on" }));
+      fireEvent.click(screen.getByRole("switch", { name: "on" }));
       fireEvent.change(screen.getByLabelText("days"), { target: { value: "9" } });
       fireEvent.change(screen.getByLabelText("pick"), { target: { value: "y" } });
       fireEvent.change(screen.getByLabelText("New tags"), { target: { value: "t2" } });
