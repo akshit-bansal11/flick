@@ -217,14 +217,14 @@ describe("SettingsApp", () => {
   it("clear history needs a second confirming click", async () => {
     await mount();
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "clear" }));
+      fireEvent.click(screen.getByRole("button", { name: "Clear history" }));
     });
     expect(api.clearHistory).not.toHaveBeenCalled();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "confirm clear" }));
+      fireEvent.click(screen.getByRole("button", { name: "Confirm clear" }));
     });
     expect(api.clearHistory).toHaveBeenCalledWith("all");
-    expect(screen.queryByRole("button", { name: "confirm clear" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Confirm clear" })).toBeNull();
   });
 });
 

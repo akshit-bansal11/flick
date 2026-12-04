@@ -206,9 +206,8 @@
   border-radius: var(--l-r-pill);
 }
 input:checked + .tr-mark {
-  border-color: var(--l-accent);
-  background: var(--l-accent);
-  box-shadow: inset 0 0 0 var(--l-sp-2) var(--l-panel);
+  border: var(--l-sp-2) solid var(--l-accent);
+  background: var(--l-on-accent);
 }
 .tr-hint {
   overflow: hidden;
