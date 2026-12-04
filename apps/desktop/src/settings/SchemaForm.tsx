@@ -84,12 +84,7 @@ export function SchemaForm({ fields, options, onSave }: Props) {
     switch (k.type) {
       case "bool":
         return (
-          <input
-            type="checkbox"
-            aria-label={f.label}
-            checked={v === true}
-            onChange={(e) => set(f.key, e.target.checked)}
-          />
+          <OnOff checked={v === true} label={f.label} onChange={(on) => set(f.key, on)} />
         );
       case "number":
         return (
