@@ -15,7 +15,7 @@ const STATUS: Record<EngineProbe["status"], string> = {
   no_provider: "no provider",
 };
 
-/** What each engine does, shown in the preview column. */
+/** What each engine does, shown under the engine name. */
 const ABOUT: Record<string, string> = {
   llm: "Uses your Query provider (AI providers page). Receives file names only.",
   laya: "Runs locally: start laya-serve from the Laya package (see the docs page for setup), then point this at it. Default http://localhost:8000.",
@@ -47,20 +47,9 @@ function Row({ e, probe, apply, reload }: RowProps) {
   const canKey = hasUrl && !!e.key_host;
 
   const status = statusText(e, probe);
-  const ok = probe?.status === "reachable";
-
   return (
     <>
-      <SettingRow
-        label={e.title}
-        value={ok ? status : undefined}
-        hint={ok ? undefined : status}
-        help={ABOUT[e.id]}
-        preview={{
-          title: `# ${e.title.toLowerCase()}`,
-          body: `${ABOUT[e.id] ?? "Asked about ambiguous requests when enabled."} Status: ${status}.`,
-        }}
-      >
+      <SettingRow label={e.title} value={status} description={ABOUT[e.id]}>
         <span className="s-add">
           {canKey && !e.key_present && (
             <button
@@ -103,11 +92,7 @@ function Row({ e, probe, apply, reload }: RowProps) {
         <SettingRow
           label="key"
           value={`Key stored for ${e.key_host}`}
-          help={keyHelp(e.key_host ?? "")}
-          preview={{
-            title: "# key",
-            body: keyHelp(e.key_host ?? ""),
-          }}
+          description={keyHelp(e.key_host ?? "")}
         >
           <span className="s-add">
             <button
@@ -198,10 +183,7 @@ export function Decision() {
       <SettingRow
         label="Built-in parser"
         value="always on"
-        preview={{
-          title: "# built-in parser",
-          body: "Always runs, offline. Engines are only asked when it cannot decide.",
-        }}
+        description="Always runs, offline. Engines are only asked when it cannot decide."
       >
         <OnOff checked label="Enable Built-in parser" disabled onChange={() => undefined} />
       </SettingRow>

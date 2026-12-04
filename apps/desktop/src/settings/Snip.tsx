@@ -1,10 +1,12 @@
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { displayCombo, validateCombo } from "../firstrun/hotkeyRules";
+import { Keycaps } from "../Keycaps";
+import { capsOf } from "../shortcuts";
 import * as api from "./api";
-import "./features.css";
 import { HotkeyField } from "./HotkeyField";
 import { OnOff } from "./OnOff";
 import { SettingRow } from "./Row";
+import { PageHeader, Section } from "./Section";
 import { errorText, type FeatureView } from "./types";
 
 const SNIP = "snip";
@@ -42,12 +44,14 @@ export function Snip() {
 
   if (!feature) {
     return (
-      <section>
-        <h1 className="s-title">Snip</h1>
-        <p className="s-help" role={errors.page ? "alert" : undefined}>
-          {errors.page ?? "Loading…"}
-        </p>
-      </section>
+      <>
+        <PageHeader icon="snip" title="Snip" />
+        <Section title="Snip">
+          <p className="sr" role={errors.page ? "alert" : "status"}>
+            {errors.page ?? "Loading…"}
+          </p>
+        </Section>
+      </>
     );
   }
 
@@ -83,6 +87,13 @@ export function Snip() {
     }
   };
 
+  const shown = (combo: string) =>
+    combo ? (
+      <Keycaps caps={capsOf(displayCombo(combo))} />
+    ) : (
+      <span className="s-muted">Not set</span>
+    );
+
   const setHotkey = (key: string, combo: string) => {
     const bad = combo && validateCombo(combo, "");
     if (bad) err(key, bad);
@@ -90,70 +101,72 @@ export function Snip() {
   };
 
   return (
-    <section>
-      <h1 className="s-title">Snip</h1>
-      <p className="s-desc">{feature.description}</p>
-      <SettingRow label="Snip" hint="switches the hotkeys and the commands">
-        <OnOff checked={feature.enabled} label="Snip" onChange={(on) => void toggle(on)} />
-      </SettingRow>
-      {fail("enabled")}
+    <>
+      <PageHeader icon="snip" title="Snip">{feature.description}</PageHeader>
 
-      <fieldset className="s-fields">
-        <legend className="sec">Hotkeys</legend>
-        <p className="s-help s-editor">{hotkeys[0]?.help}</p>
+      <Section title="Snip">
+        <SettingRow
+          label="Snip"
+          description="Turns the hotkeys and the commands on or off."
+          body={fail("enabled")}
+        >
+          <OnOff checked={feature.enabled} label="Snip" onChange={(on) => void toggle(on)} />
+        </SettingRow>
+      </Section>
+
+      <Section title="Hotkeys" description={hotkeys[0]?.help}>
         {hotkeys.map((f) => {
           const combo = text(f.key);
           return (
-            <Fragment key={f.key}>
-              <SettingRow label={f.label} value={combo && displayCombo(combo)} hint="Not set">
-                <HotkeyField
-                  label={f.label}
-                  value={combo}
-                  clearable
-                  onCombo={(c) => setHotkey(f.key, c)}
-                />
-              </SettingRow>
-              {fail(f.key)}
-            </Fragment>
+            <SettingRow key={f.key} label={f.label} value={shown(combo)} body={fail(f.key)}>
+              <HotkeyField
+                label={f.label}
+                value={combo}
+                clearable
+                onCombo={(c) => setHotkey(f.key, c)}
+              />
+            </SettingRow>
           );
         })}
-      </fieldset>
+      </Section>
 
-      {language?.kind.type === "select" && (
-        <>
-          <SettingRow
-            label={language.label}
-            help="Translate and Ask about this snip need a provider. Add one in Providers."
-          >
-            <select
-              className="s-select"
-              aria-label={language.label}
-              value={text(language.key)}
-              onChange={(e) => void save(language.key, e.target.value)}
+      {(language || textOnly) && (
+        <Section title="Translation">
+          {language?.kind.type === "select" && (
+            <SettingRow
+              label={language.label}
+              description="Translate and Ask about this snip need a provider. Add one in Providers."
+              body={fail(language.key)}
             >
-              {language.kind.options.map((o) => (
-                <option key={o} value={o}>
-                  {o}
-                </option>
-              ))}
-            </select>
-          </SettingRow>
-          {fail(language.key)}
-        </>
-      )}
-
-      {textOnly && (
-        <>
-          <SettingRow label={textOnly.label} help={textOnly.help}>
-            <OnOff
-              checked={value(textOnly.key) === true}
+              <select
+                className="s-select"
+                aria-label={language.label}
+                value={text(language.key)}
+                onChange={(e) => void save(language.key, e.target.value)}
+              >
+                {language.kind.options.map((o) => (
+                  <option key={o} value={o}>
+                    {o}
+                  </option>
+                ))}
+              </select>
+            </SettingRow>
+          )}
+          {textOnly && (
+            <SettingRow
               label={textOnly.label}
-              onChange={(on) => void save(textOnly.key, on)}
-            />
-          </SettingRow>
-          {fail(textOnly.key)}
-        </>
+              description={textOnly.help}
+              body={fail(textOnly.key)}
+            >
+              <OnOff
+                checked={value(textOnly.key) === true}
+                label={textOnly.label}
+                onChange={(on) => void save(textOnly.key, on)}
+              />
+            </SettingRow>
+          )}
+        </Section>
       )}
-    </section>
+    </>
   );
 }

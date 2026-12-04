@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -51,8 +51,7 @@ const feature = make("math", "Demo", [
 
 let root: Root | undefined;
 
-const onOff = (label: string, state: "on" | "off") =>
-  within(screen.getByRole("group", { name: label })).getByRole("button", { name: state });
+const onOff = (label: string) => screen.getByRole<HTMLInputElement>("switch", { name: label });
 
 // The heading's first child is its `# name` text; the description span follows it.
 const headings = () =>
@@ -88,35 +87,35 @@ describe("Prefixes", () => {
   it("puts an unknown feature in Other", async () => {
     await mount([feature, make("brand-new", "Brand new")]);
     expect(headings().at(-1)).toBe("# other");
-    expect(screen.getByRole("group", { name: "Enable Brand new" })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "Enable Brand new" })).toBeTruthy();
   });
 
   it("has no locked Command row", async () => {
     await mount();
-    expect(screen.queryByRole("group", { name: "Command" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Command" })).toBeNull();
   });
 
   it("mode toggles call setModeEnabled and roll back on rejection", async () => {
     await mount();
     vi.mocked(api.setModeEnabled).mockRejectedValue({ code: "x", message: "mode failed" });
-    const t = onOff("Ask", "on");
+    const t = onOff("Ask");
     await act(async () => {
       fireEvent.click(t);
     });
     expect(api.setModeEnabled).toHaveBeenCalledWith("query", true);
-    expect(t.getAttribute("aria-pressed")).toBe("false");
+    expect(t.checked).toBe(false);
     expect(screen.getByRole("alert").textContent).toBe("mode failed");
   });
 
   it("toggling calls setFeatureEnabled and reverts on rejection", async () => {
     await mount();
     vi.mocked(api.setFeatureEnabled).mockRejectedValue({ code: "x", message: "nope" });
-    const t = onOff("Enable Demo", "on");
+    const t = onOff("Enable Demo");
     await act(async () => {
       fireEvent.click(t);
     });
     expect(api.setFeatureEnabled).toHaveBeenCalledWith("math", true);
-    expect(t.getAttribute("aria-pressed")).toBe("false");
+    expect(t.checked).toBe(false);
     expect(screen.getByRole("alert").textContent).toBe("nope");
   });
 

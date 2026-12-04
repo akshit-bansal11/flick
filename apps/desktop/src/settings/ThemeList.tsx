@@ -272,7 +272,7 @@ export function ThemeList(props: Props) {
                   <>
                     <button
                       type="button"
-                      className="btn s-btn-danger"
+                      className="btn danger"
                       ref={swap.whenOn}
                       aria-label={`Confirm delete ${sel.name}`}
                       onClick={() => void del(sel.id)}

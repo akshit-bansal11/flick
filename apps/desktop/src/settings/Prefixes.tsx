@@ -85,12 +85,7 @@ export function Prefixes() {
     <>
       <SettingRow
         label={label}
-        hint="switches the whole prefix"
-        help="Turn it off and the prefix stops completely; with nothing on it is hidden from the launcher."
-        preview={{
-          title: `# ${label.toLowerCase()}`,
-          body: "Turn it off and the prefix stops completely; with nothing on it is hidden from the launcher.",
-        }}
+        description="Turn it off and the prefix stops completely; with nothing on it is hidden from the launcher."
       >
         <OnOff checked={modes[key]} label={label} onChange={(v) => void toggleMode(key, v)} />
       </SettingRow>
@@ -123,14 +118,7 @@ export function Prefixes() {
             {g.toggle && modeRow(g.toggle.label, g.toggle.key)}
             {items.map((f) => (
               <Fragment key={f.id}>
-                <SettingRow
-                  label={f.title}
-                  hint={f.description}
-                  preview={{
-                    title: `# ${f.title.toLowerCase()}`,
-                    body: `${f.description} ${f.versionTag}`,
-                  }}
-                >
+                <SettingRow label={f.title} description={f.description}>
                   <span className="s-add">
                     {f.schema.fields.length > 0 && (
                       <button

@@ -7,12 +7,6 @@ import type { ThemeSlot } from "./themePicker";
 import { type AppearancePatch, type AppearanceView, errorText } from "./types";
 
 const SCHEMES: Scheme[] = ["system", "dark", "light"];
-const SCHEME_HINT: Record<Scheme, string> = {
-  system: "follows Windows",
-  dark: "always dark",
-  light: "always light",
-};
-
 const nameOf = (themes: ThemeView[], id: string) => themes.find((t) => t.id === id)?.name ?? id;
 
 /** Settings > Appearance: colour scheme, the theme for each scheme, and the theme picker. */
@@ -87,10 +81,7 @@ export function Appearance() {
     <SettingRow
       label={label}
       value={nameOf(themes, id)}
-      preview={{
-        title: label,
-        body: `The theme used when the scheme is ${slot === "darkTheme" ? "dark" : "light"}. Change opens a filterable list with a live preview.`,
-      }}
+      description={`The theme used when the scheme is ${slot === "darkTheme" ? "dark" : "light"}. Change opens a filterable list with a live preview.`}
     >
       <button
         type="button"
@@ -115,11 +106,7 @@ export function Appearance() {
 
       <SettingRow
         label="scheme"
-        hint={SCHEME_HINT[a.scheme]}
-        preview={{
-          title: "Colour scheme",
-          body: "System follows the Windows setting; dark and light force one of the two themes below.",
-        }}
+        description="System follows the Windows setting; dark and light force one of the two themes below."
       >
         <fieldset className="tg" aria-label="Colour scheme">
           {SCHEMES.map((s) => (

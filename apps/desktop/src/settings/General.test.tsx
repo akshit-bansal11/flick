@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MSG_NO_MODIFIER } from "../firstrun/hotkeyRules";
 import * as api from "./api";
@@ -35,8 +35,7 @@ const settings: SettingsView = {
   programsCapped: false,
 };
 
-const onOff = (label: string, state: "on" | "off") =>
-  within(screen.getByRole("group", { name: label })).getByRole("button", { name: state });
+const onOff = (label: string) => screen.getByRole<HTMLInputElement>("switch", { name: label });
 const skipEdit = () => screen.getByRole("button", { name: "Edit excluded folders" });
 const openSkipEditor = () => fireEvent.click(skipEdit());
 
@@ -44,7 +43,7 @@ describe("General hotkey capture", () => {
   afterEach(cleanup);
   it("rejects a bare key without calling Rust", () => {
     render(<General settings={settings} onChange={() => {}} />);
-    fireEvent.click(screen.getByText("change"));
+    fireEvent.click(screen.getByText("Change"));
     fireEvent.keyDown(screen.getByText(/Press keys/), { key: "Tab", code: "Tab" });
     expect(screen.getByRole("alert").textContent).toBe(MSG_NO_MODIFIER);
     expect(api.setGeneral).not.toHaveBeenCalled();
@@ -52,7 +51,7 @@ describe("General hotkey capture", () => {
 
   it("sends a valid combo", () => {
     render(<General settings={settings} onChange={() => {}} />);
-    fireEvent.click(screen.getByText("change"));
+    fireEvent.click(screen.getByText("Change"));
     fireEvent.keyDown(screen.getByText(/Press keys/), {
       key: "k",
       code: "KeyK",
@@ -68,7 +67,7 @@ describe("General index all drives", () => {
     vi.mocked(api.setIncludeDrives).mockRejectedValueOnce({ code: "x", message: "scan failed" });
     const onChange = vi.fn();
     render(<General settings={settings} onChange={onChange} />);
-    fireEvent.click(onOff("index all drives", "off"));
+    fireEvent.click(onOff("index all drives"));
     expect(api.setIncludeDrives).toHaveBeenCalledWith(false);
     expect(onChange).toHaveBeenNthCalledWith(1, { ...settings, includeDrives: false });
     expect((await screen.findByRole("alert")).textContent).toBe("scan failed");
@@ -156,9 +155,8 @@ describe("General switches", () => {
   afterEach(cleanup);
   it("uses the one OnOff component for every switch", () => {
     render(<General settings={settings} onChange={() => {}} />);
-    expect(screen.getByRole("group", { name: "launch at startup" })).toBeTruthy();
-    expect(screen.getByRole("group", { name: "check for updates" })).toBeTruthy();
-    expect(document.querySelectorAll('[role="switch"]')).toHaveLength(0);
+    expect(screen.getByRole("switch", { name: "launch at startup" })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "check for updates" })).toBeTruthy();
   });
 });
 
@@ -189,7 +187,7 @@ describe("programs scan toggle", () => {
   afterEach(cleanup);
   it("sends scanPrograms", () => {
     render(<General settings={settings} onChange={() => {}} />);
-    fireEvent.click(onOff("find programs on all drives", "off"));
+    fireEvent.click(onOff("find programs on all drives"));
     expect(api.setGeneral).toHaveBeenCalledWith({ scanPrograms: false });
   });
 });

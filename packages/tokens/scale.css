@@ -63,6 +63,10 @@
   /* Tallest panel. Rust PANEL_MAX_H in window.rs mirrors it. */
   --l-panel-max: 540px;
   --l-nav-w: 200px;
+  /* Settings window sidebar. */
+  --l-snav-w: 232px;
+  /* Height of a settings button, input or select. */
+  --l-control-h: 32px;
   /* Left column of the two-column panel. */
   --l-left-w: 360px;
   /* Panel width; Rust keeps PANEL_W in window.rs equal to this. */

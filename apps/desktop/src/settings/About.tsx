@@ -26,25 +26,17 @@ export function About() {
       <SettingRow
         label="Version"
         value={about.version}
-        preview={{ title: "# version", body: `The installed ${APP_DISPLAY_NAME} version.` }}
+        description={`The installed ${APP_DISPLAY_NAME} version.`}
       />
       <SettingRow
         label="Licence"
         value={about.license}
-        preview={{
-          title: "# licence",
-          body: `${APP_DISPLAY_NAME} is released under this licence.`,
-        }}
+        description={`${APP_DISPLAY_NAME} is released under this licence.`}
       />
       <h2 className="sec"># links</h2>
       <p className="s-desc s-prose">Some themes are ports of editor themes; see the credits.</p>
       {links.map(([label, url, body]) => (
-        <SettingRow
-          key={label}
-          label={label}
-          hint={url}
-          preview={{ title: `# ${label.toLowerCase()}`, body }}
-        >
+        <SettingRow key={label} label={label} description={body} value={url}>
           <button
             type="button"
             className="btn"

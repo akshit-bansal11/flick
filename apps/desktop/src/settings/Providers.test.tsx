@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -238,9 +238,8 @@ describe("Providers", () => {
     const on = { ...ollama, enabled: true };
     await mount([on]);
     vi.mocked(api.setProvider).mockResolvedValue(on);
-    const group = screen.getByRole("group", { name: "Enable Ollama" });
     await act(async () => {
-      fireEvent.click(within(group).getByRole("button", { name: "off" }));
+      fireEvent.click(screen.getByRole("switch", { name: "Enable Ollama" }));
     });
     expect(api.setProvider).toHaveBeenCalledWith("ollama", { enabled: false });
   });

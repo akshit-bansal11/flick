@@ -14,7 +14,6 @@ import { Integrations } from "./Integrations";
 import { Nav, PAGES, type PageId } from "./Nav";
 import { Prefixes } from "./Prefixes";
 import { Providers } from "./Providers";
-import { PreviewProvider } from "./Row";
 import { Snip } from "./Snip";
 import { errorText, type SettingsView } from "./types";
 import "./settings.css";
@@ -142,12 +141,10 @@ export function SettingsApp({ page, onPage }: { page: PageId; onPage: (id: PageI
 
   return (
     <div className="s-shell">
-      <PreviewProvider resetKey={page}>
-        <Nav active={page} onSelect={onPage} featuresCount={counts} version={version} />
-        <main key={page} className="s-main">
-          {pages[page]}
-        </main>
-      </PreviewProvider>
+      <Nav active={page} onSelect={onPage} featuresCount={counts} version={version} />
+      <main key={page} className="s-main">
+        <div className="s-page">{pages[page]}</div>
+      </main>
     </div>
   );
 }

@@ -266,7 +266,7 @@ test.describe("settings", () => {
 
   test("settings-snip", async ({ page }) => {
     await open(page, "/settings.html#snip");
-    await expect(page.getByRole("heading", { name: "Snip" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Snip", level: 1 })).toBeVisible();
     await shoot(page, "settings-snip");
   });
 });

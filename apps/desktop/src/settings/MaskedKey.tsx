@@ -67,11 +67,7 @@ export function MaskedKey({ title, info, onReplace, onDeleted }: Props) {
       <SettingRow
         label="key"
         value={`•••• ${info.last4 ?? ""} · ${info.host} · last used ${relative(info.last_used)}`}
-        help={keyHelp(info.host)}
-        preview={{
-          title: "# key",
-          body: keyHelp(info.host),
-        }}
+        description={keyHelp(info.host)}
       >
         <span className="s-add">
           <button type="button" className="btn" aria-label={`Test key for ${title}`} onClick={test}>
@@ -89,7 +85,7 @@ export function MaskedKey({ title, info, onReplace, onDeleted }: Props) {
             <>
               <button
                 type="button"
-                className="btn s-btn-danger"
+                className="btn danger"
                 ref={swap.whenOn}
                 aria-label={`Confirm delete key for ${title}`}
                 onClick={del}

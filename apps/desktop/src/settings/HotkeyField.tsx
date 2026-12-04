@@ -44,7 +44,7 @@ export function HotkeyField({ label, onCombo, clearable, value }: Props) {
         onKeyDown={onKeyDown}
         onBlur={() => setCapturing(false)}
       >
-        {capturing ? "Press keys… (Esc cancels)" : "change"}
+        {capturing ? "Press keys… (Esc cancels)" : "Change"}
       </button>
       {canClear && (
         <button
@@ -53,7 +53,7 @@ export function HotkeyField({ label, onCombo, clearable, value }: Props) {
           aria-label={`Clear ${label} hotkey`}
           onClick={() => onCombo("")}
         >
-          clear
+          Clear
         </button>
       )}
     </span>

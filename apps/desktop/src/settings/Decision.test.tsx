@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -59,22 +59,19 @@ afterEach(() => {
 describe("Decision", () => {
   it("shows the parser locked on and every engine off", async () => {
     await mount();
-    const parser = within(screen.getByRole("group", { name: "Enable Built-in parser" }));
-    expect(parser.getByRole("button", { name: "on" }).getAttribute("aria-pressed")).toBe("true");
-    expect(parser.getByRole("button", { name: "on" }).hasAttribute("disabled")).toBe(true);
-    expect(parser.getByRole("button", { name: "off" }).hasAttribute("disabled")).toBe(true);
+    const parser = screen.getByRole<HTMLInputElement>("switch", { name: "Enable Built-in parser" });
+    expect(parser.checked).toBe(true);
+    expect(parser.disabled).toBe(true);
     for (const t of ["Laya", "Kev", "Your AI provider", "Jev", "Custom"]) {
-      const g = within(screen.getByRole("group", { name: `Enable ${t}` }));
-      expect(g.getByRole("button", { name: "on" }).getAttribute("aria-pressed")).toBe("false");
-      expect(g.getByRole("button", { name: "off" }).getAttribute("aria-pressed")).toBe("true");
+      const s = screen.getByRole<HTMLInputElement>("switch", { name: `Enable ${t}` });
+      expect(s.checked).toBe(false);
     }
   });
 
   it("toggling calls setEngine", async () => {
     await mount();
     await act(async () => {
-      const group = screen.getByRole("group", { name: "Enable Laya" });
-      fireEvent.click(within(group).getByRole("button", { name: "on" }));
+      fireEvent.click(screen.getByRole("switch", { name: "Enable Laya" }));
     });
     expect(api.setEngine).toHaveBeenCalledWith("laya", { enabled: true });
   });

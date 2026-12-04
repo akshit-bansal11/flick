@@ -167,12 +167,7 @@ function Spotify({ v, apply }: { v: IntegrationsView["spotify"]; apply: Apply })
       <SettingRow
         label="Spotify"
         value={connected ? (name ? `Connected as ${name}` : "connected") : undefined}
-        hint="not connected"
-        help="Playing, queueing and moving playback need Spotify Premium."
-        preview={{
-          title: "# spotify",
-          body: 'Works without connecting: "play X on spotify" opens the Spotify app. Connecting is optional and unlocks more Spotify features, using your own Spotify developer app. Playing, queueing and moving playback need Spotify Premium.',
-        }}
+        description="Playing, queueing and moving playback need Spotify Premium."
       >
         <span className="s-add">
           {connected ? (
@@ -276,11 +271,7 @@ export function Integrations() {
       <SettingRow
         label="YouTube"
         value={v.youtube_key_present ? `Stored for ${YOUTUBE_HOST}` : undefined}
-        hint="no key"
-        preview={{
-          title: "# youtube",
-          body: 'Optional. With your own YouTube Data API key, "play X on youtube" opens the first result instead of the search page.',
-        }}
+        description="no key"
       >
         <span className="s-add">
           <KeyButtons
@@ -305,15 +296,7 @@ export function Integrations() {
       </SettingRow>
 
       <h2 className="sec"># quick capture</h2>
-      <SettingRow
-        label="Obsidian"
-        value={v.obsidian_vault || undefined}
-        hint="no vault"
-        preview={{
-          title: "# obsidian",
-          body: "Appends quick-capture notes to the daily note in your vault.",
-        }}
-      >
+      <SettingRow label="Obsidian" value={v.obsidian_vault || undefined} description="no vault">
         {v.obsidian_vault && (
           <span className="s-add">
             <TestButton id="obsidian" label="Test" name="Obsidian" />
@@ -337,15 +320,7 @@ export function Integrations() {
         value={v.obsidian_daily_format}
         save={(x) => apply("obsidian", { dailyFormat: x })}
       />
-      <SettingRow
-        label="Markdown file"
-        value={v.markdown_file || undefined}
-        hint="no file"
-        preview={{
-          title: "# markdown file",
-          body: "Notes are appended here. The file's folder must exist.",
-        }}
-      >
+      <SettingRow label="Markdown file" value={v.markdown_file || undefined} description="no file">
         {v.markdown_file && (
           <span className="s-add">
             <TestButton id="markdown" label="Test" name="Markdown file" />
@@ -361,11 +336,7 @@ export function Integrations() {
       <SettingRow
         label="Notion"
         value={v.notion_token_present ? `Stored for ${NOTION_HOST}` : undefined}
-        hint="no token"
-        preview={{
-          title: "# notion",
-          body: "Create an internal integration in Notion, share your database with it, then add its token here.",
-        }}
+        description="no token"
       >
         <span className="s-add">
           <KeyButtons
@@ -402,11 +373,7 @@ export function Integrations() {
           key={w.name}
           label={w.name}
           value={w.url_present ? `URL stored for ${w.host}` : undefined}
-          hint={`no URL (${w.host})`}
-          preview={{
-            title: `# webhook ${w.name}`,
-            body: `Posts quick-capture notes to ${w.host}. The URL is stored like a key and never shown.`,
-          }}
+          description={`no URL (${w.host})`}
         >
           <span className="s-add">
             <button

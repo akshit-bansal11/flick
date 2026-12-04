@@ -6,10 +6,11 @@ import { OnOff } from "./OnOff";
 
 let root: Root | undefined;
 
-function mount(checked: boolean, onChange: (next: boolean) => void) {
+function mount(checked: boolean, onChange: (next: boolean) => void, disabled?: boolean) {
   const container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
-  act(() => root?.render(<OnOff checked={checked} onChange={onChange} label="Launch" />));
+  const el = <OnOff checked={checked} onChange={onChange} label="Launch" disabled={disabled} />;
+  act(() => root?.render(el));
 }
 
 beforeEach(() => {
@@ -20,32 +21,37 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function pressed(name: string) {
-  return screen.getByRole("button", { name }).getAttribute("aria-pressed");
-}
+const toggle = () => screen.getByRole<HTMLInputElement>("switch", { name: "Launch" });
 
 describe("OnOff", () => {
-  it("is a labelled group with the current side pressed", () => {
+  it("is a labelled switch showing On when checked", () => {
     mount(true, () => {});
-    expect(screen.getByRole("group", { name: "Launch" })).toBeTruthy();
-    expect([pressed("on"), pressed("off")]).toEqual(["true", "false"]);
+    expect(toggle().checked).toBe(true);
+    expect(screen.getByText("On")).toBeTruthy();
   });
 
-  it("shows off pressed when unchecked", () => {
+  it("shows Off when unchecked", () => {
     mount(false, () => {});
-    expect([pressed("on"), pressed("off")]).toEqual(["false", "true"]);
+    expect(toggle().checked).toBe(false);
+    expect(screen.getByText("Off")).toBeTruthy();
   });
 
-  it("calls onChange with the other side, and not for the pressed one", () => {
+  it("calls onChange with the other side", () => {
     const onChange = vi.fn();
     mount(false, onChange);
-    act(() => screen.getByRole("button", { name: "off" }).click());
-    expect(onChange).not.toHaveBeenCalled();
-    act(() => screen.getByRole("button", { name: "on" }).click());
-    expect(onChange).toHaveBeenCalledWith(true);
+    act(() => toggle().click());
+    expect(onChange).toHaveBeenLastCalledWith(true);
     act(() => root?.unmount());
     mount(true, onChange);
-    act(() => screen.getByRole("button", { name: "off" }).click());
+    act(() => toggle().click());
     expect(onChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("does nothing when disabled", () => {
+    const onChange = vi.fn();
+    mount(true, onChange, true);
+    act(() => toggle().click());
+    expect(toggle().disabled).toBe(true);
+    expect(onChange).not.toHaveBeenCalled();
   });
 });

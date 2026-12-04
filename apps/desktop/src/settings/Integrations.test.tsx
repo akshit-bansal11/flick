@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -129,9 +129,8 @@ describe("Integrations", () => {
 
   it("Use the YouTube API toggle calls setIntegration", async () => {
     await mount();
-    const group = screen.getByRole("group", { name: "Use the YouTube API" });
     await act(async () => {
-      fireEvent.click(within(group).getByRole("button", { name: "on" }));
+      fireEvent.click(screen.getByRole("switch", { name: "Use the YouTube API" }));
     });
     expect(api.setIntegration).toHaveBeenCalledWith("youtube", { enabled: true });
   });

@@ -1,14 +1,15 @@
 import { Fragment, type KeyboardEvent, useRef } from "react";
+import { Icon } from "./icons";
 
 export const PAGES = [
-  { id: "general", label: "general", group: "launcher" },
-  { id: "appearance", label: "appearance", group: "launcher" },
-  { id: "prefixes", label: "prefixes", group: "launcher" },
-  { id: "snip", label: "snip", group: "launcher" },
-  { id: "providers", label: "providers", group: "ai" },
-  { id: "engine", label: "decision engine", group: "ai" },
-  { id: "integrations", label: "integrations", group: "connect" },
-  { id: "about", label: "about", group: null },
+  { id: "general", label: "General", group: "Launcher" },
+  { id: "appearance", label: "Appearance", group: "Launcher" },
+  { id: "prefixes", label: "Prefixes", group: "Launcher" },
+  { id: "snip", label: "Snip", group: "Launcher" },
+  { id: "providers", label: "Providers", group: "AI" },
+  { id: "engine", label: "Decision engine", group: "AI" },
+  { id: "integrations", label: "Integrations", group: "Connect" },
+  { id: "about", label: "About", group: null },
 ] as const;
 export type PageId = (typeof PAGES)[number]["id"];
 
@@ -37,10 +38,14 @@ export function Nav({ active, onSelect, featuresCount, version }: Props) {
   // Buttons activate on Enter/Space natively; arrows move focus, roving tabindex keeps one tab stop.
   return (
     <nav className="s-nav" aria-label="Settings">
+      <div className="s-nav-head">
+        <span className="s-nav-brand" aria-hidden="true" />
+        Settings
+      </div>
       {PAGES.map((p, i) => (
         <Fragment key={p.id}>
           {p.group && p.group !== PAGES[i - 1]?.group && (
-            <div className="s-nav-group">{`# ${p.group}`}</div>
+            <div className="s-nav-group">{p.group}</div>
           )}
           <button
             id={itemId(p.id)}
@@ -55,12 +60,11 @@ export function Nav({ active, onSelect, featuresCount, version }: Props) {
             onFocus={() => onSelect(p.id)}
             onKeyDown={(e) => onKeyDown(e, i)}
           >
-            <span className="s-nav-mark" aria-hidden="true">
-              ›
-            </span>
-            <span>{p.id === "about" && version ? `about · v${version}` : p.label}</span>
+            <Icon name={p.id} />
+            <span>{p.label}</span>
+            {p.id === "about" && version && <span className="s-nav-meta">{`v${version}`}</span>}
             {p.id === "prefixes" && featuresCount && (
-              <span className="s-nav-count">{featuresCount}</span>
+              <span className="s-nav-meta s-nav-count">{featuresCount}</span>
             )}
           </button>
         </Fragment>

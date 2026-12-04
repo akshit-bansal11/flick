@@ -80,20 +80,20 @@ afterEach(() => {
 describe("SettingsApp", () => {
   it("shows the Prefixes item with its on count", async () => {
     await mount();
-    expect(screen.getByRole("button", { name: /^prefixes/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Prefixes/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^features/ })).toBeNull();
     expect(screen.getByText("2/3 on")).toBeTruthy();
   });
 
   it("arrow keys move through the nav with roving tabindex", async () => {
     await mount();
-    const general = screen.getByRole("button", { name: "general" });
+    const general = screen.getByRole("button", { name: "General" });
     expect(general.getAttribute("aria-current")).toBe("page");
     expect(general.tabIndex).toBe(0);
     act(() => {
       fireEvent.keyDown(general, { key: "ArrowDown" });
     });
-    const next = screen.getByRole("button", { name: "appearance" });
+    const next = screen.getByRole("button", { name: "Appearance" });
     expect(document.activeElement).toBe(next);
     expect(next.getAttribute("aria-current")).toBe("page");
     expect(general.tabIndex).toBe(-1);
@@ -101,11 +101,11 @@ describe("SettingsApp", () => {
 
   it("Home and End jump to the first and last item, arrows wrap", async () => {
     await mount();
-    const general = screen.getByRole("button", { name: "general" });
+    const general = screen.getByRole("button", { name: "General" });
     act(() => {
       fireEvent.keyDown(general, { key: "End" });
     });
-    const about = screen.getByRole("button", { name: /^about/ });
+    const about = screen.getByRole("button", { name: /^About/ });
     expect(document.activeElement).toBe(about);
     expect(about.getAttribute("aria-current")).toBe("page");
     act(() => {
@@ -118,27 +118,27 @@ describe("SettingsApp", () => {
     expect(document.activeElement).toBe(about);
   });
 
-  it("nav groups # launcher, # ai, # connect; About last with version", async () => {
+  it("nav groups Launcher, AI, Connect; About last with version", async () => {
     await mount();
     const nav = screen.getByRole("navigation", { name: "Settings" });
-    const order = [...nav.children].map((e) => (e.textContent ?? "").replace(/^›/, ""));
-    expect(order.filter((t) => t.startsWith("# "))).toEqual(["# launcher", "# ai", "# connect"]);
-    const at = (t: string) => order.findIndex((x) => x.startsWith(t));
-    expect(at("# launcher")).toBe(0);
-    expect([at("general"), at("appearance"), at("prefixes"), at("snip")]).toEqual([1, 2, 3, 4]);
-    expect([at("# ai"), at("providers"), at("decision engine")]).toEqual([5, 6, 7]);
-    expect([at("# connect"), at("integrations")]).toEqual([8, 9]);
-    expect(at("about")).toBe(order.length - 1);
-    expect(order.at(-1)).toBe("about · v1.2.3");
+    const order = [...nav.children].slice(1).map((e) => e.textContent ?? "");
+    const group = (t: string) => order.findIndex((x) => x === t);
+    const item = (t: string) => order.findIndex((x) => x.startsWith(t));
+    expect(order.at(0)).toBe("Launcher");
+    expect(["General", "Appearance", "Prefixes", "Snip"].map(item)).toEqual([1, 2, 3, 4]);
+    expect([group("AI"), item("Providers"), item("Decision engine")]).toEqual([5, 6, 7]);
+    expect([group("Connect"), item("Integrations")]).toEqual([8, 9]);
+    expect(item("About")).toBe(order.length - 1);
+    expect(order.at(-1)).toBe("Aboutv1.2.3");
   });
 
   it("clicking a nav item selects its page", async () => {
     await mount();
     expect(screen.getByRole("heading", { name: "General" })).toBeTruthy();
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "appearance" }));
+      fireEvent.click(screen.getByRole("button", { name: "Appearance" }));
     });
-    expect(screen.getByRole("button", { name: "appearance" }).getAttribute("aria-current")).toBe(
+    expect(screen.getByRole("button", { name: "Appearance" }).getAttribute("aria-current")).toBe(
       "page",
     );
     expect(screen.queryByRole("heading", { name: "General" })).toBeNull();
@@ -149,13 +149,13 @@ describe("SettingsApp", () => {
     act(() => {
       fireEvent.keyDown(window, { key: "Tab", ctrlKey: true });
     });
-    expect(screen.getByRole("button", { name: "appearance" }).getAttribute("aria-current")).toBe(
+    expect(screen.getByRole("button", { name: "Appearance" }).getAttribute("aria-current")).toBe(
       "page",
     );
     act(() => {
       fireEvent.keyDown(window, { key: "Tab", ctrlKey: true, shiftKey: true });
     });
-    expect(screen.getByRole("button", { name: "general" }).getAttribute("aria-current")).toBe(
+    expect(screen.getByRole("button", { name: "General" }).getAttribute("aria-current")).toBe(
       "page",
     );
   });
@@ -181,14 +181,14 @@ describe("SettingsApp", () => {
       { key: "Tab", ctrlKey: true },
     ]) {
       act(() => {
-        fireEvent.click(screen.getByText("change"));
+        fireEvent.click(screen.getByText("Change"));
       });
       act(() => {
         fireEvent.keyDown(screen.getByText(/Press keys/), o);
       });
     }
     expect(ipc.closeWindow).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "general" }).getAttribute("aria-current")).toBe(
+    expect(screen.getByRole("button", { name: "General" }).getAttribute("aria-current")).toBe(
       "page",
     );
   });
@@ -209,7 +209,7 @@ describe("SettingsApp", () => {
     act(() => {
       fireEvent.keyDown(input, { key: "Tab", ctrlKey: true });
     });
-    expect(screen.getByRole("button", { name: "general" }).getAttribute("aria-current")).toBe(
+    expect(screen.getByRole("button", { name: "General" }).getAttribute("aria-current")).toBe(
       "page",
     );
   });

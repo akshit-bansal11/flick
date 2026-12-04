@@ -6,24 +6,20 @@ interface Props {
   describedBy?: string;
 }
 
-/** Two buttons, `on` and `off`, one pressed. Real buttons, so Tab, Space and Enter work. */
+/** A native switch with its On or Off text. Tab focuses it; Space toggles it. */
 export function OnOff({ checked, onChange, label, disabled, describedBy }: Props) {
-  const button = (on: boolean) => (
-    <button
-      type="button"
-      aria-pressed={checked === on}
-      disabled={disabled}
-      onClick={() => {
-        if (checked !== on) onChange(on);
-      }}
-    >
-      {on ? "on" : "off"}
-    </button>
-  );
   return (
-    <fieldset className="tg" aria-label={label} aria-describedby={describedBy}>
-      {button(true)}
-      {button(false)}
-    </fieldset>
+    <label className="sw">
+      <span className="sw-state">{checked ? "On" : "Off"}</span>
+      <input
+        type="checkbox"
+        role="switch"
+        aria-label={label}
+        aria-describedby={describedBy}
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+    </label>
   );
 }

@@ -89,11 +89,7 @@ function Row({ p, probe, canUp, canDown, onMove, reload }: RowProps) {
       <SettingRow
         label={p.title}
         value={ok ? status : undefined}
-        hint={ok ? undefined : status}
-        preview={{
-          title: `# ${p.title.toLowerCase()}`,
-          body: `${status}. Enable it to use it as an answer source.`,
-        }}
+        description={ok ? undefined : status}
       >
         <span className="s-add">
           {p.key_required && !p.key && (
