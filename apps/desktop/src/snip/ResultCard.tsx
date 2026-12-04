@@ -23,7 +23,11 @@ function actionsFor(state: State, dispatch: Dispatch<Event>, say: Say) {
   const { result, error, rect } = state;
   const copy = (label: string, text: string): Action => ({
     label,
-    run: () => say(ipc.copyText(text).then(() => "Copied."), label),
+    run: () =>
+      say(
+        ipc.copyText(text).then(() => "Copied."),
+        label,
+      ),
   });
   const fix = (kind: FixKind) => {
     if (kind === "provider") {
@@ -53,7 +57,11 @@ function actionsFor(state: State, dispatch: Dispatch<Event>, say: Say) {
     copy("Copy literal", result.strict),
     {
       label: "Copy image",
-      run: () => say(ipc.copyImage(rect).then(() => "Image copied."), "Copy image"),
+      run: () =>
+        say(
+          ipc.copyImage(rect).then(() => "Image copied."),
+          "Copy image",
+        ),
     },
     { label: "Save PNG", run: () => say(ipc.savePng(rect).then((p) => `Saved to ${p}`)) },
     { label: "Ask about this", run: () => dispatch({ type: "ask" }) },
