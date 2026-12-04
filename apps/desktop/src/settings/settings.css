@@ -185,7 +185,8 @@ body,
 /* Row (SettingRow): label and description left, value and control right, body underneath. */
 .sr {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  /* The label keeps at least 40%: a long value (a URL) truncates instead of squeezing it. */
+  grid-template-columns: minmax(40%, 1fr) minmax(0, auto);
   align-items: center;
   column-gap: var(--l-sp-8);
   padding: var(--l-sp-7) var(--l-sp-9);
@@ -206,7 +207,18 @@ body,
 .sr-ctl {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--l-sp-4);
+  min-width: 0;
+}
+.sr-ctl > .s-mono {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sr-ctl > :not(.s-mono) {
+  flex: none;
 }
 .sr-body {
   grid-column: 1 / -1;
