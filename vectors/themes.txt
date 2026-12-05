@@ -1,0 +1,72 @@
+# Theme vectors, written by the Rust test themes_vectors (FLICK_WRITE_VECTORS=1); never edit by hand.
+# THEME | id | dark | bg | panel | surface | line | text | muted | accent | accent_text | on_accent | sel | ok | warn | err | ratios: text, muted, accent_text, on_accent, sel_text, muted_bg, muted_sel
+# COLOUR | input | #rrggbb, or - when it is not a colour
+THEME | flick-default | true | #171512 | #1e1c19 | #282522 | #403d39 | #ebe7e1 | #b2ada6 | #f19773 | #f19773 | #000000 | #392e27 | #4cc38a | #eab85c | #f6ada6 | 13.802 | 7.626 | 7.621 | 9.414 | 10.696 | 8.175 | 5.910
+THEME | flick-default-light | false | #f8f5f1 | #fdfcf9 | #efece7 | #cecac3 | #25211d | #5f5a54 | #b84a27 | #a24122 | #ffffff | #f0dbcd | #16583b | #6c4600 | #8c2c22 | 14.706 | 6.652 | 6.174 | 5.189 | 11.963 | 6.280 | 5.109
+THEME | frost | false | #eef4fb | #f1f7fd | #dde9f6 | #c3d5e9 | #0c2036 | #394c5f | #2563c9 | #245fc1 | #ffffff | #d0e1f5 | #16583b | #6c4600 | #8c2c22 | 14.872 | 8.202 | 5.590 | 5.665 | 12.364 | 7.994 | 6.646
+THEME | midnight | true | #050912 | #0a1020 | #131c32 | #1c2842 | #e6eefc | #aebad1 | #22d3ee | #22d3ee | #000000 | #10263a | #4cc38a | #eab85c | #f6ada6 | 16.247 | 9.698 | 10.489 | 11.620 | 13.232 | 10.191 | 7.898
+THEME | aurora | true | #0a0814 | #120f24 | #1d1838 | #2b2450 | #ece9fb | #bfbbd6 | #a78bfa | #a78bfa | #000000 | #251d49 | #4cc38a | #eab85c | #f6ada6 | 15.734 | 10.089 | 6.893 | 7.717 | 13.042 | 10.678 | 8.362
+THEME | ember | true | #100a07 | #1a110c | #261913 | #3a281d | #f6ece4 | #d1c2b8 | #f5a524 | #f5a524 | #000000 | #33210f | #4cc38a | #eab85c | #f6ada6 | 15.970 | 10.731 | 9.111 | 10.290 | 13.212 | 11.343 | 8.878
+THEME | sage | true | #1e2326 | #232a2e | #2d353b | #3a4449 | #d3c6aa | #9da9a0 | #a7c080 | #a7c080 | #000000 | #2f3b35 | #4cc38a | #eab85c | #f6ada6 | 8.618 | 5.975 | 7.277 | 10.495 | 6.913 | 6.510 | 4.793
+THEME | sage-light | false | #f3efe2 | #fbf8ef | #ebe6d6 | #d9d2bf | #343f38 | #59675e | #52742c | #4f6f2a | #ffffff | #e4e6cf | #16583b | #6c4600 | #8c2c22 | 9.537 | 5.608 | 5.433 | 5.394 | 8.630 | 5.177 | 4.684
+THEME | paper | true | #1a1917 | #201e1c | #2a2724 | #3a3632 | #e4ddd2 | #aaa196 | #d9a55b | #d9a55b | #000000 | #332d25 | #4cc38a | #eab85c | #f6ada6 | 12.321 | 6.526 | 7.503 | 9.483 | 10.093 | 6.900 | 5.346
+THEME | paper-light | false | #f4f0e8 | #fbf9f4 | #ece6db | #dbd3c5 | #2d2924 | #685f54 | #94600f | #8e5c0e | #ffffff | #f0e4cc | #16583b | #6c4600 | #8c2c22 | 12.705 | 5.952 | 5.413 | 5.331 | 11.466 | 5.509 | 4.972
+THEME | harbor | true | #1d222a | #232934 | #2c3340 | #39414f | #dbe1e8 | #a0aab8 | #8fbcdb | #8fbcdb | #000000 | #2c3a4d | #4cc38a | #eab85c | #f6ada6 | 11.088 | 6.214 | 7.220 | 10.384 | 8.765 | 6.799 | 4.912
+THEME | harbor-light | false | #edf0f4 | #f9fafc | #e3e8ef | #cfd6e0 | #1f2834 | #556170 | #2e6a9a | #2e6a9a | #ffffff | #dbe6f2 | #16583b | #6c4600 | #8c2c22 | 13.017 | 6.038 | 5.517 | 5.762 | 11.771 | 5.517 | 4.989
+THEME | lagoon | true | #172022 | #1c2628 | #243033 | #314043 | #d6e1de | #9cb0ac | #74c6b4 | #74c6b4 | #000000 | #213a3a | #4cc38a | #eab85c | #f6ada6 | 11.556 | 6.793 | 7.721 | 10.479 | 9.061 | 7.282 | 5.326
+THEME | lagoon-light | false | #ecf3f1 | #f8fbfa | #e0ebe8 | #c9d9d5 | #1d2b29 | #4f625e | #1f7a6a | #1d7062 | #ffffff | #d5ebe5 | #16583b | #6c4600 | #8c2c22 | 13.049 | 6.223 | 5.688 | 5.185 | 11.781 | 5.756 | 5.197
+THEME | rose | true | #1c1a1c | #221f22 | #2b282b | #3b363a | #e6dfe0 | #ada3a6 | #d9a3a8 | #d9a3a8 | #000000 | #352a2e | #4cc38a | #eab85c | #f6ada6 | 12.428 | 6.656 | 7.579 | 9.755 | 10.510 | 7.057 | 5.628
+THEME | rose-light | false | #f5f0f0 | #fcf9f9 | #ede5e6 | #ddd1d3 | #2e2628 | #6a5d60 | #a14d5a | #9b4a56 | #ffffff | #f2e1e3 | #16583b | #6c4600 | #8c2c22 | 13.065 | 5.992 | 5.718 | 5.638 | 11.695 | 5.558 | 4.975
+THEME | one-dark-pro | true | #21252b | #282c34 | #2d313a | #3a3f47 | #abb2bf | #abb2bf | #404754 | #9c9fa6 | #ffffff | #32373f | #4cc38a | #eab85c | #f6ada6 | 6.568 | 6.568 | 5.282 | 9.344 | 5.617 | 7.222 | 5.617
+THEME | one-light | false | #eaeaeb | #fafafa | #eceded | #dfdfe0 | #383a42 | #383a42 | #5871ef | #4356b6 | #000000 | #dbdbdc | #16583b | #6c4600 | #8c2c22 | 9.431 | 10.863 | 6.200 | 5.023 | 8.195 | 9.431 | 8.195
+THEME | dracula | true | #21222c | #282a36 | #30323e | #454750 | #f8f8f2 | #f8f8f2 | #44475a | #bcbdc4 | #ffffff | #44475a | #61ca98 | #eab85c | #f6ada6 | 13.359 | 13.359 | 7.605 | 9.151 | 8.585 | 14.814 | 8.585
+THEME | nord | true | #2e3440 | #2e3440 | #353b47 | #3b4252 | #d8dee9 | #d4d9e1 | #82b7c6 | #c3dce4 | #000000 | #4b616e | #b0e5cc | #f2d49d | #faceca | 9.245 | 8.809 | 8.730 | 9.538 | 4.806 | 8.809 | 4.580
+THEME | gruvbox-dark | true | #282828 | #282828 | #302f2e | #3c3836 | #ebdbb2 | #ebdbb2 | #375758 | #8fa1a1 | #ffffff | #32302f | #4cc38a | #eab85c | #f6ada6 | 10.747 | 10.747 | 5.462 | 7.875 | 9.571 | 10.747 | 9.571
+THEME | gruvbox-light | false | #fbf1c7 | #fbf1c7 | #eee4bd | #ebdbb2 | #3c3836 | #3c3836 | #a0bba7 | #536157 | #000000 | #ece2bb | #16583b | #6c4600 | #8c2c22 | 10.220 | 10.220 | 5.756 | 10.161 | 8.924 | 10.220 | 8.924
+THEME | solarized-dark | true | #00212b | #002b36 | #052f3a | #123a43 | #839496 | #839496 | #197271 | #599999 | #ffffff | #00222b | #4cc38a | #eab85c | #f6ada6 | 4.748 | 4.748 | 4.605 | 5.696 | 5.256 | 5.303 | 5.256
+THEME | solarized-light | false | #eee8d5 | #fdf6e3 | #f1ecdb | #e5e2d3 | #55676e | #55676e | #ac9d57 | #6e6438 | #000000 | #f0e3bb | #16583b | #6c4600 | #8c2c22 | 4.826 | 5.482 | 5.495 | 7.715 | 4.621 | 4.826 | 4.621
+THEME | everforest-dark | true | #2d353b | #2d353b | #343b3f | #44494b | #d3c6aa | #a7b1aa | #a7c080 | #a7c080 | #000000 | #3a444a | #4cc38a | #eab85c | #f6ada6 | 7.380 | 5.649 | 6.232 | 10.495 | 5.902 | 5.649 | 4.518
+THEME | everforest-light | false | #fdf6e3 | #fdf6e3 | #f2ecdb | #e6e2d3 | #5c6a72 | #5e665d | #93b259 | #586b35 | #000000 | #ecebcd | #16583b | #6c4600 | #8c2c22 | 5.178 | 5.508 | 5.454 | 8.753 | 4.610 | 5.508 | 4.903
+THEME | tokyo-night | true | #16161e | #1a1b26 | #20212d | #101014 | #a9b1d6 | #9093a3 | #385191 | #8090b9 | #ffffff | #21273e | #4cc38a | #eab85c | #f6ada6 | 8.096 | 5.606 | 5.378 | 7.625 | 6.983 | 5.899 | 4.836
+THEME | tokyo-night-storm | true | #1f2335 | #24283b | #292d41 | #1b1e2e | #a9b1d6 | #989db2 | #3a5293 | #919ec3 | #ffffff | #2c324a | #4cc38a | #eab85c | #f6ada6 | 6.899 | 5.411 | 5.468 | 7.478 | 5.984 | 5.778 | 4.693
+THEME | tokyo-night-day | false | #d6d8df | #e6e7ed | #dadbe3 | #c1c2c7 | #343b59 | #555761 | #426cb3 | #375b96 | #ffffff | #ccd3e4 | #16583b | #6c4600 | #8c2c22 | 7.697 | 5.824 | 5.491 | 5.214 | 7.310 | 5.047 | 4.793
+THEME | catppuccin-mocha | true | #181825 | #1e1e2e | #252536 | #37384a | #cdd6f4 | #cdd6f4 | #cba6f7 | #cba6f7 | #000000 | #313244 | #4cc38a | #eab85c | #f6ada6 | 11.341 | 11.341 | 8.073 | 10.337 | 8.693 | 12.139 | 8.693
+THEME | catppuccin-macchiato | true | #1e2030 | #24273a | #2b2e41 | #3b3f54 | #cad3f5 | #cad3f5 | #c6a0f6 | #c6a0f6 | #000000 | #363a4f | #4cc38a | #eab85c | #f6ada6 | 9.919 | 9.919 | 6.843 | 9.760 | 7.545 | 10.845 | 7.545
+THEME | catppuccin-frappe | true | #292c3c | #303446 | #363a4d | #454a5f | #c6d0f5 | #c6d0f5 | #ca9ee6 | #cea6e8 | #000000 | #414559 | #5ac893 | #eab85c | #f6ada6 | 8.058 | 8.058 | 6.007 | 9.545 | 6.189 | 9.042 | 6.189
+THEME | catppuccin-latte | false | #e6e9ef | #eff1f5 | #e4e6eb | #d8dae1 | #4c4f69 | #4c4f69 | #8839ef | #7230c9 | #ffffff | #ccd0da | #16583b | #6c4600 | #8c2c22 | 6.566 | 7.062 | 6.228 | 5.414 | 5.173 | 6.566 | 5.173
+THEME | kanagawa-wave | true | #1f1f28 | #1f1f28 | #27262e | #16161d | #dcd7ba | #dcd7ba | #2a2a37 | #a1a1a7 | #ffffff | #363646 | #4cc38a | #eab85c | #f6ada6 | 11.263 | 11.263 | 6.360 | 14.143 | 8.163 | 11.263 | 8.163
+THEME | kanagawa-lotus | false | #f2ecbc | #f2ecbc | #e7e1b6 | #d5cea3 | #545464 | #545464 | #e7dba0 | #5c5840 | #000000 | #e4d794 | #16583b | #6c4600 | #8c2c22 | 6.186 | 6.186 | 5.983 | 15.038 | 5.106 | 6.186 | 5.106
+THEME | nightfox | true | #131a24 | #192330 | #202a36 | #131a24 | #cdcecf | #b194de | #63cdcf | #63cdcf | #000000 | #29394e | #4cc38a | #eab85c | #f6ada6 | 10.061 | 6.161 | 8.429 | 11.164 | 7.446 | 6.795 | 4.560
+THEME | github-dark | true | #010409 | #0d1117 | #161a20 | #30363d | #e6edf3 | #9ca2ab | #238636 | #72b27e | #ffffff | #343941 | #4cc38a | #eab85c | #f6ada6 | 16.016 | 7.362 | 7.556 | 4.631 | 9.832 | 7.989 | 4.520
+THEME | github-dark-dimmed | true | #1c2128 | #22272e | #282d34 | #444c56 | #adbac7 | #a7b0b8 | #347d39 | #95bb98 | #ffffff | #3c434d | #4cc38a | #eab85c | #f6ada6 | 7.602 | 6.829 | 7.040 | 5.074 | 5.054 | 7.356 | 4.541
+THEME | github-light | false | #f6f8fa | #ffffff | #eff0f0 | #d0d7de | #1f2328 | #656d76 | #1f883d | #1d7d38 | #000000 | #eff1f3 | #16583b | #6c4600 | #8c2c22 | 14.839 | 5.247 | 5.194 | 4.647 | 13.952 | 4.929 | 4.634
+THEME | rose-pine | true | #191724 | #191724 | #211f2c | #353341 | #e0def4 | #9491ad | #ebbcba | #ebbcba | #000000 | #2a2838 | #4cc38a | #eab85c | #f6ada6 | 13.389 | 5.812 | 10.455 | 12.435 | 10.914 | 5.812 | 4.738
+THEME | rose-pine-moon | true | #232136 | #232136 | #2b293e | #3d3b51 | #e0def4 | #9d9ab4 | #ea9a97 | #ea9a97 | #000000 | #312f45 | #4cc38a | #eab85c | #f6ada6 | 11.864 | 5.748 | 7.128 | 9.568 | 9.811 | 5.748 | 4.753
+THEME | rose-pine-dawn | false | #faf4ed | #faf4ed | #efe9e5 | #e3dddd | #575279 | #6a6781 | #d7827e | #925856 | #000000 | #efe9e5 | #16583b | #6c4600 | #8c2c22 | 6.657 | 4.969 | 5.124 | 7.384 | 6.044 | 4.969 | 4.511
+THEME | ayu-dark | true | #0d1017 | #10141c | #171b22 | #1b1f29 | #bfbdb6 | #888f9e | #e6b450 | #e6b450 | #000000 | #1e242f | #4cc38a | #eab85c | #f6ada6 | 9.808 | 5.681 | 9.667 | 11.009 | 8.282 | 5.862 | 4.797
+THEME | ayu-mirage | true | #1f2430 | #242936 | #2b2f3c | #171b24 | #cccac2 | #989fac | #ffcc66 | #ffcc66 | #000000 | #2d3445 | #4cc38a | #eab85c | #f6ada6 | 8.852 | 5.459 | 9.742 | 14.081 | 7.577 | 5.830 | 4.672
+THEME | ayu-light | false | #f8f9fa | #fcfcfc | #f1f1f2 | #eaedef | #5c6166 | #5e6672 | #f29718 | #915b0e | #000000 | #e8eaed | #16583b | #6c4600 | #8c2c22 | 5.935 | 5.655 | 5.522 | 9.215 | 5.190 | 5.504 | 4.814
+THEME | dark-modern | true | #181818 | #1f1f1f | #262626 | #2b2b2b | #cccccc | #9d9d9d | #0078d4 | #479ee0 | #000000 | #183347 | #4cc38a | #eab85c | #f6ada6 | 10.264 | 6.078 | 5.679 | 4.637 | 8.156 | 6.547 | 4.829
+THEME | light-modern | false | #f8f8f8 | #ffffff | #f1f1f1 | #e5e5e5 | #3b3b3b | #3b3b3b | #005fb8 | #005fb8 | #ffffff | #e8e8e8 | #16583b | #6c4600 | #8c2c22 | 10.548 | 11.202 | 6.308 | 6.308 | 9.142 | 10.548 | 9.142
+THEME | night-owl | true | #011627 | #011627 | #0a1e2f | #011627 | #d6deeb | #d6deeb | #654aa3 | #a392c8 | #ffffff | #14344f | #4cc38a | #eab85c | #f6ada6 | 13.539 | 13.539 | 6.551 | 6.859 | 9.491 | 13.539 | 9.491
+THEME | light-owl | false | #f0f0f0 | #fbfbfb | #eeeeef | #f0f0f0 | #403f53 | #403f53 | #2aa298 | #1d6e67 | #000000 | #d3e8f8 | #16583b | #6c4600 | #8c2c22 | 8.972 | 9.881 | 5.834 | 6.720 | 8.115 | 8.972 | 8.115
+THEME | cobalt2 | true | #15232d | #193549 | #223d50 | #0d3a58 | #ffffff | #b1b1b1 | #0088ff | #66b8ff | #000000 | #144771 | #5ac893 | #eab85c | #f6ada6 | 12.752 | 5.947 | 5.991 | 5.966 | 9.680 | 7.475 | 4.514
+THEME | oceanic-next | true | #17242c | #1b2b34 | #22323b | #343d46 | #cdd3de | #cdd3de | #5fb3b3 | #79bfbf | #000000 | #2a4950 | #5ac893 | #eab85c | #f6ada6 | 9.689 | 9.689 | 6.948 | 8.586 | 6.445 | 10.541 | 6.445
+THEME | poimandres | true | #1b1e28 | #1b1e28 | #21242f | #2e323f | #a6accd | #8d91a8 | #303340 | #93959c | #ffffff | #262934 | #4cc38a | #eab85c | #f6ada6 | 7.446 | 5.343 | 5.558 | 12.551 | 6.489 | 5.343 | 4.657
+THEME | vesper | true | #101010 | #101010 | #1a1a1a | #313131 | #ffffff | #ffffff | #ffc799 | #ffc799 | #000000 | #232323 | #4cc38a | #eab85c | #f6ada6 | 19.028 | 19.028 | 12.578 | 13.881 | 15.717 | 19.028 | 15.717
+THEME | andromeda | true | #23262e | #23262e | #2a2d35 | #3c3e46 | #d5ced9 | #d5ced9 | #07c1a7 | #11c3ab | #000000 | #1d4849 | #4cc38a | #eab85c | #f6ada6 | 9.840 | 9.840 | 6.784 | 9.195 | 6.582 | 9.840 | 6.582
+THEME | moonlight-ii | true | #1e2030 | #222436 | #292b3e | #191a2a | #c8d3f5 | #c8d3f5 | #3b63cf | #829be0 | #ffffff | #2f334d | #4cc38a | #eab85c | #f6ada6 | 10.259 | 10.259 | 5.616 | 5.424 | 8.282 | 10.803 | 8.282
+THEME | iceberg | true | #161821 | #161821 | #1d1f28 | #0e1015 | #c6c8d1 | #898da1 | #c6c8d1 | #c6c8d1 | #000000 | #1e2132 | #4cc38a | #eab85c | #f6ada6 | 10.604 | 5.383 | 10.604 | 12.584 | 9.542 | 5.383 | 4.844
+COLOUR | #fff | #ffffff
+COLOUR | #ABCDEF | #abcdef
+COLOUR | #abcd | -
+COLOUR | #12345g | -
+COLOUR | oklch(0.5 0.1 200) | #00747a
+COLOUR | oklch(50% 0.1 200) | #00747a
+COLOUR | oklch(0.195 0.006 75) | #171512
+COLOUR | oklch(1 0 0) | #ffffff
+COLOUR | oklch(0 0 0) | #000000
+COLOUR | oklch(0.7 0.4 30) | #ff0000
+COLOUR | oklch(1.5 0 0) | -
+COLOUR | oklch(0.5 0.1) | -
+COLOUR | rgb(1 2 3) | -
