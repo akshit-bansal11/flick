@@ -15,7 +15,8 @@ final class TrayMenuView: ThemedView {
         self.version = version
         super.init(palette: palette)
         frame = NSRect(x: 0, y: 0, width: Tokens.Size.menuWidth, height: Tokens.Size.menuHeight)
-        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeAlways, .inVisibleRect], owner: self))
+        addTrackingArea(
+            NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeAlways, .inVisibleRect], owner: self))
     }
 
     @available(*, unavailable)

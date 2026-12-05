@@ -59,7 +59,9 @@ enum Draw {
     /// Concatenates runs into one string.
     static func runs(_ parts: [NSAttributedString]) -> NSAttributedString {
         let out = NSMutableAttributedString()
-        parts.forEach { out.append($0) }
+        for part in parts {
+            out.append(part)
+        }
         return out
     }
 

@@ -92,7 +92,7 @@ fn list_entries(dir: &Path) -> Vec<Entry> {
             })
         })
         .collect();
-    out.sort_by(|a, b| b.mtime.cmp(&a.mtime));
+    out.sort_by_key(|a| std::cmp::Reverse(a.mtime));
     out.truncate(KEEP);
     out
 }

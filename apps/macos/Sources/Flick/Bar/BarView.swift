@@ -47,14 +47,18 @@ final class BarView: ThemedView {
         super.init(palette: palette)
         foot.count = SampleData.rows.count
         foot.hints = [("enter", "open"), ("cmd+enter", "reveal"), ("cmd+p", "pin"), ("esc", "close")]
-        views.forEach { addSubview($0) }
+        for view in views {
+            addSubview(view)
+        }
         frame = NSRect(origin: .zero, size: BarView.size)
     }
 
     /// Repaints the whole bar in `palette`.
     func apply(_ palette: Palette) {
         self.palette = palette
-        views.forEach { $0.palette = palette }
+        for view in views {
+            view.palette = palette
+        }
     }
 
     @available(*, unavailable)
