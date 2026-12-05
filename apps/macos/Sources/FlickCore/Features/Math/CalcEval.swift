@@ -327,6 +327,9 @@ struct CalcParser {
                 value = try CalcEval.multiply(value, try parseUnary())
             } else if take("/") {
                 value = try CalcEval.divide(value, try parseUnary())
+            } else if startsOperand {
+                // Juxtaposition (`2 h`) multiplies at this level, left to right as fend: `6 km / 2 h` is 3 km h.
+                value = try CalcEval.multiply(value, try parseApplied())
             } else {
                 return value
             }
@@ -340,7 +343,7 @@ struct CalcParser {
         if take("+") {
             return try parseUnary()
         }
-        return try parseJuxtaposition()
+        return try parseApplied()
     }
 
     private var startsOperand: Bool {
@@ -350,14 +353,6 @@ struct CalcParser {
         case .word(let word): return !CalcParser.keywords.contains(word)
         case nil: return false
         }
-    }
-
-    private mutating func parseJuxtaposition() throws -> CalcValue {
-        var value = try parseApplied()
-        while startsOperand {
-            value = try CalcEval.multiply(value, try parseApplied())
-        }
-        return value
     }
 
     /// A power, or a function name applied to the operand after it.
