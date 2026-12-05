@@ -195,7 +195,7 @@ public sealed class ProviderTests
     [Fact]
     public async Task TheHubTimesOutAWaitForTheFirstTokenAndDropsImagesForTextModels()
     {
-        var silent = new FakeProvider("a", hang: true);
+        var silent = new FakeProvider("a", hang: true, model: "gpt-4o");
         var text = new FakeProvider("b", text: "ok", model: "llama3.1");
         var request = new ChatRequest([new ChatMessage(ChatRole.User, "look", [new PngImage("AAAA")])], null);
         var events = await Ask(new ProviderHub([silent, text], TimeSpan.FromMilliseconds(50)), request);
