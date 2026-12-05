@@ -18,8 +18,22 @@ function hotkeyOf(item: Item): string {
   return typeof h === "string" ? h : "";
 }
 
+const KIND_GLYPH: Partial<Record<Item["kind"], string>> = {
+  window: "▭",
+  snippet: "¶",
+  clip: "⎘",
+};
+
+/** Leading glyph of a window, snippet, clip or symbol row; a symbol row shows its character. */
+function glyphOf(item: Item): string {
+  if (item.kind !== "symbol") return KIND_GLYPH[item.kind] ?? "";
+  const v = (item.payload as { value?: unknown } | null)?.value;
+  return typeof v === "string" ? v : "";
+}
+
 export function ResultRow({ item, id, index, selected, query, onActivate }: Props) {
   const hotkey = hotkeyOf(item);
+  const glyph = glyphOf(item);
   return (
     <div
       id={id}
@@ -35,6 +49,11 @@ export function ResultRow({ item, id, index, selected, query, onActivate }: Prop
       <span className="row-mark" aria-hidden="true">
         {selected && "›"}
       </span>
+      {glyph && (
+        <span className="row-glyph" aria-hidden="true">
+          {glyph}
+        </span>
+      )}
       <span className="row-title">
         {highlight(item.title, query).map((s) =>
           s.hit ? <mark key={s.at}>{s.text}</mark> : <span key={s.at}>{s.text}</span>,

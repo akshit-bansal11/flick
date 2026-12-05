@@ -255,6 +255,13 @@ body,
   color: var(--l-accent-text);
 }
 
+.row-glyph {
+  flex: none;
+  min-width: var(--l-sp-7);
+  text-align: center;
+  color: var(--l-muted);
+}
+
 .row-title {
   flex: 1;
   min-width: 0;
