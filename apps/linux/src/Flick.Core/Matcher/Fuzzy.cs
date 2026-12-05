@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace Flick;
@@ -204,8 +205,10 @@ internal sealed class FuzzyMatcher
     /// The best <paramref name="k"/> hits for <paramref name="query"/>, best first (ties: lower index first). An empty query returns
     /// nothing; callers show most-used. <paramref name="accept"/>, when given, is asked about each haystack first and skips those it refuses.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public List<Scored> TopK(string query, MatchIndex index, int k, Func<int, bool>? accept = null)
     {
+        // This and the scoring methods are optimised on first call: a launcher answers a few keystrokes, long before tiered compilation would promote them.
         var atoms = Atoms(query);
         if (atoms.Length == 0 || k <= 0)
         {
@@ -226,6 +229,12 @@ internal sealed class FuzzyMatcher
                 continue;
             }
 
+            // Full and no better than the worst kept hit (a tie loses on its later index): nothing to do.
+            if (heap.Count == k && heap.TryPeek(out var worst, out _) && score <= worst.Score)
+            {
+                continue;
+            }
+
             heap.Enqueue(new Scored(i, score), (((long)score) << 32) | (uint)(int.MaxValue - i));
             if (heap.Count > k)
             {
@@ -242,6 +251,9 @@ internal sealed class FuzzyMatcher
         hits.Reverse();
         return hits;
     }
+
+    /// <summary>The score of <paramref name="query"/> against haystack <paramref name="i"/> alone; null when it does not match.</summary>
+    public int? Score(string query, MatchIndex index, int i) => Atoms(query) is { Length: > 0 } atoms ? ScoreAll(atoms, index, i) : null;
 
     private static Atom[] Atoms(string query) =>
         [.. query.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(ParseAtom).OfType<Atom>()];
@@ -288,6 +300,7 @@ internal sealed class FuzzyMatcher
         return new Atom(caseSensitive ? points : MatchIndex.Fold(points), caseSensitive, kind, negated);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private int? ScoreAll(Atom[] atoms, MatchIndex index, int i)
     {
         var total = 0;
@@ -327,6 +340,7 @@ internal sealed class FuzzyMatcher
     /// The best score of <paramref name="needle"/> placed side by side at a start from <paramref name="from"/> to <paramref name="through"/>,
     /// scored as the fuzzy path scores consecutive characters; -1 when it fits nowhere.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static int Aligned(int[] needle, int[] haystack, byte[] bonus, int from, int through)
     {
         var best = -1;
@@ -350,30 +364,33 @@ internal sealed class FuzzyMatcher
     }
 
     /// <summary>The score of one needle in one haystack, or -1 when its characters do not appear in order.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private int ScoreAtom(int[] needle, int[] haystack, byte[] bonus)
     {
-        // Cheap reject first: in order, anywhere. Most haystacks end here.
-        var first = -1;
-        var next = 0;
-        for (var j = 0; j < haystack.Length && next < needle.Length; j++)
-        {
-            if (haystack[j] == needle[next])
-            {
-                if (next == 0)
-                {
-                    first = j;
-                }
-
-                next++;
-            }
-        }
-
-        if (next < needle.Length)
+        // Cheap reject first, as nucleo's prefilter: each needle character after the previous one, found with a vectorised IndexOf.
+        // Most haystacks end here.
+        var span = haystack.AsSpan();
+        var first = span.IndexOf(needle[0]);
+        if (first < 0)
         {
             return -1;
         }
 
-        if (previousRow.Length < haystack.Length)
+        var at = first;
+        for (var i = 1; i < needle.Length; i++)
+        {
+            var found = span[(at + 1)..].IndexOf(needle[i]);
+            if (found < 0)
+            {
+                return -1;
+            }
+
+            at += found + 1;
+        }
+
+        // No match can end after the last occurrence of the last needle character, so the columns past it are never needed.
+        var end = at + 2 + span[(at + 1)..].LastIndexOf(needle[^1]);
+        if (previousRow.Length < end)
         {
             previousRow = new int[haystack.Length];
             currentRow = new int[haystack.Length];
@@ -384,7 +401,7 @@ internal sealed class FuzzyMatcher
         for (var i = 0; i < needle.Length; i++)
         {
             var gap = Impossible;
-            for (var j = first; j < haystack.Length; j++)
+            for (var j = first; j < end; j++)
             {
                 // Best way to reach column j from a column at least two back, paying the gap in between.
                 if (i > 0 && j >= first + 2)
@@ -422,7 +439,7 @@ internal sealed class FuzzyMatcher
         }
 
         var result = Impossible;
-        for (var j = first; j < haystack.Length; j++)
+        for (var j = first; j < end; j++)
         {
             result = Math.Max(result, previous[j]);
         }

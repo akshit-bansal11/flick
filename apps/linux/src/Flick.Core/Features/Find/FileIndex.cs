@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Flick;
 
 /// <summary>One Find result.</summary>
@@ -102,7 +104,12 @@ internal sealed class FileIndex
         Parallel.For(0, slots.Length, new ParallelOptions { CancellationToken = cancellationToken }, chunk =>
         {
             var start = chunk * FileStore.ChunkSize;
-            slots[chunk] = new FuzzyMatcher().TopK(query, current.Chunk(chunk), keep, i => (current.Letters(start + i) & wanted) == wanted);
+            // Optimised at once: it runs for every name, long before tiered compilation would promote it.
+            slots[chunk] = new FuzzyMatcher().TopK(
+                query,
+                current.Chunk(chunk),
+                keep,
+                [MethodImpl(MethodImplOptions.AggressiveOptimization)] (i) => (current.Letters(start + i) & wanted) == wanted);
         });
 
         List<(int At, int Score)> found = [];
@@ -125,7 +132,7 @@ internal sealed class FileIndex
         {
             if (best[i].At < current.Count && current.Parent(best[i].At) is { } parent)
             {
-                best[i] = (best[i].At, best[i].Score + (ScoreOf(matcher, query, current.Chunk(parent / FileStore.ChunkSize), parent % FileStore.ChunkSize) / 8));
+                best[i] = (best[i].At, best[i].Score + ((matcher.Score(query, current.Chunk(parent / FileStore.ChunkSize), parent % FileStore.ChunkSize) ?? 0) / 8));
             }
         }
 
@@ -154,9 +161,6 @@ internal sealed class FileIndex
 
         return hits;
     }
-
-    private static int ScoreOf(FuzzyMatcher matcher, string query, MatchIndex index, int at) =>
-        matcher.TopK(query, index, 1, i => i == at) is [var only] ? only.Score : 0;
 
     /// <summary>The letters every matching name must contain, as a bit set: the letters and digits of each word that is not an exclusion.</summary>
     internal static ulong RequiredLetters(string query)
