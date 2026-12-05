@@ -39,7 +39,7 @@ internal sealed class WebFeature(IProcessLauncher launcher) : IFeature
     ]);
 
     /// <summary>The title of the first shortcut, for the plain-text "Search &lt;title&gt;" row; null with no shortcuts.</summary>
-    public string? FallbackTitle => Volatile.Read(ref shortcuts).All.FirstOrDefault()?.Title;
+    public string? FallbackTitle => Volatile.Read(ref shortcuts).All is { Count: > 0 } all ? all[0].Title : null;
 
     /// <summary>The row for the first shortcut and <paramref name="text"/>, id <c>web:fallback</c>; null for blank text. Opening goes through <see cref="Execute"/>.</summary>
     public Item? FallbackItem(string text) => Volatile.Read(ref shortcuts).FallbackItem(text);
