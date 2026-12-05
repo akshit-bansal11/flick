@@ -16,7 +16,10 @@ if let flag = arguments.firstIndex(of: "--gallery") {
     exit(Gallery.render(to: arguments[flag + 1]))
 }
 
-let delegate = AppDelegate()
-application.delegate = delegate
-application.setActivationPolicy(.accessory)
-application.run()
+// Top-level code runs on the main thread, but Swift 6 does not treat it as main-actor isolated.
+MainActor.assumeIsolated {
+    let delegate = AppDelegate()
+    application.delegate = delegate
+    application.setActivationPolicy(.accessory)
+    application.run()
+}

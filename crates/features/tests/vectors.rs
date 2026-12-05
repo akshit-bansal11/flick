@@ -430,7 +430,13 @@ fn rates_text() -> String {
                     Some(v) => rates::format_amount(v, &a.to),
                     None => "-".to_owned(),
                 };
-                format!("ASK | {} | {} | {} | {} | {shown}", field(text), a.amount, a.from, a.to)
+                format!(
+                    "ASK | {} | {} | {} | {} | {shown}",
+                    field(text),
+                    a.amount,
+                    a.from,
+                    a.to
+                )
             }
             None => format!("ASK | {} | -", field(text)),
         };
@@ -606,8 +612,7 @@ fn devutils_text() -> String {
          # TD | text | date_to_unix(text), or - when it fails\n",
     );
     for text in PARSE {
-        writeln!(out, "P | {} | {}", field(text), field(&parsed(text)))
-            .expect("write to a string");
+        writeln!(out, "P | {} | {}", field(text), field(&parsed(text))).expect("write to a string");
     }
     for text in QUERY {
         let input = Input {
