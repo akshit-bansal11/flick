@@ -101,6 +101,10 @@ Installers are built by GitHub Actions. A test build: `gh workflow run release.y
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md). Be kind: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Design decisions are in [docs/adr/](docs/adr/) and [DECISIONS.md](DECISIONS.md).
 
+## Credits
+
+Emoji names and keywords: [emojibase](https://github.com/milesj/emojibase), MIT. Symbol names and Alt-code tables: the [Unicode Character Database](https://www.unicode.org/ucd/), [Unicode License v3](https://www.unicode.org/license.txt). Licence texts: [crates/features/data/LICENSES.md](crates/features/data/LICENSES.md).
+
 ## License
 
 [MIT](LICENSE). Ported editor themes keep their own licences, listed in [THIRD-PARTY-THEMES.md](THIRD-PARTY-THEMES.md).

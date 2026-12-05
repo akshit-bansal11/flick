@@ -90,3 +90,7 @@ harness = false
 [[bench]]
 name = "devutils"
 harness = false
+
+[[bench]]
+name = "emoji"
+harness = false

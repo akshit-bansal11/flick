@@ -6,6 +6,7 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 
 ### Added
 
+- Emoji and symbols after `:`: search by name, paste with Enter, look up Alt codes.
 - Developer utilities after `=`: UUID v4 and v7, ULID, passwords, base64, URL encoding, SHA-256 and SHA-512, timestamps and JSON formatting.
 
 ### Changed

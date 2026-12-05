@@ -35,6 +35,11 @@ export function About() {
           description={`${APP_DISPLAY_NAME} is released under this licence.`}
           value={<span className="s-mono">{about.license}</span>}
         />
+        <SettingRow
+          label="Emoji and symbol data"
+          description="Names from emojibase (MIT) and the Unicode Character Database (Unicode License v3)."
+          value={<span className="s-mono">MIT, Unicode v3</span>}
+        />
       </Section>
 
       <Section title="Links" description="Some themes are ports of editor themes; see the credits.">
