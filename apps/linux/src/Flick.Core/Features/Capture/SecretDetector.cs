@@ -43,6 +43,9 @@ internal enum SecretKind
 /// </summary>
 internal static partial class SecretDetector
 {
+    /// <summary>The key patterns in <c>detect.rs</c> order, for the redactor (<see cref="Redactor"/>); the high-entropy check is not among them.</summary>
+    public static IReadOnlyList<Regex> KeyPatterns { get; } = [Anthropic(), OpenAi(), GitHub(), Aws(), Slack(), Google(), Bearer(), Jwt(), PrivateKey()];
+
     /// <summary>The kind of secret <paramref name="text"/> appears to contain, or null.</summary>
     public static SecretKind? Find(string text)
     {

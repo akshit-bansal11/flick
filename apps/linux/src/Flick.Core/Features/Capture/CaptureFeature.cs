@@ -208,11 +208,24 @@ internal sealed class CaptureFeature(ISecretStore secrets, Func<DateTimeOffset>?
     private static string Text(JsonNode? payload, string key) =>
         payload?[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text : string.Empty;
 
+    // The integration secret integration.<id>@<host>, as on Windows; null when none is saved (or the id cannot name one). The string is
+    // only for building the request.
+    private async Task<string?> Secret(string id, string host, CancellationToken cancellationToken)
+    {
+        if (SecretName.Integration(id, host) is not { } name)
+        {
+            return null;
+        }
+
+        using var secret = await secrets.Read(name, cancellationToken).ConfigureAwait(false);
+        return secret?.Reveal();
+    }
+
     private async Task ToWebhook(HttpClient client, AppConfig current, string id, Captured parsed, DateTimeOffset local, CancellationToken cancellationToken)
     {
         var hook = current.Integrations.Webhooks.FirstOrDefault(w => w.Enabled && $"webhook.{w.Name}" == id)
             ?? throw FeatureException.Other("That webhook is not enabled");
-        var url = await secrets.Get(id, hook.Host, cancellationToken).ConfigureAwait(false) ?? throw FeatureException.Other("Add the webhook URL first");
+        var url = await Secret(id, hook.Host, cancellationToken).ConfigureAwait(false) ?? throw FeatureException.Other("Add the webhook URL first");
         var body = new JsonObject { ["text"] = parsed.Text, ["fields"] = parsed.Fields(), ["time"] = local.ToString("O", System.Globalization.CultureInfo.InvariantCulture) };
         await CaptureNet.PostWebhook(client, url, hook.Host, body, retryDelays, cancellationToken).ConfigureAwait(false);
     }
@@ -220,7 +233,7 @@ internal sealed class CaptureFeature(ISecretStore secrets, Func<DateTimeOffset>?
     private async Task ToNotion(HttpClient client, AppConfig current, Captured parsed, DateOnly today, CancellationToken cancellationToken)
     {
         var database = current.Integrations.Notion.DatabaseId;
-        var token = await secrets.Get("notion", CaptureNet.NotionHost, cancellationToken).ConfigureAwait(false) ?? throw FeatureException.Other("Add the Notion token first");
+        var token = await Secret("notion", CaptureNet.NotionHost, cancellationToken).ConfigureAwait(false) ?? throw FeatureException.Other("Add the Notion token first");
         NotionSchema? schema;
         lock (gate)
         {

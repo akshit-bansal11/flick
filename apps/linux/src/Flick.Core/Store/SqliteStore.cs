@@ -12,7 +12,7 @@ namespace Flick;
 /// (kept, not deleted) and replaced. A commit that fails is rolled back and its messages replayed in the next transaction, up to three
 /// times, so a busy or full disk does not silently drop history.
 /// </summary>
-internal sealed class SqliteStore : IStore
+internal sealed class SqliteStore : IStore, ISecretMeta
 {
     /// <summary>Longest clipboard text (in characters) that is stored; longer text is skipped, not truncated.</summary>
     public const int ClipMaxChars = 20_000;
@@ -281,6 +281,45 @@ internal sealed class SqliteStore : IStore
             while (reader.Read())
             {
                 rows.Add(new ClipRow(reader.GetInt64(0), reader.GetString(1), reader.GetString(2), reader.GetInt64(3), reader.GetInt64(4) != 0));
+            }
+
+            return rows;
+        }
+    }
+
+    /// <inheritdoc />
+    public void PutSecretMeta(SecretMetaRow row)
+    {
+        // Committed at once, like a clear: Settings reads the row back right after a key is saved.
+        if (Send(new SecretMetaPutMessage(row)))
+        {
+            Flush();
+        }
+    }
+
+    /// <inheritdoc />
+    public void RemoveSecretMeta(string name)
+    {
+        if (Send(new SecretMetaRemoveMessage(name)))
+        {
+            Flush();
+        }
+    }
+
+    /// <inheritdoc />
+    public void TouchSecretMeta(string name, long lastUsed) => Send(new SecretMetaTouchMessage(name, lastUsed));
+
+    /// <inheritdoc />
+    public IReadOnlyList<SecretMetaRow> ListSecretMeta()
+    {
+        lock (readGate)
+        {
+            using var command = new SqliteCommand("SELECT name, host, added_at, last_used FROM secret_meta ORDER BY name", readConnection);
+            using var reader = command.ExecuteReader();
+            var rows = new List<SecretMetaRow>();
+            while (reader.Read())
+            {
+                rows.Add(new SecretMetaRow(reader.GetString(0), reader.GetString(1), reader.GetInt64(2), reader.IsDBNull(3) ? null : reader.GetInt64(3)));
             }
 
             return rows;
@@ -626,6 +665,36 @@ internal sealed class SqliteStore : IStore
             case ClipPutMessage m:
                 ClipPutRow(m);
                 break;
+            case SecretMetaPutMessage m:
+                using (var command = new SqliteCommand(
+                    "INSERT OR REPLACE INTO secret_meta (name, host, added_at, last_used) VALUES ($name, $host, $added, $used)",
+                    writeConnection))
+                {
+                    command.Parameters.AddWithValue("$name", m.Row.Name);
+                    command.Parameters.AddWithValue("$host", m.Row.Host);
+                    command.Parameters.AddWithValue("$added", m.Row.AddedAt);
+                    command.Parameters.AddWithValue("$used", (object?)m.Row.LastUsed ?? DBNull.Value);
+                    command.ExecuteNonQuery();
+                }
+
+                break;
+            case SecretMetaRemoveMessage m:
+                using (var command = new SqliteCommand("DELETE FROM secret_meta WHERE name = $name", writeConnection))
+                {
+                    command.Parameters.AddWithValue("$name", m.Name);
+                    command.ExecuteNonQuery();
+                }
+
+                break;
+            case SecretMetaTouchMessage m:
+                using (var command = new SqliteCommand("UPDATE secret_meta SET last_used = $used WHERE name = $name", writeConnection))
+                {
+                    command.Parameters.AddWithValue("$used", m.LastUsed);
+                    command.Parameters.AddWithValue("$name", m.Name);
+                    command.ExecuteNonQuery();
+                }
+
+                break;
             case ClipDeleteMessage m:
                 using (var command = new SqliteCommand("DELETE FROM clip_history WHERE id = $id", writeConnection))
                 {
@@ -734,6 +803,12 @@ internal sealed class SqliteStore : IStore
     private sealed record ClipPutMessage(string Text, string App, long Ts, int Cap) : WriteMessage;
 
     private sealed record ClipDeleteMessage(long Id) : WriteMessage;
+
+    private sealed record SecretMetaPutMessage(SecretMetaRow Row) : WriteMessage;
+
+    private sealed record SecretMetaRemoveMessage(string Name) : WriteMessage;
+
+    private sealed record SecretMetaTouchMessage(string Name, long LastUsed) : WriteMessage;
 
     private sealed record FlushMessage(ManualResetEventSlim Done) : WriteMessage;
 }

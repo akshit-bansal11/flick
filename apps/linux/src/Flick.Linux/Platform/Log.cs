@@ -10,7 +10,7 @@ internal static class Log
     /// <summary>The log file's path.</summary>
     public static string FilePath => Path.Combine(Xdg.StateFolder, "app.log");
 
-    /// <summary>Appends one timestamped line. <paramref name="message"/> must not carry user text or secrets.</summary>
+    /// <summary>Appends one timestamped line, redacted (key patterns and every stored secret, ADR-011 rule 7). <paramref name="message"/> must still not carry user text or secrets.</summary>
     public static void Write(string message)
     {
         try
@@ -18,7 +18,7 @@ internal static class Log
             lock (Gate)
             {
                 Xdg.EnsureFolder(Xdg.StateFolder);
-                File.AppendAllText(FilePath, string.Create(CultureInfo.InvariantCulture, $"{DateTimeOffset.UtcNow:O} {message}\n"));
+                File.AppendAllText(FilePath, string.Create(CultureInfo.InvariantCulture, $"{DateTimeOffset.UtcNow:O} {Redactor.Global.Redact(message)}\n"));
                 File.SetUnixFileMode(FilePath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             }
         }

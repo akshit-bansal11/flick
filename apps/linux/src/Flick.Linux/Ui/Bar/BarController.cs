@@ -51,7 +51,9 @@ internal sealed class BarController : IDisposable
             await registry.Register(new WebFeature(launcher)).ConfigureAwait(false);
             await registry.Register(new PortsFeature(new LinuxPortsOs())).ConfigureAwait(false);
             await registry.Register(new MediaFeature(mpris, launcher)).ConfigureAwait(false);
-            await registry.Register(new CaptureFeature(new SecretStore())).ConfigureAwait(false);
+            var vault = new SecretServiceVault(meta: null);
+            platform.Add(vault);
+            await registry.Register(new CaptureFeature(vault)).ConfigureAwait(false);
             await registry.Register(new SysSettingsFeature(settings, launcher)).ConfigureAwait(false);
             await registry.ApplyConfig(config.Current, context).ConfigureAwait(false);
             Post(new LauncherEvent.EnabledSources(registry.RunningIds(), (registry.Get("web") as WebFeature)?.FallbackTitle));

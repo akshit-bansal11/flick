@@ -22,10 +22,12 @@ public class CaptureTests
     {
         public List<string> Asked { get; } = [];
 
-        public Task<string?> Get(string id, string host, CancellationToken cancellationToken)
+        public Task<SecretString?> Read(SecretName name, CancellationToken cancellationToken)
         {
-            Asked.Add($"{id}@{host}");
-            return Task.FromResult(values.TryGetValue($"{id}@{host}", out var value) ? value : null);
+            Assert.Equal("integration", name.Kind);
+            var key = $"{name.Id}@{name.Host}";
+            Asked.Add(key);
+            return Task.FromResult(values.TryGetValue(key, out var value) ? new SecretString(value) : null);
         }
     }
 

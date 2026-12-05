@@ -6,13 +6,6 @@ using System.Text.Json.Nodes;
 
 namespace Flick;
 
-/// <summary>Where a secret lives: the desktop keyring (Secret Service). Secrets are bound to one host and never touch config, SQLite or logs (ADR-011).</summary>
-internal interface ISecretStore
-{
-    /// <summary>The secret saved under <paramref name="id"/> for <paramref name="host"/>; null when none is saved for that host.</summary>
-    Task<string?> Get(string id, string host, CancellationToken cancellationToken);
-}
-
 /// <summary>A finished HTTP exchange: the status and the capped body.</summary>
 internal sealed record CaptureReply(int Status, byte[] Body, int? RetryAfterSeconds);
 
