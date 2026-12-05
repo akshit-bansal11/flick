@@ -23,7 +23,7 @@ fn rows(name: &str) -> Vec<Vec<String>> {
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
         .map(|l| {
             l.split('|')
-                .map(|f| f.trim().replace("{+}", "").replace("\n", "\n"))
+                .map(|f| f.trim().replace("{+}", "").replace("\\n", "\n"))
                 .collect()
         })
         .collect()

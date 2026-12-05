@@ -51,7 +51,9 @@ public class InstanceSocketTests
 
         Assert.NotNull(instance);
         Assert.True(InstanceSocket.Send(path, Command.Toggle));
-        Assert.True(heard.Wait(TimeSpan.FromSeconds(5)), "the command did not arrive");
+        Assert.True(
+            heard.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken),
+            "the command did not arrive");
         Assert.Equal(Command.Toggle, received);
     }
 
