@@ -1,0 +1,134 @@
+name: macOS
+
+# The native Mac app (apps/macos). Its own workflow so the Windows jobs of ci.yml never wait for a Mac runner.
+# Runs when the Mac app, the shared vectors or the theme seeds change; a manual run (gh workflow run macos.yml)
+# also regenerates vectors/themes.txt (the `vectors` job).
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'apps/macos/**'
+      - 'vectors/**'
+      - 'crates/launcher-core/src/theme/seeds/**'
+      - '.github/workflows/macos.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/macos/**'
+      - 'vectors/**'
+      - 'crates/launcher-core/src/theme/seeds/**'
+      - '.github/workflows/macos.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Format lint, build with warnings as errors, unit tests (including the shared vectors).
+  macos:
+    name: macos
+    runs-on: macos-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/macos
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Format lint
+        run: swift format lint --strict -r Sources Tests Package.swift
+
+      # Nobody working from Windows can run swift format, so a red lint step hands back the fix: what the
+      # formatter would have changed, as a patch to apply with `git apply` from the repo root.
+      - name: Write the formatting fix as a patch
+        if: failure()
+        run: |
+          swift format format --in-place --recursive Sources Tests Package.swift
+          git diff > "$RUNNER_TEMP/macos-format.patch"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure()
+        with:
+          name: macos-format-patch
+          path: ${{ runner.temp }}/macos-format.patch
+          if-no-files-found: ignore
+
+      - name: Build
+        run: swift build -Xswiftc -warnings-as-errors
+
+      - name: Test
+        run: swift test
+
+  # A universal menu bar app, ad hoc signed. Its own job: the release build is the slowest part.
+  macos-app:
+    name: macos-app
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Build the app
+        run: bash apps/macos/bundle.sh 0.0.0-dev publish
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: flick-macos
+          path: publish/Flick-mac.zip
+          if-no-files-found: error
+
+  # Draws the bar and the tray menu offscreen in Dusk and Day, for the owner to compare with the Windows
+  # screenshots. Not gating: a runner without a window server cannot draw.
+  macos-gallery:
+    name: macos-gallery
+    runs-on: macos-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Render the gallery
+        working-directory: apps/macos
+        run: swift run Flick --gallery "$RUNNER_TEMP/gallery"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: flick-macos-gallery
+          path: ${{ runner.temp }}/gallery
+          if-no-files-found: error
+
+  # Manual runs only: writes vectors/themes.txt from the Rust theme engine. Download it with
+  # `gh run download <run-id> -n vectors` and commit it (vectors/README.md).
+  vectors:
+    name: vectors
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+
+      - name: Write vectors/themes.txt
+        env:
+          FLICK_WRITE_VECTORS: '1'
+        run: cargo test -p launcher-core --test vectors themes_vectors
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: vectors
+          path: vectors/themes.txt
+          if-no-files-found: error
