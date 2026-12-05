@@ -79,9 +79,15 @@ describe("reducer", () => {
     expect(b.effects).toEqual([{ type: "search", seq: 2, mode: "command", text: "abc", sources }]);
   });
 
-  it("find searches the find wire with apps, files and nlfind", () => {
+  it("find searches the find wire with apps, files, nlfind and recent", () => {
     expect(reduce(inMode("find"), { type: "text", text: "a" }).effects).toEqual([
-      { type: "search", seq: 1, mode: "find", text: "a", sources: ["apps", "files", "nlfind"] },
+      {
+        type: "search",
+        seq: 1,
+        mode: "find",
+        text: "a",
+        sources: ["apps", "files", "nlfind", "recent"],
+      },
     ]);
   });
 
