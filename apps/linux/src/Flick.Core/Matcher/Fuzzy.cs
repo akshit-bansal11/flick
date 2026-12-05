@@ -320,7 +320,7 @@ internal sealed class FuzzyMatcher
                 var best = Impossible;
                 if (j > first && previous[j - 1] > Impossible / 2)
                 {
-                    best = previous[j - 1] + Math.Max(bonus[j], BonusConsecutive);
+                    best = previous[j - 1] + Math.Max((int)bonus[j], BonusConsecutive);
                 }
 
                 if (gap > Impossible / 2)

@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 
 namespace Flick;
@@ -61,7 +62,7 @@ internal static class SkipRules
         @"target\*\incremental",
     ];
 
-    private static readonly char[] BadBodyChars = [':', '<', '>', '"', '|', '?'];
+    private static readonly SearchValues<char> BadBodyChars = SearchValues.Create(":<>\"|?");
 
     /// <summary>
     /// Validates a skip list from the UI: every entry through the entry rules, then deduplicated case-insensitively. Returns the
@@ -154,7 +155,7 @@ internal static class SkipRules
         }
 
         var body = drive ? s[2..] : s;
-        if (body.IndexOfAny(BadBodyChars) >= 0)
+        if (body.AsSpan().IndexOfAny(BadBodyChars) >= 0)
         {
             error = SkipError.BadChar;
             return null;
