@@ -175,13 +175,13 @@ public class FindTests
         var index = new FileIndex();
         index.Replace(Scan(folder));
 
-        var hits = index.Find("budget", 10);
+        var hits = index.Find("budget", 10, TestContext.Current.CancellationToken);
 
         Assert.Equal(["budget.xlsx", "budget-2024-final.xlsx"], hits.Select(h => h.Name));
         Assert.All(hits, h => Assert.Equal(Path.Combine(folder.Root, "docs"), h.Parent));
-        Assert.Empty(index.Find("zzzz", 10));
-        Assert.Empty(index.Find("   ", 10));
-        Assert.Equal("holiday.png", Assert.Single(index.Find("hol png", 10)).Name);
+        Assert.Empty(index.Find("zzzz", 10, TestContext.Current.CancellationToken));
+        Assert.Empty(index.Find("   ", 10, TestContext.Current.CancellationToken));
+        Assert.Equal("holiday.png", Assert.Single(index.Find("hol png", 10, TestContext.Current.CancellationToken)).Name);
     }
 
     [Fact]
@@ -195,17 +195,17 @@ public class FindTests
         var added = Path.Combine(folder.Root, "new/alpha-new.txt");
 
         index.Apply([new FileChange.Upsert(added, false), new FileChange.Remove(Path.Combine(folder.Root, "gone"))]);
-        var names = index.Find("alpha", 10).Select(h => h.Name).ToList();
+        var names = index.Find("alpha", 10, TestContext.Current.CancellationToken).Select(h => h.Name).ToList();
 
         Assert.Equal(["alpha.txt", "alpha-new.txt"], names);
         Assert.Equal(3, index.PendingChanges);
 
         index.Apply([new FileChange.Remove(Path.Combine(folder.Root, "new"))]);
-        Assert.Equal(["alpha.txt"], index.Find("alpha", 10).Select(h => h.Name));
+        Assert.Equal(["alpha.txt"], index.Find("alpha", 10, TestContext.Current.CancellationToken).Select(h => h.Name));
 
         index.Replace(Scan(folder));
         Assert.Equal(0, index.PendingChanges);
-        Assert.Equal(2, index.Find("alpha", 10).Count);
+        Assert.Equal(2, index.Find("alpha", 10, TestContext.Current.CancellationToken).Count);
     }
 
     [Fact]
@@ -382,7 +382,7 @@ public class FindTests
         foreach (var query in queries)
         {
             // Warm-up: the first call of each path pays for JIT, which a running launcher has long paid.
-            _ = index.Find(query, FindFeature.Fetch);
+            _ = index.Find(query, FindFeature.Fetch, TestContext.Current.CancellationToken);
         }
 
         List<double> times = [];
@@ -391,7 +391,7 @@ public class FindTests
             foreach (var query in queries)
             {
                 var start = Stopwatch.GetTimestamp();
-                _ = index.Find(query, FindFeature.Fetch);
+                _ = index.Find(query, FindFeature.Fetch, TestContext.Current.CancellationToken);
                 times.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
             }
         }

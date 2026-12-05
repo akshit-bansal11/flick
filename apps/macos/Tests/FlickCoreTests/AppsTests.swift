@@ -139,14 +139,16 @@ final class AppsTests: XCTestCase {
         }
     }
 
-    func testOneWrongLetterFindsTheAppOnlyFromFourLetters() {
+    func testOneWrongLetterFindsTheAppOnlyFromFourLetters() throws {
         let apps = index(["Spotify", "Notepad"])
         let matcher = FuzzyMatcher()
         for typo in ["spotfy", "spotifu"] {
-            let items = AppsFeature.match(typo, in: apps, matcher: matcher)
-            XCTAssertEqual(items.first?.title, "Spotify", typo)
-            XCTAssertEqual(try XCTUnwrap(items.first).score, 0.3 * AppsFeature.ceiling, accuracy: 1e-6)
+            XCTAssertEqual(AppsFeature.match(typo, in: apps, matcher: matcher).first?.title, "Spotify", typo)
         }
+        // "spotfy" is still a fuzzy hit (letters in order); only "spotifu" needs the one-edit fallback, which scores
+        // 0.3 of the ceiling, as in crates/features/src/search.rs.
+        let fallback = try XCTUnwrap(AppsFeature.match("spotifu", in: apps, matcher: matcher).first)
+        XCTAssertEqual(fallback.score, 0.3 * AppsFeature.ceiling, accuracy: 1e-6)
         XCTAssertTrue(AppsFeature.match("zzz", in: apps, matcher: matcher).isEmpty)
     }
 

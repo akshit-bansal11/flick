@@ -27,7 +27,7 @@ internal sealed class SkipMatcher
     {
         foreach (var raw in entries)
         {
-            var entry = raw.Trim().Replace('\', '/').TrimEnd('/');
+            var entry = raw.Trim().Replace('\\', '/').TrimEnd('/');
             if (entry.Length == 0 || (entry.Length >= 2 && entry[1] == ':' && char.IsAsciiLetter(entry[0])))
             {
                 continue;
