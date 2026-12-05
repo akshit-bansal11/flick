@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <!-- Plain net10.0: no UI, no D-Bus, no OS suffix. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Flick</RootNamespace>
+    <AssemblyName>Flick.Core</AssemblyName>
+    <NeutralLanguage>en</NeutralLanguage>
+    <IsPackable>false</IsPackable>
+    <!-- The app publishes single-file for linux-x64 and linux-arm64; naming them here puts those runtimes and the
+         single-file analyzer's package in this project's lock file too, which the locked restore of `dotnet publish -r` needs. -->
+    <RuntimeIdentifiers>linux-x64;linux-arm64</RuntimeIdentifiers>
+    <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The theme seeds are the Rust crate's own files, linked, not copied: a copy would go stale. Read through
+         Registry.Builtin as "seeds/<file>". -->
+    <EmbeddedResource Include="..\..\..\..\crates\launcher-core\src\theme\seeds\*.json" LogicalName="seeds/%(Filename)%(Extension)" WithCulture="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Every type here stays internal. -->
+    <InternalsVisibleTo Include="Flick.Linux" />
+    <InternalsVisibleTo Include="Flick.Core.Tests" />
+    <InternalsVisibleTo Include="Flick.Linux.Tests" />
+  </ItemGroup>
+
+</Project>
