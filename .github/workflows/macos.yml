@@ -143,10 +143,12 @@ jobs:
             vectors/config.txt
             vectors/frecency.txt
             vectors/store.txt
+            vectors/secrets.txt
+            vectors/redact.txt
           if-no-files-found: error
 
   # Manual runs only: writes calc.txt, calc-reject.txt, rates.txt and devutils.txt from the features crate (fend, the ECB parser,
-  # the developer utilities). On Windows because the features crate links the `win` crate. Download them with
+  # the developer utilities) and sse.txt, wire.txt and presets.txt from the providers crate. On Windows because the features crate links the `win` crate. Download them with
   # `gh run download <run-id> -n vectors-features -D vectors` and commit them (vectors/README.md).
   vectors-features:
     name: vectors-features
@@ -168,7 +170,9 @@ jobs:
       - name: Write the generated vectors
         env:
           FLICK_WRITE_VECTORS: '1'
-        run: cargo test -p features --test vectors
+        run: |
+          cargo test -p features --test vectors
+          cargo test -p providers --test vectors
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -178,4 +182,7 @@ jobs:
             vectors/calc-reject.txt
             vectors/rates.txt
             vectors/devutils.txt
+            vectors/sse.txt
+            vectors/wire.txt
+            vectors/presets.txt
           if-no-files-found: error
