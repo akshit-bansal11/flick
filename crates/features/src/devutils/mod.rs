@@ -5,12 +5,14 @@
 //! only answers `Outcome::Copied` and the shell copies `payload.value`. `query` is pure: it
 //! reads the clock and the OS random source, never a file or the network.
 
-mod encode;
-mod hash;
-mod ids;
-mod json;
-mod password;
-mod time;
+// Public so the shared vectors (`tests/vectors.rs`) can pin the random and clock-driven parts
+// through `ids::uuid_v7_from`, `ids::ulid_from` and `password::password` with fixed inputs.
+pub mod encode;
+pub mod hash;
+pub mod ids;
+pub mod json;
+pub mod password;
+pub mod time;
 
 use crate::ctx::FeatureCtx;
 use crate::error::FeatureError;

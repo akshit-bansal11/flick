@@ -114,7 +114,8 @@ jobs:
           if-no-files-found: error
 
   # Manual runs only: writes the generated vector files (themes.txt, config.txt, frecency.txt, store.txt) from the Rust reference. Download
-  # them with `gh run download <run-id> -n vectors` and commit them (vectors/README.md).
+  # them with `gh run download <run-id> -n vectors` and commit them (vectors/README.md). The features crate's vectors come from the
+  # `vectors-features` job.
   vectors:
     name: vectors
     if: github.event_name == 'workflow_dispatch'
@@ -142,4 +143,39 @@ jobs:
             vectors/config.txt
             vectors/frecency.txt
             vectors/store.txt
+          if-no-files-found: error
+
+  # Manual runs only: writes calc.txt, calc-reject.txt, rates.txt and devutils.txt from the features crate (fend, the ECB parser,
+  # the developer utilities). On Windows because the features crate links the `win` crate. Download them with
+  # `gh run download <run-id> -n vectors-features -D vectors` and commit them (vectors/README.md).
+  vectors-features:
+    name: vectors-features
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+
+      - name: Write the generated vectors
+        env:
+          FLICK_WRITE_VECTORS: '1'
+        run: cargo test -p features --test vectors
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: vectors-features
+          path: |
+            vectors/calc.txt
+            vectors/calc-reject.txt
+            vectors/rates.txt
+            vectors/devutils.txt
           if-no-files-found: error
