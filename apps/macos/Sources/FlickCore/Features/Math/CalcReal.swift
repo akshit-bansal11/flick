@@ -80,10 +80,6 @@ struct CalcRat: Equatable, Sendable {
         CalcRat(a.num * b.den, a.den * b.num)
     }
 
-    static func < (a: CalcRat, b: CalcRat) -> Bool {
-        a.num * b.den < b.num * a.den
-    }
-
     var magnitude: CalcRat { CalcRat(num.magnitude, den) }
 
     /// Rough size in bits, to refuse work fend would never finish.
@@ -234,8 +230,8 @@ struct CalcReal: Equatable, Sendable {
         if numExact && denExact {
             return (CalcRat(numRoot, denRoot), true)
         }
-        let top = numExact ? CalcRat(numRoot) : iterRoot(CalcRat(numRoot), CalcRat(value.num), n)
-        let bottom = denExact ? CalcRat(denRoot) : iterRoot(CalcRat(denRoot), CalcRat(value.den), n)
+        let top = numExact ? CalcRat(numRoot) : iterRoot(value.num, n)
+        let bottom = denExact ? CalcRat(denRoot) : iterRoot(value.den, n)
         return (top / bottom, false)
     }
 
@@ -254,20 +250,12 @@ struct CalcReal: Equatable, Sendable {
         return low
     }
 
-    /// fend's `iter_root_n`: 50 bisection steps between `low` and `low + 1`.
-    private static func iterRoot(_ start: CalcRat, _ value: CalcRat, _ n: Int) -> CalcRat {
-        var low = start
-        var high = start + .one
-        let two = CalcRat(2)
-        for _ in 0..<50 {
-            let guess = (low + high) / two
-            if guess.power(n) < value {
-                low = guess
-            } else {
-                high = guess
-            }
-        }
-        return (low + high) / two
+    /// fend's `iter_root_n` for an integer that is no perfect `n`-th power. Its 50 bisection steps over fractions,
+    /// between floor(root) and floor(root) + 1, always end on `(2t + 1) / 2^51` with `t` the floor root of
+    /// `value * 2^(50n)`; integers only, as the fraction steps cost 0.5 ms for `sqrt(2)`.
+    private static func iterRoot(_ value: CalcBigInt, _ n: Int) -> CalcRat {
+        let t = floorRoot(value.shiftedLeft(50 * n), n)
+        return CalcRat(t.shiftedLeft(1) + .one, CalcBigInt.one.shiftedLeft(51))
     }
 
     // MARK: functions (fend's `Real` and `BigRat`)
