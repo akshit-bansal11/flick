@@ -28,9 +28,17 @@ enum Vectors {
             }
             let parent = directory.deletingLastPathComponent()
             if parent.path == directory.path {
-                throw CocoaError(.fileNoSuchFile)
+                throw VectorsMissing(name: name)
             }
             directory = parent
         }
     }
+}
+
+/// A vectors file that is not in the checkout yet. The calc, rates and devutils files come from the `vectors-features`
+/// job of macos.yml (`gh run download <run-id> -n vectors-features -D vectors`).
+struct VectorsMissing: Error, CustomStringConvertible {
+    let name: String
+
+    var description: String { "vectors/\(name) is missing: download it from the vectors-features job and commit it" }
 }
