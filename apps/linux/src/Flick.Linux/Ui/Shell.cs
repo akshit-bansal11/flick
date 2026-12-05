@@ -22,6 +22,7 @@ internal sealed class Shell : IDisposable
     private readonly Registry registry;
     private readonly Bus bus = Bus.OnSession();
     private BarWindow? bar;
+    private BarController? controller;
     private Tray? tray;
     private HotkeyService? hotkey;
     private Timer? scheme;
@@ -58,11 +59,12 @@ internal sealed class Shell : IDisposable
         }
     });
 
-    /// <summary>Stops the poll and the hotkey and removes the tray icon.</summary>
+    /// <summary>Stops the poll, the hotkey and the features, and removes the tray icon.</summary>
     public void Dispose()
     {
         scheme?.Dispose();
         hotkey?.Dispose();
+        controller?.Dispose();
         tray?.Dispose();
         bus.Dispose();
     }
@@ -71,14 +73,29 @@ internal sealed class Shell : IDisposable
     {
         lifetime = app.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
         var look = LookFor(dark);
-        var window = new BarWindow(look, Motion.ReadEnabled());
+        var catalog = AppCatalog.ForSession();
+        var window = new BarWindow(look, Motion.ReadEnabled(), catalog.DataDirs);
         bar = window;
+        controller = new BarController(window, LoadConfig());
+        controller.Start(catalog);
         window.Prewarm();
         tray = new Tray(app, look, window.Present, () => lifetime?.Shutdown());
         StartHotkey();
 
         // Polled on the thread pool: a portal call may block for its deadline, which the UI thread must not. Only a change reaches it.
         scheme = new Timer(_ => CheckScheme(app), null, TimeSpan.Zero, SchemeEvery);
+    }
+
+    // The user's config, or the defaults. A file that cannot be read is left as it is and said so in the log.
+    private static ConfigBox LoadConfig()
+    {
+        var loaded = ConfigFile.Load(Path.Combine(Xdg.ConfigFolder, "config.toml"));
+        if (loaded.Notice is { } notice)
+        {
+            Log.Write(notice);
+        }
+
+        return new ConfigBox(loaded.Config);
     }
 
     private void StartHotkey()

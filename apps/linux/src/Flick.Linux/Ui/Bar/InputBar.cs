@@ -29,6 +29,7 @@ internal sealed class InputBar : Border
     private static readonly string[] ThicknessKeys = ["TextControlBorderThemeThickness", "TextControlBorderThemeThicknessFocused"];
 
     private readonly TextBox box;
+    private bool setting;
 
     /// <summary>Builds the row for <paramref name="look"/>.</summary>
     public InputBar(Look look)
@@ -80,13 +81,47 @@ internal sealed class InputBar : Border
         BorderBrush = look.Line;
         BorderThickness = new Thickness(0, 0, 0, 1);
         Child = row;
+        box.TextChanged += (_, _) =>
+        {
+            if (!setting)
+            {
+                Edited?.Invoke(Text);
+            }
+        };
     }
 
-    /// <summary>The typed text.</summary>
+    /// <summary>Called with the new text when the user edits the field; not called when <see cref="Text"/> is set from code.</summary>
+    public Action<string>? Edited { get; set; }
+
+    /// <summary>The typed text. Setting it does not call <see cref="Edited"/>.</summary>
     public string Text
     {
         get => box.Text ?? string.Empty;
-        set => box.Text = value;
+        set
+        {
+            if (box.Text == value || (value.Length == 0 && string.IsNullOrEmpty(box.Text)))
+            {
+                return;
+            }
+
+            setting = true;
+            try
+            {
+                box.Text = value;
+                box.CaretIndex = value.Length;
+            }
+            finally
+            {
+                setting = false;
+            }
+        }
+    }
+
+    /// <summary>The hint shown while the field is empty.</summary>
+    public string Placeholder
+    {
+        get => box.PlaceholderText ?? string.Empty;
+        set => box.PlaceholderText = value;
     }
 
     /// <summary>Puts the keyboard focus in the field and selects what is there, so the next key replaces it.</summary>

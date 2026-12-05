@@ -96,11 +96,23 @@ public class DesktopEntryTests
     }
 
     [Fact]
-    public void UnlistedFieldCodesAndEmptyCommandsAreInvalid()
+    public void EmptyCommandsAndOpenQuotesAreInvalid()
     {
-        Assert.Null(ExecLine.Argv(App("calc %x")));
         Assert.Null(ExecLine.Argv(App("   ")));
         Assert.Null(ExecLine.Argv(App("calc \"open")));
+    }
+
+    [Fact]
+    public void UnlistedFieldCodesAreDroppedWithAWarning()
+    {
+        List<string> warnings = [];
+
+        Assert.Equal(["calc", "--x="], ExecLine.Argv(App("calc %x --x=%y"), warnings.Add));
+        Assert.Equal(["calc"], ExecLine.Argv(App("calc %"), warnings.Add));
+
+        Assert.Equal(3, warnings.Count);
+        Assert.Contains("%x", warnings[0], StringComparison.Ordinal);
+        Assert.Contains("%y", warnings[1], StringComparison.Ordinal);
     }
 
     [Fact]

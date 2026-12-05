@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Flick.Platform;
@@ -22,11 +23,15 @@ internal sealed class Results(Look look, IReadOnlyList<string> dataDirs) : Contr
     private IReadOnlyList<Item> items = [];
     private int selected;
 
+    /// <summary>Called with a row's index and whether Ctrl was held when it was clicked.</summary>
+    public Action<int, bool>? Clicked { get; set; }
+
     /// <summary>Lists <paramref name="rows"/> with row <paramref name="index"/> selected.</summary>
     public void Show(IReadOnlyList<Item> rows, int index)
     {
         items = rows;
         selected = index;
+        InvalidateMeasure();
         InvalidateVisual();
     }
 
@@ -35,11 +40,30 @@ internal sealed class Results(Look look, IReadOnlyList<string> dataDirs) : Contr
         new(double.IsInfinity(availableSize.Width) ? 0 : availableSize.Width, Math.Min(items.Count * Tokens.Row, double.IsInfinity(availableSize.Height) ? double.MaxValue : availableSize.Height));
 
     /// <inheritdoc />
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        var point = e.GetCurrentPoint(this);
+        if (point.Properties.IsLeftButtonPressed && Clicked is { } clicked)
+        {
+            var row = FirstVisible() + (int)(point.Position.Y / Tokens.Row);
+            if (row >= 0 && row < items.Count)
+            {
+                clicked(row, e.KeyModifiers.HasFlag(KeyModifiers.Control));
+                e.Handled = true;
+            }
+        }
+    }
+
+    /// <inheritdoc />
     public override void Render(DrawingContext context)
     {
-        for (var i = 0; i < items.Count && i * Tokens.Row < Bounds.Height; i++)
+        // A transparent fill so the whole list takes clicks.
+        context.DrawRectangle(Brushes.Transparent, null, new Rect(Bounds.Size));
+        var first = FirstVisible();
+        for (var i = first; i < items.Count && (i - first) * Tokens.Row < Bounds.Height; i++)
         {
-            var top = i * Tokens.Row;
+            var top = (i - first) * Tokens.Row;
             var item = items[i];
             if (i == selected)
             {
@@ -58,6 +82,13 @@ internal sealed class Results(Look look, IReadOnlyList<string> dataDirs) : Contr
         }
     }
 
+    // The list scrolls only as far as keeps the selected row in view.
+    private int FirstVisible()
+    {
+        var capacity = Math.Max(1, (int)(Bounds.Height / Tokens.Row));
+        return Math.Max(0, selected - capacity + 1);
+    }
+
     private void DrawIcon(DrawingContext context, Item item, Rect box)
     {
         if (Icon(item.Icon) is { } bitmap)
@@ -66,7 +97,7 @@ internal sealed class Results(Look look, IReadOnlyList<string> dataDirs) : Contr
             return;
         }
 
-        var glyph = Draw.Text(AppGlyph, Tokens.FsBody, FontWeight.Normal, look.Muted);
+        var glyph = Draw.Text(item.Icon is IconRef.Glyph named ? named.Name : AppGlyph, Tokens.FsBody, FontWeight.Normal, look.Muted);
         context.DrawText(glyph, new Point(box.X + ((box.Width - glyph.Width) / 2), box.Y + ((box.Height - glyph.Height) / 2)));
     }
 

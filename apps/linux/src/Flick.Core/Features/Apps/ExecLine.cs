@@ -79,9 +79,9 @@ internal static class ExecLine
     /// <summary>
     /// The argument list for launching <paramref name="app"/> with no files: quoting removed, <c>%f %F %u %U</c> and the deprecated codes
     /// dropped, <c>%i</c> as <c>--icon name</c>, <c>%c</c> the name, <c>%k</c> the file, <c>%%</c> a percent sign. Null when the command
-    /// is empty, a quote is open or a field code is not one the spec lists.
+    /// is empty or a quote is open. A field code the spec does not list is dropped and reported to <paramref name="warn"/>.
     /// </summary>
-    public static List<string>? Argv(DesktopApp app)
+    public static List<string>? Argv(DesktopApp app, Action<string>? warn = null)
     {
         if (Split(app.Exec) is not { Count: > 0 } words)
         {
@@ -102,11 +102,7 @@ internal static class ExecLine
                 continue;
             }
 
-            if (Expand(word, app) is not { } expanded)
-            {
-                return null;
-            }
-
+            var expanded = Expand(word, app, warn);
             if (expanded.Length > 0 || word.Length == 0)
             {
                 argv.Add(expanded);
@@ -117,9 +113,9 @@ internal static class ExecLine
     }
 
     /// <summary>What launching <paramref name="app"/> runs, wrapped in a terminal when it wants one and <paramref name="onPath"/> finds one.</summary>
-    public static LaunchPlan Plan(DesktopApp app, Func<string, bool> onPath)
+    public static LaunchPlan Plan(DesktopApp app, Func<string, bool> onPath, Action<string>? warn = null)
     {
-        if (Argv(app) is not { } argv)
+        if (Argv(app, warn) is not { } argv)
         {
             return new LaunchPlan(null, null, $"Flick cannot read the command of {app.Name}");
         }
@@ -134,7 +130,7 @@ internal static class ExecLine
             : new LaunchPlan(null, null, NeedsTerminal);
     }
 
-    private static string? Expand(string word, DesktopApp app)
+    private static string Expand(string word, DesktopApp app, Action<string>? warn)
     {
         if (!word.Contains('%', StringComparison.Ordinal))
         {
@@ -152,7 +148,8 @@ internal static class ExecLine
 
             if (++i >= word.Length)
             {
-                return null;
+                warn?.Invoke($"{app.Id}: a lone % at the end of Exec was ignored");
+                break;
             }
 
             switch (word[i])
@@ -172,7 +169,8 @@ internal static class ExecLine
                 case 'f' or 'F' or 'u' or 'U' or 'd' or 'D' or 'n' or 'N' or 'v' or 'm':
                     break;
                 default:
-                    return null;
+                    warn?.Invoke($"{app.Id}: the Exec field code %{word[i]} is not in the Desktop Entry spec and was ignored");
+                    break;
             }
         }
 

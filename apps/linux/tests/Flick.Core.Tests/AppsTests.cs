@@ -120,6 +120,24 @@ public class AppsTests
     }
 
     [Fact]
+    public async Task AnUnlistedFieldCodeIsLoggedAndTheLaunchGoesAhead()
+    {
+        var launcher = new FakeLauncher();
+        List<string> log = [];
+        var feature = new AppsFeature(new FakeCatalog(App("Spotify", "spotify %x")), launcher, _ => false, log.Add);
+        feature.Start(new FeatureCtx(new ConfigBox(new AppConfig()), null, new NullSink(), new TaskScope()));
+        for (var wait = 0; wait < 400 && feature.Query(Req(string.Empty)).Count == 0; wait++)
+        {
+            await Task.Delay(5, TestContext.Current.CancellationToken);
+        }
+
+        await feature.Execute(feature.Query(Req("spot"))[0], new FeatureAction(ActionKind.Primary), TestContext.Current.CancellationToken);
+
+        Assert.Equal(["spotify"], Assert.Single(launcher.Started));
+        Assert.Contains("%x", Assert.Single(log), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ATerminalAppWithoutATerminalDoesNothingAndSaysWhy()
     {
         var (feature, launcher) = await Started(new FakeCatalog(App("Htop") with { Terminal = true }));
@@ -160,7 +178,13 @@ public class AppsTests
         var index = new AppIndex(apps);
         var queries = new[] { "vsc", "term", "pho", "mailb", "studio c", "notes" };
         var times = new List<double>();
-        for (var run = 0; run < 5; run++)
+        foreach (var query in queries)
+        {
+            // Warm-up: the first call of each path pays for JIT, which a running launcher has long paid.
+            _ = index.Search(query, 24);
+        }
+
+        for (var run = 0; run < 20; run++)
         {
             foreach (var query in queries)
             {
@@ -174,7 +198,11 @@ public class AppsTests
         var p95 = times[(int)(times.Count * 0.95)];
         TestContext.Current.SendDiagnosticMessage(string.Create(CultureInfo.InvariantCulture, $"apps bench: 2000 apps, {times.Count} lookups, p95 {p95:F3} ms (budget 2 ms), max {times[^1]:F3} ms"));
 
-        // The budget is 2 ms; a shared CI runner is noisy, so only a gross regression fails here and the printed number is the evidence.
+        // The budget is 2 ms and holds in Release (CI runs the tests with -c Release); a Debug run is only checked for a gross regression.
+#if DEBUG
         Assert.True(p95 < 25, $"p95 {p95} ms");
+#else
+        Assert.True(p95 < 2, $"p95 {p95} ms");
+#endif
     }
 }

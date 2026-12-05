@@ -19,15 +19,19 @@ internal interface IProcessLauncher
     string? Start(IReadOnlyList<string> argv, string? workingDirectory);
 }
 
-/// <summary>The Open feature: installed apps by name, launched on Enter, shown in the file manager on Ctrl+Enter.</summary>
-internal sealed class AppsFeature(IAppCatalog catalog, IProcessLauncher launcher, Func<string, bool> onPath) : IFeature
+/// <summary>The Open feature: installed apps by name, launched on Enter, the folder of the <c>.desktop</c> file opened on Ctrl+Enter. <paramref name="log"/> gets warnings, such as an Exec field code the spec does not list.</summary>
+internal sealed class AppsFeature(IAppCatalog catalog, IProcessLauncher launcher, Func<string, bool> onPath, Action<string>? log = null) : IFeature
 {
     private const int FindRows = 24;
     private const int BrowseRows = 50;
 
+    // How often Prepare looks at the application folders.
+    private const long CheckEveryMs = 2000;
+
     private readonly Lock gate = new();
     private State? state;
     private string loading = string.Empty;
+    private long checkedAt;
 
     /// <inheritdoc />
     public string Id => "apps";
@@ -77,15 +81,32 @@ internal sealed class AppsFeature(IAppCatalog catalog, IProcessLauncher launcher
     /// <inheritdoc />
     public Task Prepare(Input input, CancellationToken cancellationToken)
     {
-        // A folder changed since the index was built (an app installed or removed): read again in the background.
-        var stamp = catalog.Stamp();
+        // A folder changed since the index was built (an app installed or removed): read again in the background. The folders are
+        // looked at once in a while, not on every keystroke.
+        var now = Environment.TickCount64;
         TaskScope? scope;
         lock (gate)
         {
-            scope = state is { } current && current.Stamp != stamp && loading != stamp ? current.Scope : null;
+            scope = state is not null && now - checkedAt >= CheckEveryMs ? state.Scope : null;
+            if (scope is not null)
+            {
+                checkedAt = now;
+            }
         }
 
-        if (scope is not null)
+        if (scope is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var stamp = catalog.Stamp();
+        bool stale;
+        lock (gate)
+        {
+            stale = state is { } current && current.Stamp != stamp && loading != stamp;
+        }
+
+        if (stale)
         {
             Reload(scope, stamp);
         }
@@ -126,7 +147,7 @@ internal sealed class AppsFeature(IAppCatalog catalog, IProcessLauncher launcher
             return Task.FromResult<Outcome>(new Outcome.HideLauncher());
         }
 
-        var plan = ExecLine.Plan(app, onPath);
+        var plan = ExecLine.Plan(app, onPath, log);
         Fail(plan.Error ?? launcher.Start(plan.Argv ?? [], plan.WorkingDirectory));
         return Task.FromResult<Outcome>(new Outcome.HideLauncher());
     }

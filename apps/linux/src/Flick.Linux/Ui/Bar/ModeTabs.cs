@@ -6,8 +6,8 @@ namespace Flick.Ui.Bar;
 
 /// <summary>
 /// The mode tab strip, drawn like <c>.tabs</c> in launcher.css: an "all" tab and one per mode, the prefix in accent text and the
-/// label lower-case; the selected tab sits on the panel colour with a 2 px accent underline. Selection arrives with the reducer
-/// (milestone 2.4); until then "all" is selected.
+/// label lower-case; the selected tab sits on the panel colour with a 2 px accent underline. The controller sets the selection from the
+/// reducer state.
 /// </summary>
 internal sealed class ModeTabs(Look look) : Control
 {
@@ -15,6 +15,19 @@ internal sealed class ModeTabs(Look look) : Control
     public const double StripHeight = Tokens.TabHeight + 1;
 
     private const double TabPadding = Tokens.Sp5;
+
+    private string selectedPrefix = string.Empty;
+
+    /// <summary>The prefix of the selected tab; empty is the all tab. A mode with no tab of its own selects none.</summary>
+    public string SelectedPrefix
+    {
+        get => selectedPrefix;
+        set
+        {
+            selectedPrefix = value;
+            InvalidateVisual();
+        }
+    }
 
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize) =>
@@ -27,9 +40,9 @@ internal sealed class ModeTabs(Look look) : Control
         context.DrawRectangle(look.Line, null, new Rect(0, Tokens.TabHeight, Bounds.Width, 1));
 
         var x = TabPadding;
-        var selected = true;
         foreach (var (prefix, name) in Tabs())
         {
+            var selected = prefix == selectedPrefix;
             var bold = prefix.Length == 0 ? null : Draw.Text(prefix, Tokens.FsCaption, FontWeight.Medium, look.AccentText);
             var label = Draw.Text(name, Tokens.FsCaption, FontWeight.Normal, selected ? look.Text : look.Muted);
             var width = (bold?.Width ?? 0) + label.Width + (2 * TabPadding);
@@ -47,7 +60,6 @@ internal sealed class ModeTabs(Look look) : Control
 
             context.DrawText(label, new Point(x + TabPadding + (bold?.Width ?? 0), top));
             x += width + Tokens.Sp1;
-            selected = false;
         }
     }
 
