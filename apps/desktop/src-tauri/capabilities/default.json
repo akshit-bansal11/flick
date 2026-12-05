@@ -14,6 +14,7 @@
     "allow-home-items",
     "allow-toggle-pin",
     "allow-launch",
+    "allow-item-action",
     "allow-reveal",
     "allow-copy-path",
     "allow-copy-text",

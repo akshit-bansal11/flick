@@ -67,6 +67,7 @@ fn settings_lacks_launcher_commands() {
     let p = perms("settings");
     for c in [
         "launch",
+        "item-action",
         "search",
         "ask-stream",
         "web-search",

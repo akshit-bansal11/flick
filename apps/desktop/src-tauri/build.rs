@@ -8,6 +8,7 @@ fn main() {
         "home_items",
         "toggle_pin",
         "launch",
+        "item_action",
         "reveal",
         "copy_path",
         "copy_text",

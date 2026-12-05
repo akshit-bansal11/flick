@@ -2,7 +2,15 @@
 
 // `search` takes source ids with the mode: "apps", "files", "features", or one feature id
 // (math syscmd web media ports capture nlfind links frecency explain).
-export type Mode = "command" | "find" | "query";
+export type Mode =
+  | "command"
+  | "find"
+  | "query"
+  | "calc"
+  | "windows"
+  | "snippets"
+  | "clipboard"
+  | "emoji";
 
 /** UI mode: "none" is the prefix-hint state; the others map onto a wire `Mode` and its sources. */
 export type LaunchMode = "none" | "find" | "commands" | "calc" | "query";
@@ -16,7 +24,11 @@ export type ItemKind =
   | "process"
   | "media"
   | "capture"
-  | "choice";
+  | "choice"
+  | "window"
+  | "snippet"
+  | "clip"
+  | "symbol";
 
 export type IconRef =
   | { type: "file"; value: string }
@@ -49,6 +61,7 @@ export type Outcome =
   | { type: "hideLauncher" }
   | { type: "copied" }
   | { type: "needsConfirm"; token: string; expiresMs: number }
+  | { type: "paste"; text: string; caretBack: number }
   | { type: "showItems"; items: Item[] };
 
 /** `auto` (the model default) or an effort level such as `low` or `high`. */

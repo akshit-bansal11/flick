@@ -5,6 +5,7 @@ use features::search::program_entry;
 use index_apps::AppsError;
 use index_apps::launch as ia;
 use launcher_core::{Action, ActionKind, Input, Item, Mode, Outcome};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
@@ -50,13 +51,20 @@ fn not_found() -> CommandError {
     CommandError::new("not_found", "that result is no longer available")
 }
 
+fn find_item(results: &HashMap<String, Item>, id: &str) -> Result<Item, CommandError> {
+    results.get(id).cloned().ok_or_else(not_found)
+}
+
 fn item(state: &AppState, id: &str) -> Result<Item, CommandError> {
-    state
-        .last_results
-        .lock()
-        .get(id)
-        .cloned()
-        .ok_or_else(not_found)
+    find_item(&state.last_results.lock(), id)
+}
+
+/// `Outcome::Paste` never reaches the UI. The shell has no paste path yet, so it is refused.
+fn refuse_paste(outcome: Outcome) -> Result<Outcome, CommandError> {
+    match outcome {
+        Outcome::Paste { .. } => Err(CommandError::new("unsupported", "pasting is not available")),
+        other => Ok(other),
+    }
 }
 
 /// The app entry for a parsing name and whether it is a scanned program (not a real app).
@@ -224,6 +232,7 @@ pub async fn launch(
                 .map_err(|e| CommandError::new("feature_failed", e.to_string()))?
         }
     };
+    let outcome = refuse_paste(outcome)?;
     if let Outcome::ShowItems { items } = &outcome {
         // The list replaces the results; later Enter/reveal/copy look items up here.
         *state.last_results.lock() = items.iter().map(|i| (i.id.0.clone(), i.clone())).collect();
@@ -232,6 +241,30 @@ pub async fn launch(
     if outcome == Outcome::HideLauncher {
         record(&state, &it);
         crate::window::hide_launcher(app).await?;
+    }
+    Ok(outcome)
+}
+
+/// Runs a feature-defined action (for example close a window) on an item from the last search.
+#[tauri::command]
+pub async fn item_action(
+    state: State<'_, Arc<AppState>>,
+    item_id: String,
+    action: String,
+) -> Result<Outcome, CommandError> {
+    let it = item(&state, &item_id)?;
+    let f = state.registry.get(&it.source).await.ok_or_else(not_found)?;
+    let action = Action {
+        kind: ActionKind::Custom(action),
+        confirm_token: None,
+    };
+    let outcome = f
+        .execute(&it, action)
+        .await
+        .map_err(|e| CommandError::new("feature_failed", e.to_string()))?;
+    let outcome = refuse_paste(outcome)?;
+    if let Outcome::ShowItems { items } = &outcome {
+        *state.last_results.lock() = items.iter().map(|i| (i.id.0.clone(), i.clone())).collect();
     }
     Ok(outcome)
 }
@@ -363,6 +396,22 @@ pub async fn web_search(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unknown_item_is_not_found() {
+        let err = find_item(&HashMap::new(), "win:1").unwrap_err();
+        assert_eq!(err.code, "not_found");
+    }
+
+    #[test]
+    fn paste_is_refused_until_the_shell_can_paste() {
+        let paste = Outcome::Paste {
+            text: "x".into(),
+            caret_back: 0,
+        };
+        assert!(refuse_paste(paste).is_err());
+        assert_eq!(refuse_paste(Outcome::Done).ok(), Some(Outcome::Done));
+    }
 
     #[test]
     fn fallback_text_bounds() {

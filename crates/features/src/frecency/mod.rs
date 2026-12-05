@@ -28,6 +28,15 @@ const SOFT: f64 = 3.0;
 /// Boost for the remembered choice of the typed prefix.
 pub const PREFIX_BOOST: f32 = 2.0;
 const MS_PER_DAY: f64 = 86_400_000.0;
+/// Sources whose picks are never recorded: their rows or text are private or ephemeral.
+const PRIVATE_SOURCES: [&str; 6] = [
+    "windows",
+    "snippets",
+    "clipboard",
+    "emoji",
+    "devutils",
+    "translate",
+];
 
 /// Decayed usage aggregate as of `last_used_ms`.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -128,6 +137,9 @@ impl Inner {
     }
 
     fn chosen(&self, input: &Input, item: &Item, now: i64) {
+        if PRIVATE_SOURCES.contains(&item.source.as_str()) {
+            return;
+        }
         let key = item.id.0.clone();
         self.scores.rcu(|m| {
             let mut m = Scores::clone(m);
@@ -439,6 +451,19 @@ mod tests {
         }
         // Misses were evicted before the learned entry.
         assert!(f.rank_boost(&input("ed"), &item("b")) >= PREFIX_BOOST);
+    }
+
+    #[tokio::test]
+    async fn frecency_skips_private_sources() {
+        let (f, c) = started(true);
+        for source in PRIVATE_SOURCES {
+            let mut it = item("clip:1");
+            it.source = source.into();
+            f.on_chosen(&input("x"), &it);
+        }
+        c.store.flush();
+        assert!(c.store.load_frecency().unwrap().is_empty());
+        assert_eq!(f.rank_boost(&input("x"), &item("clip:1")), 0.0);
     }
 
     #[tokio::test]

@@ -71,6 +71,18 @@ pub enum FeatureSel {
     Ids(Vec<String>),
 }
 
+impl FeatureSel {
+    /// True when `f` is selected and handles `input.mode`.
+    fn picks(&self, f: &dyn Feature, input: &Input) -> bool {
+        let selected = match self {
+            Self::None => false,
+            Self::All => true,
+            Self::Ids(ids) => ids.iter().any(|i| i == f.id()),
+        };
+        selected && f.modes().contains(&input.mode)
+    }
+}
+
 /// Owns all features. Toggles are serialized by one async lock; the keystroke path reads a lock-free snapshot.
 #[derive(Default)]
 pub struct Registry {
@@ -252,16 +264,25 @@ impl Registry {
     pub fn query_sel(&self, input: &Input, sel: &FeatureSel) -> Vec<Item> {
         let mut out = Vec::new();
         for f in self.running.load().iter() {
-            let picked = match sel {
-                FeatureSel::None => false,
-                FeatureSel::All => true,
-                FeatureSel::Ids(ids) => ids.iter().any(|i| i == f.id()),
-            };
-            if picked && f.modes().contains(&input.mode) {
+            if sel.picks(&**f, input) {
                 out.extend(f.query(input));
             }
         }
         out
+    }
+
+    /// Awaits `prepare` on the features `query_sel` would ask, so their I/O is done before it.
+    pub async fn prepare_sel(&self, input: &Input, sel: &FeatureSel) {
+        let picked: Vec<Arc<dyn Feature>> = self
+            .running
+            .load()
+            .iter()
+            .filter(|f| sel.picks(&***f, input))
+            .cloned()
+            .collect();
+        for f in picked {
+            f.prepare(input).await;
+        }
     }
 
     /// Items from all running features whose modes include `input.mode`.
@@ -362,6 +383,7 @@ mod tests {
         id: &'static str,
         fail: bool,
         mode: &'static [Mode],
+        prepared: Arc<std::sync::atomic::AtomicUsize>,
     }
 
     #[async_trait]
@@ -408,6 +430,10 @@ mod tests {
             Ok(())
         }
         fn stop(&self) {}
+        async fn prepare(&self, _: &Input) {
+            self.prepared
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
         fn query(&self, _: &Input) -> Vec<Item> {
             vec![Item {
                 id: ItemId(self.id.into()),
@@ -447,7 +473,12 @@ mod tests {
     }
 
     fn stub(id: &'static str, fail: bool, mode: &'static [Mode]) -> Arc<dyn Feature> {
-        Arc::new(Stub { id, fail, mode })
+        Arc::new(Stub {
+            id,
+            fail,
+            mode,
+            prepared: Arc::default(),
+        })
     }
 
     #[tokio::test]
@@ -547,6 +578,36 @@ mod tests {
         let via: Vec<_> = r.query_all(&i).into_iter().map(|x| x.source).collect();
         assert_eq!(all, via);
         assert_eq!(all, ["a", "b"]);
+    }
+
+    #[tokio::test]
+    async fn prepare_runs_only_for_matching_mode() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let r = Registry::new();
+        let c = ctx();
+        let (cmd, find) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+        for (id, mode, prepared) in [
+            ("cmd", &[Mode::Command][..], &cmd),
+            ("find", &[Mode::Find][..], &find),
+        ] {
+            r.register(Arc::new(Stub {
+                id,
+                fail: false,
+                mode,
+                prepared: prepared.clone(),
+            }))
+            .await;
+        }
+        r.apply_config(&c.config.load(), &c).await;
+        let i = input(Mode::Command);
+        r.prepare_sel(&i, &FeatureSel::None).await;
+        assert_eq!(cmd.load(Ordering::SeqCst), 0);
+        r.prepare_sel(&i, &FeatureSel::All).await;
+        assert_eq!(cmd.load(Ordering::SeqCst), 1);
+        assert_eq!(find.load(Ordering::SeqCst), 0);
+        r.prepare_sel(&i, &FeatureSel::Ids(vec!["find".into()]))
+            .await;
+        assert_eq!(find.load(Ordering::SeqCst), 0);
     }
 
     #[tokio::test]

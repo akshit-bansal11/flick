@@ -11,6 +11,10 @@ const GROUP: Record<ItemKind, string> = {
   media: "Results",
   capture: "Results",
   choice: "Results",
+  window: "Windows",
+  snippet: "Snippets",
+  clip: "Clipboard",
+  symbol: "Symbols",
 };
 
 const NAME: Record<ItemKind, string> = {
@@ -23,6 +27,10 @@ const NAME: Record<ItemKind, string> = {
   media: "Media",
   capture: "Capture",
   choice: "Choice",
+  window: "Window",
+  snippet: "Snippet",
+  clip: "Clip",
+  symbol: "Symbol",
 };
 
 /** True for apps found by the drive scan (payload.program), not Start-menu apps. */

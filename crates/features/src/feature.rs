@@ -27,6 +27,9 @@ pub trait Feature: Send + Sync {
     fn start(&self, ctx: FeatureCtx) -> Result<(), FeatureError>;
     /// Idempotent; drops everything held.
     fn stop(&self);
+    /// Async hook run before `query` for a selected request in one of `modes`. Does the I/O
+    /// (window lists, file mtimes) so `query` stays pure. Throttle yourself; it runs per keystroke.
+    async fn prepare(&self, _input: &Input) {}
     /// Sync, cheap, no I/O (budget 0.5 ms).
     fn query(&self, input: &Input) -> Vec<Item>;
     /// Runs an action on an item this feature produced.

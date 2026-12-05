@@ -14,8 +14,10 @@ use std::sync::atomic::Ordering;
 use std::time::Instant;
 use tauri::State;
 
-/// Results returned at most; icons are only read for these.
+/// Results returned by default; icons are only read for these.
 const K: usize = 8;
+/// Largest `limit` a caller may ask for.
+const MAX_K: usize = 16;
 const ICON_PX: u32 = 32;
 
 /// Reply to `search`.
@@ -38,7 +40,7 @@ fn reply(seq: u64, items: Vec<Item>) -> SearchResponse {
 }
 
 /// Searches the given sources (wire ids, see `Sources::parse`). `mode` filters which features answer.
-/// Superseded calls return no items.
+/// `limit` caps the rows (1 to 16, default 8). Superseded calls return no items.
 #[tauri::command]
 pub async fn search(
     state: State<'_, Arc<AppState>>,
@@ -46,7 +48,9 @@ pub async fn search(
     mode: Mode,
     text: String,
     sources: Vec<String>,
+    limit: Option<usize>,
 ) -> Result<SearchResponse, CommandError> {
+    let k = clamp_limit(limit);
     let started = Instant::now();
     state.latest_seq.fetch_max(seq, Ordering::SeqCst);
     let src = Sources::parse(&sources, |id| state.registry.knows(id))
@@ -68,7 +72,7 @@ pub async fn search(
             let files = state.files.clone();
             let overlay = state.overlay.load_full();
             let inp = input.clone();
-            tauri::async_runtime::spawn_blocking(move || find_search(&files, &overlay, &inp, K))
+            tauri::async_runtime::spawn_blocking(move || find_search(&files, &overlay, &inp, k))
         });
         let cmd = Sources {
             apps: src.apps,
@@ -76,7 +80,8 @@ pub async fn search(
             features: src.features.clone(),
         };
         let items = if cmd.apps || cmd.features != FeatureSel::None {
-            command(&state, &input, &cmd).await?
+            state.registry.prepare_sel(&input, &cmd.features).await;
+            command(&state, &input, &cmd, k).await?
         } else {
             Vec::new()
         };
@@ -87,7 +92,7 @@ pub async fn search(
                     .map_err(|e| CommandError::new("internal", e.to_string()))?,
                 None => Vec::new(),
             };
-            compose_open(items, files, K)
+            compose_open(items, files, k)
         } else {
             items
         }
@@ -110,6 +115,11 @@ pub async fn search(
     Ok(reply(seq, items))
 }
 
+/// The row cap for a request: `limit` clamped to 1..=16, else the default.
+fn clamp_limit(limit: Option<usize>) -> usize {
+    limit.map_or(K, |l| l.clamp(1, MAX_K))
+}
+
 /// The new `last_results` for a search: its `items`, plus the home rows (marked by `home_items`,
 /// at most a handful) already in `last`, so the blank launcher's cached list stays actionable
 /// after Esc or Backspace. A new item wins over a home row with the same id.
@@ -127,6 +137,7 @@ async fn command(
     state: &Arc<AppState>,
     input: &Input,
     sources: &Sources,
+    k: usize,
 ) -> Result<Vec<Item>, CommandError> {
     let am = state.app_match.load();
     let items = command_search_scoped(
@@ -136,7 +147,7 @@ async fn command(
         &mut state.matcher.lock(),
         &state.registry,
         input,
-        K,
+        k,
     );
     let programs = if !sources.apps || input.text.is_empty() {
         Vec::new()
@@ -151,13 +162,13 @@ async fn command(
                 &set.index,
                 &mut st.prog_matcher.lock(),
                 &text,
-                K,
+                k,
             )
         })
         .await
         .map_err(|e| CommandError::new("internal", e.to_string()))?
     };
-    let mut items = merge_items(items, programs, &input.text, K);
+    let mut items = merge_items(items, programs, &input.text, k);
     let set = state.programs.load();
     let mut missing = Vec::new();
     for it in items.iter_mut().filter(|i| i.source == "apps") {
@@ -182,7 +193,7 @@ async fn command(
     }
     let missing = state.icons.claim(missing);
     if !missing.is_empty() {
-        // Only the K shown program rows are extracted, off the keystroke path; shown on the next search.
+        // Only the k shown program rows are extracted, off the keystroke path; shown on the next search.
         let st = state.clone();
         tauri::async_runtime::spawn_blocking(move || st.icons.extract_and_memo(&missing, ICON_PX));
     }
@@ -220,6 +231,14 @@ mod tests {
         let mut k: Vec<&str> = m.keys().map(String::as_str).collect();
         k.sort_unstable();
         k
+    }
+
+    #[test]
+    fn limit_is_clamped_with_a_default() {
+        assert_eq!(clamp_limit(None), 8);
+        assert_eq!(clamp_limit(Some(0)), 1);
+        assert_eq!(clamp_limit(Some(12)), 12);
+        assert_eq!(clamp_limit(Some(99)), 16);
     }
 
     #[test]

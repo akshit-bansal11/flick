@@ -13,6 +13,16 @@ pub enum Mode {
     Find,
     /// Ask a model.
     Query,
+    /// Calculator and developer utilities.
+    Calc,
+    /// Open windows.
+    Windows,
+    /// Text snippets.
+    Snippets,
+    /// Clipboard history.
+    Clipboard,
+    /// Emoji and symbols.
+    Emoji,
 }
 
 /// One keystroke's worth of input.
@@ -55,6 +65,14 @@ pub enum ItemKind {
     Capture,
     /// Disambiguation choice.
     Choice,
+    /// Open window.
+    Window,
+    /// Text snippet.
+    Snippet,
+    /// Clipboard history entry.
+    Clip,
+    /// Emoji or symbol.
+    Symbol,
 }
 
 /// Reference to an icon.
@@ -141,6 +159,14 @@ pub enum Outcome {
         /// Milliseconds until the token expires.
         expires_ms: u64,
     },
+    /// Type `text` into the window behind the launcher, then press Left `caret_back` times.
+    #[serde(rename_all = "camelCase")]
+    Paste {
+        /// Text to paste.
+        text: String,
+        /// Left key presses after the paste, to place the caret.
+        caret_back: usize,
+    },
     /// Replace the list with these items.
     ShowItems {
         /// The items.
@@ -161,6 +187,26 @@ mod tests {
         let v = serde_json::to_value(&o).unwrap();
         assert_eq!(v["type"], "needsConfirm");
         assert_eq!(v["expiresMs"], 5);
+    }
+
+    #[test]
+    fn new_variants_use_camel_case_names() {
+        let name = |m: Mode| serde_json::to_value(m).unwrap();
+        assert_eq!(name(Mode::Calc), "calc");
+        assert_eq!(name(Mode::Windows), "windows");
+        assert_eq!(name(Mode::Snippets), "snippets");
+        assert_eq!(name(Mode::Clipboard), "clipboard");
+        assert_eq!(name(Mode::Emoji), "emoji");
+        assert_eq!(serde_json::to_value(ItemKind::Window).unwrap(), "window");
+        assert_eq!(serde_json::to_value(ItemKind::Clip).unwrap(), "clip");
+        let p = Outcome::Paste {
+            text: "t".into(),
+            caret_back: 2,
+        };
+        let v = serde_json::to_value(&p).unwrap();
+        assert_eq!(v["type"], "paste");
+        assert_eq!(v["text"], "t");
+        assert_eq!(v["caretBack"], 2);
     }
 
     #[test]

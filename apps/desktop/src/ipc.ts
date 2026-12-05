@@ -26,13 +26,19 @@ export const search = (req: {
   mode: Mode;
   text: string;
   sources: readonly string[];
+  limit?: number;
 }) =>
   invoke<SearchResponse>("search", {
     seq: req.seq,
     mode: req.mode,
     text: req.text,
     sources: req.sources,
+    limit: req.limit,
   });
+
+/** Runs a feature-defined action (for example "close") on a row of the last search. */
+export const itemAction = (itemId: string, action: string) =>
+  invoke<Outcome>("item_action", { itemId, action });
 
 export const launch = (itemId: string, admin: boolean) =>
   invoke<Outcome>("launch", { itemId, admin });

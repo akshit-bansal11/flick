@@ -97,6 +97,7 @@ pub fn run() {
             commands::home::home_items,
             commands::home::toggle_pin,
             commands::launch::launch,
+            commands::launch::item_action,
             commands::launch::reveal,
             commands::launch::copy_path,
             commands::launch::copy_text,

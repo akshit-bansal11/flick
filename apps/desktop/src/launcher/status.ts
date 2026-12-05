@@ -30,6 +30,10 @@ const NOUN: Record<ItemKind, readonly [string, string]> = {
   media: ["media item", "media items"],
   capture: ["capture", "captures"],
   choice: ["choice", "choices"],
+  window: ["window", "windows"],
+  snippet: ["snippet", "snippets"],
+  clip: ["clip", "clips"],
+  symbol: ["symbol", "symbols"],
 };
 
 const MAX_HINTS = 3;
