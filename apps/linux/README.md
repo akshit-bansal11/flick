@@ -7,7 +7,7 @@ The native Linux app: C# on .NET 10 with Avalonia 12 for the window and tray. It
 ## What works in this milestone
 
 - The bar window with Flick's look: 820 px wide, input row, mode tabs, foot, Flick Dusk and Flick Day from the shared theme seeds, IBM Plex Mono. It follows the desktop's light or dark preference (the freedesktop portal).
-- Global hotkey **Ctrl+Alt+Space** on X11. The default is not configurable yet (config arrives with the next milestone).
+- Global hotkey **Ctrl+Alt+Space** on X11. The default is not configurable yet: the config, store and matcher libraries are in, but the shell does not read them until a later milestone.
 - `flick --toggle` shows or hides the bar of the running copy. On Wayland no app can grab a global key, so bind this command to a key in your desktop's keyboard settings.
 - A tray icon (Open, Start at login, Quit). Stock GNOME needs the AppIndicator extension to show it.
 - One copy per user: a second `flick` wakes the first.
@@ -18,7 +18,7 @@ Not there yet: search, results, settings, Snip. The bar shows the layout and tak
 
 ```
 Flick.Linux.slnx
-src/Flick.Core/    no UI, no D-Bus; hotkeys, tokens, theme engine (port of crates/launcher-core)
+src/Flick.Core/    no UI, no D-Bus; hotkeys, tokens, theme engine, config.toml, store, matcher (ports of crates/launcher-core)
 src/Flick.Linux/   Avalonia shell, X11, D-Bus, tray
 tests/             Flick.Core.Tests, Flick.Linux.Tests (xunit v3)
 packaging/         pack.sh, install.sh, flick.desktop, notices.sh
@@ -32,4 +32,4 @@ CI only (`.github/workflows/linux.yml`): `dotnet format --verify-no-changes`, `d
 
 ## Credits
 
-Avalonia (MIT), Tmds.DBus.Protocol (MIT), xunit v3 (Apache-2.0), IBM Plex Sans and Mono (SIL OFL 1.1, text in `src/Flick.Linux/Fonts/OFL.txt`). The release archive carries every package's licence in `licenses/`.
+Avalonia (MIT), Tmds.DBus.Protocol (MIT), Tomlyn (BSD-2-Clause, config.toml), Microsoft.Data.Sqlite (MIT) with the SQLite it bundles through SQLitePCLRaw (Apache-2.0; SQLite itself is public domain), xunit v3 (Apache-2.0), IBM Plex Sans and Mono (SIL OFL 1.1, text in `src/Flick.Linux/Fonts/OFL.txt`). The release archive carries every package's licence in `licenses/`.
