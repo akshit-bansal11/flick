@@ -25,19 +25,22 @@ public final class NlFindFeature: Feature, @unchecked Sendable {
     private let home: String
     private let today: @Sendable () -> CivilDate
     private let engines: @Sendable (Config) -> [DecisionEngine]
+    private let realFile: @Sendable (String) -> String?
     private let state = Locked(State())
 
     /// The finder over `index`. `today` supplies the current day; `engines` builds the engines the config enabled
-    /// (none until step 6.4).
+    /// (none until step 6.4). `realFile` is the auto-open gate (`autoOpenTarget`); tests replace it.
     public init(
         index: FileIndex, opener: Opener, home: String, today: @escaping @Sendable () -> CivilDate = NlFindFeature.now,
-        engines: @escaping @Sendable (Config) -> [DecisionEngine] = { _ in [] }
+        engines: @escaping @Sendable (Config) -> [DecisionEngine] = { _ in [] },
+        realFile: @escaping @Sendable (String) -> String? = NlFindFeature.autoOpenTarget
     ) {
         self.index = index
         self.opener = opener
         self.home = home
         self.today = today
         self.engines = engines
+        self.realFile = realFile
     }
 
     /// Today in the local time zone.
@@ -151,6 +154,18 @@ public final class NlFindFeature: Feature, @unchecked Sendable {
         return hits.filter { seen.insert($0.path).inserted }
     }
 
+    /// The real file an automatic open may launch: links followed, a regular file (not a folder or bundle) whose own
+    /// extension passes `NlParser.mayAutoOpen`. `nil` means show the list instead. A link named `x.pdf` that points at
+    /// an app is refused here, because the check runs on the target, not the name.
+    public static func autoOpenTarget(_ path: String) -> String? {
+        let real = URL(fileURLWithPath: path).resolvingSymlinksInPath()
+        guard let values = try? real.resourceValues(forKeys: [.isRegularFileKey, .isPackageKey]),
+            values.isRegularFile == true, values.isPackage != true,
+            NlParser.mayAutoOpen(real.pathExtension)
+        else { return nil }
+        return real.path
+    }
+
     private func open(_ path: String) throws -> Outcome {
         do {
             try opener.open(path: path)
@@ -168,11 +183,9 @@ public final class NlFindFeature: Feature, @unchecked Sendable {
         // A relative-date phrase ("last week") means something different later: never cached.
         let cacheable = parsed.modified == nil
         if cacheable, let store, let cached = try? store.nlCacheGet(key) {
-            var isFile: ObjCBool = false
-            let there = FileManager.default.fileExists(atPath: cached.chosenPath, isDirectory: &isFile)
-            if there && !isFile.boolValue && NlParser.mayAutoOpen((cached.chosenPath as NSString).pathExtension) {
+            if let target = realFile(cached.chosenPath) {
                 store.nlCachePut(cached)
-                return try open(cached.chosenPath)
+                return try open(target)
             }
         }
         let hits = await onBackground { [self] in search(parsed) }
@@ -193,13 +206,15 @@ public final class NlFindFeature: Feature, @unchecked Sendable {
                 break  // An answer, accepted or not, ends the chain.
             }
         }
-        guard let chosen else { return .showItems(hits.map { FileItems.row($0) }) }
+        guard let chosen, let target = realFile(hits[chosen.index].path) else {
+            return .showItems(hits.map { FileItems.row($0) })
+        }
         let path = hits[chosen.index].path
         if cacheable, let store {
             store.nlCachePut(
                 NlCacheEntry(
                     cacheKey: key, phrase: text, chosenPath: path, engine: chosen.engine, p: chosen.probability))
         }
-        return try open(path)
+        return try open(target)
     }
 }

@@ -39,7 +39,7 @@ final class NlFindTests: XCTestCase {
         let opener = FakeOpener()
         let feature = NlFindFeature(
             index: index(files, minutes: minutes), opener: opener, home: "/Users/me", today: { CivilDate(2024, 5, 15) },
-            engines: { _ in engines })
+            engines: { _ in engines }, realFile: { $0 })
         let ctx = FeatureCtx(config: ConfigBox(), store: store, events: NullEvents(), tasks: TaskScope())
         try feature.start(ctx)
         return (feature, opener)
@@ -189,5 +189,25 @@ final class NlFindTests: XCTestCase {
         _ = try await feature.execute(row(feature, "the invoice-2024 pdf from last year"), Action(kind: .primary))
         XCTAssertEqual(opener.calls, ["open /r/invoice-2024.pdf"], "the dated phrase still finds and opens it")
         XCTAssertNil(try store.nlCacheGet("the invoice-2024 pdf from last year"))
+    }
+
+    func testAutoOpenFollowsLinksAndRefusesWhatTheTargetIs() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let app = dir.appendingPathComponent("Tool.app")
+        try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+        let pdf = dir.appendingPathComponent("real.pdf")
+        try Data("%PDF".utf8).write(to: pdf)
+        let disguised = dir.appendingPathComponent("invoice.pdf")
+        try FileManager.default.createSymbolicLink(at: disguised, withDestinationURL: app)
+        let alias = dir.appendingPathComponent("alias.pdf")
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: pdf)
+
+        XCTAssertNil(NlFindFeature.autoOpenTarget(disguised.path), "a .pdf link to an app is never opened")
+        XCTAssertNil(NlFindFeature.autoOpenTarget(app.path), "a bundle is never opened")
+        XCTAssertNil(NlFindFeature.autoOpenTarget(dir.appendingPathComponent("gone.pdf").path))
+        let real = pdf.resolvingSymlinksInPath().path
+        XCTAssertEqual(NlFindFeature.autoOpenTarget(pdf.path), real)
+        XCTAssertEqual(NlFindFeature.autoOpenTarget(alias.path), real, "a link to a document opens the document")
     }
 }
