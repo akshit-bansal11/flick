@@ -24,7 +24,7 @@ public enum TomlParser {
         do {
             let document = try TOMLTable(source: body)
             return table(try [String: Any](document))
-        } catch let error as TOMLError {
+        } catch {
             throw TomlError(error.description)
         }
     }

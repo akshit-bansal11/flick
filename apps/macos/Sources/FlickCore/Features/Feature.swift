@@ -179,13 +179,15 @@ public final class TaskScope: @unchecked Sendable {
         }
     }
 
+    /// Tasks and children now, read under the lock in a synchronous scope (NSLock is not usable across `await`).
+    private func snapshot() -> ([Task<Void, Never>], [TaskScope]) {
+        lock.withLock { (Array(tasks.values), children) }
+    }
+
     /// Cancels, then waits until every task of this scope and its children has finished.
     public func shutdown() async {
         cancelAll()
-        lock.lock()
-        let running = Array(tasks.values)
-        let nested = children
-        lock.unlock()
+        let (running, nested) = snapshot()
         for task in running {
             await task.value
         }

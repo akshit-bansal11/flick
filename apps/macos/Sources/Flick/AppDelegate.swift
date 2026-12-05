@@ -3,7 +3,7 @@ import FlickCore
 
 /// The menu bar app: owns the status item, the tray menu, the hidden launcher bar and the global hotkey.
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var registry: Registry?
+    private var registry: ThemeRegistry?
     private var statusItem: NSStatusItem?
     private var bar: BarPanel?
     private var tray: TrayPanel?
@@ -11,9 +11,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Fonts.register()
-        let registry: Registry
+        let registry: ThemeRegistry
         do {
-            registry = try Registry.builtin()
+            registry = try ThemeRegistry.builtin()
         } catch {
             fputs("flick: the bundled themes are invalid: \(error)\n", stderr)
             exit(1)
@@ -54,7 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// The Flick default theme for the current system appearance.
-    private func currentPalette(in registry: Registry) -> Palette {
+    private func currentPalette(in registry: ThemeRegistry) -> Palette {
         let dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         return Palette(registry.defaultFor(dark: dark).resolved.roles)
     }

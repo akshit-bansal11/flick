@@ -20,7 +20,7 @@ final class ThemeTests: XCTestCase {
 
     func testSharedThemeVectors() throws {
         let rows = try Vectors.rows("themes.txt")
-        let registry = try Registry.builtin()
+        let registry = try ThemeRegistry.builtin()
         let themeRows = rows.filter { $0[0] == "THEME" }
         XCTAssertEqual(themeRows.count, registry.themes.count, "every bundled theme has a vector row")
         for row in themeRows {
@@ -44,7 +44,7 @@ final class ThemeTests: XCTestCase {
     }
 
     func testEveryBundledThemeIsReadable() throws {
-        let registry = try Registry.builtin()
+        let registry = try ThemeRegistry.builtin()
         XCTAssertGreaterThan(registry.themes.count, 10)
         XCTAssertEqual(Set(registry.themes.map(\.seed.id)).count, registry.themes.count)
         for theme in registry.themes {
@@ -56,7 +56,7 @@ final class ThemeTests: XCTestCase {
     }
 
     func testDefaultsComeFirstAndMatchTheirScheme() throws {
-        let registry = try Registry.builtin()
+        let registry = try ThemeRegistry.builtin()
         XCTAssertEqual(registry.defaultFor(dark: true).seed.id, Brand.defaultThemeId)
         XCTAssertEqual(registry.defaultFor(dark: false).seed.id, Brand.defaultThemeLightId)
         XCTAssertTrue(registry.defaultFor(dark: true).resolved.dark)

@@ -21,7 +21,7 @@ public struct Theme: Equatable {
 }
 
 /// All themes available to the app, in display order: the two code defaults, then every bundled seed.
-public struct Registry {
+public struct ThemeRegistry {
     public let themes: [Theme]
 
     /// The code default for the dark or light scheme: the same strings as `packages/tokens/palette.css` and
@@ -45,7 +45,7 @@ public struct Registry {
     }
 
     /// Code defaults plus every bundled seed. Throws when a bundled seed is invalid or repeats an id.
-    public static func builtin() throws -> Registry {
+    public static func builtin() throws -> ThemeRegistry {
         var seeds = [defaultSeed(dark: true), defaultSeed(dark: false)]
         for name in Seeds.files {
             guard let list = try? JSONDecoder().decode([Seed].self, from: Seeds.data(name)) else {
@@ -60,7 +60,7 @@ public struct Registry {
             let resolved = try Derive.resolve(seed)
             themes.append(Theme(seed: seed, resolved: resolved))
         }
-        return Registry(themes: themes)
+        return ThemeRegistry(themes: themes)
     }
 
     /// The theme with this id.

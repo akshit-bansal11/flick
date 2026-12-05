@@ -8,7 +8,7 @@ enum Gallery {
     static func render(to directory: String) -> Int32 {
         Fonts.register()
         do {
-            let registry = try Registry.builtin()
+            let registry = try ThemeRegistry.builtin()
             let folder = URL(fileURLWithPath: directory, isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             for (name, dark) in [("dusk", true), ("day", false)] {

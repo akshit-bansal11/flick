@@ -2,7 +2,7 @@ import Foundation
 
 /// A mode reachable by a typed prefix: how it is typed, shown and searched. The one prefix table, mirroring
 /// `MODES` in `apps/desktop/src/launcher/reducer.ts` (key order is tab order).
-public enum Mode: String, CaseIterable {
+public enum Mode: String, CaseIterable, Sendable {
     case find, commands, calc, query, translate, windows, snippets, clipboard, emoji
 
     /// The text that enters the mode.

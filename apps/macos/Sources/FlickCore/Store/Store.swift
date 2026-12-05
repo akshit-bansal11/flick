@@ -168,7 +168,7 @@ public final class Store: @unchecked Sendable {
     /// Opens (creating when missing) the store at `url`. A corrupt or unreadable file is renamed to
     /// `<name>.corrupt-<unix seconds>` and replaced; the report then has `reset` set.
     public static func open(
-        at url: URL, writeBehind: TimeInterval = 2, clock: @escaping @Sendable () -> Int64 = Store.systemNowMs,
+        at url: URL, writeBehind: TimeInterval = 2, clock: @escaping @Sendable () -> Int64 = { Store.systemNowMs() },
         fileManager: FileManager = .default
     ) throws -> (store: Store, report: OpenReport) {
         try fileManager.createDirectory(
@@ -193,7 +193,7 @@ public final class Store: @unchecked Sendable {
 
     /// A private in-memory store, for tests.
     public static func openInMemory(
-        writeBehind: TimeInterval = 2, clock: @escaping @Sendable () -> Int64 = Store.systemNowMs
+        writeBehind: TimeInterval = 2, clock: @escaping @Sendable () -> Int64 = { Store.systemNowMs() }
     ) throws -> Store {
         do {
             return Store(try initialise(path: ":memory:"), writeBehind: writeBehind, clock: clock)
