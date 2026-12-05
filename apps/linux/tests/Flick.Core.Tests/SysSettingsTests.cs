@@ -60,14 +60,14 @@ public class SysSettingsTests
     }
 
     [Theory]
-    [InlineData("ubuntu:GNOME", SettingsDesktop.Gnome)]
-    [InlineData("GNOME", SettingsDesktop.Gnome)]
-    [InlineData("KDE", SettingsDesktop.Kde)]
-    [InlineData("X-Cinnamon", SettingsDesktop.Other)]
-    [InlineData("", SettingsDesktop.Other)]
-    [InlineData(null, SettingsDesktop.Other)]
-    public void TheDesktopComesFromXdgCurrentDesktop(string? value, SettingsDesktop expected) =>
-        Assert.Equal(expected, SysSettingsFeature.DesktopOf(value));
+    [InlineData("ubuntu:GNOME", nameof(SettingsDesktop.Gnome))]
+    [InlineData("GNOME", nameof(SettingsDesktop.Gnome))]
+    [InlineData("KDE", nameof(SettingsDesktop.Kde))]
+    [InlineData("X-Cinnamon", nameof(SettingsDesktop.Other))]
+    [InlineData("", nameof(SettingsDesktop.Other))]
+    [InlineData(null, nameof(SettingsDesktop.Other))]
+    public void TheDesktopComesFromXdgCurrentDesktop(string? value, string expected) =>
+        Assert.Equal(Enum.Parse<SettingsDesktop>(expected), SysSettingsFeature.DesktopOf(value));
 
     [Fact]
     public void ARankedPageComesFirstAndRowsAreCapped()

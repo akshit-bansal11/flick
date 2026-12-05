@@ -4,6 +4,8 @@ namespace Flick;
 
 public class MprisMapTests
 {
+    private static readonly string[] Artists = ["A", " ", "B"];
+
     [Fact]
     public void ThePlayingPlayerIsPickedFirstThenAPausedOneThenTheFirst()
     {
@@ -27,7 +29,7 @@ public class MprisMapTests
     [Fact]
     public void TheTrackJoinsAnArrayOfArtists()
     {
-        var track = MprisMap.ToNowPlaying("Playing", new Dictionary<string, object?> { ["xesam:title"] = " Song ", ["xesam:artist"] = new[] { "A", " ", "B" } });
+        var track = MprisMap.ToNowPlaying("Playing", new Dictionary<string, object?> { ["xesam:title"] = " Song ", ["xesam:artist"] = Artists });
 
         Assert.Equal(new NowPlaying("Song", "A, B", PlaybackState.Playing), track);
     }
