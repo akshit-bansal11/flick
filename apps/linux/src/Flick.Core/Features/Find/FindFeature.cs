@@ -238,7 +238,7 @@ internal sealed class FindFeature(IProcessLauncher launcher, FindEnvironment env
     }
 
     // Scans in the calling thread and publishes the result unless the feature stopped meanwhile.
-    private void Rescan(IReadOnlyList<FileRoot> roots, SkipMatcher skip, int mine, CancellationToken token)
+    private void Rescan(List<FileRoot> roots, SkipMatcher skip, int mine, CancellationToken token)
     {
         lock (gate)
         {
