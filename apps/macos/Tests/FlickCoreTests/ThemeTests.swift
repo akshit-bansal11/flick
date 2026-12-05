@@ -119,7 +119,8 @@ final class ThemeTests: XCTestCase {
         let lifted = Colour.liftAll(RGB(0x33, 0x33, 0x33), [panel], 4.5)
         XCTAssertGreaterThanOrEqual(Colour.ratio(lifted, panel), 4.5)
         XCTAssertEqual(Colour.liftAll(.white, [panel], 4.5), .white)
-        XCTAssertEqual(Colour.liftAll(RGB(0x80, 0x80, 0x80), [RGB(0x80, 0x80, 0x80)], 21), .white)
+        // Mid grey contrasts better with black (5.3:1) than white (3.9:1), so the unreachable target returns black.
+        XCTAssertEqual(Colour.liftAll(RGB(0x80, 0x80, 0x80), [RGB(0x80, 0x80, 0x80)], 21), .black)
     }
 
     // MARK: Role derivation
