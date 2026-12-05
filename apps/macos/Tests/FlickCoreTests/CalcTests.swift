@@ -130,9 +130,14 @@ final class CalcTests: XCTestCase {
         ]
         let inputs = texts.map(commandInput)
         var times: [Double] = []
+        var perText = Array(repeating: [Double](), count: texts.count)
         for round in 0..<1000 {
-            times.append(milliseconds { _ = feature.query(inputs[round % inputs.count]) })
+            let time = milliseconds { _ = feature.query(inputs[round % inputs.count]) }
+            times.append(time)
+            perText[round % texts.count].append(time)
         }
+        let slowest = zip(texts, perText.map(percentile95)).sorted { $0.1 > $1.1 }.prefix(3)
+        print("bench: math slowest \(slowest.map { "\($0.0) \($0.1) ms" }.joined(separator: ", "))")
         // The 0.5 ms budget is asserted by the release step in macos.yml; a debug build is several times slower.
         let debug = _isDebugAssertConfiguration()
         let budget = debug ? 10.0 : 0.5

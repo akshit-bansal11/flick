@@ -68,6 +68,7 @@ jobs:
       # The matcher's 2 ms budget for 2,000 names holds for an optimised build, so it is asserted here; the debug run
       # above only checks a loose bound. -enable-testing lets the release build compile the @testable imports.
       - name: Speed budgets (release)
+        if: ${{ !cancelled() }}
         run: >-
           swift test -c release -Xswiftc -enable-testing
           --filter "MatcherTests/testMatchSpeedOver2000Names|AppsTests/test.*Speed|FindTests/test.*Speed|SysCmdTests/test.*Speed|CaptureTests/test.*Speed|CalcTests/test.*Speed|RatesTests/test.*Speed|DevUtilsTests/test.*Speed"
