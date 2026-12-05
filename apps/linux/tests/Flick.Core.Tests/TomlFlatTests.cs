@@ -16,12 +16,12 @@ public class TomlFlatTests
             [a]
             s = "x"
             f = 0.5
-            b = true
+            on = true
             [a.b]
             deep = false
             """);
 
-        Assert.Equal(["top = 1", "a.s = \"x\"", "a.f = 0.5", "a.b = true", "a.b.deep = false"], lines);
+        Assert.Equal(["top = 1", "a.s = \"x\"", "a.f = 0.5", "a.on = true", "a.b.deep = false"], lines);
     }
 
     [Fact]

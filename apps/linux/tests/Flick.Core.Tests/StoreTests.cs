@@ -306,7 +306,9 @@ public class StoreTests
         Assert.False(store.RecordLaunch("app:b", "app", null, 2));
         store.Flush();
         store.Dispose();
-        var (again, _) = SqliteStore.Open(path);
+
+        // Opened at the epoch, so the prune at open (as in Rust) keeps a launch at ts 1.
+        var (again, _) = SqliteStore.Open(path, new FixedTime(DateTimeOffset.UnixEpoch));
         using (again)
         {
             Assert.Equal(["app:a"], again.LoadFrecency().Select(r => r.ItemKey));
@@ -474,7 +476,8 @@ public class StoreTests
         var path = temp.File("store.db");
         RawExecute(path, "CREATE TABLE frecency (item_key TEXT PRIMARY KEY, kind TEXT NOT NULL, score REAL NOT NULL, uses INTEGER NOT NULL DEFAULT 1, last_used INTEGER NOT NULL); INSERT INTO frecency VALUES ('app:a', 'app', 2.0, 3, 10);");
 
-        var (store, report) = SqliteStore.Open(path);
+        // Opened at the epoch, so the prune at open (as in Rust) keeps the row used at ts 10.
+        var (store, report) = SqliteStore.Open(path, new FixedTime(DateTimeOffset.UnixEpoch));
         using (store)
         {
             Assert.False(report.Reset);

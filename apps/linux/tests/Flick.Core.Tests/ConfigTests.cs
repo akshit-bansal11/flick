@@ -144,11 +144,11 @@ public class ConfigTests
             new_general_key = 3
             [future_table]
             a = 1
+            [providers]
+            order = ["ollama"]
             [providers.ollama]
             enabled = true
             extra = "kept"
-            [features]
-            note = "not a table"
             [features.projects]
             roots = ['D:\dev']
             [[integrations.webhooks]]
@@ -162,7 +162,6 @@ public class ConfigTests
         Assert.Contains("general.new_general_key = 3", back);
         Assert.Contains("future_table.a = 1", back);
         Assert.Contains("providers.ollama.extra = \"kept\"", back);
-        Assert.Contains("features.note = \"not a table\"", back);
         Assert.Contains("features.projects.roots = [\"D:\\\\dev\"]", back);
         Assert.Contains("integrations.webhooks[0].unknown = 1", back);
         Assert.Contains("general.first_run_done = true", back);
@@ -181,15 +180,23 @@ public class ConfigTests
         Assert.Contains("frecency", AppConfig.Parse("[general]\nfirst_run_done = true\n").Features.Keys);
 
     [Fact]
-    public void AFileWithProvidersReplacesTheBuiltInTablesAndKeepsTheirOrder()
+    public void AFileWithProvidersReplacesTheBuiltInTables()
     {
-        var config = AppConfig.Parse("[providers.mine]\nenabled = true\nbase_url = \"https://x.example/v1\"\n");
+        var config = AppConfig.Parse("[providers]\norder = [\"mine\"]\n[providers.mine]\nenabled = true\nbase_url = \"https://x.example/v1\"\n");
 
         Assert.Equal(["mine"], config.Providers.Entries.Keys);
         Assert.Equal("openai", config.Providers.Entries["mine"].Wire);
         Assert.Equal("https://x.example/v1", config.Providers.Entries["mine"].BaseUrl);
-        Assert.Equal(new AppConfig().Providers.Order, config.Providers.Order);
+        Assert.Equal(["mine"], config.Providers.Order);
     }
+
+    [Theory]
+    [InlineData("[providers.mine]\nenabled = true\n", "providers.order")]
+    [InlineData("[providers]\norder = []\nstray = 1\n", "providers.stray")]
+    [InlineData("[decision]\norder = []\ncandidates = 3\n", "decision.threshold")]
+    [InlineData("[features]\nnote = \"x\"\n", "features.note")]
+    public void FlattenedSectionsNeedTheirFieldsAndTablesOnly(string toml, string key) =>
+        Assert.Contains(key, Assert.Throws<InvalidDataException>(() => AppConfig.Parse(toml)).Message, StringComparison.Ordinal);
 
     [Fact]
     public void TheGeneralThemeIsMovedToTheSchemeAndNotWrittenBack()
@@ -266,7 +273,7 @@ public class ConfigTests
 
     [Fact]
     public void AnIntegerWillDoWhereAFloatIsExpected() =>
-        Assert.Equal(1.0, AppConfig.Parse("[decision]\nthreshold = 1\n").Decision.Threshold);
+        Assert.Equal(1.0, AppConfig.Parse("[decision]\norder = []\ncandidates = 3\nthreshold = 1\n").Decision.Threshold);
 
     [Fact]
     public void OldFilesFillTheNewFieldsWithDefaults()
@@ -347,8 +354,8 @@ public class ConfigTests
     {
         var appearance = new AppearanceConfig { Scheme = "dark", DarkTheme = "Bad Id!", LightTheme = "frost" };
 
-        Assert.Equal("dark_theme: unknown theme ad", appearance.ValidateThemes(_ => null));
-        Assert.Equal("dark_theme: ad is not a dark theme", appearance.ValidateThemes(_ => false));
+        Assert.Equal("dark_theme: unknown theme add", appearance.ValidateThemes(_ => null));
+        Assert.Equal("dark_theme: add is not a dark theme", appearance.ValidateThemes(_ => false));
         Assert.Equal("light_theme: frost is not a light theme", new AppearanceConfig { LightTheme = "frost" }.ValidateThemes(id => id == "frost" ? true : id == Brand.DefaultThemeId));
         Assert.Null(new AppearanceConfig().ValidateThemes(id => id == Brand.DefaultThemeId));
         Assert.Equal("scheme must be system, dark or light", new AppearanceConfig { Scheme = "sepia" }.ValidateThemes(_ => true));

@@ -140,7 +140,8 @@ internal sealed class MatchIndex
 /// capital); a matched character scores 16, plus a bonus when it starts a word, follows a delimiter or a lower-to-upper step, plus 4 for
 /// each character that directly follows its predecessor; a gap costs 3 and 1 more per extra character; the first character's bonus
 /// counts double and a match near the start gets up to 8 more (<c>prefer_prefix</c>). A query of several words (split on spaces) needs
-/// every word to match, and their scores add. It does not parse nucleo's <c>^ $ ' !</c> operators, and it does not strip diacritics.
+/// every word to match, and their scores add. A word takes nucleo's <c>^ $ ' !</c> operators (prefix, postfix, substring, exclude); it
+/// does not strip diacritics.
 /// Port of <c>FuzzyMatcher</c> in <c>crates/launcher-core/src/matcher.rs</c>; the scores are this matcher's own, the shared vectors pin
 /// order constraints, not numbers.
 /// </summary>
@@ -238,19 +239,74 @@ internal sealed class FuzzyMatcher
     }
 
     private static Atom[] Atoms(string query) =>
-        [.. query.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(word =>
+        [.. query.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(ParseAtom).OfType<Atom>()];
+
+    /// <summary>
+    /// One word with nucleo's syntax resolved, as the Mac port's <c>Pattern.swift</c> does: <c>!</c> excludes (as a substring),
+    /// <c>^</c> anchors at the start, <c>'</c> asks for the characters side by side, a trailing <c>$</c> anchors at the end. Null when
+    /// nothing is left.
+    /// </summary>
+    private static Atom? ParseAtom(string word)
+    {
+        var negated = word.StartsWith('!');
+        var text = negated ? word[1..] : word;
+        var kind = AtomKind.Fuzzy;
+        if (text.StartsWith('^'))
         {
-            var points = MatchIndex.CodePoints(word);
-            var caseSensitive = points.Any(p => Rune.IsUpper(new Rune(p)));
-            return new Atom(caseSensitive ? points : MatchIndex.Fold(points), caseSensitive);
-        })];
+            kind = AtomKind.Prefix;
+            text = text[1..];
+        }
+        else if (text.StartsWith('\''))
+        {
+            kind = AtomKind.Substring;
+            text = text[1..];
+        }
+
+        if (text.EndsWith('$'))
+        {
+            kind = kind == AtomKind.Prefix ? AtomKind.Exact : AtomKind.Postfix;
+            text = text[..^1];
+        }
+
+        if (negated && kind == AtomKind.Fuzzy)
+        {
+            kind = AtomKind.Substring;
+        }
+
+        if (text.Length == 0)
+        {
+            return null;
+        }
+
+        var points = MatchIndex.CodePoints(text);
+        var caseSensitive = points.Any(p => Rune.IsUpper(new Rune(p)));
+        return new Atom(caseSensitive ? points : MatchIndex.Fold(points), caseSensitive, kind, negated);
+    }
 
     private int? ScoreAll(Atom[] atoms, MatchIndex index, int i)
     {
         var total = 0;
         foreach (var atom in atoms)
         {
-            var score = ScoreAtom(atom.Points, atom.CaseSensitive ? index.Raw(i) : index.Folded(i), index.Bonus(i));
+            var haystack = atom.CaseSensitive ? index.Raw(i) : index.Folded(i);
+            var score = atom.Kind switch
+            {
+                AtomKind.Fuzzy => ScoreAtom(atom.Points, haystack, index.Bonus(i)),
+                AtomKind.Substring => Aligned(atom.Points, haystack, index.Bonus(i), 0, haystack.Length - atom.Points.Length),
+                AtomKind.Prefix => Aligned(atom.Points, haystack, index.Bonus(i), 0, 0),
+                AtomKind.Postfix => Aligned(atom.Points, haystack, index.Bonus(i), haystack.Length - atom.Points.Length, haystack.Length - atom.Points.Length),
+                _ => haystack.Length == atom.Points.Length ? Aligned(atom.Points, haystack, index.Bonus(i), 0, 0) : -1,
+            };
+            if (atom.Negated)
+            {
+                if (score >= 0)
+                {
+                    return null;
+                }
+
+                continue;
+            }
+
             if (score < 0)
             {
                 return null;
@@ -260,6 +316,32 @@ internal sealed class FuzzyMatcher
         }
 
         return total;
+    }
+
+    /// <summary>
+    /// The best score of <paramref name="needle"/> placed side by side at a start from <paramref name="from"/> to <paramref name="through"/>,
+    /// scored as the fuzzy path scores consecutive characters; -1 when it fits nowhere.
+    /// </summary>
+    private static int Aligned(int[] needle, int[] haystack, byte[] bonus, int from, int through)
+    {
+        var best = -1;
+        for (var start = Math.Max(from, 0); start <= through && start + needle.Length <= haystack.Length; start++)
+        {
+            if (!haystack.AsSpan(start, needle.Length).SequenceEqual(needle))
+            {
+                continue;
+            }
+
+            var score = ScoreMatch + (bonus[start] * 2) + Math.Max(0, MaxPrefixBonus - start);
+            for (var j = start + 1; j < start + needle.Length; j++)
+            {
+                score += ScoreMatch + Math.Max((int)bonus[j], BonusConsecutive);
+            }
+
+            best = Math.Max(best, Math.Max(score, 1));
+        }
+
+        return best;
     }
 
     /// <summary>The score of one needle in one haystack, or -1 when its characters do not appear in order.</summary>
@@ -345,5 +427,24 @@ internal sealed class FuzzyMatcher
         return result > Impossible / 2 ? Math.Max(result, 1) : -1;
     }
 
-    private readonly record struct Atom(int[] Points, bool CaseSensitive);
+    private readonly record struct Atom(int[] Points, bool CaseSensitive, AtomKind Kind, bool Negated);
+}
+
+/// <summary>How one word of a query is matched.</summary>
+internal enum AtomKind
+{
+    /// <summary>The characters in order, anywhere.</summary>
+    Fuzzy,
+
+    /// <summary><c>'text</c>: the characters side by side.</summary>
+    Substring,
+
+    /// <summary><c>^text</c>: at the start.</summary>
+    Prefix,
+
+    /// <summary><c>text$</c>: at the end.</summary>
+    Postfix,
+
+    /// <summary><c>^text$</c>: the whole haystack.</summary>
+    Exact,
 }

@@ -130,21 +130,22 @@ internal sealed class ProvidersConfig
     }
 
     /// <summary>
-    /// The providers of a file: the tables it holds, replacing the built-in ones wholesale as the Windows app does. A missing
-    /// <c>order</c> is read as the built-in order.
+    /// The providers of a file: the tables it holds, replacing the built-in ones wholesale as the Windows app does. As on Windows,
+    /// <c>order</c> is required and every other key must be a table.
     /// </summary>
     internal static ProvidersConfig From(TomlReader reader)
     {
         var config = new ProvidersConfig
         {
             raw = reader.Source,
-            Order = reader.Strings("order") ?? Defaults().Order,
+            Order = reader.Strings("order") ?? [],
         };
-        foreach (var id in reader.SubTableKeys())
+        foreach (var id in reader.KeysExcept("order"))
         {
             config.Entries[id] = ProviderEntry.From(reader.Sub(id));
         }
 
+        reader.Require("order");
         return config;
     }
 
@@ -219,26 +220,32 @@ internal sealed class DecisionConfig
     public SortedDictionary<string, EngineEntry> Engines { get; set; } = DefaultEngines();
 
     /// <summary>
-    /// The decision settings of a file: the engine tables it holds replace the built-in ones wholesale, and a missing field reads as
-    /// its default.
+    /// The decision settings of a file: the engine tables it holds replace the built-in ones wholesale. As on Windows, <c>order</c>,
+    /// <c>candidates</c> and <c>threshold</c> are required and every other key must be a table.
     /// </summary>
     internal static DecisionConfig From(TomlReader reader)
     {
-        var fallback = new DecisionConfig();
+        string[] named = ["order", "candidates", "threshold"];
         var engines = new SortedDictionary<string, EngineEntry>(StringComparer.Ordinal);
-        foreach (var id in reader.SubTableKeys())
+        foreach (var id in reader.KeysExcept(named))
         {
             engines[id] = EngineEntry.From(reader.Sub(id));
         }
 
-        return new DecisionConfig
+        var config = new DecisionConfig
         {
             raw = reader.Source,
-            Order = reader.Strings("order") ?? fallback.Order,
-            Candidates = reader.UInt32("candidates", fallback.Candidates),
-            Threshold = reader.Double("threshold", fallback.Threshold),
+            Order = reader.Strings("order") ?? [],
+            Candidates = reader.UInt32("candidates", 0),
+            Threshold = reader.Double("threshold", 0),
             Engines = engines,
         };
+        foreach (var key in named)
+        {
+            reader.Require(key);
+        }
+
+        return config;
     }
 
     internal TomlTable ToTable()

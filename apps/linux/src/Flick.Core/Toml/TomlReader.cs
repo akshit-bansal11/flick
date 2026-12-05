@@ -109,14 +109,26 @@ internal readonly struct TomlReader
         return list;
     }
 
-    /// <summary>The key names of the sub-tables, in file order (what <c>#[serde(flatten)]</c> maps collect).</summary>
-    public IEnumerable<string> SubTableKeys() => table is null ? Enumerable.Empty<string>() : table.Where(p => p.Value is TomlTable).Select(p => p.Key);
+    /// <summary>
+    /// Every key but <paramref name="named"/>, in file order: what a <c>#[serde(flatten)]</c> map collects. Serde requires each to be a
+    /// table, which <see cref="Sub"/> checks.
+    /// </summary>
+    public List<string> KeysExcept(params string[] named) => table is null ? [] : [.. table.Keys.Where(k => !named.Contains(k))];
 
-    private static IEnumerable<object?> Items(object? value, string key)
+    /// <summary>Throws naming the key when <paramref name="key"/> is absent: a field serde requires.</summary>
+    public void Require(string key)
+    {
+        if (!Has(key))
+        {
+            throw new InvalidDataException($"`{Join(key)}` is missing");
+        }
+    }
+
+    private IEnumerable<object?> Items(object? value, string key)
     {
         if (value is TomlTable or string || value is not IEnumerable items)
         {
-            throw new InvalidDataException($"`{key}` must be an array");
+            throw Wrong(key, "an array");
         }
 
         return items.Cast<object?>();

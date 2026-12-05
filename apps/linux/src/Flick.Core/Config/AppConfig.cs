@@ -96,7 +96,7 @@ internal sealed class AppConfig
         {
             var features = reader.Sub("features");
             config.Features = new SortedDictionary<string, TomlTable>(StringComparer.Ordinal);
-            foreach (var id in features.SubTableKeys())
+            foreach (var id in features.KeysExcept())
             {
                 config.Features[id] = features.Sub(id).Source;
             }
