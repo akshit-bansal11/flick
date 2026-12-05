@@ -101,41 +101,23 @@ enum Scalars {
 }
 
 /// Haystacks converted once, when the list changes, so each keystroke only compares numbers (nucleo's
-/// `Utf32String`). Each entry keeps its scalars as every atom compares them, the class of each scalar and the bonus a
-/// match there earns.
+/// `Utf32String`). Each haystack keeps its scalars as every atom compares them, the class of each scalar and the
+/// bonus a match there earns. All haystacks share two flat arrays and a list of plain spans, so a search over a
+/// large index walks memory in order and touches no reference counts.
 public struct MatchIndex: Sendable {
-    struct Entry: Sendable {
+    /// Where one haystack lives in `text` and `meta`.
+    struct Span: Sendable {
+        /// Start of its scalars in `text`: as typed, then lowercased; a non-ASCII haystack adds the two normalised
+        /// forms.
+        let text: Int
+        /// Start of its classes in `meta`, followed by the bonus of each position (`Nucleo.bonus`).
+        let meta: Int
         /// Scalars in the haystack.
         let count: Int
         /// True for an ASCII haystack, kept as its bytes; otherwise the first scalar of each grapheme.
         let ascii: Bool
-        /// The scalars as typed, then lowercased; a non-ASCII haystack adds the two normalised forms.
-        let text: [UInt32]
-        /// The class of each scalar, then the bonus of each position (`Nucleo.bonus`).
-        let meta: [UInt8]
 
-        init(_ string: String) {
-            ascii = string.utf8.allSatisfy { $0 < 0x80 }
-            let raw = ascii ? string.utf8.map { UInt32($0) } : string.compactMap { $0.unicodeScalars.first?.value }
-            count = raw.count
-            let classes = raw.map(Scalars.charClass)
-            var bonus: [UInt8] = []
-            bonus.reserveCapacity(count)
-            var previous = CharClass.whitespace
-            for current in classes {
-                bonus.append(UInt8(Nucleo.bonus(previous, current)))
-                previous = current
-            }
-            meta = classes + bonus
-            var text = raw
-            let forms = ascii ? [(true, false)] : [(true, false), (false, true), (true, true)]
-            for (ignoreCase, normalize) in forms {
-                text += raw.map { Scalars.folded($0, ignoreCase: ignoreCase, normalize: normalize) }
-            }
-            self.text = text
-        }
-
-        /// Where in `text` the form an atom compares with starts.
+        /// Where, from `text`, the form an atom compares with starts.
         func offset(ignoreCase: Bool, normalize: Bool) -> Int {
             if ascii {
                 return ignoreCase ? count : 0
@@ -144,16 +126,72 @@ public struct MatchIndex: Sendable {
         }
     }
 
-    let entries: [Entry]
+    let spans: [Span]
+    let text: [UInt32]
+    let meta: [UInt8]
 
     /// Converts every haystack.
     public init(_ haystacks: [String]) {
-        entries = haystacks.map(Entry.init)
+        var spans: [Span] = []
+        spans.reserveCapacity(haystacks.count)
+        var text: [UInt32] = []
+        var meta: [UInt8] = []
+        for string in haystacks {
+            let ascii = string.utf8.allSatisfy { $0 < 0x80 }
+            let raw = ascii ? string.utf8.map { UInt32($0) } : string.compactMap { $0.unicodeScalars.first?.value }
+            spans.append(Span(text: text.count, meta: meta.count, count: raw.count, ascii: ascii))
+            let classes = raw.map(Scalars.charClass)
+            meta += classes
+            var previous = CharClass.whitespace
+            for current in classes {
+                meta.append(UInt8(Nucleo.bonus(previous, current)))
+                previous = current
+            }
+            text += raw
+            let forms = ascii ? [(true, false)] : [(true, false), (false, true), (true, true)]
+            for (ignoreCase, normalize) in forms {
+                text += raw.map { Scalars.folded($0, ignoreCase: ignoreCase, normalize: normalize) }
+            }
+        }
+        self.spans = spans
+        self.text = text
+        self.meta = meta
     }
 
     /// Number of haystacks.
-    public var count: Int { entries.count }
+    public var count: Int { spans.count }
 
     /// True when there are no haystacks.
-    public var isEmpty: Bool { entries.isEmpty }
+    public var isEmpty: Bool { spans.isEmpty }
+
+    /// Runs `body` with the index borrowed as raw buffers, for a loop over many haystacks.
+    func withView<Result>(_ body: (MatchView) -> Result) -> Result {
+        spans.withUnsafeBufferPointer { spans in
+            text.withUnsafeBufferPointer { text in
+                meta.withUnsafeBufferPointer { meta in
+                    body(MatchView(spans: spans, text: text, meta: meta))
+                }
+            }
+        }
+    }
+}
+
+/// A `MatchIndex` borrowed as raw buffers: valid only inside `MatchIndex.withView`.
+struct MatchView {
+    let spans: UnsafeBufferPointer<MatchIndex.Span>
+    let text: Buffer
+    let meta: UnsafeBufferPointer<UInt8>
+
+    /// Haystack `position` as an atom with these options sees it.
+    func hay(_ position: Int, ignoreCase: Bool, normalize: Bool) -> Hay {
+        let span = spans[position]
+        let start = span.text + span.offset(ignoreCase: ignoreCase, normalize: normalize)
+        let bonus = span.meta + span.count
+        return Hay(
+            text: Buffer(rebasing: text[start..<(start + span.count)]),
+            raw: Buffer(rebasing: text[span.text..<(span.text + span.count)]),
+            classes: UnsafeBufferPointer(rebasing: meta[span.meta..<bonus]),
+            bonus: UnsafeBufferPointer(rebasing: meta[bonus..<(bonus + span.count)]),
+            ascii: span.ascii)
+    }
 }

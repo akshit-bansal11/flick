@@ -139,3 +139,30 @@ struct Pattern {
 
     var isEmpty: Bool { atoms.isEmpty }
 }
+
+/// An atom as the search loop reads it: plain values and a borrowed needle, so scoring one haystack retains nothing.
+struct AtomView {
+    let kind: AtomKind
+    let negated: Bool
+    let normalize: Bool
+    let needle: Needle
+}
+
+extension Pattern {
+    /// Runs `body` with every atom borrowed as an `AtomView`, valid only inside `body`.
+    func withView<Result>(_ body: (UnsafeBufferPointer<AtomView>) -> Result) -> Result {
+        let joined = atoms.flatMap(\.needle)
+        return joined.withUnsafeBufferPointer { all in
+            var views: [AtomView] = []
+            var start = 0
+            for atom in atoms {
+                let text = Buffer(rebasing: all[start..<(start + atom.needle.count)])
+                start += atom.needle.count
+                let needle = Needle(text: text, ascii: atom.ascii, ignoreCase: atom.ignoreCase)
+                views.append(
+                    AtomView(kind: atom.kind, negated: atom.negated, normalize: atom.normalize, needle: needle))
+            }
+            return views.withUnsafeBufferPointer(body)
+        }
+    }
+}

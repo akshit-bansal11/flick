@@ -21,8 +21,7 @@ public final class FuzzyMatcher {
         if pattern.isEmpty {
             return 0
         }
-        let index = MatchIndex([query])
-        return score(pattern, index.entries[0]) ?? 0
+        return score(pattern, MatchIndex([query]), at: 0) ?? 0
     }
 
     /// The best `k` hits for `query`, best first (ties: lower index first). An empty query returns nothing; callers
@@ -35,57 +34,49 @@ public final class FuzzyMatcher {
         return topK(pattern, index, range: 0..<index.count, k: k)
     }
 
-    /// The best `k` hits among `index.entries[range]` for an already parsed pattern, best first. `Scored.index` is
-    /// the position in the whole index. Lets File search match chunks of a large index on several threads, one
-    /// matcher each.
+    /// The best `k` hits among the haystacks of `index` in `range` for an already parsed pattern, best first.
+    /// `Scored.index` is the position in the whole index.
     func topK(_ pattern: Pattern, _ index: MatchIndex, range: Range<Int>, k: Int) -> [Scored] {
         var heap = WorstFirstHeap()
-        for offset in range {
-            guard let value = score(pattern, index.entries[offset]) else { continue }
-            heap.push(Scored(index: offset, score: value))
-            if heap.count > k {
-                heap.popWorst()
+        pattern.withView { atoms in
+            index.withView { view in
+                for offset in range {
+                    guard let value = score(atoms, view, at: offset) else { continue }
+                    heap.push(Scored(index: offset, score: value))
+                    if heap.count > k {
+                        heap.popWorst()
+                    }
+                }
             }
         }
         return heap.sortedBestFirst()
     }
 
-    /// The score of one entry of `index`, or `nil` when the pattern does not match it.
+    /// The score of one haystack of `index`, or `nil` when the pattern does not match it.
     func score(_ pattern: Pattern, _ index: MatchIndex, at position: Int) -> UInt32? {
-        score(pattern, index.entries[position])
-    }
-
-    /// `Pattern::score`: every atom must match; their scores add up.
-    private func score(_ pattern: Pattern, _ entry: MatchIndex.Entry) -> UInt32? {
-        var total: UInt32 = 0
-        for atom in pattern.atoms {
-            guard let value = score(atom, entry) else { return nil }
-            total += UInt32(value)
+        pattern.withView { atoms in
+            index.withView { score(atoms, $0, at: position) }
         }
-        return total
     }
 
-    /// `Atom::score`: a negated atom scores 0 when its needle does not match, and rejects the haystack when it does.
-    private func score(_ atom: Atom, _ entry: MatchIndex.Entry) -> Int? {
-        let count = entry.count
-        let offset = entry.offset(ignoreCase: atom.ignoreCase, normalize: atom.normalize)
-        let found = entry.text.withUnsafeBufferPointer { all -> Int? in
-            entry.meta.withUnsafeBufferPointer { meta -> Int? in
-                atom.needle.withUnsafeBufferPointer { wanted -> Int? in
-                    let text = Buffer(rebasing: all[offset..<(offset + count)])
-                    let raw = Buffer(rebasing: all[0..<count])
-                    let classes = UnsafeBufferPointer(rebasing: meta[0..<count])
-                    let bonus = UnsafeBufferPointer(rebasing: meta[count..<(count * 2)])
-                    let hay = Hay(text: text, raw: raw, classes: classes, bonus: bonus, ascii: entry.ascii)
-                    let needle = Needle(text: wanted, ascii: atom.ascii, ignoreCase: atom.ignoreCase)
-                    return scoreAtom(atom.kind, hay, needle)
+    /// `Pattern::score` over borrowed buffers: every atom must match and their scores add up; a negated atom scores
+    /// 0 when its needle does not match, and rejects the haystack when it does. Retains nothing, so a search can call
+    /// it once per haystack.
+    func score(_ atoms: UnsafeBufferPointer<AtomView>, _ view: MatchView, at position: Int) -> UInt32? {
+        var total: UInt32 = 0
+        for atom in atoms {
+            let hay = view.hay(position, ignoreCase: atom.needle.ignoreCase, normalize: atom.normalize)
+            let found = scoreAtom(atom.kind, hay, atom.needle)
+            if atom.negated {
+                if found != nil {
+                    return nil
                 }
+            } else {
+                guard let value = found else { return nil }
+                total += UInt32(value)
             }
         }
-        if atom.negated {
-            return found == nil ? 0 : nil
-        }
-        return found
+        return total
     }
 }
 

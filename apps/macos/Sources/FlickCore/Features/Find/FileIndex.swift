@@ -63,11 +63,17 @@ public final class FileIndex: @unchecked Sendable {
     }
 
     /// Keeps the best few candidates of one chunk, trimming now and then so a query most names match stays cheap.
+    /// Entries arrive in index order, so once `limit` are kept a later one needs more than the worst kept score (a
+    /// tie goes to the lower index, which came first).
     private struct Best {
         let limit: Int
         var items: [Candidate] = []
+        var cutoff: UInt32?
 
         mutating func add(_ score: UInt32, _ at: Int) {
+            if let cutoff, score <= cutoff {
+                return
+            }
             items.append(Candidate(score: score, at: at))
             if items.count >= limit * 4 + 16 {
                 trim()
@@ -78,6 +84,9 @@ public final class FileIndex: @unchecked Sendable {
             items.sort(by: Candidate.better)
             if items.count > limit {
                 items.removeLast(items.count - limit)
+            }
+            if items.count == limit {
+                cutoff = items.last?.score
             }
         }
     }
@@ -107,21 +116,32 @@ public final class FileIndex: @unchecked Sendable {
         let keep = query.limit + min(overlay.removed.count, 64)
         let chunks = (store.count + chunk - 1) / chunk
         let slots = Locked([[Candidate]](repeating: [], count: chunks))
+        let filtered = query.hasFilters
         DispatchQueue.concurrentPerform(iterations: chunks) { index in
             let matcher = FuzzyMatcher()
             var best = Best(limit: keep)
-            for at in (index * chunk)..<min(store.count, (index + 1) * chunk) {
-                if store.letters[at] & wanted != wanted {
-                    continue
-                }
-                let passes = query.passes(
-                    name: store.names[at], isDir: store.isDir[at], root: store.rootIds[at],
-                    minutes: store.minutes[at], lowered: lowered)
-                guard passes else { continue }
-                if byRecency {
-                    best.add(store.minutes[at], at)
-                } else if let score = matcher.score(pattern, store.match, at: at) {
-                    best.add(score, at)
+            let range = (index * chunk)..<min(store.count, (index + 1) * chunk)
+            // Borrowed buffers for the whole chunk: the loop below retains nothing and reads the names in order.
+            pattern.withView { atoms in
+                store.match.withView { view in
+                    store.letters.withUnsafeBufferPointer { letters in
+                        for at in range {
+                            if letters[at] & wanted != wanted {
+                                continue
+                            }
+                            if filtered {
+                                let passes = query.passes(
+                                    name: store.names[at], isDir: store.isDir[at], root: store.rootIds[at],
+                                    minutes: store.minutes[at], lowered: lowered)
+                                guard passes else { continue }
+                            }
+                            if byRecency {
+                                best.add(store.minutes[at], at)
+                            } else if let score = matcher.score(atoms, view, at: at) {
+                                best.add(score, at)
+                            }
+                        }
+                    }
                 }
             }
             best.trim()
