@@ -73,8 +73,12 @@ fn copied_data_is_byte_identical_to_its_source() {
         let copy = vectors_dir()
             .join("../apps/macos/Sources/FlickCore/Resources")
             .join(&row[1]);
-        let (a, b) = (fs::read(&source), fs::read(&copy));
-        assert!(a.is_ok() && a == b, "{} differs from its Mac copy", row[1]);
+        let (a, b) = (fs::read(&source).ok(), fs::read(&copy).ok());
+        assert!(
+            a.is_some() && a == b,
+            "{} differs from its Mac copy",
+            row[1]
+        );
     }
 }
 
