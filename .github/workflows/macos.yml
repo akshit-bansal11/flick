@@ -106,7 +106,7 @@ jobs:
           path: ${{ runner.temp }}/gallery
           if-no-files-found: error
 
-  # Manual runs only: writes the generated vector files (themes.txt, config.txt) from the Rust reference. Download
+  # Manual runs only: writes the generated vector files (themes.txt, config.txt, frecency.txt, store.txt) from the Rust reference. Download
   # them with `gh run download <run-id> -n vectors` and commit them (vectors/README.md).
   vectors:
     name: vectors
@@ -133,4 +133,6 @@ jobs:
           path: |
             vectors/themes.txt
             vectors/config.txt
+            vectors/frecency.txt
+            vectors/store.txt
           if-no-files-found: error

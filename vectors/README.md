@@ -9,6 +9,8 @@ Shared test fixtures as plain text. The Rust crates are the reference: the Rust 
 | `data-hashes.txt` | SHA-256 of every data file copied into an app, so a stale copy fails. |
 | `themes.txt` | Every bundled theme resolved to its roles and contrast ratios, and oklch strings to hex. Written by the Rust test `themes_vectors`; never edit it by hand. |
 | `config/*.toml`, `config.txt` | Each `config/*.toml` is loaded the way `Config::load` loads it; `config.txt` lists what that gives (rows below). Also `validate_skip` cases. Written by the Rust test `config_vectors`; never edit `config.txt` by hand. |
+| `frecency.txt` | The frecency numbers of `launcher-core/src/store.rs` and `features/src/frecency/mod.rs`: decay (`D`), squash (`S`), boost (`B`), tolerance 1e-6. Written by the Rust test `frecency_vectors`. |
+| `store.txt` | Store behaviour: which rows the prune at open removes (`P`) and which item a typed prefix learned (`Q`). Written by the Rust test `store_vectors`. |
 
 ## Format
 
@@ -20,7 +22,7 @@ Shared test fixtures as plain text. The Rust crates are the reference: the Rust 
 
 ## Regenerating the generated files
 
-`themes.txt` and `config.txt` are written by Rust tests. Change the theme engine or a config file, then run the workflow `macos.yml` by hand (`gh workflow run macos.yml`). Its `vectors` job runs the Rust tests in write mode and uploads the files as the artifact `vectors`; download them with `gh run download <run-id> -n vectors -D vectors` and commit them. Without the write mode the test fails when a file differs.
+`themes.txt`, `config.txt`, `frecency.txt` and `store.txt` are written by Rust tests. Change the theme engine or a config file, then run the workflow `macos.yml` by hand (`gh workflow run macos.yml`). Its `vectors` job runs the Rust tests in write mode and uploads the files as the artifact `vectors`; download them with `gh run download <run-id> -n vectors -D vectors` and commit them. Without the write mode the test fails when a file differs.
 
 ## Config rows
 

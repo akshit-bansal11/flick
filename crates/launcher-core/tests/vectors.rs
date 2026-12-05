@@ -8,6 +8,7 @@ use std::path::PathBuf;
 
 use launcher_core::config::{Config, validate_skip};
 use launcher_core::hotkeys::{conflicts, normalize};
+use launcher_core::store::Store;
 use launcher_core::theme::Registry;
 use launcher_core::theme::color::{parse_colour, to_hex};
 
@@ -300,4 +301,187 @@ fn config_vectors() {
         stored.replace("\r\n", "\n") == text,
         "vectors/config.txt is stale: regenerate it with the vectors job of macos.yml"
     );
+}
+
+const DAY_MS: i64 = 86_400_000;
+
+/// `FRECENCY_MAX`, `SOFT` and `PREFIX_BOOST` of `crates/features/src/frecency/mod.rs`, which keeps two of them
+/// private; the squash and boost rows are computed from this copy of the documented formula. Move the test next to
+/// that module to read the originals.
+const FRECENCY_MAX: f32 = 0.6;
+const FRECENCY_SOFT: f64 = 3.0;
+const PREFIX_BOOST: f32 = 2.0;
+
+fn now_ms() -> i64 {
+    let since = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock is after 1970");
+    i64::try_from(since.as_millis()).expect("fits in i64")
+}
+
+/// `launches` launches at `last`, decayed to `now` with the given half-life, read back from the store: the
+/// aggregate after one more launch at `now` is the decayed value plus one.
+fn decayed_via_store(launches: u32, last: i64, now: i64, half_life_days: u32) -> f64 {
+    let store = Store::open_in_memory().expect("in-memory store");
+    store.set_half_life_days(half_life_days);
+    for _ in 0..launches {
+        store.record_launch("k", "app", None, last);
+    }
+    store.record_launch("k", "app", None, now);
+    store.flush();
+    let rows = store.load_frecency().expect("rows");
+    store.shutdown();
+    rows[0].score - 1.0
+}
+
+fn squash(s: f64) -> f32 {
+    FRECENCY_MAX * (s / (s + FRECENCY_SOFT)) as f32
+}
+
+fn frecency_text() -> String {
+    let mut out = String::from(
+        "# Frecency vectors, written by the Rust test frecency_vectors (FLICK_WRITE_VECTORS=1); never edit by hand. Tolerance 1e-6.\n\
+         # D | score as of last_ms | last_ms | now_ms | half-life, days | decayed score (read back from the store)\n\
+         # S | decayed aggregate | squashed boost\n\
+         # B | score as of last_ms, or - for an item never picked | last_ms | now_ms | half-life, days | typed prefix was learned for this item (1 or 0) | boost\n",
+    );
+    let last = 1_000_000_i64;
+    let decays: [(u32, i64, u32); 11] = [
+        (1, last, 7),
+        (1, last + DAY_MS, 7),
+        (1, last + 7 * DAY_MS, 7),
+        (2, last + 14 * DAY_MS, 7),
+        (5, last + 3 * DAY_MS + 1_234_567, 7),
+        (1, last + 30 * DAY_MS, 14),
+        (40, last + 90 * DAY_MS, 90),
+        (3, last + 10 * DAY_MS, 1),
+        (1, last + DAY_MS, 30),
+        (5, last + 365 * DAY_MS, 7),
+        (2, last - DAY_MS, 7),
+    ];
+    for (score, now, half) in decays {
+        let decayed = decayed_via_store(score, last, now, half);
+        writeln!(out, "D | {score} | {last} | {now} | {half} | {decayed:.9}")
+            .expect("write to a string");
+    }
+    for s in [0.0_f64, 0.5, 1.0, 3.0, 6.0, 12.0, 100.0] {
+        writeln!(out, "S | {s} | {:.6}", squash(s)).expect("write to a string");
+    }
+    let boosts: [(Option<u32>, i64, u32); 5] = [
+        (None, last, 7),
+        (Some(1), last, 7),
+        (Some(1), last + 14 * DAY_MS, 7),
+        (Some(5), last, 7),
+        (Some(5), last + 30 * DAY_MS, 14),
+    ];
+    for (score, now, half) in boosts {
+        for learned in [false, true] {
+            let nudge = score.map_or(0.0, |n| squash(decayed_via_store(n, last, now, half)));
+            let boost = nudge + if learned { PREFIX_BOOST } else { 0.0 };
+            let shown = score.map_or_else(|| "-".to_owned(), |n| n.to_string());
+            writeln!(
+                out,
+                "B | {shown} | {last} | {now} | {half} | {} | {boost:.6}",
+                u8::from(learned)
+            )
+            .expect("write to a string");
+        }
+    }
+    out
+}
+
+/// Whether a row of `launches` launches `age_days` old survives the prune at open.
+fn survives_prune(age_days: i64, launches: u32) -> bool {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("store.db");
+    let then = now_ms() - age_days * DAY_MS;
+    let (store, _) = Store::open(&path).expect("open");
+    for _ in 0..launches {
+        store.record_launch("k", "app", None, then);
+    }
+    store.shutdown();
+    let (store, _) = Store::open(&path).expect("reopen");
+    let kept = !store.load_frecency().expect("rows").is_empty();
+    store.shutdown();
+    kept
+}
+
+/// The item chosen for `query` after `picks` (`prefix>item`, in order, one millisecond apart).
+fn learned_choice(picks: &str, query: &str) -> String {
+    let store = Store::open_in_memory().expect("in-memory store");
+    for (i, pick) in picks.split(';').enumerate() {
+        let (prefix, item) = pick.split_once('>').expect("prefix>item");
+        let ts = i64::try_from(i).expect("small") + 1;
+        store.record_launch(item, "app", Some(prefix), ts);
+    }
+    store.flush();
+    let choice = store.prefix_choice(query).expect("query");
+    store.shutdown();
+    choice.unwrap_or_else(|| "-".to_owned())
+}
+
+fn store_text() -> String {
+    let mut out = String::from(
+        "# Store vectors, written by the Rust test store_vectors (FLICK_WRITE_VECTORS=1); never edit by hand.\n\
+         # P | age of the last launch, days | launches | kept or pruned when the store opens (older than 90 days and decayed below 0.05 goes)\n\
+         # Q | picks as prefix>item;... in order | typed text | learned item, or - when none\n",
+    );
+    let ages: [(i64, u32); 7] = [
+        (100, 1),
+        (91, 1),
+        (89, 1),
+        (30, 1),
+        (200, 5),
+        (100, 2000),
+        (91, 800),
+    ];
+    for (age, launches) in ages {
+        let outcome = if survives_prune(age, launches) {
+            "kept"
+        } else {
+            "pruned"
+        };
+        writeln!(out, "P | {age} | {launches} | {outcome}").expect("write to a string");
+    }
+    let picks: [(&str, &str); 6] = [
+        ("a>x;a>y", "a"),
+        ("a>x;a>y;a>x", "a"),
+        ("Ab>x", "aB"),
+        ("a>x", "b"),
+        ("ab>x;a>y;ab>x", "a"),
+        ("ab>x;a>y;ab>x", "AB"),
+    ];
+    for (sequence, query) in picks {
+        let choice = learned_choice(sequence, query);
+        writeln!(out, "Q | {sequence} | {query} | {choice}").expect("write to a string");
+    }
+    out
+}
+
+/// Writes `text` to `vectors/<name>` in write mode, else asserts the stored file equals it.
+fn write_or_check(name: &str, text: &str) {
+    let path = vectors_dir().join(name);
+    if std::env::var_os("FLICK_WRITE_VECTORS").is_some() {
+        fs::write(&path, text).unwrap_or_else(|e| panic!("write vectors/{name}: {e}"));
+        return;
+    }
+    // Same rule as themes.txt: a missing file passes, and the Swift test fails until it is committed.
+    let Ok(stored) = fs::read_to_string(&path) else {
+        eprintln!("vectors/{name} does not exist yet; run the vectors job of macos.yml");
+        return;
+    };
+    assert!(
+        stored.replace("\r\n", "\n") == text,
+        "vectors/{name} is stale: regenerate it with the vectors job of macos.yml"
+    );
+}
+
+#[test]
+fn frecency_vectors() {
+    write_or_check("frecency.txt", &frecency_text());
+}
+
+#[test]
+fn store_vectors() {
+    write_or_check("store.txt", &store_text());
 }
