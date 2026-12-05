@@ -296,6 +296,6 @@ mod tests {
         let f = Windows::with(sample());
         let ids: Vec<_> = f.forget(2).into_iter().map(|r| r.id.0).collect();
         assert_eq!(ids, ["win:1", "win:3"]);
-        assert_eq!(f.query(&input("mail")).len(), 0);
+        assert_eq!(f.query(&input("inbox")).len(), 0);
     }
 }
