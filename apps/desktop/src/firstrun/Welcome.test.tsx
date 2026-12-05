@@ -14,7 +14,7 @@ describe("Welcome", () => {
     expect(screen.getByText(/copies text from anywhere on screen, offline/)).toBeTruthy();
     expect(screen.getByText("Take a 2-minute interactive tour?")).toBeTruthy();
     const chips = [...document.querySelectorAll(".fr-chip")];
-    expect(chips).toHaveLength(4);
+    expect(chips).toHaveLength(Object.values(MODES).length);
     for (const [i, m] of Object.values(MODES).entries()) {
       expect(chips[i]?.querySelector("kbd")?.textContent).toBe(m.prefix);
     }
