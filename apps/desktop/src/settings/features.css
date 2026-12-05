@@ -35,3 +35,18 @@
 .f-form .btn[type="submit"] {
   align-self: flex-start;
 }
+
+/* Snippets editor: one block per snippet, name and keywords above a multi-line text box. */
+.s-list-item.sn-item {
+  align-items: stretch;
+  flex-direction: column;
+}
+.sn-text {
+  padding: var(--l-sp-4) var(--l-sp-6);
+  font-family: var(--l-mono);
+  resize: vertical;
+}
+.sn-actions {
+  display: flex;
+  gap: var(--l-sp-4);
+}

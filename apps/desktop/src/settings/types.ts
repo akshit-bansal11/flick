@@ -276,3 +276,16 @@ export interface ImportPreview {
   adjusted: string[];
   notes: string[];
 }
+
+/** One saved snippet; Rust `Snippet`. `keywords` is omitted when empty. */
+export interface SnippetEntry {
+  name: string;
+  text: string;
+  keywords?: string[];
+}
+
+/** Rust `SnippetsView`: the full path of `snippets.toml` and its entries. */
+export interface SnippetsView {
+  path: string;
+  snippets: SnippetEntry[];
+}

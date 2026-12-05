@@ -90,6 +90,10 @@ Select text in another app and press `Alt+Shift+Space`. Flick opens Ask with the
 
 Type `@` to list open windows, then a few letters of the title or program name. Enter brings the window to the front, `Ctrl+W` closes it. Details: [features/window-switcher.md](features/window-switcher.md).
 
+## Snippets (`;`)
+
+Type `;` to list your snippets, then a few letters of the name. Enter pastes the text where you were typing. Edit them in Settings > Prefixes > Snippets: name, keywords and text, then Save snippets. `Open snippets.toml` shows the file in Explorer. Placeholders in the text: `{date}`, `{time}`, `{clipboard}` and `{cursor}` (where the caret lands).
+
 ## Snip
 
 Select an area of the screen. Flick reads it. Full details: [features/snip.md](features/snip.md).

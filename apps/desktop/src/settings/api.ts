@@ -27,6 +27,8 @@ import type {
   SecretInfo,
   SettingsChanged,
   SettingsView,
+  SnippetEntry,
+  SnippetsView,
   SpotifyState,
   TestResult,
 } from "./types";
@@ -126,3 +128,7 @@ export const testCaptureTarget = (targetId: string) =>
 export const getIntegrations = () => invoke<IntegrationsView>("get_integrations");
 export const setIntegration = (target: IntegrationTarget, patch: IntegrationPatch) =>
   invoke<IntegrationsView>("set_integration", { target, patch });
+
+export const snippetsGet = () => invoke<SnippetsView>("snippets_get");
+export const snippetsSave = (list: SnippetEntry[]) => invoke<void>("snippets_save", { list });
+export const snippetsReveal = () => invoke<void>("snippets_reveal");

@@ -10,6 +10,7 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 - Recent files in Open: the three newest files you opened whose name matches show first.
 - Windows Settings in Commands: open any Settings page by name and switch dark mode on, off or back.
 - Snippets after `;`: saved text with `{date}`, `{time}`, `{clipboard}` and `{cursor}`, kept in `snippets.toml` next to `config.toml`.
+- Snippets editor in Settings > Prefixes: add, edit and delete snippets, save them, or open `snippets.toml` in Explorer.
 - Emoji and symbols after `:`: search by name, paste with Enter, look up Alt codes.
 - Developer utilities after `=`: UUID v4 and v7, ULID, passwords, base64, URL encoding, SHA-256 and SHA-512, timestamps and JSON formatting.
 

@@ -14,6 +14,9 @@ vi.mock("./api", () => ({
   setFeatureEnabled: vi.fn(),
   setFeatureOptions: vi.fn(),
   setModeEnabled: vi.fn(),
+  snippetsGet: vi.fn(() => Promise.resolve({ path: "", snippets: [] })),
+  snippetsSave: vi.fn(),
+  snippetsReveal: vi.fn(),
   onFeaturesChanged: vi.fn(() => Promise.resolve(() => {})),
 }));
 

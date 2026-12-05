@@ -7,6 +7,7 @@ import { OTHER_GROUP, OWN_PAGE, PREFIX_GROUPS, type PrefixGroup } from "./prefix
 import { SettingRow } from "./Row";
 import { SchemaForm } from "./SchemaForm";
 import { PageHeader } from "./Section";
+import { SnippetsEditor } from "./SnippetsEditor";
 import { errorText, type FeatureView, type ModeToggle } from "./types";
 
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -158,6 +159,7 @@ export function Prefixes() {
                   />
                 </SettingRow>
               ))}
+              {g.id === "snippets" && items.length > 0 && <SnippetsEditor />}
             </div>
           </section>
         );
