@@ -1,0 +1,279 @@
+# Config vectors, written by the Rust test config_vectors (FLICK_WRITE_VECTORS=1); never edit by hand.
+# C | file | key | value : the key is set to this value (default.toml lists every key; the others list only what differs from it)
+# X | file | key : the key is absent here, though the default config has it
+# E | file : Config::load fails on the file
+# S | entries separated by ; | ok:<normalised entries separated by ;> or err:<SkipError>
+E | bad-syntax.toml
+E | bad-type-bool.toml
+E | bad-type-float.toml
+E | bad-type-list.toml
+E | bad-type-number.toml
+E | bad-type-table.toml
+C | decision-engine-table.toml | decision.candidates | 3
+C | decision-engine-table.toml | decision.laya.base_url | "http://localhost:9000"
+C | decision-engine-table.toml | decision.laya.enabled | true
+C | decision-engine-table.toml | decision.laya.timeout_ms | 1500
+C | decision-engine-table.toml | decision.mine.enabled | true
+C | decision-engine-table.toml | decision.order | ["laya", "custom"]
+C | decision-engine-table.toml | decision.threshold | 1.0
+X | decision-engine-table.toml | decision.custom.base_url
+X | decision-engine-table.toml | decision.custom.enabled
+X | decision-engine-table.toml | decision.jev.base_url
+X | decision-engine-table.toml | decision.jev.enabled
+X | decision-engine-table.toml | decision.jev.key_host
+X | decision-engine-table.toml | decision.jev.timeout_ms
+X | decision-engine-table.toml | decision.kev.base_url
+X | decision-engine-table.toml | decision.kev.enabled
+X | decision-engine-table.toml | decision.llm.enabled
+E | decision-missing-threshold.toml
+C | decision-without-custom.toml | decision.candidates | 5
+C | decision-without-custom.toml | decision.threshold | 0.7
+X | decision-without-custom.toml | decision.custom.base_url
+X | decision-without-custom.toml | decision.custom.enabled
+X | decision-without-custom.toml | decision.jev.base_url
+X | decision-without-custom.toml | decision.jev.enabled
+X | decision-without-custom.toml | decision.jev.key_host
+X | decision-without-custom.toml | decision.jev.timeout_ms
+X | decision-without-custom.toml | decision.kev.base_url
+X | decision-without-custom.toml | decision.kev.enabled
+X | decision-without-custom.toml | decision.laya.base_url
+X | decision-without-custom.toml | decision.laya.enabled
+X | decision-without-custom.toml | decision.llm.enabled
+C | default.toml | appearance.scheme | "system"
+C | default.toml | apps.scan_programs | true
+C | default.toml | apps.skip | ["winsxs", "node_modules", "recent", "site-packages", "target\*\deps", "target\*\build", "target\*\incremental"]
+C | default.toml | decision.candidates | 8
+C | default.toml | decision.custom.base_url | ""
+C | default.toml | decision.custom.enabled | false
+C | default.toml | decision.jev.base_url | "https://api.typesafe.ai"
+C | default.toml | decision.jev.enabled | false
+C | default.toml | decision.jev.key_host | "api.typesafe.ai"
+C | default.toml | decision.jev.timeout_ms | 4000
+C | default.toml | decision.kev.base_url | ""
+C | default.toml | decision.kev.enabled | false
+C | default.toml | decision.laya.base_url | "http://localhost:8000"
+C | default.toml | decision.laya.enabled | false
+C | default.toml | decision.llm.enabled | false
+C | default.toml | decision.order | ["laya", "kev", "llm", "jev", "custom"]
+C | default.toml | decision.threshold | 0.6
+C | default.toml | features.capture.default_target | ""
+C | default.toml | features.capture.enabled | true
+C | default.toml | features.explain.enabled | true
+C | default.toml | features.explain.max_chars | 8000
+C | default.toml | features.frecency.enabled | true
+C | default.toml | features.frecency.half_life_days | 7
+C | default.toml | features.frecency.learn_prefixes | true
+C | default.toml | features.math.currency_refresh | true
+C | default.toml | features.math.enabled | true
+C | default.toml | features.media.enabled | true
+C | default.toml | features.nlfind.enabled | true
+C | default.toml | features.ports.enabled | true
+C | default.toml | features.syscmd.confirm_window_ms | 3000
+C | default.toml | features.syscmd.enabled | true
+C | default.toml | features.web.enabled | true
+C | default.toml | features.web.shortcuts | [{keyword = "g", name = "Google", url = "https://www.google.com/search?q={q}"}, {keyword = "amz", name = "Amazon.in", url = "https://www.amazon.in/s?k={q}"}, {keyword = "yt", name = "YouTube", url = "https://www.youtube.com/results?search_query={q}"}, {keyword = "gh", name = "GitHub", url = "https://github.com/search?q={q}"}, {keyword = "maps", name = "Maps", url = "https://www.google.com/maps/search/{q}"}, {keyword = "wiki", name = "Wikipedia", url = "https://en.wikipedia.org/w/index.php?search={q}"}]
+C | default.toml | general.check_updates | true
+C | default.toml | general.explain_hotkey | "Alt+Shift+Space"
+C | default.toml | general.first_run_done | false
+C | default.toml | general.hotkey | "Alt+Space"
+C | default.toml | general.launch_at_startup | false
+C | default.toml | general.snipslate_migrated | false
+C | default.toml | general.tutorial_done | false
+C | default.toml | home.pins | []
+C | default.toml | integrations.markdown_file | ""
+C | default.toml | integrations.notion.database_id | ""
+C | default.toml | integrations.obsidian.daily_folder | ""
+C | default.toml | integrations.obsidian.daily_note_format | "YYYY-MM-DD"
+C | default.toml | integrations.obsidian.vault | ""
+C | default.toml | integrations.spotify.client_id | ""
+C | default.toml | integrations.spotify.redirect_port | 43919
+C | default.toml | integrations.webhooks | []
+C | default.toml | integrations.youtube.use_api | false
+C | default.toml | modes.find.enabled | true
+C | default.toml | modes.find.extra_roots | []
+C | default.toml | modes.find.include_drives | true
+C | default.toml | modes.find.roots | ["Desktop", "Documents", "Downloads", "Pictures", "Videos", "Music"]
+C | default.toml | modes.query.effort | "auto"
+C | default.toml | modes.query.enabled | true
+C | default.toml | modes.query.max_tokens | 1024
+C | default.toml | providers.anthropic.base_url | "https://api.anthropic.com"
+C | default.toml | providers.anthropic.enabled | false
+C | default.toml | providers.anthropic.key_host | "api.anthropic.com"
+C | default.toml | providers.anthropic.model | "claude-haiku-5-5"
+C | default.toml | providers.anthropic.wire | "anthropic"
+C | default.toml | providers.custom.base_url | ""
+C | default.toml | providers.custom.enabled | false
+C | default.toml | providers.custom.key_host | ""
+C | default.toml | providers.custom.model | ""
+C | default.toml | providers.custom.wire | "openai"
+C | default.toml | providers.llamacpp.base_url | "http://localhost:8080/v1"
+C | default.toml | providers.llamacpp.enabled | false
+C | default.toml | providers.llamacpp.model | ""
+C | default.toml | providers.llamacpp.wire | "openai"
+C | default.toml | providers.lmstudio.base_url | "http://localhost:1234/v1"
+C | default.toml | providers.lmstudio.enabled | false
+C | default.toml | providers.lmstudio.model | ""
+C | default.toml | providers.lmstudio.wire | "openai"
+C | default.toml | providers.ollama.base_url | "http://localhost:11434/v1"
+C | default.toml | providers.ollama.enabled | false
+C | default.toml | providers.ollama.model | ""
+C | default.toml | providers.ollama.wire | "openai"
+C | default.toml | providers.omniroute.base_url | "http://localhost:20128/v1"
+C | default.toml | providers.omniroute.enabled | false
+C | default.toml | providers.omniroute.model | "auto"
+C | default.toml | providers.omniroute.wire | "openai"
+C | default.toml | providers.openai.base_url | "https://api.openai.com/v1"
+C | default.toml | providers.openai.enabled | false
+C | default.toml | providers.openai.key_host | "api.openai.com"
+C | default.toml | providers.openai.model | ""
+C | default.toml | providers.openai.wire | "openai"
+C | default.toml | providers.openrouter.base_url | "https://openrouter.ai/api/v1"
+C | default.toml | providers.openrouter.enabled | false
+C | default.toml | providers.openrouter.key_host | "openrouter.ai"
+C | default.toml | providers.openrouter.model | ""
+C | default.toml | providers.openrouter.wire | "openai"
+C | default.toml | providers.order | ["ollama", "lmstudio", "llamacpp", "omniroute", "openrouter", "anthropic", "openai", "custom"]
+C | default.toml | schema_version | 1
+C | default.toml | window.max_results | 5
+C | features-custom.toml | features.frecency.enabled | false
+C | features-custom.toml | features.frecency.half_life_days | 14
+C | features-custom.toml | features.web.shortcuts | [{keyword = "d", name = "Docs", url = "https://docs.example.com/?q={q}"}]
+X | features-custom.toml | features.capture.default_target
+X | features-custom.toml | features.capture.enabled
+X | features-custom.toml | features.explain.enabled
+X | features-custom.toml | features.explain.max_chars
+X | features-custom.toml | features.frecency.learn_prefixes
+X | features-custom.toml | features.math.currency_refresh
+X | features-custom.toml | features.math.enabled
+X | features-custom.toml | features.media.enabled
+X | features-custom.toml | features.nlfind.enabled
+X | features-custom.toml | features.ports.enabled
+X | features-custom.toml | features.syscmd.confirm_window_ms
+X | features-custom.toml | features.syscmd.enabled
+C | features-only-projects.toml | features.projects.roots | ["D:\dev"]
+C | features-only-projects.toml | general.first_run_done | true
+X | features-only-projects.toml | features.capture.default_target
+X | features-only-projects.toml | features.capture.enabled
+X | features-only-projects.toml | features.explain.enabled
+X | features-only-projects.toml | features.explain.max_chars
+X | features-only-projects.toml | features.frecency.enabled
+X | features-only-projects.toml | features.frecency.half_life_days
+X | features-only-projects.toml | features.frecency.learn_prefixes
+X | features-only-projects.toml | features.math.currency_refresh
+X | features-only-projects.toml | features.math.enabled
+X | features-only-projects.toml | features.media.enabled
+X | features-only-projects.toml | features.nlfind.enabled
+X | features-only-projects.toml | features.ports.enabled
+X | features-only-projects.toml | features.syscmd.confirm_window_ms
+X | features-only-projects.toml | features.syscmd.enabled
+X | features-only-projects.toml | features.web.enabled
+X | features-only-projects.toml | features.web.shortcuts
+C | find-modes.toml | modes.find.enabled | false
+C | find-modes.toml | modes.find.roots | ["Desktop"]
+C | legacy-appearance-dark.toml | appearance.dark_theme | "midnight"
+C | legacy-appearance-dark.toml | appearance.scheme | "dark"
+C | legacy-appearance-light.toml | appearance.light_theme | "frost"
+C | legacy-appearance-light.toml | appearance.scheme | "light"
+C | legacy-appearance-slot-set.toml | appearance.light_theme | "flick-default-light"
+C | legacy-general-theme-kept-scheme.toml | appearance.scheme | "dark"
+C | legacy-general-theme.toml | appearance.scheme | "light"
+C | pins-over-cap.toml | home.pins | ["app:0", "app:1", "app:2", "app:3", "app:4", "app:5", "app:6", "app:7", "app:8", "app:9", "app:10", "app:11", "app:12", "app:13", "app:14", "app:15", "app:16", "app:17", "app:18", "app:19", "app:20", "app:21", "app:22", "app:23"]
+C | pins.toml | home.pins | ["app:a", "file:b", "app:c"]
+E | providers-missing-order.toml
+C | providers-partial.toml | providers.mine.base_url | "https://example.com"
+C | providers-partial.toml | providers.mine.effort | "max"
+C | providers-partial.toml | providers.mine.enabled | false
+C | providers-partial.toml | providers.mine.key_host | "example.com"
+C | providers-partial.toml | providers.mine.model | ""
+C | providers-partial.toml | providers.mine.wire | "anthropic"
+C | providers-partial.toml | providers.ollama.base_url | ""
+C | providers-partial.toml | providers.ollama.efforts.llama3 | ["low", "high"]
+C | providers-partial.toml | providers.ollama.enabled | true
+C | providers-partial.toml | providers.ollama.model | "llama3"
+C | providers-partial.toml | providers.ollama.models | ["llama3", "qwen"]
+C | providers-partial.toml | providers.order | ["ollama", "mine"]
+X | providers-partial.toml | providers.anthropic.base_url
+X | providers-partial.toml | providers.anthropic.enabled
+X | providers-partial.toml | providers.anthropic.key_host
+X | providers-partial.toml | providers.anthropic.model
+X | providers-partial.toml | providers.anthropic.wire
+X | providers-partial.toml | providers.custom.base_url
+X | providers-partial.toml | providers.custom.enabled
+X | providers-partial.toml | providers.custom.key_host
+X | providers-partial.toml | providers.custom.model
+X | providers-partial.toml | providers.custom.wire
+X | providers-partial.toml | providers.llamacpp.base_url
+X | providers-partial.toml | providers.llamacpp.enabled
+X | providers-partial.toml | providers.llamacpp.model
+X | providers-partial.toml | providers.llamacpp.wire
+X | providers-partial.toml | providers.lmstudio.base_url
+X | providers-partial.toml | providers.lmstudio.enabled
+X | providers-partial.toml | providers.lmstudio.model
+X | providers-partial.toml | providers.lmstudio.wire
+X | providers-partial.toml | providers.omniroute.base_url
+X | providers-partial.toml | providers.omniroute.enabled
+X | providers-partial.toml | providers.omniroute.model
+X | providers-partial.toml | providers.omniroute.wire
+X | providers-partial.toml | providers.openai.base_url
+X | providers-partial.toml | providers.openai.enabled
+X | providers-partial.toml | providers.openai.key_host
+X | providers-partial.toml | providers.openai.model
+X | providers-partial.toml | providers.openai.wire
+X | providers-partial.toml | providers.openrouter.base_url
+X | providers-partial.toml | providers.openrouter.enabled
+X | providers-partial.toml | providers.openrouter.key_host
+X | providers-partial.toml | providers.openrouter.model
+X | providers-partial.toml | providers.openrouter.wire
+E | providers-scalar-key.toml
+C | skip-empty.toml | apps.skip | []
+C | skip-sanitized.toml | apps.skip | ["Good", "E:\", "Node_Modules", "a\b"]
+C | unknown-keys.toml | window.max_results | 9
+C | windows-saved.toml | appearance.dark_theme | "midnight"
+C | windows-saved.toml | appearance.scheme | "dark"
+C | windows-saved.toml | apps.scan_programs | false
+C | windows-saved.toml | apps.skip | ["node_modules", "target\*\deps", "E:\"]
+C | windows-saved.toml | general.check_updates | false
+C | windows-saved.toml | general.explain_hotkey | "Alt+Shift+E"
+C | windows-saved.toml | general.first_run_done | true
+C | windows-saved.toml | general.hotkey | "Ctrl+Space"
+C | windows-saved.toml | general.launch_at_startup | true
+C | windows-saved.toml | general.snipslate_migrated | true
+C | windows-saved.toml | general.tutorial_done | true
+C | windows-saved.toml | home.pins | ["app:com.apple.Safari", "file:/Users/x/notes.txt"]
+C | windows-saved.toml | integrations.markdown_file | "/Users/x/capture.md"
+C | windows-saved.toml | integrations.notion.database_id | "db1"
+C | windows-saved.toml | integrations.obsidian.daily_folder | "Daily"
+C | windows-saved.toml | integrations.obsidian.vault | "/Users/x/Vault"
+C | windows-saved.toml | integrations.spotify.client_id | "abc123"
+C | windows-saved.toml | integrations.spotify.redirect_port | 43920
+C | windows-saved.toml | integrations.webhooks | [{enabled = true, host = "hooks.example.com", name = "ops"}, {enabled = false, host = "", name = "second"}]
+C | windows-saved.toml | integrations.youtube.use_api | true
+C | windows-saved.toml | modes.find.extra_roots | ["D:\dev"]
+C | windows-saved.toml | modes.find.include_drives | false
+C | windows-saved.toml | modes.find.roots | ["Desktop", "Documents"]
+C | windows-saved.toml | modes.query.effort | "high"
+C | windows-saved.toml | modes.query.max_tokens | 2048
+C | windows-saved.toml | modes.query.thinking_mode | "ollama/llama3"
+C | windows-saved.toml | window.max_results | 7
+S |  | err:Empty
+S |     | err:Empty
+S | a?b | err:BadChar
+S | C:foo | err:BadChar
+S | * | err:OnlyWildcards
+S | ** | err:OnlyWildcards
+S | a:b | err:BadChar
+S | ..\x | err:ParentDir
+S | C:\a\..\b | err:ParentDir
+S | \?\C:\x | err:Unc
+S | \server\share | err:Unc
+S | \rooted | err:Unc
+S | a\b | ok:a\b
+S | C:\* | err:WildcardWithDrive
+S | D:\x* | err:WildcardWithDrive
+S |  e: ;d:/Games/;Node_Modules;node_modules;target/*/deps;.*;*cache* | ok:E:\;D:\Games;Node_Modules;target\*\deps;.*;*cache*
+S | node_modules;target/*/deps | ok:node_modules;target\*\deps
+S | Good;good;GOOD | ok:Good
+S | a;b;.. | err:ParentDir
+S | E:\ | ok:E:\
+S | e:/x/y/ | ok:E:\x\y
+S | x/*/y | ok:x\*\y
