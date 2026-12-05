@@ -1576,6 +1576,22 @@ describe("new tool prefixes", () => {
     expect(r.effects).toEqual([{ type: "copyText", text: "😀" }]);
   });
 
+  it("Enter pastes symbol, clip and snippet rows instead of copying them", () => {
+    for (const [mode, kind] of [
+      ["emoji", "symbol"],
+      ["clipboard", "clip"],
+      ["snippets", "snippet"],
+    ] as const) {
+      const r0: Item = {
+        ...row(`${kind}:1`, kind),
+        actions: [{ type: "primary" }, { type: "copyResult" }],
+        payload: { value: "x" },
+      };
+      const r = reduce(inMode(mode, { items: [r0] }), k("Enter"));
+      expect(r.effects).toEqual([{ type: "launch", itemId: `${kind}:1`, admin: false }]);
+    }
+  });
+
   it("results arriving in translate are ignored", () => {
     const s = inMode("translate", { seq: 2 });
     expect(reduce(s, { type: "results", seq: 2, items: [item("x")] }).state).toBe(s);

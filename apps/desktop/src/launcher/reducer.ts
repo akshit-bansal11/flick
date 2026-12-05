@@ -8,6 +8,7 @@ import {
   EFFORT_AUTO,
   type Effort,
   type Item,
+  type ItemKind,
   type LaunchMode,
   type MigrationNotice,
   type Mode,
@@ -634,7 +635,8 @@ function openSelected(s: State, intent: Intent): Result {
       },
     );
   }
-  const value = resultValue(item);
+  // Symbol, clip and snippet rows paste on Enter (Rust returns Paste); their copy is Ctrl+Shift+C.
+  const value = PASTE_KINDS.has(item.kind) ? null : resultValue(item);
   if (value !== null) return copied(s, { type: "copyText", text: value });
   return out(s, { type: "launch", itemId: item.id, admin: false });
 }
@@ -673,6 +675,8 @@ function cycleThinking(s: State): Result {
 
 /** The copy itself; "Copied" shows only once the shell reports it landed (`copyDone`). */
 const copied = (s: State, copy: Effect): Result => out(s, copy);
+
+const PASTE_KINDS: ReadonlySet<ItemKind> = new Set(["symbol", "clip", "snippet"]);
 
 /** Text a Commands result copies (`payload.value` when it has a copy action), else null. */
 function resultValue(item: Item | undefined): string | null {
