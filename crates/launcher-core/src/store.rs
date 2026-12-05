@@ -27,6 +27,8 @@ const NL_CACHE_MAX: i64 = 500;
 const PRUNE_SCORE: f64 = 0.05;
 const PRUNE_AGE_DAYS: i64 = 90;
 const DEFAULT_HALF_LIFE_DAYS: u32 = 7;
+/// Longest clipboard text (in characters) that is stored; longer text is skipped, not truncated.
+pub const CLIP_MAX_CHARS: usize = 20_000;
 static MEM_ID: AtomicU64 = AtomicU64::new(0);
 
 const SCHEMA: &str = "
@@ -48,6 +50,10 @@ CREATE TABLE IF NOT EXISTS rate_cache (
   fetched_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS secret_meta (
   name TEXT PRIMARY KEY, host TEXT NOT NULL, added_at INTEGER NOT NULL, last_used INTEGER);
+CREATE TABLE IF NOT EXISTS clip_history (
+  id INTEGER PRIMARY KEY, text TEXT NOT NULL, app TEXT NOT NULL, ts INTEGER NOT NULL,
+  pinned INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS idx_clip_ts ON clip_history(ts);
 ";
 
 /// Result of [`Store::open`].
@@ -64,6 +70,8 @@ pub enum ClearScope {
     Frecency,
     /// The natural-language cache.
     NlCache,
+    /// Clipboard history (pinned rows included).
+    Clipboard,
     /// Frecency, prefix learning, NL cache and rate cache (not secret metadata).
     All,
 }
@@ -111,6 +119,21 @@ pub struct RateRow {
     pub fetched_at: i64,
 }
 
+/// One clipboard history row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClipRow {
+    /// Row id.
+    pub id: i64,
+    /// Copied text.
+    pub text: String,
+    /// Executable name of the source app (may be empty).
+    pub app: String,
+    /// Copy time, Unix ms.
+    pub ts: i64,
+    /// Pinned rows survive pruning.
+    pub pinned: bool,
+}
+
 /// A message for the store's write thread.
 #[derive(Debug)]
 pub enum WriteMsg {
@@ -140,6 +163,19 @@ pub enum WriteMsg {
     NlPut(NlCacheEntry, i64),
     /// Upsert exchange rates.
     RatesUpsert(Vec<RateRow>),
+    /// Insert clipboard text, or move an identical one to newest; keep at most `cap` unpinned rows.
+    ClipPut {
+        /// Copied text.
+        text: String,
+        /// Source app exe name.
+        app: String,
+        /// Time, Unix ms.
+        ts: i64,
+        /// Maximum number of unpinned rows to keep.
+        cap: usize,
+    },
+    /// Delete one clipboard row.
+    ClipDelete(i64),
     /// Reply once every earlier message has been processed.
     Flush(Sender<()>),
     /// Stop the thread.
@@ -270,6 +306,7 @@ fn handle_msg(c: &Connection, m: WriteMsg, half_life_days: f64) -> rusqlite::Res
             let sql = match scope {
                 ClearScope::Frecency => "DELETE FROM frecency; DELETE FROM prefix_learning;",
                 ClearScope::NlCache => "DELETE FROM nl_cache;",
+                ClearScope::Clipboard => "DELETE FROM clip_history;",
                 ClearScope::All => {
                     "DELETE FROM frecency; DELETE FROM prefix_learning; DELETE FROM nl_cache; DELETE FROM rate_cache;"
                 }
@@ -292,6 +329,26 @@ fn handle_msg(c: &Connection, m: WriteMsg, half_life_days: f64) -> rusqlite::Res
                     params![r.currency, r.per_eur, r.rate_date, r.fetched_at],
                 )?;
             }
+        }
+        WriteMsg::ClipPut { text, app, ts, cap } => {
+            let moved = c.execute(
+                "UPDATE clip_history SET ts = ?1, app = ?2 WHERE text = ?3",
+                params![ts, app, text],
+            )?;
+            if moved == 0 {
+                c.execute(
+                    "INSERT INTO clip_history (text, app, ts) VALUES (?1, ?2, ?3)",
+                    params![text, app, ts],
+                )?;
+            }
+            c.execute(
+                "DELETE FROM clip_history WHERE pinned = 0 AND id NOT IN
+                 (SELECT id FROM clip_history WHERE pinned = 0 ORDER BY ts DESC, id DESC LIMIT ?1)",
+                [i64::try_from(cap).unwrap_or(i64::MAX)],
+            )?;
+        }
+        WriteMsg::ClipDelete(id) => {
+            c.execute("DELETE FROM clip_history WHERE id = ?1", [id])?;
         }
         WriteMsg::Flush(tx) => {
             // Receiver may have gone away; nothing to do then.
@@ -480,6 +537,31 @@ impl Store {
         self.send(WriteMsg::RatesUpsert(rows));
     }
 
+    /// Record clipboard text. An identical stored text moves to newest instead of duplicating;
+    /// unpinned rows beyond `cap` (oldest first) are pruned in the same write. Text longer than
+    /// [`CLIP_MAX_CHARS`] characters is skipped, not truncated.
+    pub fn clip_put(&self, text: &str, app: &str, ts: i64, cap: usize) {
+        if text.chars().count() > CLIP_MAX_CHARS {
+            return;
+        }
+        self.send(WriteMsg::ClipPut {
+            text: text.to_owned(),
+            app: app.to_owned(),
+            ts,
+            cap,
+        });
+    }
+
+    /// Delete one clipboard history row.
+    pub fn clip_delete(&self, id: i64) {
+        self.send(WriteMsg::ClipDelete(id));
+    }
+
+    /// Delete all clipboard history (pinned included). Commits immediately, like [`Store::clear`].
+    pub fn clip_clear(&self) {
+        self.clear(ClearScope::Clipboard);
+    }
+
     /// Block until every queued write has been applied.
     pub fn flush(&self) {
         let (tx, rx) = mpsc::channel();
@@ -559,6 +641,24 @@ impl Store {
         Ok(e)
     }
 
+    /// The newest `limit` clipboard rows, newest first (committed data only).
+    pub fn clip_list(&self, limit: usize) -> Result<Vec<ClipRow>, CoreError> {
+        let c = lock(&self.0.read);
+        let mut st = c.prepare(
+            "SELECT id, text, app, ts, pinned FROM clip_history ORDER BY ts DESC, id DESC LIMIT ?1",
+        )?;
+        let rows = st.query_map([i64::try_from(limit).unwrap_or(i64::MAX)], |r| {
+            Ok(ClipRow {
+                id: r.get(0)?,
+                text: r.get(1)?,
+                app: r.get(2)?,
+                ts: r.get(3)?,
+                pinned: r.get::<_, i64>(4)? != 0,
+            })
+        })?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
     /// Load all cached exchange rates.
     pub fn rates_load(&self) -> Result<Vec<RateRow>, CoreError> {
         let c = lock(&self.0.read);
@@ -586,5 +686,119 @@ impl Drop for Inner {
             // A panicked thread has nothing more to report.
             let _ = h.join();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn texts(s: &Store, n: usize) -> Vec<String> {
+        s.flush();
+        s.clip_list(n)
+            .unwrap()
+            .into_iter()
+            .map(|r| r.text)
+            .collect()
+    }
+
+    fn put(c: &Connection, text: &str, ts: i64, cap: usize) {
+        let m = WriteMsg::ClipPut {
+            text: text.to_owned(),
+            app: String::new(),
+            ts,
+            cap,
+        };
+        handle_msg(c, m, 7.0).unwrap();
+    }
+
+    #[test]
+    fn dedupe_moves_to_newest() {
+        let s = Store::open_in_memory().unwrap();
+        s.clip_put("a", "x.exe", 1, 10);
+        s.clip_put("b", "x.exe", 2, 10);
+        s.clip_put("a", "y.exe", 3, 10);
+        assert_eq!(texts(&s, 10), ["a", "b"]);
+        assert_eq!(s.clip_list(1).unwrap()[0].app, "y.exe");
+    }
+
+    #[test]
+    fn cap_prunes_oldest() {
+        let s = Store::open_in_memory().unwrap();
+        for i in 0..5 {
+            s.clip_put(&format!("t{i}"), "", i, 3);
+        }
+        assert_eq!(texts(&s, 10), ["t4", "t3", "t2"]);
+    }
+
+    #[test]
+    fn pinned_survive_prune() {
+        let c = Connection::open_in_memory().unwrap();
+        c.execute_batch(SCHEMA).unwrap();
+        put(&c, "pin", 1, 2);
+        c.execute("UPDATE clip_history SET pinned = 1", []).unwrap();
+        for i in 2..6 {
+            put(&c, &format!("t{i}"), i, 2);
+        }
+        let mut st = c
+            .prepare("SELECT text FROM clip_history ORDER BY ts DESC")
+            .unwrap();
+        let got: Vec<String> = st
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(got, ["t5", "t4", "pin"]);
+    }
+
+    #[test]
+    fn delete_removes_row() {
+        let s = Store::open_in_memory().unwrap();
+        s.clip_put("a", "", 1, 10);
+        s.clip_put("b", "", 2, 10);
+        s.flush();
+        let id = s.clip_list(10).unwrap()[0].id;
+        s.clip_delete(id);
+        assert_eq!(texts(&s, 10), ["a"]);
+    }
+
+    #[test]
+    fn clear_empties_history_only() {
+        let s = Store::open_in_memory().unwrap();
+        s.clip_put("a", "", 1, 10);
+        s.record_launch("app:x", "app", None, 1);
+        s.clip_clear();
+        assert!(s.clip_list(10).unwrap().is_empty());
+        s.flush();
+        assert_eq!(s.load_frecency().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn oversize_is_skipped() {
+        let s = Store::open_in_memory().unwrap();
+        s.clip_put(&"a".repeat(CLIP_MAX_CHARS + 1), "", 1, 10);
+        s.clip_put(&"b".repeat(CLIP_MAX_CHARS), "", 2, 10);
+        s.flush();
+        let rows = s.clip_list(10).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].text.len(), CLIP_MAX_CHARS);
+    }
+
+    #[test]
+    fn existing_store_keeps_frecency_rows() {
+        let c = Connection::open_in_memory().unwrap();
+        c.execute_batch(
+            "CREATE TABLE frecency (
+               item_key TEXT PRIMARY KEY, kind TEXT NOT NULL, score REAL NOT NULL,
+               uses INTEGER NOT NULL DEFAULT 1, last_used INTEGER NOT NULL);
+             INSERT INTO frecency VALUES ('app:a', 'app', 2.0, 3, 10);",
+        )
+        .unwrap();
+        c.execute_batch(SCHEMA).unwrap();
+        let n: i64 = c
+            .query_row("SELECT COUNT(*) FROM frecency", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 1);
+        put(&c, "t", 1, 5);
     }
 }
