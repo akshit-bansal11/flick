@@ -129,7 +129,7 @@ internal abstract record LauncherEffect
     public sealed record Act(string ItemId, string Action) : LauncherEffect;
 
     /// <summary>Send the second Enter of a confirm.</summary>
-    public sealed record Confirm(string CommandId, string Token, bool Kill) : LauncherEffect;
+    public sealed record Confirm(string CommandId, string Token, bool EndProcess) : LauncherEffect;
 
     /// <summary>End a process row.</summary>
     public sealed record Kill(string ItemId) : LauncherEffect;

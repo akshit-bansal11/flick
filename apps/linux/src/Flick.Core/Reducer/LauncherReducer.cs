@@ -128,7 +128,7 @@ internal static class LauncherReducer
     private static Mode? TwoChar(Mode? mode) => mode is { } m && m.Prefix().Length == 2 ? m : null;
 
     /// <summary>The mode a text change enters by its prefix, and the text after the prefix.</summary>
-    private static (Mode Mode, string Rest)? Prefixed(LauncherState state, string text)
+    private static (Mode Mode, string Remainder)? Prefixed(LauncherState state, string text)
     {
         var modes = ModeTable.Available(state.EnabledSources);
         if (state.Input.Length == 0)
@@ -156,7 +156,7 @@ internal static class LauncherReducer
     {
         if (Prefixed(state, text) is { } target)
         {
-            return SwitchMode(state, target.Mode, target.Rest);
+            return SwitchMode(state, target.Mode, target.Remainder);
         }
 
         var next = state with { Notice = null };

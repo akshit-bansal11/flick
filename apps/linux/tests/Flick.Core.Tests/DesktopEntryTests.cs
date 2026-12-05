@@ -1,3 +1,4 @@
+namespace Flick;
 
 public class DesktopEntryTests
 {
