@@ -110,7 +110,7 @@ internal readonly struct TomlReader
     }
 
     /// <summary>The key names of the sub-tables, in file order (what <c>#[serde(flatten)]</c> maps collect).</summary>
-    public IEnumerable<string> SubTableKeys() => table is null ? [] : table.Where(p => p.Value is TomlTable).Select(p => p.Key);
+    public IEnumerable<string> SubTableKeys() => table is null ? Enumerable.Empty<string>() : table.Where(p => p.Value is TomlTable).Select(p => p.Key);
 
     private static IEnumerable<object?> Items(object? value, string key)
     {

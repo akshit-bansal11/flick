@@ -1,3 +1,14 @@
+        // An empty file is a valid, empty config.
+        var table = new TomlTable();
+        if (text.Trim().Length > 0)
+        {
+            if (!TomlSerializer.TryDeserialize<TomlTable>(text, out var parsed) || parsed is null)
+            {
+                throw new InvalidDataException("config is not valid TOML");
+            }
+
+            table = parsed;
+        }
 using Flick.Toml;
 using Tomlyn;
 using Tomlyn.Model;
@@ -58,10 +69,15 @@ internal sealed class AppConfig
     public static AppConfig Parse(string text)
     {
         // An empty file is a valid, empty config.
-        TomlTable? table = new();
-        if (text.Trim().Length > 0 && (!TomlSerializer.TryDeserialize(text, out table) || table is null))
+        var table = new TomlTable();
+        if (text.Trim().Length > 0)
         {
-            throw new InvalidDataException("config is not valid TOML");
+            if (!TomlSerializer.TryDeserialize<TomlTable>(text, out var parsed) || parsed is null)
+            {
+                throw new InvalidDataException("config is not valid TOML");
+            }
+
+            table = parsed;
         }
 
         var reader = new TomlReader(table, string.Empty);
