@@ -121,12 +121,12 @@ fn sse_text() -> String {
         } else {
             events
                 .iter()
-                .map(event_text)
+                .map(|e| field(&event_text(e)))
                 .collect::<Vec<_>>()
                 .join(" ;; ")
         };
         let hexes: Vec<String> = chunks.iter().map(|c| hex(c.as_slice())).collect();
-        writeln!(out, "S | {} | {}", hexes.join(" "), field(&shown)).expect("write to a string");
+        writeln!(out, "S | {} | {}", hexes.join(" "), shown).expect("write to a string");
     }
     out
 }

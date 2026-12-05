@@ -264,7 +264,7 @@ public sealed class ProviderTests
 
     private static string Sse(params string[] data) => string.Concat(data.Select(d => $"data: {d}\n\n"));
 
-    private static async Task<List<ProviderDelta>> Drain(IChatProvider provider)
+    private static async Task<List<ProviderDelta>> Drain(HttpChatProvider provider)
     {
         List<ProviderDelta> deltas = [];
         await foreach (var delta in provider.Stream(Request(null), TestContext.Current.CancellationToken))
