@@ -228,6 +228,19 @@ public class CaptureTests
     }
 
     [Fact]
+    public void ADanglingLinkAtTheNotePathIsRefusedAndNothingIsCreatedOutside()
+    {
+        using var vault = new TempFolder();
+        using var outside = new TempFolder();
+        Directory.CreateDirectory(vault.File("Daily"));
+        var target = Path.Combine(outside.Root, "planted.txt");
+        File.CreateSymbolicLink(Path.Combine(vault.File("Daily"), "2026-10-19.md"), target);
+        var config = new ObsidianConfig { Vault = vault.Root, DailyFolder = "Daily" };
+        Assert.Throws<FeatureException>(() => CaptureFiles.AppendDaily(config, new DateOnly(2026, 10, 19), "- x"));
+        Assert.False(File.Exists(target));
+    }
+
+    [Fact]
     public async Task AWebhookGetsTheJsonBodyAndRetriesA5xxTwice()
     {
         var handler = new Recorder(503, 503, 200);

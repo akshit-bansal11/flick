@@ -1,4 +1,6 @@
-using System.Globalization;
+        // The note itself is never a link, dangling or not: LinkTarget reads the link (lstat), so a link whose target does
+        // not exist yet is refused too, and FileMode.Append can never create a file outside the vault through it.
+        if (new FileInfo(path).LinkTarget is not null)using System.Globalization;
 using System.Text;
 
 namespace Flick;
@@ -110,8 +112,9 @@ internal static class CaptureFiles
             throw FeatureException.Other("The daily note folder must be inside the vault");
         }
 
-        // The note itself must not be a link out of the vault.
-        if (File.Exists(path) && (new FileInfo(path).LinkTarget is not null || !IsUnder(RealPath(path), vault)))
+        // The note itself is never a link, dangling or not: LinkTarget reads the link itself (lstat), so a link whose target
+        // does not exist yet is refused too and FileMode.Append can never create a file outside the vault through it.
+        if (new FileInfo(path).LinkTarget is not null)
         {
             throw FeatureException.Other("The daily note is a link outside the vault");
         }

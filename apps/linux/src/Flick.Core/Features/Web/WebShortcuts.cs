@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace Flick;
 
 /// <summary>One validated shortcut: keyword, title, URL template with <c>{q}</c>, and the host shown under the row.</summary>
-internal sealed record Shortcut(string Keyword, string Title, string Url, string Host);
+internal sealed record WebShortcut(string Keyword, string Title, string Url, string Host);
 
 /// <summary>
 /// The validated shortcut list and its lookup, ported from <c>State</c> in <c>crates/features/src/web/mod.rs</c>. Immutable; the feature
@@ -24,7 +24,7 @@ internal sealed class WebShortcuts
 
     private static readonly SearchValues<char> HostEnd = SearchValues.Create("/?#");
 
-    private readonly List<Shortcut> list = [];
+    private readonly List<WebShortcut> list = [];
     private readonly Dictionary<string, int> byKeyword = new(StringComparer.Ordinal);
 
     private WebShortcuts()
@@ -38,7 +38,7 @@ internal sealed class WebShortcuts
     public static IReadOnlyList<(string Keyword, string Title, string Url)> Builtin => DefaultRows;
 
     /// <summary>The shortcuts in order.</summary>
-    public IReadOnlyList<Shortcut> All => list;
+    public IReadOnlyList<WebShortcut> All => list;
 
     /// <summary>Validates <paramref name="rows"/>: a keyword without spaces and not repeated, an http(s) URL holding <c>{q}</c>. The scheme is stored lowercase.</summary>
     public static WebShortcuts FromRows(IEnumerable<(string Keyword, string Title, string Url)> rows)
@@ -69,7 +69,7 @@ internal sealed class WebShortcuts
             var schemeEnd = lower.IndexOf("://", StringComparison.Ordinal);
             url = lower[..schemeEnd] + url[schemeEnd..];
             shortcuts.byKeyword[key] = shortcuts.list.Count;
-            shortcuts.list.Add(new Shortcut(key, title.Trim().Length == 0 ? key : title.Trim(), url, HostOf(url)));
+            shortcuts.list.Add(new WebShortcut(key, title.Trim().Length == 0 ? key : title.Trim(), url, HostOf(url)));
         }
 
         return shortcuts;
