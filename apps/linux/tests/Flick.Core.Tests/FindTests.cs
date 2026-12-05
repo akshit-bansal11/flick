@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 
 namespace Flick;
 
-[Collection(BenchCollection.Name)]
+[Collection(Benches.Name)]
 public class FindTests
 {
     private sealed class NullSink : IEventSink

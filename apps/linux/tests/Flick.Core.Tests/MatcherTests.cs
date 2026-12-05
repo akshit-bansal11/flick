@@ -3,7 +3,7 @@ using System.Globalization;
 
 namespace Flick;
 
-[Collection(BenchCollection.Name)]
+[Collection(Benches.Name)]
 public class MatcherTests
 {
     private static List<string> Names(MatchIndex index, string[] haystacks, string query, int k, bool paths = false) =>

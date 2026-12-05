@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 
 namespace Flick;
 
-[Collection(BenchCollection.Name)]
+[Collection(Benches.Name)]
 public class AppsTests
 {
     private sealed class FakeCatalog(params DesktopApp[] apps) : IAppCatalog

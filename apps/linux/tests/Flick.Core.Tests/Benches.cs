@@ -5,7 +5,7 @@ namespace Flick;
 /// them and the p95 measures the contention, not the code.
 /// </summary>
 [CollectionDefinition(Name, DisableParallelization = true)]
-public sealed class BenchCollection
+public sealed class Benches
 {
     /// <summary>The collection name.</summary>
     public const string Name = "benches";

@@ -27,9 +27,8 @@ enum CalcLexer {
                 let (token, end) = try number(characters, from: index)
                 tokens.append(token)
                 index = end
-                if index < characters.count, characters[index].isASCII && characters[index].isNumber
-                    || characters[index] == "."
-                {
+                let next = index < characters.count ? characters[index] : nil
+                if let next, next.isASCII && next.isNumber || next == "." {
                     throw CalcFailure.syntax
                 }
             } else if isWordStart(character) {
