@@ -22,6 +22,7 @@ internal sealed class BarController : IDisposable
     private readonly TaskScope tasks = new();
     private readonly CancellationTokenSource stop = new();
     private readonly FeatureCtx context;
+    private readonly List<IDisposable> platform = [];
     private LauncherState state = new();
 
     /// <summary>Binds to <paramref name="bar"/>. Features start with <see cref="Start"/>.</summary>
@@ -33,7 +34,7 @@ internal sealed class BarController : IDisposable
         bar.Bind(new BarHandlers(OnText, OnKey, OnClick, () => Dispatch(new LauncherEvent.Shown()), () => Dispatch(new LauncherEvent.Hidden())));
     }
 
-    /// <summary>Registers the features (Apps, Files) and starts those the config enables, off the UI thread; the bar learns which are live when they are.</summary>
+    /// <summary>Registers the features (Apps, Files, system commands, web shortcuts, ports, media) and starts those the config enables, off the UI thread; the bar learns which are live when they are.</summary>
     public void Start(AppCatalog catalog) => _ = Task.Run(async () =>
     {
         try
@@ -42,8 +43,15 @@ internal sealed class BarController : IDisposable
             var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             await registry.Register(new AppsFeature(catalog, launcher, AppCatalog.OnPath, Log.Write)).ConfigureAwait(false);
             await registry.Register(new FindFeature(launcher, new FindEnvironment(home, UserDirs.Read, FsWatch.Factory, FindPollEvery), Log.Write)).ConfigureAwait(false);
+            var sysExec = new LinuxSysExec();
+            var mpris = new Mpris();
+            platform.AddRange([sysExec, mpris]);
+            await registry.Register(new SysCmdFeature(sysExec)).ConfigureAwait(false);
+            await registry.Register(new WebFeature(launcher)).ConfigureAwait(false);
+            await registry.Register(new PortsFeature(new LinuxPortsOs())).ConfigureAwait(false);
+            await registry.Register(new MediaFeature(mpris, launcher)).ConfigureAwait(false);
             await registry.ApplyConfig(config.Current, context).ConfigureAwait(false);
-            Post(new LauncherEvent.EnabledSources(registry.RunningIds(), null));
+            Post(new LauncherEvent.EnabledSources(registry.RunningIds(), (registry.Get("web") as WebFeature)?.FallbackTitle));
         }
         catch (Exception e) when (e is FeatureException or ObjectDisposedException)
         {
@@ -58,6 +66,11 @@ internal sealed class BarController : IDisposable
         registry.StopAll().GetAwaiter().GetResult();
         registry.Dispose();
         tasks.Dispose();
+        foreach (var owned in platform)
+        {
+            owned.Dispose();
+        }
+
         stop.Dispose();
     }
 
@@ -116,6 +129,19 @@ internal sealed class BarController : IDisposable
             case LauncherEffect.Launch launch:
                 Act(launch.ItemId, ActionKind.Primary);
                 break;
+            case LauncherEffect.Kill kill:
+                Act(kill.ItemId, ActionKind.Kill);
+                break;
+            case LauncherEffect.Confirm confirm:
+                Act(confirm.CommandId, confirm.EndProcess ? ActionKind.Kill : ActionKind.Primary, confirm.Token);
+                break;
+            case LauncherEffect.WebSearch web:
+                if (registry.Get("web") is WebFeature feature && feature.FallbackItem(web.Text) is { } row)
+                {
+                    Act(row, ActionKind.Primary, null);
+                }
+
+                break;
             case LauncherEffect.Reveal reveal:
                 Act(reveal.ItemId, ActionKind.Location);
                 break;
@@ -135,7 +161,7 @@ internal sealed class BarController : IDisposable
                 bar.Hide();
                 break;
             default:
-                // Ask, Translate, Kill, Confirm, Act, Pin, WebSearch and Settings come with the features and screens that own them.
+                // Ask, Translate, Act, Pin and Settings come with the features and screens that own them.
                 break;
         }
     }
@@ -165,20 +191,22 @@ internal sealed class BarController : IDisposable
         });
     }
 
-    private void Act(string itemId, ActionKind kind)
+    private void Act(string itemId, ActionKind kind, string? token = null)
     {
-        var item = state.Items.FirstOrDefault(row => row.Id == itemId);
-        if (item is null)
+        if (state.Items.FirstOrDefault(row => row.Id == itemId) is { } item)
         {
-            return;
+            Act(item, kind, token);
         }
+    }
 
+    private void Act(Item item, ActionKind kind, string? token)
+    {
         _ = Task.Run(async () =>
         {
             try
             {
                 var feature = registry.Get(item.Source) ?? throw FeatureException.Unknown(item.Source);
-                Post(new LauncherEvent.ActionOutcome(item.Id, await feature.Execute(item, new FeatureAction(kind), stop.Token).ConfigureAwait(false)));
+                Post(new LauncherEvent.ActionOutcome(item.Id, await feature.Execute(item, new FeatureAction(kind, token), stop.Token).ConfigureAwait(false)));
             }
             catch (FeatureException e)
             {

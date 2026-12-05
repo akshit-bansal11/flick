@@ -104,6 +104,39 @@ internal static class Keywords
         return worst;
     }
 
+    /// <summary>
+    /// The one keyword the mistyped <paramref name="word"/> is a fuzzy (subsequence or one-edit) match for, as <c>fuzzy_pick</c> in
+    /// <c>crates/features/src/search.rs</c>. Prefixes are not accepted, so the fuzzy path never changes what correct or half-typed input
+    /// does. A word under 4 characters matches nothing, and a tie between keywords matches nothing.
+    /// </summary>
+    public static string? FuzzyPick(string word, IEnumerable<string> keywords)
+    {
+        if (Count(word) < 4)
+        {
+            return null;
+        }
+
+        string? best = null;
+        var bestScore = 0f;
+        var tie = false;
+        foreach (var keyword in keywords)
+        {
+            if (Score(word, keyword) is not { } score || (score < 1.0f && score >= 0.5f) || (best is not null && score < bestScore))
+            {
+                continue;
+            }
+
+            tie = best is not null && score == bestScore;
+            if (!tie)
+            {
+                best = keyword;
+                bestScore = score;
+            }
+        }
+
+        return tie ? null : best;
+    }
+
     /// <summary>The fuzzy tier of one query word against one keyword word: prefix or subsequence 0.45, one edit 0.4.</summary>
     private static float? WordFuzzy(string q, string w)
     {
