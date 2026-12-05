@@ -119,7 +119,9 @@ fn content_of(m: &Message) -> Value {
     json!(parts)
 }
 
-fn build_body(cfg: &ProviderConfig, req: &Request) -> Value {
+/// The JSON body of a streamed `/chat/completions` request. Pure; public so the shared
+/// `vectors/wire.txt` can pin it.
+pub fn build_body(cfg: &ProviderConfig, req: &Request) -> Value {
     let system = req.system.as_deref().unwrap_or(SYSTEM_PROMPT);
     let mut msgs = vec![json!({"role": "system", "content": system})];
     msgs.extend(

@@ -590,3 +590,190 @@ fn rank_vectors() {
         }
     }
 }
+
+/// A vector field for text that may hold a fake key: newlines become `\n`, and `{+}` is put inside
+/// every long run of key characters so the secret scanner never sees one literal key. Readers
+/// drop `{+}` again. Panics on text the row format cannot carry.
+fn key_field(text: &str) -> String {
+    assert!(
+        !text.contains('|') && !text.contains("\n") && !text.contains("{+}"),
+        "vector text holds a reserved sequence: {text:?}"
+    );
+    assert!(
+        !text.contains('\r') && text.trim() == text,
+        "vector text must have no CR and no outer space: {text:?}"
+    );
+    let mut out = String::with_capacity(text.len() * 2);
+    let mut run = 0;
+    for c in text.chars() {
+        if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
+            run += 1;
+            if run > 1 && run % 6 == 1 {
+                out.push_str("{+}");
+            }
+        } else {
+            run = 0;
+        }
+        out.push(c);
+    }
+    out.replace('\n', "\n")
+}
+
+/// Texts `looks_secret` is pinned on: one of each kind (also after separators), and harmless text.
+fn secret_cases() -> Vec<String> {
+    let mut cases: Vec<String> = [
+        concat!("sk-a", "nt-api03-abcdefghijkl"),
+        concat!("key sk-p", "roj-abcdefghijklmnopqrstuvwx"),
+        concat!("sk-a", "bcdefghijklmnopqrstuvwx"),
+        concat!("ghp_", "abcdefghijklmnopqrstuvwxyz0123"),
+        concat!("gith", "ub_pat_abcdefghijklmnopqrstuv"),
+        concat!("AKIA", "ABCDEFGHIJKLMNOP"),
+        concat!("xoxb", "-1234567890-abcdef"),
+        concat!("AIza", "SyA1234567890abcdefghijklmnopqrstuvw"),
+        "Authorization: Bearer abcdefghijklmnop1234",
+        "bearer abcdefghijklmnop1234",
+        "Authorization: bEaReR abcdefghijklmnop1234",
+        concat!("eyJh", "bGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJl"),
+        "-----BEGIN RSA PRIVATE KEY-----",
+        "-----BEGIN PRIVATE KEY-----\nMIIB\n-----END PRIVATE KEY-----",
+        "aB3xK9mQ2vL7nP4wR8tY6uI1oE5zC0dF",
+        concat!("key=sk-p", "roj-abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN"),
+        r#""api_key": "aB3xK9mQ2vL7nP4wR8tY6uI1oE5zC0dF","#,
+        concat!("=sk-a", "nt-api03-abcdefghijkl"),
+        concat!("\"ghp_", "abcdefghijklmnopqrstuvwxyz0123"),
+        concat!(": \"xoxb", "-1234567890-abcdef"),
+        concat!("AKIA", "ABCDEFGHIJKLMNOPQ"),
+        concat!("xAKIA", "ABCDEFGHIJKLMNOP"),
+        concat!("risk-a", "ssessment-template-final.docx"),
+        "the quick brown fox jumps over the lazy dog, twice",
+        r"C:\Users\someone\Documents\report-final-version-2.docx",
+        "/home/user/projects/launcher/src/main.rs",
+        "https://example.com/some/path?q=hello",
+        "thisisalongwordwithoutanydigitsatallokay",
+        "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+        "aB3xK9mQ2vL7nP4wR8tY6uI1oE5zC0d",
+        "Bearer short",
+        "The quick brown fox.\nJumps over the lazy dog.",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect();
+    cases.push(format!("here: sk-{}", "aB3xK9mQ".repeat(5)));
+    cases
+}
+
+fn secrets_text() -> String {
+    let mut out = String::from(
+        "# Secret detection vectors, written by the Rust test secrets_vectors (FLICK_WRITE_VECTORS=1); never edit by hand.\n\
+         # Pins launcher-core detect.rs looks_secret, which Explain this (features explain.rs analyze) and Quick capture block on.\n\
+         # S | text | kind (Anthropic, OpenAi, GitHub, Aws, Slack, Google, Bearer, Jwt, PrivateKey, Generic), or - when the text passes\n",
+    );
+    for text in secret_cases() {
+        let kind = launcher_core::detect::looks_secret(&text)
+            .map_or_else(|| "-".to_owned(), |k| format!("{k:?}"));
+        writeln!(out, "S | {} | {kind}", key_field(&text)).expect("write to a string");
+    }
+    out
+}
+
+#[test]
+fn secrets_vectors() {
+    write_or_check("secrets.txt", &secrets_text());
+}
+
+/// Log lines the redactor is pinned on, with the literal secrets registered first.
+fn redact_cases() -> Vec<(Vec<&'static str>, String)> {
+    let none = Vec::new;
+    vec![
+        (none(), "plain log line with nothing secret".to_owned()),
+        (
+            none(),
+            concat!("calling with key=sk-p", "roj-abcdefghijklmnopqrstuvwx now").to_owned(),
+        ),
+        (
+            none(),
+            concat!("anthropic sk-a", "nt-api03-abcdefghijklmnopqrstuvwxyz done").to_owned(),
+        ),
+        (
+            none(),
+            "header Authorization: Bearer abcdefghijklmnop1234 sent".to_owned(),
+        ),
+        (
+            none(),
+            concat!("two keys ghp_", "abcdefghijklmnopqrstuvwxyz0123 and AKIA", "ABCDEFGHIJKLMNOP").to_owned(),
+        ),
+        (
+            none(),
+            concat!("token eyJh", "bGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJl end").to_owned(),
+        ),
+        (
+            none(),
+            "before -----BEGIN RSA PRIVATE KEY-----\nMIIBOgIBAAJBAK\n-----END RSA PRIVATE KEY----- after".to_owned(),
+        ),
+        (
+            none(),
+            "cut -----BEGIN PRIVATE KEY-----\nMIIBOgIBAAJBAK\nno end line".to_owned(),
+        ),
+        (
+            none(),
+            "é ü sk-p".to_owned() + concat!("roj-abcdefghijklmnopqrstuvwx", " ö"),
+        ),
+        (
+            vec!["my-stored-value-1234"],
+            "posting to https://hooks.example.com/my-stored-value-1234/x".to_owned(),
+        ),
+        (
+            vec!["my-stored-value-1234"],
+            "my-stored-value-1234 twice my-stored-value-1234".to_owned(),
+        ),
+        (vec!["abc"], "short literal abc stays".to_owned()),
+        (
+            vec!["aaaaaaaa", "bbbbbbbb"],
+            "joined xaaaaaaaabbbbbbbby here".to_owned(),
+        ),
+        (
+            vec!["stored-secret-9"],
+            concat!("both stored-secret-9 and sk-p", "roj-abcdefghijklmnopqrstuvwx").to_owned(),
+        ),
+        (
+            none(),
+            "harmless da39a3ee5e6b4b0d3255bfef95601890afd80709 sha".to_owned(),
+        ),
+    ]
+}
+
+fn redact_text() -> String {
+    let mut out = String::from(
+        "# Redaction vectors, written by the Rust test redact_vectors (FLICK_WRITE_VECTORS=1); never edit by hand.\n\
+         # Pins launcher-core redact.rs: key patterns and registered literal secrets (8 or more bytes) become [REDACTED].\n\
+         # R | literals registered first, separated by ` ; `, or - for none | log line | redacted line\n",
+    );
+    for (literals, line) in redact_cases() {
+        let redactor = launcher_core::redact::Redactor::new();
+        for literal in &literals {
+            redactor.register(literal.as_bytes());
+        }
+        let shown = if literals.is_empty() {
+            "-".to_owned()
+        } else {
+            literals
+                .iter()
+                .map(|l| key_field(l))
+                .collect::<Vec<_>>()
+                .join(" ; ")
+        };
+        writeln!(
+            out,
+            "R | {shown} | {} | {}",
+            key_field(&line),
+            key_field(&redactor.redact(&line))
+        )
+        .expect("write to a string");
+    }
+    out
+}
+
+#[test]
+fn redact_vectors() {
+    write_or_check("redact.txt", &redact_text());
+}

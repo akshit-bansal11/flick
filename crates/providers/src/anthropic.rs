@@ -140,7 +140,9 @@ fn user_content(m: &Message) -> Value {
     json!(blocks)
 }
 
-fn build_body(cfg: &ProviderConfig, req: &Request) -> Result<Value, ProviderError> {
+/// The JSON body of a streamed `/v1/messages` request. Pure; public so the shared `vectors/wire.txt`
+/// can pin it. Errors with `Decode` when the last message is not the user's (no assistant prefill).
+pub fn build_body(cfg: &ProviderConfig, req: &Request) -> Result<Value, ProviderError> {
     let msgs: Vec<Value> = req
         .messages
         .iter()
