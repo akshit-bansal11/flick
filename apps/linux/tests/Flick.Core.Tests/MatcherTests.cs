@@ -5,7 +5,7 @@ namespace Flick;
 
 public class MatcherTests
 {
-    private static List<string> Names(MatchIndex index, IReadOnlyList<string> haystacks, string query, int k, bool paths = false) =>
+    private static List<string> Names(MatchIndex index, string[] haystacks, string query, int k, bool paths = false) =>
         [.. new FuzzyMatcher(paths).TopK(query, index, k).Select(h => haystacks[h.Index])];
 
     private static List<string> Match(string[] haystacks, string query, int k = 10, bool paths = false) =>

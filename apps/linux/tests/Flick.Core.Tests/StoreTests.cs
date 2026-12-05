@@ -11,7 +11,7 @@ public class StoreTests
         public override DateTimeOffset GetUtcNow() => now;
     }
 
-    private static List<string> Texts(IStore store, int count)
+    private static List<string> Texts(SqliteStore store, int count)
     {
         store.Flush();
         return [.. store.ClipList(count).Select(r => r.Text)];
