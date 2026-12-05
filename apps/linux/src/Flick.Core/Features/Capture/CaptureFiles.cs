@@ -54,15 +54,15 @@ internal static class CaptureFiles
             .Replace("YY", (date.Year % 100).ToString("D2", CultureInfo.InvariantCulture), StringComparison.Ordinal)
             .Replace("MM", date.Month.ToString("D2", CultureInfo.InvariantCulture), StringComparison.Ordinal)
             .Replace("DD", date.Day.ToString("D2", CultureInfo.InvariantCulture), StringComparison.Ordinal);
-        return name is "" or "." or ".." || name.AsSpan().IndexOfAny('/', '\', ':') >= 0
+        return name is "" or "." or ".." || name.AsSpan().IndexOfAny('/', '\\', ':') >= 0
             ? throw FeatureException.Other("The daily note format is not a file name")
             : name + ".md";
     }
 
     /// <summary>True for a relative folder made only of normal parts: no root, no <c>.</c>, no <c>..</c>.</summary>
     public static bool IsInside(string relative) =>
-        !relative.StartsWith('/') && !relative.StartsWith('\')
-        && relative.Split('/', '\').All(part => part is not ("." or ".."));
+        !relative.StartsWith('/') && !relative.StartsWith('\\')
+        && relative.Split('/', '\\').All(part => part is not ("." or ".."));
 
     /// <summary>Where the daily note for <paramref name="date"/> lives. Checks the vault exists and the folder stays inside it.</summary>
     public static string DailyPath(ObsidianConfig config, DateOnly date)
