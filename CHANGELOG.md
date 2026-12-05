@@ -6,6 +6,7 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 
 ### Added
 
+- Window switcher after `@`: list open windows, Enter to switch, Ctrl+W to close.
 - Recent files in Open: the three newest files you opened whose name matches show first.
 - Windows Settings in Commands: open any Settings page by name and switch dark mode on, off or back.
 - Snippets after `;`: saved text with `{date}`, `{time}`, `{clipboard}` and `{cursor}`, kept in `snippets.toml` next to `config.toml`.

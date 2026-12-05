@@ -21,6 +21,7 @@ pub mod snip;
 pub mod snippets;
 pub mod syscmd;
 pub mod web;
+pub mod windows;
 pub mod winsettings;
 
 pub use ctx::{EventSink, FeatureCtx, TaskScope};
@@ -54,6 +55,7 @@ pub fn builtin_features_with(
         Arc::new(syscmd::SysCmd::default()),
         Arc::new(winsettings::WinSettings::default()),
         Arc::new(recent::Recent::default()),
+        Arc::new(windows::Windows::default()),
         Arc::new(web::Web),
         Arc::new(ports::Ports::default()),
         Arc::new(explain::Explain),
@@ -69,11 +71,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn builtins_are_fifteen_unique_and_enabled() {
+    fn builtins_are_sixteen_unique_and_enabled() {
         let f = builtin_features();
         let ids: std::collections::HashSet<_> = f.iter().map(|x| x.id()).collect();
-        assert_eq!(f.len(), 15);
-        assert_eq!(ids.len(), 15);
+        assert_eq!(f.len(), 16);
+        assert_eq!(ids.len(), 16);
         assert!(f.iter().all(|x| x.default_enabled()));
         assert!(
             f.iter()
