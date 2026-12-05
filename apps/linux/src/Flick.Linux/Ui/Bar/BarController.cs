@@ -13,6 +13,9 @@ namespace Flick.Ui.Bar;
 /// </summary>
 internal sealed class BarController : IDisposable
 {
+    // How often Find rebuilds its index when nothing can watch the disk.
+    private static readonly TimeSpan FindPollEvery = TimeSpan.FromMinutes(10);
+
     private readonly BarWindow bar;
     private readonly ConfigBox config;
     private readonly FeatureRegistry registry = new();
@@ -30,12 +33,15 @@ internal sealed class BarController : IDisposable
         bar.Bind(new BarHandlers(OnText, OnKey, OnClick, () => Dispatch(new LauncherEvent.Shown()), () => Dispatch(new LauncherEvent.Hidden())));
     }
 
-    /// <summary>Registers the features and starts those the config enables, off the UI thread; the bar learns which are live when they are.</summary>
+    /// <summary>Registers the features (Apps, Files) and starts those the config enables, off the UI thread; the bar learns which are live when they are.</summary>
     public void Start(AppCatalog catalog) => _ = Task.Run(async () =>
     {
         try
         {
-            await registry.Register(new AppsFeature(catalog, new Launcher(), AppCatalog.OnPath, Log.Write)).ConfigureAwait(false);
+            var launcher = new Launcher();
+            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            await registry.Register(new AppsFeature(catalog, launcher, AppCatalog.OnPath, Log.Write)).ConfigureAwait(false);
+            await registry.Register(new FindFeature(launcher, new FindEnvironment(home, UserDirs.Read, FsWatch.Factory, FindPollEvery), Log.Write)).ConfigureAwait(false);
             await registry.ApplyConfig(config.Current, context).ConfigureAwait(false);
             Post(new LauncherEvent.EnabledSources(registry.RunningIds(), null));
         }

@@ -202,9 +202,9 @@ internal sealed class FuzzyMatcher
 
     /// <summary>
     /// The best <paramref name="k"/> hits for <paramref name="query"/>, best first (ties: lower index first). An empty query returns
-    /// nothing; callers show most-used.
+    /// nothing; callers show most-used. <paramref name="accept"/>, when given, is asked about each haystack first and skips those it refuses.
     /// </summary>
-    public List<Scored> TopK(string query, MatchIndex index, int k)
+    public List<Scored> TopK(string query, MatchIndex index, int k, Func<int, bool>? accept = null)
     {
         var atoms = Atoms(query);
         if (atoms.Length == 0 || k <= 0)
@@ -216,6 +216,11 @@ internal sealed class FuzzyMatcher
         var heap = new PriorityQueue<Scored, long>();
         for (var i = 0; i < index.Count; i++)
         {
+            if (accept is not null && !accept(i))
+            {
+                continue;
+            }
+
             if (ScoreAll(atoms, index, i) is not { } score)
             {
                 continue;

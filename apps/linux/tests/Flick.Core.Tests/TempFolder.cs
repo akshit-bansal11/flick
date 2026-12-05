@@ -5,6 +5,9 @@ internal sealed class TempFolder : IDisposable
 {
     private readonly string path = Directory.CreateTempSubdirectory("flk").FullName;
 
+    /// <summary>The folder itself.</summary>
+    public string Root => path;
+
     /// <summary>A path inside the folder.</summary>
     public string File(string name) => Path.Combine(path, name);
 
