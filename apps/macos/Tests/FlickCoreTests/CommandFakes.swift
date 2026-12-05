@@ -91,3 +91,55 @@ func commandInput(_ text: String) -> Input {
 func makeCtx(_ scope: TaskScope = TaskScope()) -> FeatureCtx {
     FeatureCtx(config: ConfigBox(), store: nil, events: NullEvents(), tasks: scope)
 }
+
+/// Answers requests from a closure and records them; a `nil` answer is a network failure.
+final class FakeTransport: CaptureTransport, @unchecked Sendable {
+    struct Down: Error {}
+
+    private let log = Locked<[CaptureRequest]>([])
+    private let answer: @Sendable (CaptureRequest) -> CaptureReply?
+
+    init(_ answer: @escaping @Sendable (CaptureRequest) -> CaptureReply?) {
+        self.answer = answer
+    }
+
+    var requests: [CaptureRequest] { log.withLock { $0 } }
+
+    func send(_ request: CaptureRequest) async throws -> CaptureReply {
+        log.withLock { $0.append(request) }
+        guard let reply = answer(request) else { throw Down() }
+        return reply
+    }
+}
+
+/// Secrets from a dictionary keyed `id@host`.
+struct FakeSecrets: CaptureSecrets {
+    var values: [String: String] = [:]
+
+    func secret(id: String, host: String) async -> String? { values["\(id)@\(host)"] }
+}
+
+/// Records settings URLs.
+final class FakeSettingsOpener: SettingsOpener, @unchecked Sendable {
+    private let log = Locked<[String]>([])
+
+    var opened: [String] { log.withLock { $0 } }
+
+    func open(settingsURL url: String) throws { log.withLock { $0.append(url) } }
+}
+
+/// Starts light; applies what it is told.
+final class FakeAppearance: Appearance, @unchecked Sendable {
+    private let isDark = Locked<Bool>(false)
+
+    func setDark(_ action: DarkModeAction) async throws -> Bool {
+        isDark.withLock { dark in
+            switch action {
+            case .on: dark = true
+            case .off: dark = false
+            case .toggle: dark.toggle()
+            }
+            return dark
+        }
+    }
+}
