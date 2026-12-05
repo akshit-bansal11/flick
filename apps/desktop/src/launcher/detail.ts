@@ -96,6 +96,10 @@ function factsOf(item: Item): DetailFact[] {
     case "media":
     case "capture":
     case "choice":
+    case "window":
+    case "snippet":
+    case "clip":
+    case "symbol":
       return item.subtitle ? [{ label: "about", value: item.subtitle }] : [];
   }
 }
