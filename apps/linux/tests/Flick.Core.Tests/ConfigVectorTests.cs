@@ -71,6 +71,9 @@ public class ConfigVectorTests
         Assert.NotEmpty(files);
         var defaults = Listing(AppConfig.Parse(string.Empty));
 
+        // The C rows are differences from the Windows defaults, so start from those.
+        defaults[HotkeyKey] = WindowsHotkey;
+
         foreach (var file in files)
         {
             var text = File.ReadAllText(Path.Combine(ConfigFolder, file));
