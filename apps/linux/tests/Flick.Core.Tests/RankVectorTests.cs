@@ -3,12 +3,12 @@ using System.Globalization;
 namespace Flick;
 
 /// <summary>
-/// The shared ranking vectors (<c>vectors/rank.txt</c>): constraints, not scores. Row formats read here, fields after the kind separated
-/// by <c>|</c>: <c>B | query | first | second</c> (searching exactly these two names, <c>first</c> matches and is not after
-/// <c>second</c>), <c>N | query | name</c> (the name does not match) and
-/// <c>R | query | id:title:score:boost ; id:title:score:boost ... | id id id</c> (the exact order <c>rank</c> gives for the given raw
-/// scores and boosts). A row of any other kind fails the test, so a format change shows up here. Until the Mac plan's step 2.3 lands the
-/// file, these tests fail naming it.
+/// The shared matcher and rank vectors (<c>vectors/rank.txt</c>, hand-written, asserted by the Rust test <c>rank_vectors</c>): constraints,
+/// never nucleo scores. Row formats, fields separated by <c>|</c>: <c>K | query | keyword | score or -</c> (exact to 1e-6),
+/// <c>E | a | b | true or false</c> (one edit), <c>N | query | haystack</c> (no match), <c>B | query | better | worse</c> (both match, the
+/// first scores higher), <c>W | query | h;h;... | the one scoring highest</c>, <c>T | query | h;h;... | matches, any order</c> and
+/// <c>R | id:title:raw score;... | id=boost;... or - | ids best first, joined by commas</c> (rank with query <c>q</c>). A row of any
+/// other kind fails the test.
 /// </summary>
 public class RankVectorTests
 {
@@ -26,6 +26,11 @@ public class RankVectorTests
         public float Boost(string query, string itemId) => byId.GetValueOrDefault(itemId);
     }
 
+    private static float Number(string text) => float.Parse(text, CultureInfo.InvariantCulture);
+
+    private static List<int> Matches(string query, string[] haystacks) =>
+        [.. new FuzzyMatcher().TopK(query, new MatchIndex(haystacks), haystacks.Length).Select(h => h.Index)];
+
     [Fact]
     public void EveryRowHolds()
     {
@@ -37,15 +42,39 @@ public class RankVectorTests
             var text = string.Join(" | ", row);
             switch (row[0])
             {
-                case "B":
-                    var hits = new FuzzyMatcher().TopK(row[1], new MatchIndex([row[2], row[3]]), 2);
-                    Assert.True(hits.Count > 0 && hits[0].Index == 0, $"vectors/rank.txt: `{text}` does not hold");
+                case "K":
+                    var keyword = Keywords.Score(row[1], row[2]);
+                    if (row[3] == "-")
+                    {
+                        Assert.True(keyword is null, text);
+                    }
+                    else
+                    {
+                        Assert.True(keyword is { } k && Math.Abs(k - Number(row[3])) < 1e-6f, text);
+                    }
+
+                    break;
+                case "E":
+                    Assert.True(Keywords.OneEdit(row[1], row[2]) == (row[3] == "true"), text);
                     break;
                 case "N":
-                    Assert.Empty(new FuzzyMatcher().TopK(row[1], new MatchIndex([row[2]]), 1));
+                    Assert.True(Matches(row[1], [row[2]]).Count == 0, text);
+                    break;
+                case "B":
+                    var hits = new FuzzyMatcher().TopK(row[1], new MatchIndex([row[2], row[3]]), 2);
+                    Assert.True(hits.Count == 2 && hits[0].Index == 0 && hits[0].Score > hits[1].Score, text);
+                    break;
+                case "W":
+                    var names = row[2].Split(';');
+                    var best = Matches(row[1], names);
+                    Assert.True(best.Count > 0 && names[best[0]] == row[3], text);
+                    break;
+                case "T":
+                    var pool = row[2].Split(';');
+                    Assert.Equal(row[3].Split(';').Order(StringComparer.Ordinal), Matches(row[1], pool).Select(i => pool[i]).Order(StringComparer.Ordinal));
                     break;
                 case "R":
-                    Assert.Equal(row[3].Split(' ', StringSplitOptions.RemoveEmptyEntries), Ranked(row[1], row[2]));
+                    Assert.Equal(row[3], string.Join(',', Ranked(row[1], row[2])));
                     break;
                 default:
                     Assert.Fail($"vectors/rank.txt: unknown row kind in `{text}`");
@@ -54,19 +83,28 @@ public class RankVectorTests
         }
     }
 
-    private static List<string> Ranked(string query, string spec)
+    private static List<string> Ranked(string itemSpecs, string boostSpecs)
     {
         var items = new List<Item>();
-        var boosts = new Dictionary<string, float>();
-        foreach (var entry in spec.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (var spec in itemSpecs.Split(';'))
         {
-            var parts = entry.Split(':');
-            Assert.True(parts.Length == 4, $"vectors/rank.txt: `{entry}` is not id:title:score:boost");
-            items.Add(new Item(parts[0], parts[1], float.Parse(parts[2], CultureInfo.InvariantCulture)));
-            boosts[parts[0]] = float.Parse(parts[3], CultureInfo.InvariantCulture);
+            var parts = spec.Split(':', 3);
+            Assert.True(parts.Length == 3, $"vectors/rank.txt: `{spec}` is not id:title:score");
+            items.Add(new Item(parts[0], parts[1], Number(parts[2])));
         }
 
-        Ranking.Rank(items, query, [new Boosts(boosts)]);
+        var boosts = new Dictionary<string, float>();
+        if (boostSpecs != "-")
+        {
+            foreach (var pair in boostSpecs.Split(';'))
+            {
+                var parts = pair.Split('=', 2);
+                Assert.True(parts.Length == 2, $"vectors/rank.txt: `{pair}` is not id=boost");
+                boosts[parts[0]] = Number(parts[1]);
+            }
+        }
+
+        Ranking.Rank(items, "q", [new Boosts(boosts)]);
         return [.. items.Select(i => i.Id)];
     }
 }

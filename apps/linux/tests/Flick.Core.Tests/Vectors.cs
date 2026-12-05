@@ -1,10 +1,8 @@
-using System.Text;
-
 namespace Flick;
 
 /// <summary>
 /// Reader for the shared fixtures in <c>vectors/</c> at the repository root, the same files the Rust and Swift tests read. Plain
-/// text: <c>#</c> comments, <c>|</c> separators, <c>\n</c> and <c>\</c> escapes, and <c>{+}</c> dropped (it keeps fake keys from
+/// text: <c>#</c> comments, <c>|</c> separators, <c>\n</c> escapes, and <c>{+}</c> dropped (it keeps fake keys from
 /// matching secret scanners as one literal).
 /// </summary>
 internal static class Vectors
@@ -32,26 +30,9 @@ internal static class Vectors
             .Select(line => line.Split('|').Select(field => Unescape(field.Trim())).ToArray())];
     }
 
-    /// <summary>Resolves <c>\n</c> and <c>\</c>, and drops <c>{+}</c>.</summary>
-    public static string Unescape(string text)
-    {
-        var plain = text.Replace("{+}", string.Empty, StringComparison.Ordinal);
-        var result = new StringBuilder(plain.Length);
-        for (var i = 0; i < plain.Length; i++)
-        {
-            if (plain[i] == '\\' && i + 1 < plain.Length && plain[i + 1] is 'n' or '\\')
-            {
-                result.Append(plain[i + 1] == 'n' ? '\n' : '\\');
-                i++;
-            }
-            else
-            {
-                result.Append(plain[i]);
-            }
-        }
-
-        return result.ToString();
-    }
+    /// <summary>Drops <c>{+}</c> and turns the two characters <c>\n</c> into a newline: nothing else is unescaped, as in the Rust and Swift readers.</summary>
+    public static string Unescape(string text) =>
+        text.Replace("{+}", string.Empty, StringComparison.Ordinal).Replace(@"\n", "\n", StringComparison.Ordinal);
 
     private static string FindRoot()
     {
