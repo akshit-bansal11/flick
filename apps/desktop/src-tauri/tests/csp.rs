@@ -37,7 +37,8 @@ fn no_forbidden_permissions() {
                 "opener:",
                 "global-shortcut:",
                 "autostart:",
-                "clipboard",
+                // The Tauri clipboard plugin; Flick's own `clipboard-clear` command is allowed.
+                "clipboard-manager:",
                 "core:default",
             ] {
                 assert!(!p.contains(bad), "{name} has {p}");
@@ -60,6 +61,7 @@ fn launcher_lacks_settings_commands() {
         "snippets-get",
         "snippets-save",
         "snippets-reveal",
+        "clipboard-clear",
     ] {
         assert!(!p.contains(&format!("allow-{c}")), "launcher has {c}");
     }

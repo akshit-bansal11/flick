@@ -49,6 +49,7 @@
     "allow-delete-imported-theme",
     "allow-snippets-get",
     "allow-snippets-save",
-    "allow-snippets-reveal"
+    "allow-snippets-reveal",
+    "allow-clipboard-clear"
   ]
 }

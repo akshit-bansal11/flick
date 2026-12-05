@@ -1,6 +1,7 @@
 //! Feature trait, feature registry, settings schema and start/stop lifecycle. Every feature is a module behind this trait with a toggle; a stopped feature holds no tasks or clients.
 
 pub mod capture;
+pub mod clipboard;
 pub mod ctx;
 pub mod devutils;
 pub mod emoji;
@@ -56,6 +57,7 @@ pub fn builtin_features_with(
         Arc::new(winsettings::WinSettings::default()),
         Arc::new(recent::Recent::default()),
         Arc::new(windows::Windows::default()),
+        Arc::new(clipboard::Clipboard::default()),
         Arc::new(web::Web),
         Arc::new(ports::Ports::default()),
         Arc::new(explain::Explain),
@@ -71,12 +73,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn builtins_are_sixteen_unique_and_enabled() {
+    fn builtins_are_seventeen_unique_and_only_clipboard_off() {
         let f = builtin_features();
         let ids: std::collections::HashSet<_> = f.iter().map(|x| x.id()).collect();
-        assert_eq!(f.len(), 16);
-        assert_eq!(ids.len(), 16);
-        assert!(f.iter().all(|x| x.default_enabled()));
+        assert_eq!(f.len(), 17);
+        assert_eq!(ids.len(), 17);
+        assert!(
+            f.iter()
+                .all(|x| x.default_enabled() == (x.id() != "clipboard"))
+        );
         assert!(
             f.iter()
                 .any(|x| x.id() == "ports" && x.version_tag() == "v0.0.1")

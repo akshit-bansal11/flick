@@ -72,7 +72,7 @@ pub enum ClearScope {
     NlCache,
     /// Clipboard history (pinned rows included).
     Clipboard,
-    /// Frecency, prefix learning, NL cache and rate cache (not secret metadata).
+    /// Frecency, prefix learning, NL cache, rate cache and clipboard history (not secret metadata).
     All,
 }
 
@@ -308,7 +308,8 @@ fn handle_msg(c: &Connection, m: WriteMsg, half_life_days: f64) -> rusqlite::Res
                 ClearScope::NlCache => "DELETE FROM nl_cache;",
                 ClearScope::Clipboard => "DELETE FROM clip_history;",
                 ClearScope::All => {
-                    "DELETE FROM frecency; DELETE FROM prefix_learning; DELETE FROM nl_cache; DELETE FROM rate_cache;"
+                    "DELETE FROM frecency; DELETE FROM prefix_learning; DELETE FROM nl_cache;
+                     DELETE FROM rate_cache; DELETE FROM clip_history;"
                 }
             };
             c.execute_batch(sql)?;
@@ -771,6 +772,16 @@ mod tests {
         assert!(s.clip_list(10).unwrap().is_empty());
         s.flush();
         assert_eq!(s.load_frecency().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn clear_all_wipes_clipboard_history() {
+        let s = Store::open_in_memory().unwrap();
+        s.clip_put("a", "", 1, 10);
+        s.record_launch("app:x", "app", None, 1);
+        s.clear(ClearScope::All);
+        assert!(s.clip_list(10).unwrap().is_empty());
+        assert!(s.load_frecency().unwrap().is_empty());
     }
 
     #[test]

@@ -15,7 +15,7 @@ What Flick reads, stores and sends, and what each window may do. Everything here
 | API keys and tokens | Windows Credential Manager. Service `flick`. User name `provider.<id>@<host>` (for example `provider.openrouter@openrouter.ai`). Engines use `engine.<id>@<host>` and integrations `integration.<id>@<host>`. |
 | Snip PNGs | `Pictures\Flick\snip-YYYYMMDD-HHMMSS.png`, only when you press Save PNG |
 
-`store.db` has five tables: `frecency` (item key, kind, score, use count, last used), `prefix_learning` (prefix and item counts), `nl_cache` (natural-language finder choices: your phrase, the chosen path, the engine), `rate_cache` (currency rates) and `secret_meta`. Frecency and prefix learning can be turned off, and history can be cleared in Settings, General.
+`store.db` has six tables: `frecency` (item key, kind, score, use count, last used), `prefix_learning` (prefix and item counts), `nl_cache` (natural-language finder choices: your phrase, the chosen path, the engine), `rate_cache` (currency rates), `clip_history` (clipboard history, empty unless you turn it on: copied text, source program name, time, pinned) and `secret_meta`. Frecency and prefix learning can be turned off, and history can be cleared in Settings, General. Clearing all history there also deletes clipboard history.
 
 Keys are never written to `config.toml`, SQLite, logs, crash output, fixtures or snapshots. Logs and the panic hook mask key-like patterns and every stored secret value (ADR-011).
 
@@ -32,6 +32,7 @@ Keys are never written to `config.toml`, SQLite, logs, crash output, fixtures or
 | Calc (`=`) | Your expression | Cached currency rates | `www.ecb.europa.eu` for daily reference rates, at most once a day. No part of your expression is sent. |
 | Ask (`?`) | Your question, and any attached text or snip | No question history in `store.db` | Your chosen provider, over HTTPS. See Providers. |
 | Explain this | The selected text, through UI Automation, or the clipboard when an app does not support it | Nothing. The clipboard text is restored after capture. | Nothing until you press Enter. Then to your Ask provider. Secret-looking text is blocked. |
+| Clipboard history (`<`) | Off by default. When on and not paused: the clipboard text and the name of the program that copied it, on each copy | Copied text, program name and time in `clip_history`, up to the Items kept limit (100 by default). Never stored: copies a program marks as private for clipboard history (password managers, Flick's own copies; that text is not even read), copies from Ignored apps, secret-looking text, text over 20,000 characters, images and files. Delete one row with Delete, or all with Clear clipboard history or Settings, General. | Nothing. Clipboard text is never logged. |
 | Quick capture | What you type after `log`, `note` or `todo` | Nothing in Flick | The target you set: an Obsidian vault, a Markdown file, Notion or a webhook |
 | Snip | The monitor under the cursor, at the moment of the hotkey | Nothing on disk, except a PNG when you press Save PNG. The capture is held in memory until you close the card or start a new snip. | See below. |
 | Updates | Your version | Nothing | GitHub, to read `latest.json` for new releases. Off with "check for updates". |
@@ -62,7 +63,7 @@ The WebView makes no network calls. Its content security policy is `default-src 
 
 **launcher** (`default.json`): event listen and unlisten, and these commands: report shown, hide launcher, open settings, tray action, search, home items, toggle pin, launch, reveal, copy path, copy text, open link, web search, run system command, ask stream, cancel ask, clear ask attachment, list and set thinking mode, set effort, get and complete first run, probe providers, list themes, set appearance, take migration notice.
 
-**settings** (`settings.json`): event listen and unlisten, close window, and the settings commands: open settings, open link, get and set settings, appearance, roots, program skip, clear history, list and toggle features and modes, feature options, providers (list, set, order, refresh models, probe), decision engines, integrations (including Spotify connect and disconnect, test capture target), secrets (set, delete, test, list), reindex, first run, tutorial, about, pause hotkeys, and theme import (preview, save, delete).
+**settings** (`settings.json`): event listen and unlisten, close window, and the settings commands: open settings, open link, get and set settings, appearance, roots, program skip, clear history, list and toggle features and modes, feature options, providers (list, set, order, refresh models, probe), decision engines, integrations (including Spotify connect and disconnect, test capture target), secrets (set, delete, test, list), reindex, first run, tutorial, about, pause hotkeys, theme import (preview, save, delete), snippets (get, save, reveal) and clear clipboard history.
 
 **snip** (`snip.json`): event listen and unlisten, and only these commands: open settings, snip session, get appearance, snip OCR, translate, ask, colour, loupe, copy text, copy image, save PNG and close. It has no provider, secret or settings commands.
 

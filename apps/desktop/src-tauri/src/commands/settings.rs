@@ -388,6 +388,7 @@ fn scope_of(scope: &str) -> Result<ClearScope, CommandError> {
     match scope {
         "frecency" => Ok(ClearScope::Frecency),
         "nl_cache" => Ok(ClearScope::NlCache),
+        "clipboard" => Ok(ClearScope::Clipboard),
         "all" => Ok(ClearScope::All),
         _ => Err(CommandError::new(
             "invalid_scope",
@@ -396,7 +397,7 @@ fn scope_of(scope: &str) -> Result<ClearScope, CommandError> {
     }
 }
 
-/// Clears stored history. `scope` is `frecency`, `nl_cache` or `all`.
+/// Clears stored history. `scope` is `frecency`, `nl_cache`, `clipboard` or `all`.
 #[tauri::command]
 pub async fn clear_history(
     app: AppHandle,
@@ -551,6 +552,7 @@ mod tests {
     #[test]
     fn scopes() {
         assert!(scope_of("all").is_ok());
+        assert_eq!(scope_of("clipboard").unwrap(), ClearScope::Clipboard);
         assert_eq!(scope_of("x").unwrap_err().code, "invalid_scope");
     }
 

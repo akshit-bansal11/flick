@@ -73,6 +73,7 @@ fn main() {
         "snippets_get",
         "snippets_save",
         "snippets_reveal",
+        "clipboard_clear",
     ];
     let attrs = tauri_build::Attributes::new()
         .app_manifest(tauri_build::AppManifest::new().commands(commands));

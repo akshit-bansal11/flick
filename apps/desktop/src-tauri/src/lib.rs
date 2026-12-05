@@ -147,6 +147,7 @@ pub fn run() {
             commands::snippets::snippets_get,
             commands::snippets::snippets_save,
             commands::snippets::snippets_reveal,
+            commands::clipboard::clipboard_clear,
             hotkey::set_hotkeys_paused,
             snip::snip_session,
             snip::snip_ocr,

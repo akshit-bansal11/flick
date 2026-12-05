@@ -6,6 +6,7 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 
 ### Added
 
+- Clipboard history after `<`, off by default: text you copy is kept on this PC only, Enter pastes, Ctrl+Shift+C copies, Delete forgets. Password-manager copies, ignored apps and secret-looking text are never saved. Options: pause, items kept, ignored apps. Clearing all history in Settings also clears it.
 - Window switcher after `@`: list open windows, Enter to switch, Ctrl+W to close.
 - Recent files in Open: the three newest files you opened whose name matches show first.
 - Windows Settings in Commands: open any Settings page by name and switch dark mode on, off or back.
