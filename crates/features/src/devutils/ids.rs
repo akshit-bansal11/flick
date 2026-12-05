@@ -107,8 +107,8 @@ mod tests {
     fn ulid_format_and_timestamp() {
         let u = ulid_from(1_469_918_176_385, [0; 10]);
         assert_eq!(u.len(), 26);
-        // The ULID spec example timestamp.
-        assert!(u.starts_with("01ARZ3NDEK"));
+        // 1469918176385 in Crockford base32, ten characters.
+        assert!(u.starts_with("01ARYZ6S41"));
         assert!(u.ends_with("0000000000000000"));
         assert_eq!(ulid_from(0, [0; 10]), "0".repeat(26));
         let r = ulid(1_700_000_000_000);

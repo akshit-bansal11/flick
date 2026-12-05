@@ -211,7 +211,7 @@ short\tline
         assert_eq!(names[1], "\u{1F604} grinning face with smiling eyes");
         let grin = e.query(&input("grin"));
         assert_eq!(grin.len(), 2);
-        assert_eq!(grin[0].title, "{1F600} grinning face");
+        assert_eq!(grin[0].title, "\u{1F600} grinning face");
         assert_eq!(e.query(&input("happy")).len(), 2);
         assert_eq!(e.query(&input("smile")).len(), 3);
     }
