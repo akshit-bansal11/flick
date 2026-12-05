@@ -15,14 +15,13 @@ public struct ModeSearch: Equatable, Sendable {
 }
 
 extension Mode {
-    /// How this mode searches. The Mac source ids are the Windows ones with `syssettings` in place of
-    /// `winsettings`, and no `recent` difference.
+    /// How this mode searches. The Mac source ids are the Windows ones; there is no `recent` difference.
     public var search: ModeSearch {
         switch self {
         case .find:
             return ModeSearch(wire: .find, sources: ["apps", "files", "nlfind", "recent"], needs: ["apps"], limit: nil)
         case .commands:
-            let sources = ["syscmd", "web", "media", "ports", "capture", "links", "syssettings"]
+            let sources = ["syscmd", "web", "media", "ports", "capture", "links", "winsettings"]
             return ModeSearch(wire: .command, sources: sources, needs: sources.filter { $0 != "links" }, limit: nil)
         case .calc:
             return ModeSearch(wire: .calc, sources: ["math", "devutils"], needs: ["math", "devutils"], limit: nil)

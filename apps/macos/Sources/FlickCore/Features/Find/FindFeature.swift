@@ -56,7 +56,7 @@ public final class FindFeature: Feature, @unchecked Sendable {
     }
 
     /// `find`.
-    public let id = "find"
+    public let id = "files"
     /// Name on the Features page.
     public let title = "Files"
     /// Version tag.

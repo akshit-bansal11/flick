@@ -7,9 +7,6 @@ import FlickCore
 /// State is touched on the main actor only.
 @MainActor
 final class BarController {
-    /// The mode table names two sources differently from the Mac feature ids.
-    private static let featureIds = ["files": "find", "syssettings": "winsettings"]
-
     private let registry: Registry
     private let config: ConfigBox
     private let store: Store?
@@ -103,8 +100,7 @@ final class BarController {
 
     private func search(seq: Int, mode: SearchMode, text: String, sources: [String], limit: Int?) {
         let input = Input(raw: (state.mode?.prefix ?? "") + text, text: text, mode: mode, seq: UInt64(seq))
-        let selection: FeatureSel =
-            sources.contains("features") ? .all : .ids(sources.map { BarController.featureIds[$0] ?? $0 })
+        let selection: FeatureSel = sources.contains("features") ? .all : .ids(sources)
         let registry = self.registry
         Task { [weak self] in
             await registry.prepareSel(input, selection)
@@ -128,7 +124,7 @@ final class BarController {
 
     private func execute(_ item: Item, _ action: Action) {
         let registry = self.registry
-        let id = BarController.featureIds[item.source] ?? item.source
+        let id = item.source
         Task { [weak self] in
             do {
                 guard let feature = registry.get(id) else { throw FeatureError.unknown(item.source) }

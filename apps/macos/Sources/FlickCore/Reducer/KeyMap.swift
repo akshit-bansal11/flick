@@ -1,9 +1,8 @@
-import FlickCore
 import Foundation
 
 /// Turns a Mac key press into the reducer's `KeyInput` and decides how it edits the text field. The bar has no
 /// text control of its own, so this is where typing, Backspace and prefix characters reach the reducer.
-enum KeyMap {
+public enum KeyMap {
     /// Virtual key codes of the keys the reducer names (`kVK_*`).
     private static let names: [UInt16: String] = [
         36: "Enter", 76: "Enter", 53: "Esc", 48: "Tab", 126: "Up", 125: "Down", 123: "Left", 124: "Right",
@@ -13,7 +12,7 @@ enum KeyMap {
 
     /// The key as the reducer sees it. `characters` is the event's characters ignoring modifiers. `nil` for a key
     /// with no name (a dead key, a function key past F12).
-    static func input(
+    public static func input(
         keyCode: UInt16, characters: String?, command: Bool, control: Bool, option: Bool, shift: Bool
     ) -> KeyInput? {
         let name: String
@@ -29,7 +28,7 @@ enum KeyMap {
 
     /// The text field after `key`, or `nil` when the key does not edit it. `typed` is the event's characters.
     /// Shortcuts and Command or Control chords never type; Backspace removes the last character.
-    static func edit(_ state: LauncherState, key: KeyInput, typed: String?) -> String? {
+    public static func edit(_ state: LauncherState, key: KeyInput, typed: String?) -> String? {
         if key.command || key.control {
             return nil
         }
