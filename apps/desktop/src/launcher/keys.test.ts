@@ -28,6 +28,17 @@ describe("cancelsDefault", () => {
     expect(cancelsDefault(ev("Backspace"), "find", false)).toBe(false);
   });
 
+  it("cancels Ctrl+5..9 and Ctrl+W in the new modes", () => {
+    expect(cancelsDefault(ev("5", { ctrlKey: true }), "find", false)).toBe(true);
+    expect(cancelsDefault(ev("9", { ctrlKey: true }), "emoji", false)).toBe(true);
+    expect(cancelsDefault(ev("w", { ctrlKey: true }), "windows", false)).toBe(true);
+  });
+
+  it("leaves Delete to the text field in clipboard unless a clip was forgotten", () => {
+    expect(cancelsDefault(ev("Delete"), "clipboard", false)).toBe(false);
+    expect(cancelsDefault(ev("Delete"), "clipboard", true)).toBe(true);
+  });
+
   it("leaves plain typing alone", () => {
     expect(cancelsDefault(ev("a"), "find", false)).toBe(false);
   });

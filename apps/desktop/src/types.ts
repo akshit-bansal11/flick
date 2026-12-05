@@ -1,7 +1,8 @@
 // Mirrors crates/launcher-core/src/types.rs (serde camelCase).
 
 // `search` takes source ids with the mode: "apps", "files", "features", or one feature id
-// (math syscmd web media ports capture nlfind links frecency explain).
+// (math syscmd web media ports capture nlfind links frecency explain devutils winsettings recent
+// windows snippets clipboard emoji).
 export type Mode =
   | "command"
   | "find"
@@ -13,7 +14,17 @@ export type Mode =
   | "emoji";
 
 /** UI mode: "none" is the prefix-hint state; the others map onto a wire `Mode` and its sources. */
-export type LaunchMode = "none" | "find" | "commands" | "calc" | "query";
+export type LaunchMode =
+  | "none"
+  | "find"
+  | "commands"
+  | "calc"
+  | "query"
+  | "translate"
+  | "windows"
+  | "snippets"
+  | "clipboard"
+  | "emoji";
 
 export type ItemKind =
   | "app"

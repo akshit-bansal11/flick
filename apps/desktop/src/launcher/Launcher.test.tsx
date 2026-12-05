@@ -78,6 +78,11 @@ const PREFIXES = [
   [">", "commands"],
   ["=", "calc"],
   ["?", "ask"],
+  ["?=", "translate"],
+  ["@", "windows"],
+  [";", "snippets"],
+  ["<", "clipboard"],
+  [":", "emoji"],
 ] as const;
 
 let root: Root | undefined;
@@ -121,15 +126,13 @@ const type = (text: string) =>
 describe("Launcher", () => {
   it("starts on the all tab with the mode tab strip and no search", async () => {
     await mount();
-    expect(screen.getByPlaceholderText("Search apps and commands, or type / > = ?")).toBeTruthy();
+    const placeholder = "Search apps and commands, or type / > = ? ?= @ ; < :";
+    expect(screen.getByPlaceholderText(placeholder)).toBeTruthy();
     expect(screen.getByRole("tablist", { name: "Modes" })).toBeTruthy();
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
-      "all",
-      "/open",
-      ">commands",
-      "=calc",
-      "?ask",
-    ]);
+    // Ten tabs make the strip compact: names come from aria-label, the text is the glyph.
+    const tabs = screen.getAllByRole("tab");
+    const names = tabs.map((t) => t.getAttribute("aria-label") ?? t.textContent);
+    expect(names).toEqual(["all", ...PREFIXES.map(([prefix, label]) => `${prefix}${label}`)]);
     expect(screen.getByRole("tab", { name: "all" }).getAttribute("aria-selected")).toBe("true");
     expect(screen.queryByRole("listbox", { name: "Modes" })).toBeNull();
     expect(ipc.search).not.toHaveBeenCalled();
@@ -143,13 +146,12 @@ describe("Launcher", () => {
     const rows = within(region)
       .getAllByRole("listitem")
       .map((li) => li.textContent ?? "");
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(PREFIXES.length);
     PREFIXES.forEach(([prefix, label], i) => {
       expect(rows[i]?.startsWith(`${prefix} ${label}`)).toBe(true);
     });
     expect(region.textContent).toContain("ctrl+, settings");
     expect(region.textContent).toContain("f1 shortcuts");
-    expect(region.textContent).not.toContain("@");
   });
 
   it("typing hides the welcome block", async () => {
@@ -409,7 +411,7 @@ describe("Launcher", () => {
       seq: 1,
       mode: "find",
       text: "",
-      sources: ["apps", "files", "nlfind"],
+      sources: ["apps", "files", "nlfind", "recent"],
     });
     expect(screen.getAllByRole("option")).toHaveLength(2);
   });

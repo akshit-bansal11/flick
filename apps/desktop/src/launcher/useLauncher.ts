@@ -44,12 +44,15 @@ export function useLauncher(
       switch (e.type) {
         case "search":
           ipc
-            .search({ seq: e.seq, mode: e.mode, text: e.text, sources: e.sources })
+            .search({ seq: e.seq, mode: e.mode, text: e.text, sources: e.sources, limit: e.limit })
             .then((res) => dispatch({ type: "results", seq: res.seq, items: res.items }))
             .catch((err: unknown) => {
               warn(err);
               dispatch({ type: "searchFailed", seq: e.seq });
             });
+          break;
+        case "act":
+          outcome(e.itemId, ipc.itemAction(e.itemId, e.action));
           break;
         case "launch":
           outcome(e.itemId, ipc.launch(e.itemId, e.admin));

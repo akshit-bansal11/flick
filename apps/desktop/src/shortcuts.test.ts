@@ -11,6 +11,7 @@ import {
   matches,
   parseChord,
   RESERVED,
+  SCOPE_LABEL,
   type Scope,
   SHORTCUTS,
   scopesOf,
@@ -116,7 +117,18 @@ describe("shortcut table", () => {
   });
 
   it("shares no chord inside one effective scope", () => {
-    const modes: Scope[] = ["none", "find", "commands", "calc", "query"];
+    const modes: Scope[] = [
+      "none",
+      "find",
+      "commands",
+      "calc",
+      "query",
+      "translate",
+      "windows",
+      "snippets",
+      "clipboard",
+      "emoji",
+    ];
     const effective = [...modes.map((m): Scope[] => [m, "launcher"]), ["settings"] as Scope[]];
     for (const scopes of effective) {
       const chords = scopes.flatMap((s) => inScope(s).map((x) => x.keys));
@@ -158,7 +170,7 @@ describe("chordOf and matches", () => {
 
 describe("mode tab cycling", () => {
   it("maps Ctrl+Tab and Ctrl+Shift+Tab to tabNext and tabPrev in every launcher mode", () => {
-    for (const mode of ["none", "find", "commands", "calc", "query"] as const) {
+    for (const mode of ["none", "find", "commands", "calc", "query", "windows"] as const) {
       expect(idFor(mode, key("Tab", { ctrl: true })), mode).toBe("tabNext");
       expect(idFor(mode, key("Tab", { ctrl: true, shift: true })), mode).toBe("tabPrev");
     }
@@ -210,5 +222,57 @@ describe("tour scope", () => {
   it("binds PageDown and PageUp, neither reserved, listed last in the sheet", () => {
     expect(inScope("tour").map((s) => s.keys)).toEqual(["PageDown", "PageUp"]);
     expect(groups().at(-1)?.scope).toBe("tour");
+  });
+});
+
+describe("new tool scopes", () => {
+  const NEW = ["translate", "windows", "snippets", "clipboard", "emoji"] as const;
+
+  it("Ctrl+5..9 go to the new modes, also from the physical digit key", () => {
+    NEW.forEach((mode, i) => {
+      const digit = String(i + 5);
+      const want = `go:${mode}`;
+      const code = `Digit${digit}`;
+      expect(idFor("none", key(digit, { ctrl: true })), mode).toBe(want);
+      expect(idFor("find", key("x", { ctrl: true, code })), mode).toBe(want);
+    });
+  });
+
+  it("every new mode has a scope label and a sheet group", () => {
+    const scopes = groups().map((g) => g.scope);
+    for (const mode of NEW) {
+      expect(scopes, mode).toContain(mode);
+      expect(SCOPE_LABEL[mode], mode).not.toBe("");
+    }
+  });
+
+  it("no new chord is reserved outside the scopes that own it", () => {
+    for (const id of ["focus", "closeWindow", "paste", "forgetClip", "translate", "copyAlt"]) {
+      const s = shortcut(id);
+      for (const scope of scopesOf(s)) expect(isReserved(s.keys, scope), id).toBe(false);
+    }
+    expect(isReserved("Ctrl+W", "windows")).toBe(false);
+    expect(isReserved("Ctrl+W", "clipboard")).toBe(true);
+    for (const n of [5, 6, 7, 8, 9]) expect(isReserved(`Ctrl+${n}`, "launcher")).toBe(false);
+  });
+
+  it("Ctrl+W closes a window only in windows; Delete forgets a clip only in clipboard", () => {
+    expect(idFor("windows", key("w", { ctrl: true }))).toBe("closeWindow");
+    expect(idFor("find", key("w", { ctrl: true }))).toBeUndefined();
+    expect(shortcut("closeWindow").when).toBe("windowRow");
+    expect(idFor("clipboard", key("Delete"))).toBe("forgetClip");
+    expect(idFor("commands", key("Delete"))).toBe("kill");
+    expect(idFor("emoji", key("Delete"))).toBeUndefined();
+  });
+
+  it("Enter is labelled per scope", () => {
+    expect(idFor("windows", key("Enter"))).toBe("focus");
+    for (const mode of ["snippets", "clipboard", "emoji"] as const) {
+      expect(idFor(mode, key("Enter")), mode).toBe("paste");
+    }
+    expect(idFor("translate", key("Enter"))).toBe("translate");
+    for (const mode of ["clipboard", "emoji", "snippets", "translate"] as const) {
+      expect(idFor(mode, key("C", { ctrl: true, shift: true })), mode).toBe("copyAlt");
+    }
   });
 });

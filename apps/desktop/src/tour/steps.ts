@@ -1,3 +1,4 @@
+import { MODES } from "../launcher/reducer";
 import { caps, capsOf, capsText, chordOf, fromEvent } from "../shortcuts";
 import type { LaunchMode } from "../types";
 
@@ -159,13 +160,19 @@ export const ADVANCE_MS = 600;
 /** Ghost typing speed: one character every this many ms. */
 export const GHOST_MS = 45;
 
+const PREFIXES = Object.values(MODES).map((m) => m.prefix);
+
 /**
  * What the demo's `text` event carries when the ghost has typed `typed` of an example:
  * the prefix alone first (it picks the mode), then only the text after the prefix.
  * An example with no prefix is typed as it is.
  */
-export const ghostInput = (typed: string): string =>
-  /^[/>=?]/.test(typed) && typed.length > 1 ? typed.slice(1).trimStart() : typed;
+export function ghostInput(typed: string): string {
+  // The longest prefix wins, so `?=` is found before `?`.
+  const hits = PREFIXES.filter((p) => typed.startsWith(p));
+  const prefix = hits.sort((a, b) => b.length - a.length)[0];
+  return prefix && typed.length > prefix.length ? typed.slice(prefix.length).trimStart() : typed;
+}
 
 const ACCEL_NAMES: Record<string, string> = {
   control: "Ctrl",

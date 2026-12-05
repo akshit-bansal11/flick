@@ -184,6 +184,11 @@ body,
   background: var(--l-accent);
 }
 
+/* More than six mode tabs: unselected tabs show their prefix only, so the strip fits the bar. */
+.tabs-compact .tab {
+  padding: 0 var(--l-sp-4);
+}
+
 .tab:focus-visible {
   outline: 2px solid var(--l-focus);
   outline-offset: -2px;

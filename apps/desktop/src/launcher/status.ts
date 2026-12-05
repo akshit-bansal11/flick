@@ -1,5 +1,6 @@
 import { type Condition, inScope, keyWords } from "../shortcuts";
 import type { Item, ItemKind, LaunchMode } from "../types";
+import { isConversational } from "./reducer";
 
 export interface KindCount {
   kind: ItemKind;
@@ -67,8 +68,8 @@ export function statusHints(
       keys: keyWords(s.keys),
       label: s.id === "open" && ctx.copyValue ? "copy" : (s.foot ?? ""),
     }));
-  // Ask mode has no list to move through.
+  // Ask and Translate have no list to move through.
   const move = { id: "move", keys: "↑↓", label: "move" };
-  const hints = mode === "query" ? scoped : [move, ...scoped];
+  const hints = isConversational(mode) ? scoped : [move, ...scoped];
   return { text: countText(counts), hints: hints.slice(0, MAX_HINTS) };
 }

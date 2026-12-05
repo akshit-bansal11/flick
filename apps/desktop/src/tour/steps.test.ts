@@ -93,6 +93,14 @@ describe("tour steps", () => {
     expect(ghostInput("/ spo")).toBe("spo");
     expect(ghostInput("spo")).toBe("spo");
   });
+  it("ghostInput takes the longest prefix, so ?= is sent whole before its text", () => {
+    expect(ghostInput("?")).toBe("?");
+    expect(ghostInput("?=")).toBe("?=");
+    expect(ghostInput("?= hola")).toBe("hola");
+    expect(ghostInput("? hi")).toBe("hi");
+    expect(ghostInput("@ code")).toBe("code");
+    expect(ghostInput(": smile")).toBe("smile");
+  });
   it("maps accelerators onto chords", () => {
     expect(acceleratorChord("Alt+Space")).toBe("Alt+Space");
     expect(acceleratorChord("Shift+Control+k")).toBe("Ctrl+Shift+K");

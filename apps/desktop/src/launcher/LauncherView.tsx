@@ -10,7 +10,14 @@ import { isPinnable, themeRow } from "./kinds";
 import { MigrationNotice } from "./MigrationNotice";
 import { ModeTabs } from "./ModeTabs";
 import { LISTBOX_ID, optionId, Results } from "./Results";
-import { availableModes, DEFAULT_QUESTION, MODES, type State, UNCHECKED } from "./reducer";
+import {
+  availableModes,
+  DEFAULT_QUESTION,
+  isConversational,
+  MODES,
+  type State,
+  UNCHECKED,
+} from "./reducer";
 import { ShortcutSheet } from "./ShortcutSheet";
 import { StatusLine } from "./StatusLine";
 import { countsOf, statusHints } from "./status";
@@ -56,12 +63,14 @@ export function LauncherView({
     armedProcess: state.armed && selected?.kind === "process",
     adminAction: selected?.actions.some((a) => a.type === "admin") ?? false,
     copyValue: selected?.actions.some((a) => a.type === "copyResult") ?? false,
+    windowRow: selected?.kind === "window",
+    armedClip: state.armed && selected?.kind === "clip",
     attachment: state.attachment !== null,
     answer: q.text !== "",
     pinnable: selected ? isPinnable(selected) : false,
     pinned: selected ? state.pins.includes(selected.id) : false,
   };
-  const counts = state.mode === "query" ? [] : countsOf(state.items);
+  const counts = isConversational(state.mode) ? [] : countsOf(state.items);
   const pick = themeRow(selected);
   const base = statusHints(state.mode, ctx, counts);
   const status =

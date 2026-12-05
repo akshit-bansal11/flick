@@ -145,8 +145,17 @@ export type Event =
   | { type: "hidden" };
 
 export type Effect =
-  | { type: "search"; seq: number; mode: Mode; text: string; sources: readonly string[] }
+  | {
+      type: "search";
+      seq: number;
+      mode: Mode;
+      text: string;
+      sources: readonly string[];
+      limit?: number;
+    }
   | { type: "launch"; itemId: string; admin: boolean }
+  /** A feature-defined action on a row (`item_action`): "close" a window, "delete" a clip. */
+  | { type: "act"; itemId: string; action: string }
   | { type: "confirm"; commandId: string; token: string; kill: boolean }
   | { type: "kill"; itemId: string }
   | { type: "reveal"; itemId: string }
@@ -190,12 +199,14 @@ export interface ModeDef {
   placeholder: string;
   /** Hint-panel description. */
   desc: string;
-  /** Wire mode sent to Rust `search`; query never searches. */
+  /** Wire mode sent to Rust `search`; query and translate never search. */
   wire: Mode;
-  /** Source ids sent to `search`; empty for query, which never searches. */
+  /** Source ids sent to `search`; empty for query and translate, which never search. */
   sources: readonly string[];
   /** Live source ids (launcher://shown); the prefix is offered while one is live. */
   needs: readonly string[];
+  /** Rows `search` may return (Rust clamps it to 16); absent means the Rust default. */
+  limit?: number;
 }
 
 /** Key order is hint order and Ctrl+N order. */
@@ -204,28 +215,28 @@ export const MODES: Record<Exclude<LaunchMode, "none">, ModeDef> = {
     prefix: "/",
     label: "Open",
     placeholder: "Open an app, file or folder",
-    desc: "apps, programs, files and folders",
+    desc: "apps, programs, recent files, files and folders",
     wire: "find",
-    sources: ["apps", "files", "nlfind"],
+    sources: ["apps", "files", "nlfind", "recent"],
     needs: ["apps"],
   },
   commands: {
     prefix: ">",
     label: "Commands",
     placeholder: "Run a command or web shortcut",
-    desc: "system, web shortcuts, media, ports and capture",
+    desc: "system, Windows settings, web shortcuts, media, ports and capture",
     wire: "command",
-    sources: ["syscmd", "web", "media", "ports", "capture", "links"],
-    needs: ["syscmd", "web", "media", "ports", "capture"],
+    sources: ["syscmd", "web", "media", "ports", "capture", "links", "winsettings"],
+    needs: ["syscmd", "web", "media", "ports", "capture", "winsettings"],
   },
   calc: {
     prefix: "=",
     label: "Calc",
     placeholder: "Math, units, currency or time zones",
-    desc: "math, units, currency and time zones",
-    wire: "command",
-    sources: ["math"],
-    needs: ["math"],
+    desc: "math, units, currency, time zones and developer tools",
+    wire: "calc",
+    sources: ["math", "devutils"],
+    needs: ["math", "devutils"],
   },
   query: {
     prefix: "?",
@@ -236,12 +247,66 @@ export const MODES: Record<Exclude<LaunchMode, "none">, ModeDef> = {
     sources: [],
     needs: ["ask"],
   },
+  translate: {
+    prefix: "?=",
+    label: "Translate",
+    placeholder: "Text to translate",
+    desc: "text into your language, with your AI providers",
+    wire: "query",
+    sources: [],
+    needs: ["translate"],
+  },
+  windows: {
+    prefix: "@",
+    label: "Windows",
+    placeholder: "Switch to an open window",
+    desc: "open windows",
+    wire: "windows",
+    sources: ["windows"],
+    needs: ["windows"],
+  },
+  snippets: {
+    prefix: ";",
+    label: "Snippets",
+    placeholder: "Paste a saved snippet",
+    desc: "saved text snippets",
+    wire: "snippets",
+    sources: ["snippets"],
+    needs: ["snippets"],
+  },
+  clipboard: {
+    prefix: "<",
+    label: "Clipboard",
+    placeholder: "Paste from clipboard history",
+    desc: "clipboard history",
+    wire: "clipboard",
+    sources: ["clipboard"],
+    needs: ["clipboard"],
+  },
+  emoji: {
+    prefix: ":",
+    label: "Emoji",
+    placeholder: "Find an emoji or symbol",
+    desc: "emojis and symbols",
+    wire: "emoji",
+    sources: ["emoji"],
+    needs: ["emoji"],
+    limit: 16,
+  },
 };
 
 type Entered = Exclude<LaunchMode, "none">;
 const ENTERED = Object.keys(MODES) as Entered[];
-const modeOf = (prefix: string): Entered | undefined =>
-  ENTERED.find((m) => MODES[m].prefix === prefix);
+
+/** The mode among `modes` whose prefix starts `text`; the longest prefix wins (`?=` over `?`). */
+const modeOf = (text: string, modes: readonly Entered[]): Entered | undefined => {
+  const hits = modes.filter((m) => text.startsWith(MODES[m].prefix));
+  return hits.sort((a, b) => MODES[b].prefix.length - MODES[a].prefix.length)[0];
+};
+
+/** Ask and Translate: typed text is a message, sent on Enter, never searched. */
+export const isConversational = (mode: LaunchMode): boolean =>
+  mode === "query" || mode === "translate";
 
 /** Modes the user can enter now, in hint-panel order: those with a live source in `needs`. */
 export const availableModes = (enabled: string[] | null): Entered[] =>
@@ -310,21 +375,23 @@ function search(s: State, mode: LaunchMode, input: string): Result {
     armed: false,
     pending: false,
   };
-  if (mode === "query") return out({ ...next, items: [] });
+  if (isConversational(mode)) return out({ ...next, items: [] });
   if (isHome(next)) {
     const state = { ...next, items: next.home };
     return isHome(s) ? out(state) : out(state, { type: "loadHome" });
   }
   const themeText = themeQuery(next);
   if (themeText !== null) return pickThemes(s, next, themeText);
-  const { wire, sources } = mode === "none" ? PLAIN_SEARCH : MODES[mode];
+  const def: Pick<ModeDef, "wire" | "sources" | "limit"> =
+    mode === "none" ? PLAIN_SEARCH : MODES[mode];
+  const { wire, sources, limit } = def;
   const seq = s.seq + 1;
   // Plain text shows the fallback rows at once, under the previous results until new ones land.
   const kept = s.mode === "none" && !isHome(s) ? s.items.filter((i) => i.source !== "ui") : [];
   const items = mode === "none" ? [...kept, ...fallbackRows(next)] : next.items;
   return out(
     { ...next, items, seq, pending: true },
-    { type: "search", seq, mode: wire, text: input, sources },
+    { type: "search", seq, mode: wire, text: input, sources, limit },
   );
 }
 
@@ -403,13 +470,31 @@ function switchMode(s: State, mode: LaunchMode, input: string): Result {
   return { state: r.state, effects: [...cancel, ...dropSnip(s), ...r.effects, ...load] };
 }
 
-function textChange(s: State, text: string): Result {
-  // A prefix counts as the first character into an empty field, typed or pasted.
-  const target = s.input === "" ? modeOf(text.slice(0, 1)) : undefined;
-  if (target && availableModes(s.enabledSources).includes(target)) {
-    return switchMode(s, target, text.slice(1));
+/** A two-character prefix mode (`?=`), else undefined. */
+const twoChar = (m: Entered | undefined): Entered | undefined =>
+  m && MODES[m].prefix.length === 2 ? m : undefined;
+
+/** The mode a text change enters by its prefix, and the text after the prefix. */
+function prefixed(s: State, text: string): { mode: Entered; rest: string } | undefined {
+  const modes = availableModes(s.enabledSources);
+  if (s.input === "") {
+    // `?` entered Ask; `=` typed next completes `?=`.
+    const cur = s.mode === "none" ? undefined : MODES[s.mode].prefix;
+    const held = cur === undefined ? undefined : twoChar(modeOf(cur + text, modes));
+    if (held && held !== s.mode) return { mode: held, rest: text.slice(1) };
+    // A prefix counts as the first characters into an empty field, typed or pasted.
+    const m = modeOf(text, modes);
+    return m && { mode: m, rest: text.slice(MODES[m].prefix.length) };
   }
-  if (s.mode === "query") return out({ ...s, input: text, armed: false, notice: null });
+  // With Ask off `?` stays text; `=` typed next still completes `?=`.
+  const m = s.mode === "none" && s.input.length === 1 ? twoChar(modeOf(text, modes)) : undefined;
+  return m && { mode: m, rest: text.slice(MODES[m].prefix.length) };
+}
+
+function textChange(s: State, text: string): Result {
+  const target = prefixed(s, text);
+  if (target) return switchMode(s, target.mode, target.rest);
+  if (isConversational(s.mode)) return out({ ...s, input: text, armed: false, notice: null });
   return search({ ...s, notice: null }, s.mode, text);
 }
 
@@ -420,6 +505,8 @@ function move(s: State, delta: number): Result {
 }
 
 function enter(s: State): Result {
+  // Translate sends nothing yet; its request lands with the translate feature.
+  if (s.mode === "translate") return out(s);
   if (s.mode === "query") {
     const att = s.attachment;
     // Blocked text or a blocked snip is never sent; the Rust ask path refuses it as well.
@@ -630,6 +717,9 @@ function key(s: State, k: KeyInput): Result {
       return move(s, -1);
     case "open":
     case "ask":
+    case "focus":
+    case "paste":
+    case "translate":
       return enter(s);
     case "location":
       return openSelected(s, "location");
@@ -653,6 +743,19 @@ function key(s: State, k: KeyInput): Result {
     case "leave":
       // Empty input inside a mode: step back out to the all tab.
       return s.input === "" && s.mode !== "none" ? goMode(s, "none") : out(s);
+    case "closeWindow":
+      return item?.kind === "window"
+        ? out(s, { type: "act", itemId: item.id, action: "close" })
+        : out(s);
+    case "forgetClip":
+      // Like kill: only after an arrow moved the selection; until then Delete edits text.
+      return s.armed && item?.kind === "clip"
+        ? out(s, { type: "act", itemId: item.id, action: "delete" })
+        : out(s);
+    case "copyAlt": {
+      const value = resultValue(item);
+      return value === null ? out(s) : copied(s, { type: "copyText", text: value });
+    }
     case "copyPath":
       return item?.id.startsWith("file:")
         ? copied(s, { type: "copyPath", itemId: item.id })
@@ -773,7 +876,7 @@ function step(s: State, ev: Event): Result {
     case "text":
       return textChange(s, ev.text);
     case "results":
-      if (ev.seq !== s.seq || s.mode === "query" || isHome(s)) return out(s);
+      if (ev.seq !== s.seq || isConversational(s.mode) || isHome(s)) return out(s);
       return out({
         ...s,
         items: s.mode === "none" ? [...ev.items, ...fallbackRows(s)] : ev.items,

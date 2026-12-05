@@ -274,6 +274,7 @@ export function createDemoRunner(host: DemoHost) {
           // The demo has no theme list; the quick pick shows no rows.
           later(() => host.dispatch({ type: "themesLoaded", themes: [] }), 0);
           break;
+        case "act":
         case "loadHome":
         case "clearSnip":
         case "togglePin":

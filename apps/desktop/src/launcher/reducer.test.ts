@@ -13,6 +13,7 @@ import {
   MODES,
   PLAIN_SEARCH,
   reduce,
+  type Result,
   type State,
 } from "./reducer";
 
@@ -375,7 +376,7 @@ describe("reducer", () => {
   it("a prefix is offered only while one of its needs is live", () => {
     expect(availableModes(initialState(["apps"]).enabledSources)).toEqual(["find"]);
     expect(availableModes(["apps", "syscmd"])).toEqual(["find", "commands"]);
-    expect(availableModes(null)).toEqual(["find", "commands", "calc", "query"]);
+    expect(availableModes(null)).toEqual(Object.keys(MODES));
   });
 
   it("? stays text when ask is not live", () => {
@@ -441,9 +442,17 @@ describe("reducer", () => {
   });
 
   it.each([
-    ["/", "find", "find", ["apps", "files", "nlfind"]],
-    [">", "commands", "command", ["syscmd", "web", "media", "ports", "capture", "links"]],
-    ["=", "calc", "command", ["math"]],
+    ["/", "find", "find", ["apps", "files", "nlfind", "recent"]],
+    [
+      ">",
+      "commands",
+      "command",
+      ["syscmd", "web", "media", "ports", "capture", "links", "winsettings"],
+    ],
+    ["=", "calc", "calc", ["math", "devutils"]],
+    ["@", "windows", "windows", ["windows"]],
+    [";", "snippets", "snippets", ["snippets"]],
+    ["<", "clipboard", "clipboard", ["clipboard"]],
   ] as const)("prefix %s enters %s, is consumed, and searches", (ch, mode, wire, sources) => {
     const r = reduce(initialState(), { type: "text", text: ch });
     expect(r.state.mode).toBe(mode);
@@ -458,7 +467,17 @@ describe("reducer", () => {
   });
 
   it("prefix table is one-to-one", () => {
-    expect(Object.values(MODES).map((m) => m.prefix)).toEqual(["/", ">", "=", "?"]);
+    expect(Object.values(MODES).map((m) => m.prefix)).toEqual([
+      "/",
+      ">",
+      "=",
+      "?",
+      "?=",
+      "@",
+      ";",
+      "<",
+      ":",
+    ]);
   });
 
   it("a prefix typed on an empty field in another mode switches mode", () => {
@@ -553,16 +572,16 @@ describe("reducer", () => {
   it("Ctrl+Tab cycles the tabs with all first and wraps", () => {
     let s = initialState();
     const seen: LaunchMode[] = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 10; i++) {
       s = reduce(s, k("Tab", { ctrl: true })).state;
       seen.push(s.mode);
     }
-    expect(seen).toEqual(["find", "commands", "calc", "query", "none"]);
+    expect(seen).toEqual([...Object.keys(MODES), "none"]);
   });
 
   it("Ctrl+Shift+Tab cycles backwards and wraps from all to the last tab", () => {
     const back = k("Tab", { ctrl: true, shift: true });
-    expect(reduce(initialState(), back).state.mode).toBe("query");
+    expect(reduce(initialState(), back).state.mode).toBe("emoji");
     expect(reduce(inMode("find"), back).state.mode).toBe("none");
     expect(reduce(inMode("calc"), back).state.mode).toBe("commands");
   });
@@ -1429,5 +1448,135 @@ describe("kinds: pins", () => {
     for (const id of ["cmd:x", "ui:find", "theme:dracula", "proj:p", "app", "xapp:a"]) {
       expect(isPinnable(item(id)), id).toBe(false);
     }
+  });
+});
+
+describe("new tool prefixes", () => {
+  const live = (...features: string[]) => initialState(["apps", ...features]);
+  const typed = (s: State, ...texts: string[]): Result => {
+    let r: Result = { state: s, effects: [] };
+    for (const text of texts) r = reduce(r.state, { type: "text", text });
+    return r;
+  };
+  const row = (id: string, kind: Item["kind"]): Item => ({ ...item(id), kind });
+
+  it("?= typed in two keystrokes enters translate without searching", () => {
+    const r = typed(live("ask", "translate"), "?", "=");
+    expect(r.state).toMatchObject({ mode: "translate", input: "", items: [] });
+    expect(r.effects.some((e) => e.type === "search")).toBe(false);
+    const more = reduce(r.state, { type: "text", text: "hola" });
+    expect(more.state).toMatchObject({ mode: "translate", input: "hola" });
+    expect(more.effects).toEqual([]);
+  });
+
+  it("?= works with Ask off: the ? left as text completes to ?=", () => {
+    const first = typed(live("translate"), "?");
+    expect(first.state).toMatchObject({ mode: "none", input: "?" });
+    expect(reduce(first.state, { type: "text", text: "?=" }).state).toMatchObject({
+      mode: "translate",
+      input: "",
+    });
+  });
+
+  it("?= pasted enters translate with the rest; with translate off it stays Ask", () => {
+    expect(typed(live("translate"), "?=hola").state).toMatchObject({
+      mode: "translate",
+      input: "hola",
+    });
+    expect(typed(live("ask"), "?=hola").state).toMatchObject({ mode: "query", input: "=hola" });
+  });
+
+  it("= on an empty translate bar switches to calc like any prefix", () => {
+    const s = inMode("translate", { enabledSources: ["math", "translate"] });
+    expect(reduce(s, { type: "text", text: "=" }).state.mode).toBe("calc");
+  });
+
+  it.each([
+    ["@", "windows", "windows"],
+    [";", "snippets", "snippets"],
+    ["<", "clipboard", "clipboard"],
+    [":", "emoji", "emoji"],
+  ] as const)("%s enters %s only while its feature is live", (ch, mode, feature) => {
+    expect(typed(live(), ch).state).toMatchObject({ mode: "none", input: ch });
+    expect(typed(live(feature), ch).state).toMatchObject({ mode, input: "" });
+  });
+
+  it("the emoji tab asks for 16 rows", () => {
+    expect(typed(live("emoji"), ":", "smile").effects).toEqual([
+      { type: "search", seq: 2, mode: "emoji", text: "smile", sources: ["emoji"], limit: 16 },
+    ]);
+  });
+
+  it("Ctrl+5..9 go to translate, windows, snippets, clipboard and emoji", () => {
+    const s = { ...initialState(), input: "abc" };
+    const go = (digit: string) => reduce(s, k(digit, { ctrl: true })).state.mode;
+    expect(["5", "6", "7", "8", "9"].map(go)).toEqual([
+      "translate",
+      "windows",
+      "snippets",
+      "clipboard",
+      "emoji",
+    ]);
+    expect(reduce(s, k("(", { ctrl: true, code: "Digit5" })).state.mode).toBe("translate");
+    const off = live("windows");
+    expect(reduce(off, k("9", { ctrl: true })).state).toBe(off);
+  });
+
+  it("Ctrl+W closes the selected window only in windows", () => {
+    const close = (mode: LaunchMode, target: Item) =>
+      reduce(inMode(mode, { items: [target] }), k("w", { ctrl: true })).effects;
+    const win = row("win:1", "window");
+    expect(close("windows", win)).toEqual([{ type: "act", itemId: "win:1", action: "close" }]);
+    expect(close("find", win)).toEqual([]);
+    expect(close("windows", item("a"))).toEqual([]);
+  });
+
+  it("Delete forgets a clip only after an arrow moved the selection", () => {
+    const clip = row("clip:7", "clip");
+    const s = inMode("clipboard", { items: [clip] });
+    expect(reduce(s, k("Delete")).effects).toEqual([]);
+    expect(reduce({ ...s, armed: true }, k("Delete")).effects).toEqual([
+      { type: "act", itemId: "clip:7", action: "delete" },
+    ]);
+  });
+
+  it("an act outcome listing items replaces the list", () => {
+    const s = inMode("windows", { items: [row("win:1", "window"), row("win:2", "window")] });
+    const left = [row("win:2", "window")];
+    const r = reduce(s, {
+      type: "outcome",
+      commandId: "win:1",
+      outcome: { type: "showItems", items: left },
+    });
+    expect(r.state.items).toEqual(left);
+  });
+
+  it("Enter launches the row in windows and snippets; in translate it sends nothing yet", () => {
+    for (const mode of ["windows", "snippets", "clipboard", "emoji"] as const) {
+      expect(reduce(withItems(inMode(mode)), k("Enter")).effects, mode).toEqual([
+        { type: "launch", itemId: "i0", admin: false },
+      ]);
+    }
+    expect(reduce(inMode("translate", { input: "hola" }), k("Enter")).effects).toEqual([]);
+  });
+
+  it("Ctrl+Shift+C copies a row value in emoji", () => {
+    const glyph: Item = {
+      ...row("emoji:1f600", "symbol"),
+      actions: [{ type: "primary" }, { type: "copyResult" }],
+      payload: { value: "😀" },
+    };
+    const r = reduce(inMode("emoji", { items: [glyph] }), k("C", { ctrl: true, shift: true }));
+    expect(r.effects).toEqual([{ type: "copyText", text: "😀" }]);
+  });
+
+  it("results arriving in translate are ignored", () => {
+    const s = inMode("translate", { seq: 2 });
+    expect(reduce(s, { type: "results", seq: 2, items: [item("x")] }).state).toBe(s);
+  });
+
+  it("Backspace on an empty translate bar leaves to all", () => {
+    const r = reduce(inMode("translate"), k("Backspace"));
+    expect(r.state.mode).toBe("none");
   });
 });

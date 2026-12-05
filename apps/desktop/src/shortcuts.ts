@@ -9,7 +9,7 @@ export interface KeyInput {
   shift: boolean;
   alt: boolean;
   meta?: boolean;
-  /** Physical key (KeyboardEvent.code); lets Ctrl+1-4 and Ctrl+/ work on layouts where those need Shift. */
+  /** Physical key (KeyboardEvent.code); lets Ctrl+1-9 and Ctrl+/ work on layouts where those need Shift. */
   code?: string;
 }
 
@@ -24,9 +24,13 @@ export type Condition =
   | "answer"
   | "pathItem"
   | "revealable"
-  | "pinnable";
+  | "pinnable"
+  | "windowRow"
+  | "armedClip";
 
 export const WHEN_TEXT: Record<Condition, string> = {
+  windowRow: "result is a window",
+  armedClip: "after arrowing to a clip",
   pinnable: "result is an app, file or folder",
   pathItem: "result is a file or folder",
   revealable: "result has a location",
@@ -100,6 +104,39 @@ export const SHORTCUTS: readonly Shortcut[] = [
     when: "answer",
     foot: "copy answer",
   },
+  { id: "focus", keys: "Enter", label: "Focus window", scope: "windows", foot: "focus" },
+  {
+    id: "closeWindow",
+    keys: "Ctrl+W",
+    label: "Close window",
+    scope: "windows",
+    when: "windowRow",
+    foot: "close",
+  },
+  {
+    id: "paste",
+    keys: "Enter",
+    label: "Paste",
+    scope: ["snippets", "clipboard", "emoji"],
+    foot: "paste",
+  },
+  {
+    id: "forgetClip",
+    keys: "Delete",
+    label: "Remove from history",
+    scope: "clipboard",
+    when: "armedClip",
+    foot: "remove",
+  },
+  { id: "translate", keys: "Enter", label: "Translate", scope: "translate", foot: "translate" },
+  {
+    id: "copyAlt",
+    keys: "Ctrl+Shift+C",
+    label: "Copy without pasting",
+    scope: ["clipboard", "emoji", "snippets", "translate"],
+    when: "copyValue",
+    foot: "copy",
+  },
   { id: "model", keys: "Ctrl+T", label: "Next model", scope: "query", foot: "model" },
   { id: "effort", keys: "Shift+Tab", label: "Next effort", scope: "query", foot: "effort" },
   {
@@ -116,6 +153,11 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: "go:commands", keys: "Ctrl+2", label: "Go to Commands", scope: "launcher" },
   { id: "go:calc", keys: "Ctrl+3", label: "Go to Calc", scope: "launcher" },
   { id: "go:query", keys: "Ctrl+4", label: "Go to Ask", scope: "launcher" },
+  { id: "go:translate", keys: "Ctrl+5", label: "Go to Translate", scope: "launcher" },
+  { id: "go:windows", keys: "Ctrl+6", label: "Go to Windows", scope: "launcher" },
+  { id: "go:snippets", keys: "Ctrl+7", label: "Go to Snippets", scope: "launcher" },
+  { id: "go:clipboard", keys: "Ctrl+8", label: "Go to Clipboard", scope: "launcher" },
+  { id: "go:emoji", keys: "Ctrl+9", label: "Go to Emoji", scope: "launcher" },
   { id: "tabNext", keys: "Ctrl+Tab", label: "Next mode tab", scope: "launcher" },
   { id: "tabPrev", keys: "Ctrl+Shift+Tab", label: "Previous mode tab", scope: "launcher" },
   { id: "leave", keys: "Backspace", label: "Leave mode (empty input)", scope: "launcher" },
@@ -211,6 +253,8 @@ const OWN_CHORDS: Partial<Record<Scope, readonly string[]>> = {
   // Pin lives where app and file rows are listed.
   none: ["Ctrl+P"],
   find: ["Ctrl+P"],
+  // Close the selected window, as in a browser tab strip.
+  windows: ["Ctrl+W"],
 };
 
 /** True for a chord a scope must never claim: listed above or any Win-key chord. */
@@ -228,10 +272,10 @@ const KEY_NAMES: Record<string, string> = {
 };
 const KEY_ORIGINAL = Object.fromEntries(Object.entries(KEY_NAMES).map(([k, v]) => [v, k]));
 
-/** Key name; with Ctrl or Alt held, Digit1-4 and Slash come from the physical key (AZERTY needs Shift for digits). */
+/** Key name; with Ctrl or Alt held, Digit1-9 and Slash come from the physical key (AZERTY needs Shift for digits). */
 function nameOf(k: KeyInput): string {
   if (k.code && (k.ctrl || k.alt)) {
-    if (/^Digit[1-4]$/.test(k.code)) return k.code.slice(5);
+    if (/^Digit[1-9]$/.test(k.code)) return k.code.slice(5);
     if (k.code === "Slash") return "/";
   }
   return KEY_NAMES[k.key] ?? (k.key.length === 1 ? k.key.toUpperCase() : k.key);
@@ -325,6 +369,11 @@ export const SCOPE_LABEL: Record<Scope, string> = {
   commands: "Commands",
   calc: "Calc",
   query: "Ask",
+  translate: "Translate",
+  windows: "Windows",
+  snippets: "Snippets",
+  clipboard: "Clipboard",
+  emoji: "Emoji",
   settings: "Settings window",
   tour: "Tour",
 };
@@ -336,6 +385,11 @@ const SCOPE_ORDER: Scope[] = [
   "commands",
   "calc",
   "query",
+  "translate",
+  "windows",
+  "snippets",
+  "clipboard",
+  "emoji",
   "settings",
   "tour",
 ];
