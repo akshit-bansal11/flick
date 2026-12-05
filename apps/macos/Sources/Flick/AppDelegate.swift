@@ -2,6 +2,7 @@ import AppKit
 import FlickCore
 
 /// The menu bar app: owns the status item, the tray menu, the hidden launcher bar and the global hotkey.
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var registry: ThemeRegistry?
     private var features: Registry?
@@ -40,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DistributedNotificationCenter.default().addObserver(
             forName: Notification.Name("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main
         ) { [weak self] _ in
-            DispatchQueue.main.async { self?.refreshTheme() }
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.refreshTheme() } }
         }
     }
 

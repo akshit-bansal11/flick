@@ -131,7 +131,7 @@ final class BarController {
                 let outcome = try await feature.execute(item, action)
                 self?.dispatch(.outcome(commandId: item.id, outcome))
             } catch {
-                let message = (error as? CustomStringConvertible)?.description ?? "That did not work"
+                let message = String(describing: error)
                 self?.dispatch(.actionFailed(message: message))
             }
         }
