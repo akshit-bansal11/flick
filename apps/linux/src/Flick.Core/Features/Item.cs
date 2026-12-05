@@ -82,6 +82,9 @@ internal abstract record IconRef
     /// <summary>An inline data URL.</summary>
     public sealed record DataUrl(string Url) : IconRef;
 
+    /// <summary>An icon the desktop names: a theme icon name or an absolute path, resolved by the shell.</summary>
+    public sealed record Named(string Name) : IconRef;
+
     /// <summary>A named glyph.</summary>
     public sealed record Glyph(string Name) : IconRef;
 }
