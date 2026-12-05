@@ -14,6 +14,7 @@ vi.mock("./api", () => ({
   setFeatureEnabled: vi.fn(),
   setFeatureOptions: vi.fn(),
   setModeEnabled: vi.fn(),
+  clipboardClear: vi.fn(),
   snippetsGet: vi.fn(() => Promise.resolve({ path: "", snippets: [] })),
   snippetsSave: vi.fn(),
   snippetsReveal: vi.fn(),
@@ -114,6 +115,11 @@ describe("Prefixes", () => {
     for (const label of ["Translate", "Windows", "Snippets", "Clipboard", "Emoji"]) {
       expect(headings()).not.toContain(label);
     }
+  });
+
+  it("shows the clear button in the clipboard group only", async () => {
+    await mount([make("clipboard", "Clipboard history"), feature]);
+    expect(screen.getAllByRole("button", { name: "Clear clipboard history" })).toHaveLength(1);
   });
 
   it("puts an unknown feature in Other", async () => {

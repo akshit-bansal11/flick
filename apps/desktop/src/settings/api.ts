@@ -63,6 +63,7 @@ export const setIncludeDrives = (includeDrives: boolean) =>
 export const setProgramSkip = (skip: string[]) =>
   invoke<SettingsView>("set_program_skip", { skip });
 export const clearHistory = (scope: ClearScope) => invoke<void>("clear_history", { scope });
+export const clipboardClear = () => invoke<void>("clipboard_clear");
 export const reindex = (kind: ReindexKind) => invoke<void>("reindex", { kind });
 export const getAbout = () => invoke<About>("get_about");
 export const openLink = (url: string) => invoke<void>("open_link", { url });

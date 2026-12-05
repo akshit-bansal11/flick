@@ -7,6 +7,7 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 ### Added
 
 - Translate after `?=`: type text and press Enter to get a Natural and a Literal translation from your AI provider, into Snip's target language. Nothing is sent while you type, secret-looking text is blocked, Enter again copies Natural and Ctrl+Shift+C copies Literal. Works with Ask off.
+- Clear clipboard history: a button in Settings > Prefixes > Clipboard deletes every saved entry after a confirm step.
 - Clipboard history after `<`, off by default: text you copy is kept on this PC only, Enter pastes, Ctrl+Shift+C copies, Delete forgets. Password-manager copies, ignored apps and secret-looking text are never saved. Options: pause, items kept, ignored apps. Clearing all history in Settings also clears it.
 - Window switcher after `@`: list open windows, Enter to switch, Ctrl+W to close.
 - Recent files in Open: the three newest files you opened whose name matches show first.

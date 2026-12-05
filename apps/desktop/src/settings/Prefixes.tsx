@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { MODES } from "../launcher/reducer";
 import * as api from "./api";
+import { ClearClipboard } from "./ClearClipboard";
 import "./features.css";
 import { OnOff } from "./OnOff";
 import { OTHER_GROUP, OWN_PAGE, PREFIX_GROUPS, type PrefixGroup } from "./prefixGroups";
@@ -159,6 +160,7 @@ export function Prefixes() {
                   />
                 </SettingRow>
               ))}
+              {g.id === "clipboard" && items.length > 0 && <ClearClipboard />}
               {g.id === "snippets" && items.length > 0 && <SnippetsEditor />}
             </div>
           </section>
