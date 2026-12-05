@@ -141,7 +141,7 @@ internal static class FindRoots
         StringBuilder text = new();
         for (var i = 1; i < value.Length - 1; i++)
         {
-            text.Append(value[i] == '\' && i + 1 < value.Length - 1 ? value[++i] : value[i]);
+            text.Append(value[i] == '\\' &&i + 1 < value.Length - 1 ? value[++i] : value[i]);
         }
 
         return text.ToString();
