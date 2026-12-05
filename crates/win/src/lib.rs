@@ -9,6 +9,7 @@ pub mod error;
 pub mod explorer;
 pub mod foreground;
 pub mod media;
+pub mod personalize;
 pub mod ports;
 pub mod power;
 pub mod radios;
