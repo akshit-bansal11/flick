@@ -182,7 +182,8 @@ internal sealed class IntegrationsConfig
             webhooks.Add(webhook.ToTable());
         }
 
-        raw["webhooks"] = webhooks;
+        // Tomlyn writes nothing for an empty table array; Windows writes `webhooks = []`, so match it.
+        raw["webhooks"] = webhooks.Count == 0 ? new TomlArray() : webhooks;
         raw["markdown_file"] = MarkdownFile;
         return raw;
     }
