@@ -34,7 +34,7 @@ internal sealed class BarController : IDisposable
         bar.Bind(new BarHandlers(OnText, OnKey, OnClick, () => Dispatch(new LauncherEvent.Shown()), () => Dispatch(new LauncherEvent.Hidden())));
     }
 
-    /// <summary>Registers the features (Apps, Files, system commands, web shortcuts, ports, media) and starts those the config enables, off the UI thread; the bar learns which are live when they are.</summary>
+    /// <summary>Registers the features (Apps, Files, system commands, web shortcuts, ports, media, quick capture, settings) and starts those the config enables, off the UI thread; the bar learns which are live when they are.</summary>
     public void Start(AppCatalog catalog) => _ = Task.Run(async () =>
     {
         try
@@ -45,11 +45,14 @@ internal sealed class BarController : IDisposable
             await registry.Register(new FindFeature(launcher, new FindEnvironment(home, UserDirs.Read, FsWatch.Factory, FindPollEvery), Log.Write)).ConfigureAwait(false);
             var sysExec = new LinuxSysExec();
             var mpris = new Mpris();
-            platform.AddRange([sysExec, mpris]);
+            var settings = new SettingsBackend();
+            platform.AddRange([sysExec, mpris, settings]);
             await registry.Register(new SysCmdFeature(sysExec)).ConfigureAwait(false);
             await registry.Register(new WebFeature(launcher)).ConfigureAwait(false);
             await registry.Register(new PortsFeature(new LinuxPortsOs())).ConfigureAwait(false);
             await registry.Register(new MediaFeature(mpris, launcher)).ConfigureAwait(false);
+            await registry.Register(new CaptureFeature(new SecretStore())).ConfigureAwait(false);
+            await registry.Register(new SysSettingsFeature(settings, launcher)).ConfigureAwait(false);
             await registry.ApplyConfig(config.Current, context).ConfigureAwait(false);
             Post(new LauncherEvent.EnabledSources(registry.RunningIds(), (registry.Get("web") as WebFeature)?.FallbackTitle));
         }
