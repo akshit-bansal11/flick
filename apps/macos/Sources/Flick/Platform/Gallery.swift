@@ -1,0 +1,42 @@
+import AppKit
+import FlickCore
+
+/// `Flick --gallery <dir>`: draws the bar and the tray menu offscreen in Flick Dusk and Flick Day and writes
+/// PNGs, so CI can show what the Mac app looks like without anyone running it.
+enum Gallery {
+    /// Renders every PNG into `directory`. Returns the process exit code.
+    static func render(to directory: String) -> Int32 {
+        Fonts.register()
+        do {
+            let registry = try Registry.builtin()
+            let folder = URL(fileURLWithPath: directory, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            for (name, dark) in [("dusk", true), ("day", false)] {
+                let palette = Palette(registry.defaultFor(dark: dark).resolved.roles)
+                let tray = TrayMenuView(
+                    palette: palette, items: TrayMenuModel.items(hotkey: Brand.defaultHotkey, update: nil),
+                    version: Brand.devVersion)
+                for (kind, view) in [("bar", BarView(palette: palette)), ("tray", tray)] as [(String, NSView)] {
+                    let target = folder.appendingPathComponent("\(kind)-\(name).png")
+                    try png(of: view).write(to: target)
+                    print(target.path)
+                }
+            }
+            return 0
+        } catch {
+            fputs("flick: gallery failed: \(error)\n", stderr)
+            return 1
+        }
+    }
+
+    private static func png(of view: NSView) throws -> Data {
+        view.needsLayout = true
+        view.layoutSubtreeIfNeeded()
+        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        guard let data = rep.representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
+        return data
+    }
+}
