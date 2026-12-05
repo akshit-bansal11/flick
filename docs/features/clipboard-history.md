@@ -4,7 +4,7 @@ Paste something you copied earlier, after `<` (Windows). Off by default. Everyth
 
 ## Turn it on
 
-Settings, Features, Clipboard history. From then on Flick saves the text you copy. Nothing copied before you turned it on is saved.
+Settings, Prefixes, Clipboard history. From then on Flick saves the text you copy. Nothing copied before you turned it on is saved.
 
 ## How to use it
 
@@ -37,7 +37,7 @@ Clipboard text is never written to the log, and picks are never remembered for r
 
 ## Options
 
-Settings, Features, Clipboard history:
+Settings, Prefixes, Clipboard history:
 
 | Option | Default | What it does |
 | --- | --- | --- |
@@ -50,7 +50,7 @@ Settings, Features, Clipboard history:
 Saved copies live in the `clip_history` table of `%LOCALAPPDATA%\Flick\store.db`, on this PC only.
 
 - Delete one copy: select it after `<` and press Delete.
-- Delete all copies: Clear clipboard history in the Clipboard history settings, or clear all history in Settings, General (that also clears clipboard history).
+- Delete all copies: Clear clipboard history in Settings, Prefixes, Clipboard, or clear all history in Settings, General (that also clears clipboard history).
 - Turning the feature off stops saving but keeps what was saved; clear it as above.
 
 ## Limits

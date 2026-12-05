@@ -27,4 +27,4 @@ Visible windows with a title, as the taskbar shows them. Windows on other virtua
 - If Windows refuses to bring a window to the front, the launcher says so.
 - Picks are never remembered, and window titles are not logged.
 
-Turn it off in Settings, Features (Window switcher). Off stops it and drops the window list.
+Turn it off in Settings, Prefixes (Window switcher). Off stops it and drops the window list.

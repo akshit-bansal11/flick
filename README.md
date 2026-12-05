@@ -12,7 +12,7 @@ Apps, files, answers and the text on your screen, one keystroke away.
 
 </div>
 
-Flick is a free, open-source, keyboard-first launcher for Windows. One bar opens apps and files, runs commands, calculates and asks a model. Snip reads text, colours and images from your screen.
+Flick is a free, open-source, keyboard-first launcher for Windows. One bar opens apps and files, runs commands, calculates, switches windows, pastes snippets, clipboard history and emojis, translates and asks a model. Snip reads text, colours and images from your screen.
 
 Flick is a wrapper. It ships no models, no API keys, no account and no default provider. Nothing AI-related is on until you turn it on, and you pick every provider. There is no telemetry.
 
@@ -24,12 +24,19 @@ Press `Alt+Space`. Type. A prefix typed first in the empty bar narrows the searc
 
 | Prefix | Mode | What it does |
 | --- | --- | --- |
-| `/` | Open | Installed apps, programs on your drives, files and folders. Plain-language file requests work too. |
-| `>` | Commands | System commands, web shortcuts, media, ports and processes, quick capture, Snip. |
-| `=` | Calc | Math, units, currency and time zones. |
+| `/` | Open | Installed apps, programs on your drives, recent files, files and folders. Plain-language file requests work too. |
+| `>` | Commands | System commands, Windows Settings pages and dark mode, web shortcuts, media, ports and processes, quick capture, Snip. |
+| `=` | Calc | Math, units, currency and time zones, plus developer utilities: IDs, passwords, encoding, hashes, timestamps and JSON. |
 | `?` | Ask | Streams an answer from the provider and model you pick. |
+| `?=` | Translate | Translates the text you type, with the provider you pick. |
+| `@` | Windows | Lists open windows. Enter switches to one, `Ctrl+W` closes it. |
+| `;` | Snippets | Pastes text you saved, with `{date}`, `{time}`, `{clipboard}` and `{cursor}`. |
+| `<` | Clipboard | Pastes something you copied earlier. Off by default and kept on your PC. |
+| `:` | Emoji | Finds emojis, symbols and Alt-code characters by name and pastes them. |
 
-Text with no prefix searches apps, programs and every enabled feature. The full key list is in the [user guide](docs/USER-GUIDE.md).
+`Ctrl+1` to `Ctrl+9` jump between the modes. Text with no prefix searches apps, programs and the features that answer plain search. The full key list is in the [user guide](docs/USER-GUIDE.md).
+
+The tools: a window switcher, developer utilities, snippets, clipboard history, emojis and symbols, recent files in Open, Windows Settings pages with a dark mode toggle, and translate typed text. Each one is a module you can turn off in Settings, Prefixes, and an off module runs nothing. See [docs/features](docs/features/).
 
 ## Snip
 
@@ -48,7 +55,8 @@ Every hotkey can be rebound in Settings, Snip. Every result card can also copy t
 
 - No telemetry, no sign-in, no network calls on the keystroke path.
 - API keys live in Windows Credential Manager only. The interface can write a key but never read one back.
-- Ask and Snip show what will be sent before it is sent. Text that looks like a secret is blocked.
+- Ask and Snip show what will be sent before it is sent.
+- Clipboard history is off by default and never leaves your PC. Translate sends text only when you press Enter, to the provider you chose. Text that looks like a secret is blocked.
 - The WebView makes no network calls. Rust does.
 
 What each feature reads, stores and sends is in [docs/DATA-AND-PERMISSIONS.md](docs/DATA-AND-PERMISSIONS.md). To report a vulnerability, see [SECURITY.md](SECURITY.md).

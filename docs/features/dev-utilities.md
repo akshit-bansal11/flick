@@ -32,4 +32,4 @@ Anything else shows no developer rows. The words are not case-sensitive.
 
 ## Options
 
-Settings, Features, Developer utilities: on or off (default on).
+Settings, Prefixes, Developer utilities: on or off (default on).

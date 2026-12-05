@@ -16,14 +16,19 @@ Press `Alt+Space` (changeable) to show or hide the bar. Type to search. A prefix
 
 | Prefix | Mode | Sources |
 | --- | --- | --- |
-| `/` | Open | Apps, programs, files and folders (plain-language file requests too), grouped |
-| `>` | Commands | System commands, web shortcuts, media, ports and processes, quick capture, Snip |
-| `=` | Calc | Math, units, currency and time zones |
+| `/` | Open | Apps, programs, recent files, files and folders (plain-language file requests too), grouped |
+| `>` | Commands | System commands, Windows Settings pages, web shortcuts, media, ports and processes, quick capture, Snip |
+| `=` | Calc | Math, units, currency, time zones and developer utilities |
 | `?` | Ask | Your AI providers (never searches) |
+| `?=` | Translate | Your AI providers (never searches) |
+| `@` | Windows | Open windows |
+| `;` | Snippets | Your saved text snippets |
+| `<` | Clipboard | Clipboard history (off by default) |
+| `:` | Emoji | Emojis and symbols |
 
-Text with no prefix searches apps, programs and every enabled feature (not files). It ends with up to three "Search instead" rows: find files named your text, search the web with your first web shortcut, and Ask.
+Text with no prefix searches apps, programs and every enabled feature that answers plain search (not files, windows, snippets, clipboard history, emojis or developer utilities). It ends with up to three "Search instead" rows: find files named your text, search the web with your first web shortcut, and Ask.
 
-A prefix is offered only while a feature it needs is on. Backspace on an empty input leaves the mode. Pasting text that starts with a prefix enters that mode. Typing a link such as `github.com/x` or a path such as `C:\Users\me\Docs` adds an Open row. It opens only when you press Enter.
+A prefix is offered only while a feature it needs is on. Above the results a tab strip shows All and one tab per prefix you can use. With more than six tabs, tabs you have not selected show only their prefix and the selected tab keeps its name. Backspace on an empty input leaves the mode. Pasting text that starts with a prefix enters that mode. Typing `?` and then `=` in the empty bar switches from Ask to Translate. Typing a link such as `github.com/x` or a path such as `C:\Users\me\Docs` adds an Open row. It opens only when you press Enter.
 
 ## Keys
 
@@ -31,13 +36,14 @@ A prefix is offered only while a feature it needs is on. Backspace on an empty i
 | --- | --- |
 | `Alt+Space` | Show or hide Flick (configurable). It replaces Windows' window menu; the hotkey picker warns about it. |
 | `Up` / `Down` | Move the selection |
-| `Enter` | Primary action (open, launch, ask) |
+| `Enter` | Primary action (open, launch, ask, translate, focus a window, paste a snippet, a copy or an emoji) |
 | `Ctrl+Enter` | Show location (Open) |
 | `Ctrl+Shift+Enter` | Run as admin (Open: apps and exe/msi programs, when the result can) |
-| `Ctrl+Shift+C` | Copy: path in Open (files and folders), answer in Ask. Enter copies a result in Calc and Commands |
-| `Delete` | End a process, after arrowing to its row in Commands; `Enter` confirms |
+| `Ctrl+Shift+C` | Copy: path in Open (files and folders), answer in Ask, Literal in Translate, the text without pasting in Snippets, Clipboard and Emoji. Enter copies a result in Calc and Commands |
+| `Delete` | End a process, after arrowing to its row in Commands; `Enter` confirms. In Clipboard, forget the selected copy after arrowing to it |
 | `Ctrl+P` | Pin or unpin an app or file |
-| `Ctrl+1` to `Ctrl+4` | Go to Open, Commands, Calc, Ask |
+| `Ctrl+1` to `Ctrl+9` | Go to Open, Commands, Calc, Ask, Translate, Windows, Snippets, Clipboard, Emoji |
+| `Ctrl+W` | Close the selected window (Windows). In Settings, close Settings |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous mode tab (next / previous page in Settings) |
 | `Ctrl+T` | Next model (Ask) |
 | `Shift+Tab` | Next effort (Ask): auto, then the model's levels |
@@ -97,6 +103,14 @@ Type `@` to list open windows, then a few letters of the title or program name. 
 ## Snippets (`;`)
 
 Type `;` to list your snippets, then a few letters of the name. Enter pastes the text where you were typing. Edit them in Settings > Prefixes > Snippets: name, keywords and text, then Save snippets. `Open snippets.toml` shows the file in Explorer. Placeholders in the text: `{date}`, `{time}`, `{clipboard}` and `{cursor}` (where the caret lands).
+
+## Clipboard (`<`)
+
+Off by default. Turn it on in Settings > Prefixes > Clipboard. Flick then saves the text you copy, on this PC only, and nothing is sent anywhere. Type `<` to list saved copies, then a few words to filter them. Enter pastes into the window you were in, `Ctrl+Shift+C` copies without pasting, and `Delete` forgets one copy after you arrow to it. Copies that programs mark as private (password managers), copies from ignored apps and text that looks like a secret are never saved. Clear every saved copy with Clear clipboard history in Settings > Prefixes > Clipboard. Details: [features/clipboard-history.md](features/clipboard-history.md).
+
+## Emoji (`:`)
+
+Type `:` and a name (`:smile`, `:arrow`, `:alt 169`) to find an emoji, a symbol or an Alt-code character. Enter pastes it into the window you were in and `Ctrl+Shift+C` copies it. Details: [features/emoji-and-symbols.md](features/emoji-and-symbols.md).
 
 ## Snip
 

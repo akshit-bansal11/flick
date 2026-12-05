@@ -52,4 +52,4 @@ Flick are listed.
 
 ## Recent files in Open (`/`)
 
-When you type after `/`, up to three files you opened lately appear above apps and indexed files. A file matches when its name contains every word you typed (any case). The newest come first. Flick reads Windows' own Recent folder (`%APPDATA%\Microsoft\Windows\Recent`) and keeps the newest 300 shortcuts in memory. A file that also matches the index shows once. Recent rows offer Open, Open file location and Copy path. Turn it off in Settings, Features (Recent files); the cache is then dropped.
+When you type after `/`, up to three files you opened lately appear above apps and indexed files. A file matches when its name contains every word you typed (any case). The newest come first. Flick reads Windows' own Recent folder (`%APPDATA%\Microsoft\Windows\Recent`) and keeps the newest 300 shortcuts in memory. A file that also matches the index shows once. Recent rows offer Open, Open file location and Copy path. Turn it off in Settings, Prefixes (Recent files); the cache is then dropped.

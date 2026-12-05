@@ -37,3 +37,5 @@ Current state:
 - Shared state held in statics breaks this rule until it is moved into the feature struct.
 
 2026-10-29: the Projects feature and the `@` prefix were removed after 1.0.0; the text above describes the original design.
+
+2026-12-05: the trait gained `async fn prepare(&self, input: &Input) {}` (default no-op), which the registry awaits before `query` for selected, running features that answer the request's mode, so slow work stays out of `query`. The wire `Mode` and `Outcome` gained variants for the new tools. See ADR-023.

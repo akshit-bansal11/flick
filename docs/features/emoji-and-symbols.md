@@ -14,7 +14,7 @@ Enter pastes the character into the window behind the launcher. Ctrl+Shift+C cop
 
 ## Notes
 
-- About 1,900 emojis and 1,900 symbols. Skin-tone variants are not offered yet.
+- About 1,900 emojis and about 2,000 symbols and Alt-code characters. Skin-tone variants are not offered yet.
 - Recently used characters are kept in memory only and forgotten when the feature is turned off or Flick quits.
 - Plain search and `>` never show these rows. They appear only after `:`.
 - Turning the feature off drops the data from memory.

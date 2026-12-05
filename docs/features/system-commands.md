@@ -37,4 +37,4 @@ Type the name of a Settings page after `>`, or in plain search, and press Enter 
 
 Dark mode: `dark mode on`, `dark mode off` or `toggle dark mode` switches apps and the system (taskbar, Start) together. The launcher stays open and the row then shows the new state.
 
-Turn the feature off in Settings, Features (Windows Settings).
+Turn the feature off in Settings, Prefixes (Windows Settings).
