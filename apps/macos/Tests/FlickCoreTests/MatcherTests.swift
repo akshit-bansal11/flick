@@ -137,6 +137,15 @@ final class MatcherTests: XCTestCase {
     func testTheBoundaryAndCamelBonusesOrderHits() {
         XCTAssertEqual(matched("ss", ["Sunset Sky", "Passes"]).first, 0)
         XCTAssertEqual(matched("fb", ["FooBar", "Fabric"]).first, 0)
+        // nucleo's scores, worked by hand from score.rs and fuzzy_optimal.rs (match 16, gap 3 then 1, first char x2,
+        // prefix bonus (16 - column) / 2 from column 0). "Sunset Sky": S at 0 after the start (bonus 10) is
+        // 16 + 20 + 8 = 44, the gap to S at 7 leaves 44 - 3 - 5 = 36, and S after a space (10) adds 26: 62.
+        // "Passes": s at 2 (prefix bonus (13 - 1) / 2 = 6) is 22, s at 3 side by side adds 16 + 4: 42.
+        // "FooBar": F 44, gap of two 40, camelCase B (5) adds 21: 61. "Fabric": F 44, gap of one 41, b adds 16: 57.
+        let sky = FuzzyMatcher().topK("ss", MatchIndex(["Sunset Sky", "Passes"]), k: 2)
+        XCTAssertEqual(sky, [Scored(index: 0, score: 62), Scored(index: 1, score: 42)])
+        let bar = FuzzyMatcher().topK("fb", MatchIndex(["FooBar", "Fabric"]), k: 2)
+        XCTAssertEqual(bar, [Scored(index: 0, score: 61), Scored(index: 1, score: 57)])
     }
 
     func testAMatchNearTheStartBeatsALaterOne() {
@@ -189,7 +198,12 @@ final class MatcherTests: XCTestCase {
             times.append(Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000)
         }
         let p95 = times.sorted()[Int(Double(times.count) * 0.95) - 1]
-        print("bench: matcher p95 \(p95) ms over 2000 names (budget 2 ms)")
-        XCTAssertLessThan(p95, 2.0)
+        // The 2 ms budget is for an optimised build: CI runs this test on its own with `swift test -c release`
+        // (macos.yml). An unoptimised debug build keeps every bounds and overflow check and inlines nothing, which
+        // makes this loop tens of times slower, so the debug run only guards against a gross regression.
+        let debug = _isDebugAssertConfiguration()
+        let budget = debug ? 50.0 : 2.0
+        print("bench: matcher p95 \(p95) ms over 2000 names (budget \(budget) ms, \(debug ? "debug" : "release"))")
+        XCTAssertLessThan(p95, budget)
     }
 }

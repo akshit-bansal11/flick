@@ -65,6 +65,11 @@ jobs:
       - name: Test
         run: swift test
 
+      # The matcher's 2 ms budget for 2,000 names holds for an optimised build, so it is asserted here; the debug run
+      # above only checks a loose bound. -enable-testing lets the release build compile the @testable imports.
+      - name: Matcher speed (release)
+        run: swift test -c release -Xswiftc -enable-testing --filter MatcherTests/testMatchSpeedOver2000Names
+
   # A universal menu bar app, ad hoc signed. Its own job: the release build is the slowest part.
   macos-app:
     name: macos-app

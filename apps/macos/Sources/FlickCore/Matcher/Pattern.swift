@@ -1,6 +1,6 @@
 import Foundation
 
-/// How one word of a query is matched.
+/// How one word of a query is matched (nucleo's `AtomKind`).
 enum AtomKind: Equatable {
     /// The characters in order, anywhere.
     case fuzzy
@@ -10,52 +10,111 @@ enum AtomKind: Equatable {
     case prefix
     /// `text$`: at the end.
     case postfix
-    /// `^text$`: the whole haystack.
+    /// `^text$` or `'text$`: the whole haystack.
     case exact
 }
 
-/// One whitespace-separated word of a query, with the fzf syntax resolved: `!` excludes, `^` anchors at the
-/// start, `$` at the end, `'` asks for the characters side by side.
+/// One space-separated word of a query, parsed as nucleo's `Atom::parse` does with `CaseMatching::Smart` and
+/// `Normalization::Smart`: `!` excludes, `^` anchors at the start, `$` at the end, `'` asks for the characters side
+/// by side; a backslash before `!`, `^`, `'` or a final `$` keeps it literal, and `\ ` is a space inside the word.
 struct Atom {
+    private static let space: UInt32 = 0x20
+    private static let bang: UInt32 = 0x21
+    private static let dollar: UInt32 = 0x24
+    private static let quote: UInt32 = 0x27
+    private static let backslash: UInt32 = 0x5C
+    private static let caret: UInt32 = 0x5E
+
     let kind: AtomKind
     let negated: Bool
-    /// The needle scalars as typed (case kept).
+    /// The needle as nucleo stores it: the bytes of an ASCII word, else the first scalar of each grapheme.
     let needle: [UInt32]
-    /// True when the needle has an uppercase letter, so case matters (smart case).
-    let caseSensitive: Bool
-    /// True when the needle has a letter with a diacritic, so diacritics matter.
-    let keepsDiacritics: Bool
+    /// True for an ASCII word (nucleo's `Utf32String::Ascii`). A non-ASCII needle never matches an ASCII haystack.
+    let ascii: Bool
+    /// Smart case: case is ignored unless the word has an uppercase letter.
+    let ignoreCase: Bool
+    /// Smart normalisation: diacritics are ignored unless the word has one.
+    let normalize: Bool
 
     init?(_ word: [UInt32]) {
         var text = word[...]
         var negated = false
-        if text.first == 0x21 {
+        if text.first == Atom.bang {
             negated = true
+            text = text.dropFirst()
+        } else if text.starts(with: [Atom.backslash, Atom.bang]) {
             text = text.dropFirst()
         }
         var kind = AtomKind.fuzzy
-        if text.first == 0x5E {
+        if text.first == Atom.caret {
             kind = .prefix
             text = text.dropFirst()
-        } else if text.first == 0x27 {
+        } else if text.first == Atom.quote {
             kind = .substring
             text = text.dropFirst()
+        } else if text.starts(with: [Atom.backslash, Atom.caret]) || text.starts(with: [Atom.backslash, Atom.quote]) {
+            text = text.dropFirst()
         }
-        if text.last == 0x24 {
-            kind = kind == .prefix ? .exact : .postfix
+        var appendDollar = false
+        if text.count >= 2 && text.suffix(2).elementsEqual([Atom.backslash, Atom.dollar]) {
+            appendDollar = true
+            text = text.dropLast(2)
+        } else if text.last == Atom.dollar {
+            kind = kind == .fuzzy ? .postfix : .exact
             text = text.dropLast()
         }
         if negated && kind == .fuzzy {
             kind = .substring
         }
-        if text.isEmpty {
+        var needle: [UInt32] = []
+        var ignoreCase = true
+        var normalize = true
+        let ascii = text.allSatisfy { $0 < 0x80 }
+        if ascii {
+            var previous: UInt32 = 0
+            for value in text {
+                if value == Atom.space && previous == Atom.backslash {
+                    needle[needle.count - 1] = Atom.space
+                } else {
+                    needle.append(value)
+                }
+                previous = value
+            }
+            ignoreCase = !needle.contains { $0 >= 0x41 && $0 <= 0x5A }
+        } else {
+            // nucleo's escape loop for a non-ASCII word, quirks included: the backslash of `\ ` stays, and a
+            // backslash before anything else is doubled.
+            var scalars = String.UnicodeScalarView()
+            scalars.append(contentsOf: text.compactMap { Unicode.Scalar($0) })
+            var sawBackslash = false
+            for character in String(scalars) {
+                guard let value = character.unicodeScalars.first?.value else { continue }
+                if sawBackslash {
+                    if value == Atom.space {
+                        needle.append(value)
+                        sawBackslash = false
+                        continue
+                    }
+                    needle.append(Atom.backslash)
+                }
+                sawBackslash = value == Atom.backslash
+                ignoreCase = ignoreCase && !Scalars.isUpper(value)
+                normalize = normalize && Scalars.plain(value) == value
+                needle.append(value)
+            }
+        }
+        if appendDollar {
+            needle.append(Atom.dollar)
+        }
+        if needle.isEmpty {
             return nil
         }
         self.kind = kind
         self.negated = negated
-        needle = Array(text)
-        caseSensitive = text.contains { Scalars.lower($0) != $0 }
-        keepsDiacritics = text.contains { Scalars.plain($0) != $0 }
+        self.needle = needle
+        self.ascii = ascii
+        self.ignoreCase = ignoreCase
+        self.normalize = normalize
     }
 }
 
@@ -63,26 +122,17 @@ struct Atom {
 struct Pattern {
     let atoms: [Atom]
 
-    /// Splits `query` on whitespace (`\ ` keeps a space inside a word) and resolves each word.
+    /// Splits `query` on spaces, except a space after a backslash (nucleo's `pattern_atoms`), and parses each word.
     init(_ query: String) {
-        var words: [[UInt32]] = []
-        var current: [UInt32] = []
-        var scalars = query.unicodeScalars.map(\.value)[...]
-        while let value = scalars.popFirst() {
-            if value == 0x5C, let next = scalars.first, next == 0x20 {
-                current.append(next)
-                scalars = scalars.dropFirst()
-            } else if Unicode.Scalar(value)?.properties.isWhitespace == true {
-                if !current.isEmpty {
-                    words.append(current)
-                }
-                current = []
+        var words: [[UInt32]] = [[]]
+        var previous: UInt32 = 0
+        for scalar in query.unicodeScalars {
+            if scalar.value == 0x20 && previous != 0x5C {
+                words.append([])
             } else {
-                current.append(value)
+                words[words.count - 1].append(scalar.value)
             }
-        }
-        if !current.isEmpty {
-            words.append(current)
+            previous = scalar.value
         }
         atoms = words.compactMap { Atom($0) }
     }
