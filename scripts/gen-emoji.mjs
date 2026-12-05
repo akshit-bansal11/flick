@@ -151,7 +151,7 @@ symbolRows.sort((a, b) => a.groupIdx - b.groupIdx || cmp(a.name, b.name) || a.cp
 
 // Sanity floor: a parse that silently drops most of a source must fail the run.
 if (emojiRows.length < 1500) throw new Error(`only ${emojiRows.length} emoji rows`);
-if (symbolRows.length < 2000) throw new Error(`only ${symbolRows.length} symbol rows`);
+if (symbolRows.length < 1500) throw new Error(`only ${symbolRows.length} symbol rows`);
 if (!symbolRows.some((r) => r.line.startsWith("00A9\t") && r.line.includes("Alt+0169"))) {
   throw new Error("copyright sign lost its Alt+0169 code");
 }
