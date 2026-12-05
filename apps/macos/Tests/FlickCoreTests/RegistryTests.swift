@@ -118,7 +118,7 @@ final class RegistryTests: XCTestCase {
         await registry.applyConfig(ctx.config.current, ctx)
         let scopes = try [XCTUnwrap(a.scope), XCTUnwrap(b.scope)]
         await registry.stopAll()
-        XCTAssertEqual(scopes.map(.active), [0, 0])
+        XCTAssertEqual(scopes.map(\.active), [0, 0])
     }
 
     func testTaskScopeShutdownCancelsAndDrains() async {
