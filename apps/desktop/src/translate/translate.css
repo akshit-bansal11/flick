@@ -1,0 +1,7 @@
+/* Translate (?=): the hint, the request in flight or the result, under the bar. */
+.translate-view {
+  display: grid;
+  align-content: start;
+  gap: var(--l-sp-4);
+  padding: var(--l-sp-6) var(--l-sp-8);
+}

@@ -86,6 +86,10 @@ Streams an answer from the provider and model you pick. Every enabled provider a
 
 Select text in another app and press `Alt+Shift+Space`. Flick opens Ask with the text attached. Nothing is sent until you press Enter. Text that looks like a secret is blocked. Details: [features/explain-this.md](features/explain-this.md).
 
+## Translate (`?=`)
+
+Type `?=` and some text, then press Enter. Your AI provider returns a Natural and a Literal translation into the language set in Settings, Snip, Translate into. Nothing is sent while you type, and text that looks like a secret is blocked. Enter again copies Natural, `Ctrl+Shift+C` copies Literal, `Esc` stops a running request. `?=` works with Ask off. Details: [features/translate-text.md](features/translate-text.md).
+
 ## Windows (`@`)
 
 Type `@` to list open windows, then a few letters of the title or program name. Enter brings the window to the front, `Ctrl+W` closes it. Details: [features/window-switcher.md](features/window-switcher.md).

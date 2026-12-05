@@ -4,6 +4,7 @@ import type { LaunchMode } from "../types";
 import "../query/attachment.css";
 import { selectedMode } from "../query/effort";
 import { QueryView } from "../query/QueryView";
+import { TranslateView } from "../translate/TranslateView";
 import { DetailPane } from "./DetailPane";
 import { InputBar } from "./InputBar";
 import { isPinnable, themeRow } from "./kinds";
@@ -16,6 +17,7 @@ import {
   isConversational,
   MODES,
   type State,
+  type TranslatePart,
   UNCHECKED,
 } from "./reducer";
 import { ShortcutSheet } from "./ShortcutSheet";
@@ -28,6 +30,8 @@ export interface LauncherViewProps {
   state: State;
   inputRef: RefObject<HTMLInputElement | null>;
   removeAttachment: () => void;
+  /** Copies one rendering of the shown translation; absent in the tour, which has none. */
+  copyTranslation?: (part: TranslatePart) => void;
   selectTab: (mode: LaunchMode) => void;
   setText: (text: string) => void;
   activate: (index: number, mods?: { ctrl?: boolean; shift?: boolean }) => void;
@@ -42,6 +46,7 @@ export function LauncherView({
   state,
   inputRef,
   removeAttachment,
+  copyTranslation,
   selectTab,
   setText,
   activate,
@@ -62,7 +67,10 @@ export function LauncherView({
     revealable,
     armedProcess: state.armed && selected?.kind === "process",
     adminAction: selected?.actions.some((a) => a.type === "admin") ?? false,
-    copyValue: selected?.actions.some((a) => a.type === "copyResult") ?? false,
+    copyValue:
+      state.mode === "translate"
+        ? state.translate.result !== null
+        : (selected?.actions.some((a) => a.type === "copyResult") ?? false),
     windowRow: selected?.kind === "window",
     armedClip: state.armed && selected?.kind === "clip",
     attachment: state.attachment !== null,
@@ -136,6 +144,12 @@ export function LauncherView({
             onToggleEffort={toggleEffort}
             onOpenSettings={() => openSettings("providers")}
             onOpenLink={openLink}
+          />
+        ) : state.mode === "translate" ? (
+          <TranslateView
+            translate={state.translate}
+            copied={state.copied}
+            onCopy={(part) => copyTranslation?.(part)}
           />
         ) : welcome ? (
           <Welcome modes={hints} />

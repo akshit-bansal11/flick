@@ -15,6 +15,7 @@ pub mod secrets;
 pub mod settings;
 pub mod snippets;
 pub mod themes;
+pub mod translate;
 
 /// Runs blocking work (keyring, disk) off the async runtime.
 pub(crate) async fn blocking<T: Send + 'static>(

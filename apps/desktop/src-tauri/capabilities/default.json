@@ -23,6 +23,8 @@
     "allow-run-system-command",
     "allow-ask-stream",
     "allow-cancel-ask",
+    "allow-translate-text",
+    "allow-translate-cancel",
     "allow-ask-clear-attachment",
     "allow-list-thinking-modes",
     "allow-set-thinking-mode",

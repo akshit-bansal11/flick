@@ -6,6 +6,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { AppearancePatch } from "./settings/types";
+import type { Translation } from "./snip/types";
 import type { Appearance, ThemeView } from "./theme";
 import type {
   AskAttachment,
@@ -141,3 +142,9 @@ export const onMigrationNotice = (cb: (n: MigrationNotice) => void): Promise<Unl
 
 /** Drops the snip Rust holds for the next ask. */
 export const askClearAttachment = () => invoke<void>("ask_clear_attachment");
+
+/** Translates typed text (`?=`, on Enter only); rejects with `{ code, message }`. */
+export const translateText = (text: string) => invoke<Translation>("translate_text", { text });
+
+/** Cancels the translation in flight, if any. */
+export const translateCancel = () => invoke<void>("translate_cancel");

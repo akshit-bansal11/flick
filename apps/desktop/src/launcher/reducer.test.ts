@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Translation } from "../snip/types";
 import type { ThemeView } from "../theme";
 import type { Item, LaunchMode } from "../types";
 import { groupLabel, isPinnable, PINNED_GROUP, themeRow } from "./kinds";
@@ -1557,13 +1558,83 @@ describe("new tool prefixes", () => {
     expect(r.state.items).toEqual(left);
   });
 
-  it("Enter launches the row in windows and snippets; in translate it sends nothing yet", () => {
+  it("Enter launches the row in windows, snippets, clipboard and emoji", () => {
     for (const mode of ["windows", "snippets", "clipboard", "emoji"] as const) {
       expect(reduce(withItems(inMode(mode)), k("Enter")).effects, mode).toEqual([
         { type: "launch", itemId: "i0", admin: false },
       ]);
     }
-    expect(reduce(inMode("translate", { input: "hola" }), k("Enter")).effects).toEqual([]);
+  });
+
+  describe("translate", () => {
+    const result: Translation = {
+      source: "hola",
+      sourceLanguage: "Spanish",
+      target: "English",
+      strict: "hello",
+      conversational: "hi",
+      provider: "ollama",
+      model: "llama3.2",
+      textOnly: false,
+    };
+    const sent = () => reduce(inMode("translate", { input: " hola " }), k("Enter"));
+    const landed = () => reduce(sent().state, { type: "translated", token: 1, result }).state;
+
+    it("typing sends nothing; Enter sends the trimmed text once", () => {
+      const typed = reduce(inMode("translate"), { type: "text", text: "hola" });
+      expect(typed.effects).toEqual([]);
+      const r = sent();
+      expect(r.effects).toEqual([{ type: "translate", token: 1, text: "hola" }]);
+      expect(r.state.translate).toMatchObject({ status: "busy", token: 1, text: "hola" });
+      expect(reduce(r.state, k("Enter")).effects).toEqual([]);
+      expect(reduce(inMode("translate", { input: "  " }), k("Enter")).effects).toEqual([]);
+    });
+
+    it("the result shows; a stale token is dropped", () => {
+      expect(landed().translate).toMatchObject({ status: "done", result });
+      const s = sent().state;
+      expect(reduce(s, { type: "translated", token: 0, result }).state).toBe(s);
+      const failed = { type: "translateFailed", token: 0, code: "offline", message: "x" } as const;
+      expect(reduce(s, failed).state).toBe(s);
+    });
+
+    it("Enter again copies Natural; Ctrl+Shift+C copies Literal; new text sends again", () => {
+      const s = landed();
+      const again = reduce(s, k("Enter"));
+      expect(again.effects).toEqual([{ type: "copyText", text: "hi" }]);
+      expect(again.state.translate.copiedPart).toBe("natural");
+      expect(reduce(s, k("C", { ctrl: true, shift: true })).effects).toEqual([
+        { type: "copyText", text: "hello" },
+      ]);
+      const edited = reduce(s, { type: "text", text: "adios" });
+      expect(edited.effects).toEqual([]);
+      expect(reduce(edited.state, k("Enter")).effects).toEqual([
+        { type: "translate", token: 2, text: "adios" },
+      ]);
+    });
+
+    it("errors show as sentences; no provider opens Settings > Providers", () => {
+      const s = sent().state;
+      const message = "You're offline. The text was not sent.";
+      const off = reduce(s, { type: "translateFailed", token: 1, code: "offline", message });
+      expect(off.state.translate).toMatchObject({ status: "error", error: message });
+      expect(off.effects).toEqual([]);
+      const none = reduce(s, { type: "translateFailed", token: 1, code: "no_provider", message });
+      expect(none.effects).toEqual([{ type: "openSettings", section: "providers" }]);
+    });
+
+    it("Esc cancels a request in flight and its late reply is dropped", () => {
+      const esc = reduce(sent().state, k("Escape"));
+      expect(esc.effects).toEqual([{ type: "cancelTranslate" }]);
+      expect(esc.state.translate.status).toBe("idle");
+      expect(reduce(esc.state, { type: "translated", token: 1, result }).state).toBe(esc.state);
+    });
+
+    it("hiding cancels a request in flight and keeps the token", () => {
+      const hidden = reduce(sent().state, { type: "hidden" });
+      expect(hidden.effects).toContainEqual({ type: "cancelTranslate" });
+      expect(hidden.state.translate).toMatchObject({ status: "idle", token: 1, result: null });
+    });
   });
 
   it("Ctrl+Shift+C copies a row value in emoji", () => {

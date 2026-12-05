@@ -79,8 +79,23 @@ fn settings_lacks_launcher_commands() {
         "tray-action",
         "home-items",
         "toggle-pin",
+        "translate-text",
+        "translate-cancel",
     ] {
         assert!(!p.contains(&format!("allow-{c}")), "settings has {c}");
+    }
+}
+
+#[test]
+fn translate_is_launcher_only() {
+    for c in ["allow-translate-text", "allow-translate-cancel"] {
+        assert!(
+            perms("default").contains(&c.to_owned()),
+            "launcher lacks {c}"
+        );
+        for name in ["settings", "snip"] {
+            assert!(!perms(name).contains(&c.to_owned()), "{name} has {c}");
+        }
     }
 }
 

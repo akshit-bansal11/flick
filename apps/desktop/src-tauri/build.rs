@@ -74,6 +74,8 @@ fn main() {
         "snippets_save",
         "snippets_reveal",
         "clipboard_clear",
+        "translate_text",
+        "translate_cancel",
     ];
     let attrs = tauri_build::Attributes::new()
         .app_manifest(tauri_build::AppManifest::new().commands(commands));

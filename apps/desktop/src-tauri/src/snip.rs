@@ -53,7 +53,7 @@ use ::snip::{OcrError, SnipError, imaging};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use features::snip::{SnipMode, SnipOptions};
-use futures::StreamExt;
+use futures::{Stream, StreamExt};
 use image::RgbaImage;
 use launcher_core::brand::APP_DISPLAY_NAME;
 use parking_lot::Mutex;
@@ -202,7 +202,7 @@ fn no_text() -> CommandError {
 
 /// Maps a hub failure to `no_provider`, `offline` or `provider`. `all_failed` reports the last
 /// provider's reason instead of the generic "every provider failed".
-fn hub_error(code: &str, message: &str, last_reason: Option<&str>) -> CommandError {
+pub(crate) fn hub_error(code: &str, message: &str, last_reason: Option<&str>) -> CommandError {
     if code == "no_provider" {
         return CommandError::new(
             "no_provider",
@@ -292,7 +292,7 @@ fn snip_block(ocr: &str) -> String {
 
 /// The translation request: system = the translate instructions, one user turn with the OCR text
 /// and, unless `png` is `None` (text only), the image.
-fn translate_request(ocr: &str, png: Option<String>, lang: &str) -> Request {
+pub(crate) fn translate_request(ocr: &str, png: Option<String>, lang: &str) -> Request {
     let mut msg = Message::user(snip_block(ocr));
     msg.images = png.map(PngImage).into_iter().collect();
     let mut req = Request::new(vec![msg], None);
@@ -542,10 +542,22 @@ pub async fn snip_translate(
     if let Some(reason) = features::explain::analyze(Some(&ocr), "").reason {
         return Err(CommandError::new("secret_blocked", reason));
     }
-    let mut events = hub.ask(translate_request(&ocr, png, &opts.target_language), cancel);
+    let events = hub.ask(translate_request(&ocr, png, &opts.target_language), cancel);
+    run_translate(events, ocr, opts.target_language, text_only).await
+}
+
+/// Drives a translate request's hub events to the end and parses the reply; shared by Snip and
+/// typed-text Translate. `source` is the checked text sent (empty when only the image went), so
+/// the model's transcription fills it. Errors: `no_provider`, `offline`, `provider`, `cancelled`.
+pub(crate) async fn run_translate(
+    mut events: impl Stream<Item = HubEvent> + Unpin,
+    source: String,
+    target: String,
+    text_only: bool,
+) -> Result<TranslateResult, CommandError> {
     let mut out = TranslateResult {
-        source: ocr,
-        target: opts.target_language.clone(),
+        source,
+        target,
         text_only,
         ..TranslateResult::default()
     };
@@ -817,6 +829,77 @@ mod tests {
             (e.code.as_str(), e.message.as_str()),
             ("provider", "server returned HTTP 401")
         );
+    }
+
+    fn started(provider: &str, model: &str) -> HubEvent {
+        HubEvent::Started {
+            provider: provider.into(),
+            model: model.into(),
+        }
+    }
+
+    async fn run(events: Vec<HubEvent>) -> Result<TranslateResult, CommandError> {
+        run_translate(
+            futures::stream::iter(events),
+            String::new(),
+            "English".into(),
+            false,
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn the_shared_loop_parses_a_finished_reply() {
+        let reply = r#"{"original":"hola","source_language":"Spanish","strict":"hello","conversational":"hi"}"#;
+        let r = run(vec![
+            started("a", "m1"),
+            HubEvent::Delta { text: reply.into() },
+            HubEvent::Done {
+                provider: "a".into(),
+            },
+        ])
+        .await
+        .expect("done");
+        assert_eq!(
+            (r.strict.as_str(), r.conversational.as_str()),
+            ("hello", "hi")
+        );
+        assert_eq!(
+            (r.source.as_str(), r.source_language.as_str()),
+            ("hola", "Spanish")
+        );
+        assert_eq!(
+            (r.provider.as_str(), r.model.as_str(), r.target.as_str()),
+            ("a", "m1", "English")
+        );
+    }
+
+    #[tokio::test]
+    async fn the_shared_loop_follows_a_fallback_and_maps_errors() {
+        let r = run(vec![
+            started("a", "m1"),
+            HubEvent::Fallback {
+                from: "a".into(),
+                to: "b".into(),
+                reason: "HTTP 500".into(),
+            },
+            HubEvent::Delta { text: "ok".into() },
+            HubEvent::Done {
+                provider: "b".into(),
+            },
+        ])
+        .await
+        .expect("done");
+        assert_eq!((r.provider.as_str(), r.model.as_str()), ("b", ""));
+        let e = run(vec![HubEvent::Error {
+            code: "all_failed".into(),
+            message: "every provider failed".into(),
+        }])
+        .await
+        .expect_err("error");
+        assert_eq!(e.code, "provider");
+        let e = run(vec![started("a", "m1")]).await.expect_err("no done");
+        assert_eq!(e.code, "cancelled");
     }
 
     #[test]

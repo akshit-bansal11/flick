@@ -148,6 +148,8 @@ pub fn run() {
             commands::snippets::snippets_save,
             commands::snippets::snippets_reveal,
             commands::clipboard::clipboard_clear,
+            commands::translate::translate_text,
+            commands::translate::translate_cancel,
             hotkey::set_hotkeys_paused,
             snip::snip_session,
             snip::snip_ocr,

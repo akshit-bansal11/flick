@@ -2,10 +2,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as ipc from "../ipc";
 import { errorText } from "../settings/types";
 import { fromEvent, idFor, parseChord, shortcut } from "../shortcuts";
+import { asError } from "../snip/snipIpc";
 import { type ActiveTheme, applyTheme } from "../theme";
 import type { LaunchMode, Outcome } from "../types";
 import { cancelsDefault } from "./keys";
-import { type Effect, type Event, initialState, reduce, type State } from "./reducer";
+import {
+  type Effect,
+  type Event,
+  initialState,
+  reduce,
+  type State,
+  type TranslatePart,
+} from "./reducer";
 
 /** Wires the pure reducer to the shell: runs effects through ipc.ts and feeds results back. */
 export function useLauncher(
@@ -109,6 +117,18 @@ export function useLauncher(
           if (ask.current.token === e.token && ask.current.id)
             ipc.cancelAsk(ask.current.id).catch(warn);
           else cancelled.current.add(e.token);
+          break;
+        case "translate":
+          ipc
+            .translateText(e.text)
+            .then((result) => dispatch({ type: "translated", token: e.token, result }))
+            .catch((err: unknown) => {
+              const { code } = asError(err);
+              dispatch({ type: "translateFailed", token: e.token, code, message: errorText(err) });
+            });
+          break;
+        case "cancelTranslate":
+          ipc.translateCancel().catch(warn);
           break;
         case "clearSnip":
           ipc.askClearAttachment().catch(warn);
@@ -283,6 +303,10 @@ export function useLauncher(
     [dispatch, inputRef],
   );
   const removeAttachment = useCallback(() => dispatch({ type: "removeAttachment" }), [dispatch]);
+  const copyTranslation = useCallback(
+    (part: TranslatePart) => dispatch({ type: "copyTranslation", part }),
+    [dispatch],
+  );
   const openSettings = useCallback((section: string) => ipc.openSettings(section).catch(warn), []);
 
   const openLink = useCallback((url: string) => ipc.openLink(url).catch(warn), []);
@@ -290,6 +314,7 @@ export function useLauncher(
   return {
     state,
     removeAttachment,
+    copyTranslation,
     selectTab,
     setText,
     activate,

@@ -2,6 +2,7 @@ import { effectiveEffort, nextEffort, selectedMode } from "../query/effort";
 import { filterThemes, slotOf } from "../settings/themePicker";
 import type { AppearancePatch } from "../settings/types";
 import { idFor, type KeyInput } from "../shortcuts";
+import type { Translation } from "../snip/types";
 import type { ThemeView } from "../theme";
 import {
   type AskEvent,
@@ -56,6 +57,33 @@ export interface QueryState {
   /** False once a started event says the provider has no reasoning control. */
   reasoning: boolean;
 }
+
+/** One rendering of a translation: Natural (Enter again) or Literal (Ctrl+Shift+C). */
+export type TranslatePart = "natural" | "literal";
+
+/** Translate (`?=`): one request per Enter, never per keystroke. */
+export interface TranslateState {
+  status: "idle" | "busy" | "done" | "error";
+  /** Id of the latest request; replies with another token are stale. Kept across show and hide. */
+  token: number;
+  /** The text sent. */
+  text: string;
+  result: Translation | null;
+  error: string | null;
+  errorCode: string | null;
+  /** The rendering the last copy took, for its Copied check. */
+  copiedPart: TranslatePart | null;
+}
+
+const freshTranslate = (token: number): TranslateState => ({
+  status: "idle",
+  token,
+  text: "",
+  result: null,
+  error: null,
+  errorCode: null,
+  copiedPart: null,
+});
 
 /** The `> theme` quick pick: the list loads once, previews only repaint (no IPC per arrow). */
 export interface ThemePickState {
@@ -119,6 +147,7 @@ export interface State {
   /** True once a migration notice arrived, so a second arrival (event plus command) is ignored. */
   migrationSeen: boolean;
   theme: ThemePickState;
+  translate: TranslateState;
 }
 
 export type Event =
@@ -128,6 +157,9 @@ export type Event =
   | { type: "results"; seq: number; items: Item[] }
   | { type: "searchFailed"; seq: number }
   | { type: "ask"; token: number; event: AskEvent }
+  | { type: "translated"; token: number; result: Translation }
+  | { type: "translateFailed"; token: number; code: string; message: string }
+  | { type: "copyTranslation"; part: TranslatePart }
   | { type: "outcome"; commandId: string; outcome: Outcome }
   | { type: "actionFailed"; message: string }
   | { type: "thinkingModes"; modes: ThinkingMode[]; selected: string | null; effort: string }
@@ -174,6 +206,8 @@ export type Effect =
       thinkingMode?: string;
     }
   | { type: "cancelAsk"; token: number }
+  | { type: "translate"; token: number; text: string }
+  | { type: "cancelTranslate" }
   | { type: "clearSnip" }
   | { type: "loadThinkingModes" }
   | { type: "loadHome" }
@@ -358,6 +392,7 @@ export const initialState = (
   migration: null,
   migrationSeen: false,
   theme: freshTheme(null),
+  translate: freshTranslate(0),
 });
 
 const out = (state: State, ...effects: Effect[]): Result => ({ state, effects });
@@ -447,6 +482,10 @@ function applyThemeRow(s: State, t: ThemeView, withScheme: boolean): Result {
 /** Rust holds a snip until the next ask; tell it to drop one whenever the bar stops showing it. */
 const dropSnip = (s: State): Effect[] => (s.attachment?.image ? [{ type: "clearSnip" }] : []);
 
+/** Rust cancels a translation in flight; its late reply is dropped by token or status. */
+const stopTranslate = (s: State): Effect[] =>
+  s.translate.status === "busy" ? [{ type: "cancelTranslate" }] : [];
+
 function switchMode(s: State, mode: LaunchMode, input: string): Result {
   const cancel: Effect[] =
     s.query.status === "streaming" ? [{ type: "cancelAsk", token: s.askToken }] : [];
@@ -455,6 +494,7 @@ function switchMode(s: State, mode: LaunchMode, input: string): Result {
     items: [],
     attachment: null,
     notice: null,
+    translate: freshTranslate(s.translate.token),
     query: {
       ...s.query,
       status: "idle",
@@ -468,7 +508,10 @@ function switchMode(s: State, mode: LaunchMode, input: string): Result {
   };
   const r = search(cleared, mode, input);
   const load: Effect[] = mode === "query" ? [{ type: "loadThinkingModes" }] : [];
-  return { state: r.state, effects: [...cancel, ...dropSnip(s), ...r.effects, ...load] };
+  return {
+    state: r.state,
+    effects: [...cancel, ...stopTranslate(s), ...dropSnip(s), ...r.effects, ...load],
+  };
 }
 
 /** A two-character prefix mode (`?=`), else undefined. */
@@ -505,9 +548,34 @@ function move(s: State, delta: number): Result {
   return out({ ...s, selected: (s.selected + delta + n) % n, armed: true });
 }
 
+/** Translate's Enter: sends the text once; Enter again on the shown result copies Natural. */
+function enterTranslate(s: State): Result {
+  const text = s.input.trim();
+  const t = s.translate;
+  if (!text || (t.status === "busy" && t.text === text)) return out(s);
+  if (t.status === "done" && t.text === text) return copyTranslation(s, "natural");
+  const token = t.token + 1;
+  return out(
+    { ...s, notice: null, translate: { ...freshTranslate(token), status: "busy", text } },
+    { type: "translate", token, text },
+  );
+}
+
+/** Copies one rendering of the shown translation. */
+function copyTranslation(s: State, part: TranslatePart): Result {
+  const r = s.translate.result;
+  if (!r) return out(s);
+  const text = part === "natural" ? r.conversational : r.strict;
+  const next: State = { ...s, translate: { ...s.translate, copiedPart: part } };
+  return copied(next, { type: "copyText", text });
+}
+
+/** True when a translate reply answers the request in flight. */
+const liveTranslate = (s: State, token: number): boolean =>
+  s.translate.status === "busy" && token === s.translate.token;
+
 function enter(s: State): Result {
-  // Translate sends nothing yet; its request lands with the translate feature.
-  if (s.mode === "translate") return out(s);
+  if (s.mode === "translate") return enterTranslate(s);
   if (s.mode === "query") {
     const att = s.attachment;
     // Blocked text or a blocked snip is never sent; the Rust ask path refuses it as well.
@@ -643,6 +711,9 @@ function openSelected(s: State, intent: Intent): Result {
 
 function onEscape(s: State): Result {
   if (s.migration) return out({ ...s, migration: null });
+  if (s.translate.status === "busy") {
+    return out({ ...s, translate: freshTranslate(s.translate.token) }, ...stopTranslate(s));
+  }
   if (s.query.status === "streaming") {
     return out(
       { ...s, query: { ...s.query, status: "idle" } },
@@ -757,6 +828,7 @@ function key(s: State, k: KeyInput): Result {
         ? out(s, { type: "act", itemId: item.id, action: "delete" })
         : out(s);
     case "copyAlt": {
+      if (s.mode === "translate") return copyTranslation(s, "literal");
       const value = resultValue(item);
       return value === null ? out(s) : copied(s, { type: "copyText", text: value });
     }
@@ -892,6 +964,22 @@ function step(s: State, ev: Event): Result {
       return ev.seq === s.seq ? out({ ...s, pending: false }) : out(s);
     case "ask":
       return ask(s, ev.token, ev.event);
+    case "translated":
+      return liveTranslate(s, ev.token)
+        ? out({ ...s, translate: { ...s.translate, status: "done", result: ev.result } })
+        : out(s);
+    case "translateFailed": {
+      if (!liveTranslate(s, ev.token)) return out(s);
+      const failed: State = {
+        ...s,
+        translate: { ...s.translate, status: "error", error: ev.message, errorCode: ev.code },
+      };
+      return ev.code === "no_provider"
+        ? out(failed, { type: "openSettings", section: "providers" })
+        : out(failed);
+    }
+    case "copyTranslation":
+      return copyTranslation(s, ev.part);
     case "outcome":
       return outcome(s, ev.commandId, ev.outcome);
     case "actionFailed":
@@ -994,6 +1082,7 @@ function step(s: State, ev: Event): Result {
           askToken: s.askToken,
           visible: true,
           theme: freshTheme(s.theme.activeId),
+          translate: freshTranslate(s.translate.token),
         },
         { type: "loadHome" },
       );
@@ -1003,6 +1092,7 @@ function step(s: State, ev: Event): Result {
         ...(s.query.status === "streaming"
           ? [{ type: "cancelAsk", token: s.askToken } as const]
           : []),
+        ...stopTranslate(s),
         ...(s.theme.painted === s.theme.activeId ? [] : [{ type: "revertTheme" } as const]),
         ...dropSnip(s),
       ];
@@ -1020,6 +1110,7 @@ function step(s: State, ev: Event): Result {
           seq: s.seq,
           askToken: s.askToken,
           theme: freshTheme(s.theme.activeId),
+          translate: freshTranslate(s.translate.token),
         },
         effects,
       };

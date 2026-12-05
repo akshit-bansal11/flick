@@ -21,6 +21,7 @@ pub mod search;
 pub mod snip;
 pub mod snippets;
 pub mod syscmd;
+pub mod translate;
 pub mod web;
 pub mod windows;
 pub mod winsettings;
@@ -62,6 +63,7 @@ pub fn builtin_features_with(
         Arc::new(ports::Ports::default()),
         Arc::new(explain::Explain),
         Arc::new(snip::Snip),
+        Arc::new(translate::Translate),
         Arc::new(links::Links::default()),
         Arc::new(media),
         Arc::new(capture),
@@ -73,11 +75,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn builtins_are_seventeen_unique_and_only_clipboard_off() {
+    fn builtins_are_eighteen_unique_and_only_clipboard_off() {
         let f = builtin_features();
         let ids: std::collections::HashSet<_> = f.iter().map(|x| x.id()).collect();
-        assert_eq!(f.len(), 17);
-        assert_eq!(ids.len(), 17);
+        assert_eq!(f.len(), 18);
+        assert_eq!(ids.len(), 18);
         assert!(
             f.iter()
                 .all(|x| x.default_enabled() == (x.id() != "clipboard"))
