@@ -1,0 +1,5 @@
+# Copied data files: a stale copy fails a test. Rust checks each copy is byte-identical to its source; the
+# Swift test checks the SHA-256 of its bundled copy.
+# H | file under crates/launcher-core/src/theme/ | sha256 of its bytes
+H | seeds/flick.json | fa1e9530d35bb39d11b348b8bea312ecae73d5aa9bf70b1a2c8bbb0e2050818b
+H | seeds/ports.json | fc3b226bcf6067239c3bb5e356791cf266f179fb713e8e27582e02c9b7b8cf21

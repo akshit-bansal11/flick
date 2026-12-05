@@ -1,0 +1,17 @@
+# Mode vectors: which mode a typed text enters (apps/desktop/src/launcher/reducer.ts `modeOf`, apps/macos Mode.of).
+# The longest prefix wins (`?=` over `?`). `modes` is `*` for every mode, or a comma list of mode ids.
+# M | text | modes | mode id, or - when none
+M | /safari | * | find
+M | >lock | * | commands
+M | =1+1 | * | calc
+M | ?hello | * | query
+M | ?=hello | * | translate
+M | @slack | * | windows
+M | ;sig | * | snippets
+M | < | * | clipboard
+M | :smile | * | emoji
+M | plain text | * | -
+M |  | * | -
+M | ?=hello | find,query | query
+M | ?=hello | find | -
+M | /safari | commands,calc | -
