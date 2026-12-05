@@ -70,6 +70,9 @@ fn main() {
         "snip_close",
         "ask_clear_attachment",
         "take_migration_notice",
+        "snippets_get",
+        "snippets_save",
+        "snippets_reveal",
     ];
     let attrs = tauri_build::Attributes::new()
         .app_manifest(tauri_build::AppManifest::new().commands(commands));

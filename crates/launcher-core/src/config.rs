@@ -894,6 +894,11 @@ pub fn config_path() -> Result<PathBuf, CoreError> {
     env_dir("APPDATA").map(|d| d.join("config.toml"))
 }
 
+/// `%APPDATA%\<APP_DISPLAY_NAME>\snippets.toml`, beside `config.toml`.
+pub fn snippets_path() -> Result<PathBuf, CoreError> {
+    env_dir("APPDATA").map(|d| d.join("snippets.toml"))
+}
+
 /// `%APPDATA%\<APP_DISPLAY_NAME>\themes`, where imported themes are saved as `<slug>.json`.
 pub fn themes_dir() -> Result<PathBuf, CoreError> {
     env_dir("APPDATA").map(|d| d.join("themes"))

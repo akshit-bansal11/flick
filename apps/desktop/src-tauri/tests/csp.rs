@@ -57,6 +57,9 @@ fn launcher_lacks_settings_commands() {
         "preview-vscode-theme",
         "save-imported-theme",
         "delete-imported-theme",
+        "snippets-get",
+        "snippets-save",
+        "snippets-reveal",
     ] {
         assert!(!p.contains(&format!("allow-{c}")), "launcher has {c}");
     }

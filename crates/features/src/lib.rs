@@ -17,6 +17,7 @@ pub mod registry;
 pub mod schema;
 pub mod search;
 pub mod snip;
+pub mod snippets;
 pub mod syscmd;
 pub mod web;
 
@@ -47,6 +48,7 @@ pub fn builtin_features_with(
         Arc::new(math::Math),
         Arc::new(devutils::DevUtils),
         Arc::new(emoji::Emoji::default()),
+        Arc::new(snippets::Snippets::default()),
         Arc::new(syscmd::SysCmd::default()),
         Arc::new(web::Web),
         Arc::new(ports::Ports::default()),
@@ -63,11 +65,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn builtins_are_twelve_unique_and_enabled() {
+    fn builtins_are_thirteen_unique_and_enabled() {
         let f = builtin_features();
         let ids: std::collections::HashSet<_> = f.iter().map(|x| x.id()).collect();
-        assert_eq!(f.len(), 12);
-        assert_eq!(ids.len(), 12);
+        assert_eq!(f.len(), 13);
+        assert_eq!(ids.len(), 13);
         assert!(f.iter().all(|x| x.default_enabled()));
         assert!(
             f.iter()

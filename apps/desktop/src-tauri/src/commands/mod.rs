@@ -12,6 +12,7 @@ pub mod providers;
 pub mod search;
 pub mod secrets;
 pub mod settings;
+pub mod snippets;
 pub mod themes;
 
 /// Runs blocking work (keyring, disk) off the async runtime.
