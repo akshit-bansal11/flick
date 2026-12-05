@@ -161,4 +161,6 @@ mkdirSync(out, { recursive: true });
 writeFileSync(`${out}/emoji.tsv`, `${emojiRows.map((r) => r.line).join("\n")}\n`);
 writeFileSync(`${out}/symbols.tsv`, `${symbolRows.map((r) => r.line).join("\n")}\n`);
 console.log(`emoji.tsv: ${emojiRows.length} rows (emojibase-data ${EMOJIBASE})`);
-console.log(`symbols.tsv: ${symbolRows.length} rows (Unicode ${UNICODE}, ${alt.size} alt-code characters)`);
+console.log(
+  `symbols.tsv: ${symbolRows.length} rows (Unicode ${UNICODE}, ${alt.size} alt-code characters)`,
+);
