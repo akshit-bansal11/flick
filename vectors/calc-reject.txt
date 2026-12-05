@@ -1,0 +1,31 @@
+# Calc reject vectors, written by the Rust test calc_vectors (FLICK_WRITE_VECTORS=1); never edit by hand.
+# R | input : no row (not math, an error, an echo of the input, a currency, or a result over 50 characters), asked at 2026-01-15T12:00:00Z
+# ZR | now, Unix ms | input : no row at that instant
+R | cos(pi)
+R | 
+R | 42
+R | hello
+R | notepad
+R | 2++
+R | 10 +
+R | 1/0
+R | 1.2.3
+R | 5 kg to m
+R | 5 kg
+R | 2 days
+R | 1e60
+R | 9^9^9
+R | 3 apples
+R | windows 11
+R | office 365
+R | abc 123
+R | v2
+R | $5 to eur
+R | 5 usd in inr
+R | 100 euros to dollars
+R | 25pm ist in pst
+R | 5pm xyz in pst
+ZR | 1768478400000 | 5pm ist in
+ZR | 1768478400000 | 13pm ist in pst
+ZR | 1784116800000 | 5pm ist in
+ZR | 1784116800000 | 13pm ist in pst
