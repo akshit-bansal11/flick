@@ -1,7 +1,7 @@
 //! The application that owns the foreground window.
 
 use crate::error::WinError;
-use windows::Win32::Foundation::{CloseHandle, HANDLE};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND};
 use windows::Win32::System::Threading::{
     OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
@@ -18,6 +18,13 @@ impl Drop for Handle {
     }
 }
 
+/// Raw handle of the foreground window (0 if none). The shell records it when the launcher shows,
+/// so a paste can give focus back to that window.
+pub fn foreground_window() -> isize {
+    // SAFETY: GetForegroundWindow takes no input and may return null, which maps to 0.
+    unsafe { GetForegroundWindow() }.0 as isize
+}
+
 /// File name of the foreground window's executable (for example `notepad.exe`); `None` if there is none.
 pub fn foreground_app() -> Result<Option<String>, WinError> {
     // SAFETY: GetForegroundWindow takes no input; a null result is handled below.
@@ -25,9 +32,19 @@ pub fn foreground_app() -> Result<Option<String>, WinError> {
     if hwnd.0.is_null() {
         return Ok(None);
     }
+    exe_of_pid(window_pid(hwnd))
+}
+
+/// Process id owning `hwnd`; 0 when the handle is null or stale.
+pub(crate) fn window_pid(hwnd: HWND) -> u32 {
     let mut pid = 0u32;
-    // SAFETY: `hwnd` is a window handle just returned by the OS and `pid` outlives the call.
+    // SAFETY: `pid` outlives the call; a stale `hwnd` makes the call fail and leaves 0.
     unsafe { GetWindowThreadProcessId(hwnd, Some(&raw mut pid)) };
+    pid
+}
+
+/// Executable file name of process `pid` (for example `notepad.exe`); `None` for pid 0.
+pub(crate) fn exe_of_pid(pid: u32) -> Result<Option<String>, WinError> {
     if pid == 0 {
         return Ok(None);
     }

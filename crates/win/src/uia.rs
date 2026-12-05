@@ -81,7 +81,8 @@ fn probe() -> Result<Uia, WinError> {
     }
 }
 
-fn key(vk: VIRTUAL_KEY, up: bool) -> INPUT {
+/// One keyboard event for `SendInput`: `vk` pressed, or released when `up`.
+pub(crate) fn key(vk: VIRTUAL_KEY, up: bool) -> INPUT {
     INPUT {
         r#type: INPUT_KEYBOARD,
         Anonymous: INPUT_0 {
