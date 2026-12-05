@@ -99,14 +99,14 @@ public enum TomlWriter {
             switch scalar {
             case "\"": out += "\\\""
             case "\\": out += "\\\\"
-            case "\n": out += "\n"
-            case "\t": out += "\t"
-            case "\r": out += "\r"
-            case "\u{08}": out += "\b"
-            case "\u{0C}": out += "\f"
+            case "\n": out += #"\n"#
+            case "\t": out += #"\t"#
+            case "\r": out += #"\r"#
+            case "\u{08}": out += #"\b"#
+            case "\u{0C}": out += #"\f"#
             default:
                 if scalar.value < 0x20 || scalar.value == 0x7F {
-                    out += String(format: "\u%04X", scalar.value)
+                    out += #"\u"# + String(format: "%04X", scalar.value)
                 } else {
                     out.unicodeScalars.append(scalar)
                 }

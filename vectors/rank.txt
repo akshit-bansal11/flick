@@ -8,6 +8,7 @@
 # W | query | haystacks;... | the one that scores highest
 # T | query | haystacks;... | the matches, any order, as a set  (the others must not match)
 # R | id:title:raw score;... | hook id=boost;... or - | ids best first   (ranking order, exact)
+# R ties: shorter title (chars) first, then lowercase alphabetical, then input order.
 K | lock | lock | 1.0
 K | loc | lock | 0.95
 K | off | bluetooth off | 0.6
@@ -55,4 +56,4 @@ R | 1:beta:10;2:Alpha:10;3:Zed:10;4:alpha:10 | - | 3,1,2,4
 R | a:Same:0;b:Same:0 | - | a,b
 R | a:Long name:10;b:Short:10 | - | b,a
 R | a:Alpha:10;b:Beta:10 | a=-1;b=0 | b,a
-R | a:Alpha:10;b:Beta:10 | a=0.25;b=0.25 | a,b
+R | a:Alpha:10;b:Beta:10 | a=0.25;b=0.25 | b,a
