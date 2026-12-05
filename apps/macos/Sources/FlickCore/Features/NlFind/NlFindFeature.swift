@@ -33,7 +33,7 @@ public final class NlFindFeature: Feature, @unchecked Sendable {
     public init(
         index: FileIndex, opener: Opener, home: String, today: @escaping @Sendable () -> CivilDate = NlFindFeature.now,
         engines: @escaping @Sendable (Config) -> [DecisionEngine] = { _ in [] },
-        realFile: @escaping @Sendable (String) -> String? = NlFindFeature.autoOpenTarget
+        realFile: @escaping @Sendable (String) -> String? = { NlFindFeature.autoOpenTarget($0) }
     ) {
         self.index = index
         self.opener = opener
