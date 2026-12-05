@@ -30,3 +30,11 @@ Some laptops have no S3 sleep and use Modern Standby instead. On those, Sleep tu
 ## When a command fails
 
 The launcher stays open and shows the reason under the search box.
+
+## Windows Settings and dark mode
+
+Type the name of a Settings page after `>`, or in plain search, and press Enter to open it. Examples: `bluetooth`, `wifi`, `display`, `default apps`, `startup apps`, `windows update`, `privacy`, `taskbar`. Fuzzy matching and common alternative names apply. At most 5 rows show. The page list follows the `ms-settings:` links that Microsoft documents.
+
+Dark mode: `dark mode on`, `dark mode off` or `toggle dark mode` switches apps and the system (taskbar, Start) together. The launcher stays open and the row then shows the new state.
+
+Turn the feature off in Settings, Features (Windows Settings).

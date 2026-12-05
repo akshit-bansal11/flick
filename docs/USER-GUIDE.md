@@ -62,6 +62,7 @@ The empty bar lists recent picks. Pin up to 24 apps, files and folders with `Ctr
 ## Commands (`>`)
 
 - **System commands:** Lock, Sleep, Hibernate, Restart, Shut down, Sign out, Empty Recycle Bin, Restart Explorer, Wi-Fi on or off, Bluetooth on or off. Restart, Shut down, Sign out and Empty Recycle Bin need Enter twice within 3 seconds.
+- **Windows Settings:** type a page name (`bluetooth`, `display`, `default apps`, `windows update`) to open that Settings page. `dark mode on`, `dark mode off` and `toggle dark mode` switch the theme.
 - **Web shortcuts:** a keyword plus a query opens a URL. Defaults: `g` (Google), `yt` (YouTube), `gh` (GitHub), `amz` (amazon.in), `maps` (Google Maps), `wiki` (Wikipedia). Add, edit, remove and reorder them in Settings.
 - **Ports and processes:** `port 3000` shows what holds a port. `proc node` searches processes. Arrow to a row, press `Delete`, then `Enter` to end it.
 - **Media:** `play`, `pause`, `next`, `previous`, `now playing` work on any Windows player.
