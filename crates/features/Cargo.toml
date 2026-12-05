@@ -86,3 +86,7 @@ harness = false
 [[bench]]
 name = "capture"
 harness = false
+
+[[bench]]
+name = "devutils"
+harness = false

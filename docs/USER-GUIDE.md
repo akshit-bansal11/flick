@@ -73,6 +73,8 @@ The empty bar lists recent picks. Pin up to 24 apps, files and folders with `Ctr
 
 Arithmetic, units (`2.5 kg to lb`), currency (`250 usd in inr`), time zones (`5pm ist in pst`) and number bases (`255 to hex`). Enter copies the result. Currency uses the European Central Bank daily reference rates, fetched at most once a day and cached. Offline, Flick uses the last cached rate and shows its age.
 
+Developer utilities work here too: `uuid`, `uuid v7`, `ulid`, `password 24`, `b64 enc text`, `url enc text`, `sha256 text`, `ts 1700000000` and `json {...}`. Enter copies the result. Details: [features/dev-utilities.md](features/dev-utilities.md).
+
 ## Ask (`?`)
 
 Streams an answer from the provider and model you pick. Every enabled provider and model is a mode: `Ctrl+T` switches the model and `Shift+Tab` switches the effort. If a provider fails, Flick falls back to the next one in your order. Ask needs a provider. Add one in Settings, Providers.

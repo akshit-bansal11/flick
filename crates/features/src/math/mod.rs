@@ -202,7 +202,7 @@ impl Feature for Math {
         true
     }
     fn modes(&self) -> &'static [Mode] {
-        &[Mode::Command]
+        &[Mode::Command, Mode::Calc]
     }
     fn settings_schema(&self) -> SettingsSchema {
         SettingsSchema {

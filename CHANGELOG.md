@@ -4,6 +4,10 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- Developer utilities after `=`: UUID v4 and v7, ULID, passwords, base64, URL encoding, SHA-256 and SHA-512, timestamps and JSON formatting.
+
 ### Changed
 
 - The Snip translation card shows the original text, the target language, and Natural and Literal sections with a Copy button each; the other actions sit in one row.
