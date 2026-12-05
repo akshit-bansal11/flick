@@ -5,6 +5,7 @@ using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Flick.Platform;
 using Flick.Theme;
+using Flick.Ui.Bar;
 using Tmds.DBus.Protocol;
 
 namespace Flick.Ui;

@@ -23,7 +23,7 @@ internal sealed class Mark(Look look) : Control
         using var bitmap = new RenderTargetBitmap(new PixelSize(Pixels, Pixels));
         bitmap.Render(mark);
         var stream = new MemoryStream();
-        bitmap.Save(stream);
+        bitmap.Save(stream, PngBitmapEncoderOptions.Default);
         stream.Position = 0;
         return stream;
     }

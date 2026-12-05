@@ -44,4 +44,11 @@
     <ProjectReference Include="..\Flick.Core\Flick.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Linux only: the file-mode calls (File.SetUnixFileMode and friends) are unsupported on Windows, which CA1416 checks. -->
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>linux</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
 </Project>

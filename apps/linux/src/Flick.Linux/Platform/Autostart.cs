@@ -7,7 +7,7 @@ namespace Flick.Platform;
 internal sealed class Autostart(string folder, string exec)
 {
     // Characters the Exec quoting rules make awkward to escape.
-    private static readonly char[] Awkward = ['"', '`', '$', '\'];
+    private static readonly char[] Awkward = ['"', '`', '$', '\\'];
 
     /// <summary>The entry's path.</summary>
     public string FilePath => Path.Combine(folder, Brand.AppName + ".desktop");

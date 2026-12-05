@@ -39,9 +39,9 @@ internal static class Vectors
         var result = new StringBuilder(plain.Length);
         for (var i = 0; i < plain.Length; i++)
         {
-            if (plain[i] == '\' && i + 1 < plain.Length && plain[i + 1] is 'n' or '\')
+            if (plain[i] == '\\' && i + 1 < plain.Length && plain[i + 1] is 'n' or '\\')
             {
-                result.Append(plain[i + 1] == 'n' ? '\n' : '\');
+                result.Append(plain[i + 1] == 'n' ? '\n' : '\\');
                 i++;
             }
             else
