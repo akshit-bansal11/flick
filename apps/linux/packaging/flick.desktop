@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Flick
+Comment=Keyboard-first launcher
+Exec=flick
+Icon=flick
+Terminal=false
+Categories=Utility;
