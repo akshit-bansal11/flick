@@ -1,0 +1,32 @@
+name: Gen data
+
+# Generates crates/features/data/emoji.tsv and symbols.tsv on GitHub, because nothing runs node on the maintainer's laptop.
+# Run: gh workflow run gen-data.yml --ref <branch>, then gh run download <run-id> -n emoji-data -D <scratch> and commit both files.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+
+      - name: Generate the emoji and symbol tables
+        run: node scripts/gen-emoji.mjs
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: emoji-data
+          path: |
+            crates/features/data/emoji.tsv
+            crates/features/data/symbols.tsv
