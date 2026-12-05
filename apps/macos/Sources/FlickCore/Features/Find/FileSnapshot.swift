@@ -107,4 +107,3 @@ private struct ByteReader {
         return raw.reversed().reduce(Value(0)) { ($0 << 8) | Value($1) }
     }
 }
-

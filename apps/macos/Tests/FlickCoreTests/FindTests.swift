@@ -414,7 +414,9 @@ final class FindTests: XCTestCase {
         let debug = _isDebugAssertConfiguration()
         let count = debug ? 20_000 : 300_000
         let big = synthetic(files: count)
-        let queries = ["invoice", "rpt 2023", "img", "q4 plan", "photo jpg", "holiday", "ns", "resume pdf", "bdgt", "e"]
+        let queries = [
+            "invoice", "rpt 2023", "img", "q4 plan", "photo jpg", "holiday", "ns", "resume pdf", "bdgt", "e",
+        ]
         var times: [Double] = []
         for round in 0..<(queries.count * 4) {
             let query = FindQuery(text: queries[round % queries.count], limit: 20)
