@@ -1,6 +1,4 @@
-        // The note itself is never a link, dangling or not: LinkTarget reads the link (lstat), so a link whose target does
-        // not exist yet is refused too, and FileMode.Append can never create a file outside the vault through it.
-        if (new FileInfo(path).LinkTarget is not null)using System.Globalization;
+using System.Globalization;
 using System.Text;
 
 namespace Flick;
