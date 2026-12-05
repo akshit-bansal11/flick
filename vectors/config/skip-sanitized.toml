@@ -1,0 +1,2 @@
+[apps]
+skip = ["Good", '..\x', "", '\srv\s', "good", "e:", "  Node_Modules  ", "a/b", "*"]

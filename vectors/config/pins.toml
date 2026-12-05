@@ -1,0 +1,2 @@
+[home]
+pins = ["cmd:lock", "app:a", "app:a", "file:b", "", "app:c"]

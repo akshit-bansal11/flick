@@ -1,0 +1,16 @@
+future_key = 1
+
+[general]
+hotkey = "Alt+Space"
+future_flag = true
+
+[future_table]
+a = 1
+
+[future_table.inner]
+b = "two"
+
+[window]
+width_px = 700
+top_percent = 28
+max_results = 9

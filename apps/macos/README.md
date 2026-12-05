@@ -1,12 +1,12 @@
 # Flick for Mac
 
-The Mac app: Swift and AppKit, built as a Swift package with no Xcode project and no third-party dependency. It is a port of Flick's behaviour, not of its code: the Rust crates are the reference, and the plain-text fixtures in [`vectors/`](../../vectors/README.md) are what keep the Windows, Mac and Linux apps equal. The plan is [`.agent/PLAN-macos.md`](../../.agent/PLAN-macos.md).
+The Mac app: Swift and AppKit, built as a Swift package with no Xcode project and one third-party package (TOMLDecoder, below); SQLite is the system library. It is a port of Flick's behaviour, not of its code: the Rust crates are the reference, and the plain-text fixtures in [`vectors/`](../../vectors/README.md) are what keep the Windows, Mac and Linux apps equal. The plan is [`.agent/PLAN-macos.md`](../../.agent/PLAN-macos.md).
 
 **Nobody has run this app on a Mac yet.** There is no Mac to test on; the checks below run on a GitHub runner with no display. Report what you see.
 
 | Path | What is in it |
 | --- | --- |
-| `Sources/FlickCore/` | The logic, with no AppKit: brand, design tokens, hotkey parsing, the mode table and the theme engine (a port of `crates/launcher-core/src/theme`). Reaches the OS only through protocols, so it is unit-tested with fakes. |
+| `Sources/FlickCore/` | The logic, with no AppKit: brand, design tokens, hotkey parsing, the mode table, the theme engine (a port of `crates/launcher-core/src/theme`), the TOML reader and writer, `config.toml` (same keys and defaults as Windows, unknown keys kept). Reaches the OS only through protocols, so it is unit-tested with fakes. |
 | `Sources/Flick/` | The AppKit shell: `main.swift`, `AppDelegate` (menu bar item, hidden launcher bar, hotkey), `Bar/` (custom-drawn views), `Hotkey/` (Carbon), `Platform/` (fonts, login item, gallery). |
 | `Tests/FlickCoreTests/` | XCTest suites, including the shared vectors. |
 | `bundle.sh` | Builds `Flick.app` (universal, ad hoc signed) and `Flick-mac.zip`. |
@@ -32,5 +32,7 @@ When the format step fails, the job uploads `macos-format.patch`: apply it with 
 - The launcher hotkey is Option+Space. It is registered with Carbon `RegisterEventHotKey`, which needs no permission.
 
 ## Credits
+
+Config parsing: [TOMLDecoder](https://github.com/dduan/TOMLDecoder) 0.4.5 by Daniel Duan, MIT licence. SQLite is the system library of macOS.
 
 Fonts: IBM Plex Sans and IBM Plex Mono, SIL Open Font License 1.1, from the official [IBM/plex](https://github.com/IBM/plex) repository. The licence text is `Sources/Flick/Resources/fonts/OFL.txt`.

@@ -1,0 +1,16 @@
+[providers]
+order = ["ollama", "mine"]
+
+[providers.ollama]
+enabled = true
+model = "llama3"
+models = ["llama3", "qwen"]
+
+[providers.ollama.efforts]
+llama3 = ["low", "high"]
+
+[providers.mine]
+wire = "anthropic"
+base_url = "https://example.com"
+key_host = "example.com"
+effort = "max"

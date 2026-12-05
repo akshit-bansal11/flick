@@ -8,18 +8,23 @@ Shared test fixtures as plain text. The Rust crates are the reference: the Rust 
 | `modes.txt` | Which mode a typed prefix enters, longest prefix first (`?=` before `?`). |
 | `data-hashes.txt` | SHA-256 of every data file copied into an app, so a stale copy fails. |
 | `themes.txt` | Every bundled theme resolved to its roles and contrast ratios, and oklch strings to hex. Written by the Rust test `themes_vectors`; never edit it by hand. |
+| `config/*.toml`, `config.txt` | Each `config/*.toml` is loaded the way `Config::load` loads it; `config.txt` lists what that gives (rows below). Also `validate_skip` cases. Written by the Rust test `config_vectors`; never edit `config.txt` by hand. |
 
 ## Format
 
 - One row per line. Blank lines and lines starting with `#` are ignored.
 - Fields are separated by `|`. Spaces around a field are dropped.
-- The first field is the row kind (`N`, `C`, `M`, `H`, `THEME`, `COLOUR`); each file's header comment says what the other fields are.
+- The first field is the row kind (`N`, `C`, `M`, `H`, `THEME`, `COLOUR`, `X`, `E`, `S`); each file's header comment says what the other fields are.
 - `\n` inside a field is a newline.
 - `{+}` inside a field is removed by every reader. Fake keys are written `AKIA{+}EXAMPLE` so the secret scanner never sees one literal.
 
-## Regenerating `themes.txt`
+## Regenerating the generated files
 
-Change the theme engine, then run the workflow `macos.yml` by hand (`gh workflow run macos.yml`). Its `vectors` job runs the Rust test in write mode and uploads the file as the artifact `vectors`; download it with `gh run download <run-id> -n vectors` and commit it. Without the write mode the test fails when the file differs.
+`themes.txt` and `config.txt` are written by Rust tests. Change the theme engine or a config file, then run the workflow `macos.yml` by hand (`gh workflow run macos.yml`). Its `vectors` job runs the Rust tests in write mode and uploads the files as the artifact `vectors`; download them with `gh run download <run-id> -n vectors -D vectors` and commit them. Without the write mode the test fails when a file differs.
+
+## Config rows
+
+`config.txt` rows: `C | file | key | value` (the key has this value; `default.toml` lists every key, the other files only what differs from it), `X | file | key` (the key is absent although the default config has it, as with `[features]` that names only some features), `E | file` (loading fails), `S | entries | ok:...` or `err:...` (`validate_skip`, entries separated by `;`). Keys are dotted paths. Values: strings in double quotes with no escaping, numbers and booleans plain, floats as Rust `{:?}` and Swift `String(Double)` print them, arrays as `[a, b]`, tables inside arrays as `{k = v}` with sorted keys. The input files hold no `|`, `"` or backslash-n.
 
 ## Readers
 

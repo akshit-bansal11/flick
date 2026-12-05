@@ -2,7 +2,7 @@ name: macOS
 
 # The native Mac app (apps/macos). Its own workflow so the Windows jobs of ci.yml never wait for a Mac runner.
 # Runs when the Mac app, the shared vectors or the theme seeds change; a manual run (gh workflow run macos.yml)
-# also regenerates vectors/themes.txt (the `vectors` job).
+# also regenerates the generated vector files (the `vectors` job).
 on:
   push:
     branches: ['**']
@@ -106,8 +106,8 @@ jobs:
           path: ${{ runner.temp }}/gallery
           if-no-files-found: error
 
-  # Manual runs only: writes vectors/themes.txt from the Rust theme engine. Download it with
-  # `gh run download <run-id> -n vectors` and commit it (vectors/README.md).
+  # Manual runs only: writes the generated vector files (themes.txt, config.txt) from the Rust reference. Download
+  # them with `gh run download <run-id> -n vectors` and commit them (vectors/README.md).
   vectors:
     name: vectors
     if: github.event_name == 'workflow_dispatch'
@@ -122,13 +122,15 @@ jobs:
 
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
 
-      - name: Write vectors/themes.txt
+      - name: Write the generated vectors
         env:
           FLICK_WRITE_VECTORS: '1'
-        run: cargo test -p launcher-core --test vectors themes_vectors
+        run: cargo test -p launcher-core --test vectors
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: vectors
-          path: vectors/themes.txt
+          path: |
+            vectors/themes.txt
+            vectors/config.txt
           if-no-files-found: error
