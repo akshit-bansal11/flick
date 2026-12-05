@@ -179,15 +179,15 @@ public final class AppsFeature: Feature, @unchecked Sendable {
 
     /// Rescans when a root's stamp changed, then keeps the cache file current.
     private func refresh() async {
-        let catalog = catalog
-        let current = await onBackground { catalog.stamps() }
+        let source = self.catalog
+        let current = await onBackground { source.stamps() }
         if let known = index, !known.isStale(against: current) {
             return
         }
         if Task.isCancelled {
             return
         }
-        let fresh = await onBackground { AppIndex(apps: catalog.scan(), stamps: current) }
+        let fresh = await onBackground { AppIndex(apps: source.scan(), stamps: current) }
         if Task.isCancelled {
             return
         }

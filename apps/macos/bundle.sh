@@ -81,6 +81,14 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <string>13.0</string>
   <key>LSUIElement</key>
   <true/>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>Flick indexes the names of the files on your Desktop so you can find and open them.</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>Flick indexes the names of the files in Documents so you can find and open them.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>Flick indexes the names of the files in Downloads so you can find and open them.</string>
+  <key>NSRemovableVolumesUsageDescription</key>
+  <string>Flick indexes the names of the files on external drives so you can find and open them.</string>
   <key>NSHighResolutionCapable</key>
   <true/>
 </dict>

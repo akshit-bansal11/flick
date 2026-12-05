@@ -32,15 +32,27 @@ public final class FuzzyMatcher {
         if pattern.isEmpty || k <= 0 {
             return []
         }
+        return topK(pattern, index, range: 0..<index.count, k: k)
+    }
+
+    /// The best `k` hits among `index.entries[range]` for an already parsed pattern, best first. `Scored.index` is
+    /// the position in the whole index. Lets File search match chunks of a large index on several threads, one
+    /// matcher each.
+    func topK(_ pattern: Pattern, _ index: MatchIndex, range: Range<Int>, k: Int) -> [Scored] {
         var heap = WorstFirstHeap()
-        for (offset, entry) in index.entries.enumerated() {
-            guard let value = score(pattern, entry) else { continue }
+        for offset in range {
+            guard let value = score(pattern, index.entries[offset]) else { continue }
             heap.push(Scored(index: offset, score: value))
             if heap.count > k {
                 heap.popWorst()
             }
         }
         return heap.sortedBestFirst()
+    }
+
+    /// The score of one entry of `index`, or `nil` when the pattern does not match it.
+    func score(_ pattern: Pattern, _ index: MatchIndex, at position: Int) -> UInt32? {
+        score(pattern, index.entries[position])
     }
 
     /// `Pattern::score`: every atom must match; their scores add up.

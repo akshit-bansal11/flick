@@ -70,7 +70,7 @@ jobs:
       - name: Speed budgets (release)
         run: >-
           swift test -c release -Xswiftc -enable-testing
-          --filter "MatcherTests/testMatchSpeedOver2000Names|AppsTests/test.*Speed"
+          --filter "MatcherTests/testMatchSpeedOver2000Names|AppsTests/test.*Speed|FindTests/test.*Speed"
 
   # A universal menu bar app, ad hoc signed. Its own job: the release build is the slowest part.
   macos-app:
