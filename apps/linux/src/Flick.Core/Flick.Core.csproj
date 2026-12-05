@@ -21,6 +21,20 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Tomlyn: config.toml (BSD-2-Clause). Microsoft.Data.Sqlite: the store, with its bundled native SQLite (MIT). Exact versions, as
+         DECISIONS.md pins them; packages.lock.json locks them and their transitive packages. -->
+    <PackageReference Include="Tomlyn" Version="2.11.1" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Linux only: the file-mode calls (File.SetUnixFileMode, UnixCreateMode) are unsupported on Windows, which CA1416 checks. -->
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>linux</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Every type here stays internal. -->
     <InternalsVisibleTo Include="Flick.Linux" />
     <InternalsVisibleTo Include="Flick.Core.Tests" />
