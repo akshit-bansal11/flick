@@ -16,7 +16,9 @@ enum Gallery {
                 let tray = TrayMenuView(
                     palette: palette, items: TrayMenuModel.items(hotkey: Brand.defaultHotkey, update: nil),
                     version: Brand.devVersion)
-                for (kind, view) in [("bar", BarView(palette: palette)), ("tray", tray)] as [(String, NSView)] {
+                let bar = BarView(palette: palette)
+                bar.render(sample)
+                for (kind, view) in [("bar", bar), ("tray", tray)] as [(String, NSView)] {
                     let target = folder.appendingPathComponent("\(kind)-\(name).png")
                     try png(of: view).write(to: target)
                     print(target.path)
@@ -27,6 +29,21 @@ enum Gallery {
             fputs("flick: gallery failed: \(error)\n", stderr)
             return 1
         }
+    }
+
+    /// The bar the gallery draws: a few apps and commands, since no feature runs offscreen.
+    private static var sample: LauncherState {
+        func row(_ title: String, _ kind: ItemKind, _ source: String) -> Item {
+            Item(id: "gallery:\(title)", kind: kind, title: title, source: source, actions: [.primary, .location])
+        }
+        var state = LauncherState()
+        state.items = [
+            row("Safari", .app, "apps"), row("Slack", .app, "apps"), row("Calendar", .app, "apps"),
+            row("Lock screen", .command, "syscmd"), row("Empty Trash", .command, "syscmd"),
+            row("Toggle dark mode", .command, "winsettings"), row("Quarterly notes.md", .file, "files"),
+            row("Screenshot.png", .file, "files"),
+        ]
+        return state
     }
 
     private static func png(of view: NSView) throws -> Data {

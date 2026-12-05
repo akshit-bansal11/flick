@@ -51,10 +51,14 @@ final class ResultsView: ThemedView {
         didSet { needsDisplay = true }
     }
 
-    /// Height the sample list needs: list padding, group headers and rows.
-    static var contentHeight: CGFloat {
-        2 * Tokens.Space.sp3 + CGFloat(SampleData.groups.count) * Tokens.Size.group
-            + CGFloat(SampleData.rows.count) * Tokens.Size.row
+    /// The rows of the list, as the reducer holds them.
+    var items: [Item] = [] {
+        didSet { needsDisplay = true }
+    }
+
+    /// Rows that fit under the list padding.
+    private var visibleRows: Int {
+        max(1, Int((bounds.height - 2 * Tokens.Space.sp3) / Tokens.Size.row))
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -63,41 +67,55 @@ final class ResultsView: ThemedView {
         let hairline = Tokens.Size.hairline
         Draw.fill(palette.line, NSRect(x: left - hairline, y: 0, width: hairline, height: bounds.height))
 
+        // The window of rows scrolls only as far as the selection needs.
+        let first = max(0, selected - visibleRows + 1)
         var y = Tokens.Space.sp3
-        var index = 0
-        for group in SampleData.groups {
-            let name = Draw.attributed(group.name, Fonts.ui(Tokens.Typography.caption, .medium), palette.muted)
-            let top = y + Tokens.Space.sp4
-            let labelHeight = Tokens.Size.group - Tokens.Space.sp4 - Tokens.Space.sp1
-            Draw.text(name, x: Tokens.Space.sp8, midY: top + labelHeight / 2)
-            y += Tokens.Size.group
-            for row in group.rows {
-                let item = ResultRow(title: row.title, meta: row.kind, query: query, selected: index == selected)
-                let rowRect = NSRect(x: 0, y: y, width: left - hairline, height: Tokens.Size.row)
-                item.draw(in: rowRect, palette: palette)
-                y += Tokens.Size.row
-                index += 1
-            }
+        for index in items.indices.dropFirst(first).prefix(visibleRows) {
+            let row = ResultRow(
+                title: items[index].title, meta: items[index].kind.rawValue, query: query, selected: index == selected)
+            row.draw(in: NSRect(x: 0, y: y, width: left - hairline, height: Tokens.Size.row), palette: palette)
+            y += Tokens.Size.row
         }
-        drawDetail(of: SampleData.rows[min(selected, SampleData.rows.count - 1)])
+        if items.indices.contains(selected) {
+            drawDetail(of: items[selected])
+        }
     }
 
-    /// The right-hand pane: title, kind, two facts and the actions (`.right`, `.detail-*`, `.facts`).
-    private func drawDetail(of row: SampleData.Row) {
+    /// Label and keys of an action the detail pane lists.
+    private static func label(of action: ActionKind) -> (name: String, keys: String)? {
+        switch action {
+        case .primary: return ("Open", "enter")
+        case .location: return ("Reveal in Finder", "cmd+enter")
+        case .copyPath: return ("Copy path", "cmd+shift+c")
+        case .copyResult: return ("Copy result", "enter")
+        case .kill: return ("End process", "delete")
+        case .admin, .custom: return nil
+        }
+    }
+
+    /// The right-hand pane: title, kind, the facts and the actions (`.right`, `.detail-*`, `.facts`).
+    private func drawDetail(of row: Item) {
         let x = Tokens.Size.leftWidth + Tokens.Space.sp10
         let caption = Fonts.ui(Tokens.Typography.caption)
         var y = Tokens.Space.sp9
         let title = Draw.attributed(row.title, Fonts.ui(Tokens.Typography.body, .semibold), palette.text)
         Draw.text(title, x: x, midY: y + Tokens.Typography.bodyLine / 2, maxWidth: bounds.width - x - Tokens.Space.sp10)
+        let kind = row.kind.rawValue
         let tagX = x + Draw.width(title) + Tokens.Space.sp5
-        Draw.text(Draw.attributed(row.kind, caption, palette.muted), x: tagX, midY: y + Tokens.Typography.bodyLine / 2)
+        Draw.text(Draw.attributed(kind, caption, palette.muted), x: tagX, midY: y + Tokens.Typography.bodyLine / 2)
         y += Tokens.Typography.bodyLine + Tokens.Space.sp7
 
-        let facts = [("kind", row.kind), ("name", row.title)]
+        var facts = [("kind", kind), ("name", row.title)]
+        if !row.subtitle.isEmpty {
+            facts.append(("where", row.subtitle))
+        }
         for (name, value) in facts {
             let midY = y + Tokens.Typography.captionLine / 2
             Draw.text(Draw.attributed(name, caption, palette.muted), x: x, midY: midY)
-            Draw.text(Draw.attributed(value, caption, palette.text), x: x + Tokens.Size.factsColumn, midY: midY)
+            let valueX = x + Tokens.Size.factsColumn
+            Draw.text(
+                Draw.attributed(value, caption, palette.text), x: valueX, midY: midY,
+                maxWidth: bounds.width - valueX - Tokens.Space.sp10)
             y += Tokens.Typography.captionLine + Tokens.Space.sp3
         }
 
@@ -111,15 +129,15 @@ final class ResultsView: ThemedView {
         dash.stroke()
         y += Tokens.Space.sp5
 
-        let actions = [("Open", "enter"), ("Reveal in Finder", "cmd+enter")]
+        let actions = row.actions.compactMap(ResultsView.label)
         for (index, action) in actions.enumerated() {
             let bleed = Tokens.Space.sp4
             let rowRect = NSRect(
                 x: x - bleed, y: y, width: bounds.width - x - Tokens.Space.sp10 + 2 * bleed,
                 height: Tokens.Size.detailAction)
             if index == 0 { Draw.fill(palette.surface, rowRect) }
-            Draw.text(Draw.attributed(action.0, caption, palette.text), x: x, midY: rowRect.midY)
-            let keys = Draw.attributed(action.1, caption, palette.muted)
+            Draw.text(Draw.attributed(action.name, caption, palette.text), x: x, midY: rowRect.midY)
+            let keys = Draw.attributed(action.keys, caption, palette.muted)
             Draw.text(keys, right: rowRect.maxX - bleed, midY: rowRect.midY)
             y += rowRect.height
         }

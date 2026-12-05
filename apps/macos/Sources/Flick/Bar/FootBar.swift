@@ -3,8 +3,8 @@ import FlickCore
 
 /// The 32 pt foot: brand, result count and the key hints (`.foot` in `launcher.css`).
 final class FootBar: ThemedView {
-    /// Result count shown after the brand.
-    var count = 0 {
+    /// The line shown after the brand: the result count, or a notice.
+    var status = "" {
         didSet { needsDisplay = true }
     }
 
@@ -22,7 +22,7 @@ final class FootBar: ThemedView {
         var x = Tokens.Space.sp8
         Draw.text(brand, x: x, midY: midY)
         x += Draw.width(brand) + Tokens.Space.sp8
-        Draw.text(Draw.attributed("\(count) results", font, palette.muted), x: x, midY: midY)
+        Draw.text(Draw.attributed(status, font, palette.muted), x: x, midY: midY)
 
         var right = bounds.width - Tokens.Space.sp8
         for hint in hints.reversed() {

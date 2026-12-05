@@ -4,6 +4,9 @@ import FlickCore
 /// The menu bar app: owns the status item, the tray menu, the hidden launcher bar and the global hotkey.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var registry: ThemeRegistry?
+    private var features: Registry?
+    private var store: Store?
+    private let tasks = TaskScope()
     private var statusItem: NSStatusItem?
     private var bar: BarPanel?
     private var tray: TrayPanel?
@@ -20,7 +23,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         self.registry = registry
         let palette = currentPalette(in: registry)
-        let bar = BarPanel(palette: palette)
+        let controller = startFeatures()
+        let bar = BarPanel(palette: palette, controller: controller)
         self.bar = bar
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
         tray = TrayPanel(
@@ -38,6 +42,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ) { [weak self] _ in
             DispatchQueue.main.async { self?.refreshTheme() }
         }
+    }
+
+    /// Loads the config, opens the store and starts the features the config enables, off the main thread. The
+    /// returned controller learns which of them are live when they are.
+    private func startFeatures() -> BarController {
+        let paths = Paths()
+        let loaded = Config.load(from: paths.config, aside: paths.configAside)
+        if let notice = loaded.notice {
+            fputs("flick: \(notice)\n", stderr)
+        }
+        let config = ConfigBox(loaded.config)
+        do {
+            store = try Store.open(at: paths.store).store
+        } catch {
+            fputs("flick: the store could not be opened; usage history is off: \(error)\n", stderr)
+        }
+        let features = Registry()
+        self.features = features
+        let controller = BarController(
+            registry: features, config: config, store: store, opener: SystemOpener(), paths: paths)
+        let context = FeatureCtx(config: config, store: store, events: DiscardEvents(), tasks: tasks)
+        Task {
+            await FeatureSetup.register(in: features, paths: paths)
+            await features.applyConfig(config.current, context)
+            controller.featuresStarted()
+        }
+        return controller
+    }
+
+    /// Stops every feature and closes the store before the app quits, so nothing is left running or unwritten.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let features else { return .terminateNow }
+        Task {
+            await features.stopAll()
+            await tasks.shutdown()
+            store?.shutdown()
+            NSApp.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
     }
 
     private func installStatusItem() {

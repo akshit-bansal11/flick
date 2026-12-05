@@ -2,18 +2,24 @@ import AppKit
 import FlickCore
 
 /// The launcher window: built once and kept hidden, so the hotkey only has to show it.
+@MainActor
 final class BarPanel {
     private let panel: PopupPanel
     private let bar: BarView
+    private let controller: BarController
 
-    init(palette: Palette) {
+    init(palette: Palette, controller: BarController) {
+        self.controller = controller
         bar = BarView(palette: palette)
         panel = PopupPanel(size: BarView.size)
         panel.contentView = bar
         bar.wantsLayer = true
         bar.layer?.cornerRadius = Tokens.Radius.window
         bar.layer?.masksToBounds = true
-        panel.keyHandler = { [weak self] event in self?.handle(event) ?? false }
+        panel.keyHandler = { [weak controller] event in controller?.handle(event) ?? false }
+        panel.onHide = { [weak controller] in controller?.hidden() }
+        controller.render = { [weak bar] state in bar?.render(state) }
+        controller.hide = { [weak panel] in panel?.orderOut(nil) }
     }
 
     /// Repaints the bar in `palette`.
@@ -28,20 +34,10 @@ final class BarPanel {
             panel.orderOut(nil)
             return
         }
-        bar.reset()
+        controller.shown()
         let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
         let area = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         let top = area.maxY - area.height * Tokens.Size.barTopFraction
         panel.show(topLeft: NSPoint(x: area.midX - panel.frame.width / 2, y: top))
-    }
-
-    private func handle(_ event: NSEvent) -> Bool {
-        switch event.keyCode {
-        case 36, 76, 53:
-            panel.orderOut(nil)
-            return true
-        default:
-            return bar.handle(event)
-        }
     }
 }

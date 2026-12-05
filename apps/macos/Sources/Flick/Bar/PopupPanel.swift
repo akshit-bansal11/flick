@@ -26,6 +26,17 @@ final class PopupPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
+    /// Called after the panel left the screen, whatever hid it (Escape, losing focus, the hotkey).
+    var onHide: (() -> Void)?
+
+    override func orderOut(_ sender: Any?) {
+        let wasVisible = isVisible
+        super.orderOut(sender)
+        if wasVisible {
+            onHide?()
+        }
+    }
+
     override func resignKey() {
         super.resignKey()
         orderOut(nil)

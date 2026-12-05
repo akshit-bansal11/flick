@@ -16,13 +16,12 @@ final class OutlineView: ThemedView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
-/// The launcher panel's content: input row, mode tabs, results and foot, stacked at the panel width.
-/// Typing here is a stand-in until the reducer (2.4) takes over: the first character may enter a mode.
+/// The launcher panel's content: input row, mode tabs, results and foot, stacked at the panel width. It only
+/// draws the reducer's state; keys go to the `BarController`.
 final class BarView: ThemedView {
-    /// Size of the panel for the placeholder rows, capped at the panel's maximum height.
+    /// Size of the panel: the full width and the panel's maximum height.
     static var size: NSSize {
-        let height = Tokens.Size.input + ModeTabs.height + ResultsView.contentHeight + Tokens.Size.foot
-        return NSSize(width: Tokens.Size.panelWidth, height: min(height, Tokens.Size.panelMaxHeight))
+        NSSize(width: Tokens.Size.panelWidth, height: Tokens.Size.panelMaxHeight)
     }
 
     private let input: InputBar
@@ -30,9 +29,6 @@ final class BarView: ThemedView {
     private let results: ResultsView
     private let foot: FootBar
     private let outline: OutlineView
-    private var mode: Mode?
-    private var text = ""
-    private var selected = 0
 
     private var views: [ThemedView] {
         [input, tabs, results, foot, outline]
@@ -45,7 +41,6 @@ final class BarView: ThemedView {
         foot = FootBar(palette: palette)
         outline = OutlineView(palette: palette)
         super.init(palette: palette)
-        foot.count = SampleData.rows.count
         foot.hints = [("enter", "open"), ("cmd+enter", "reveal"), ("cmd+p", "pin"), ("esc", "close")]
         for view in views {
             addSubview(view)
@@ -82,53 +77,26 @@ final class BarView: ThemedView {
         Draw.fill(palette.panel, bounds)
     }
 
-    /// Resets to the plain, empty bar. Called each time the panel is shown.
-    func reset() {
-        mode = nil
-        text = ""
-        selected = 0
-        refresh()
+    /// Draws `state`: the mode and text, the tabs the live features offer, the rows and the status line.
+    func render(_ state: LauncherState) {
+        input.mode = state.mode
+        input.text = state.input
+        tabs.modes = Mode.available(state.enabledSources)
+        tabs.selected = state.mode
+        results.items = state.items
+        results.query = state.input
+        results.selected = state.selected
+        foot.status = BarView.status(of: state)
     }
 
-    /// Handles one key press. Returns false for keys the bar does not use.
-    func handle(_ event: NSEvent) -> Bool {
-        switch event.keyCode {
-        case 125, 126:
-            selected = Selection.step(selected, count: SampleData.rows.count, by: event.keyCode == 125 ? 1 : -1)
-        case 51:
-            if !text.isEmpty {
-                text.removeLast()
-            } else {
-                mode = nil
-            }
-        default:
-            let held = event.modifierFlags.intersection([.command, .control])
-            guard held.isEmpty, let typed = Typing.insertable(event.characters) else { return false }
-            enter(typed)
+    /// The foot's line: the notice or copy result when there is one, else the row count.
+    private static func status(of state: LauncherState) -> String {
+        if let notice = state.notice {
+            return notice
         }
-        refresh()
-        return true
-    }
-
-    private func enter(_ typed: String) {
-        if text.isEmpty {
-            if mode == .query && typed == "=" {
-                mode = .translate
-                return
-            }
-            if mode == nil, let entered = Mode.of(typed) {
-                mode = entered
-                return
-            }
+        if state.copied {
+            return "Copied"
         }
-        text += typed
-    }
-
-    private func refresh() {
-        input.mode = mode
-        input.text = text
-        tabs.selected = mode
-        results.query = text
-        results.selected = selected
+        return state.copyFailed ? "Could not copy" : "\(state.items.count) results"
     }
 }
