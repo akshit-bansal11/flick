@@ -349,6 +349,16 @@ pub fn merge_items(
 /// The `/` list (C5): feature rows (the natural-language finder), apps, programs, files, folders, at
 /// most `k`. Up to 3 rows are reserved for files when any exist; unused room goes to the other side.
 pub fn compose_open(cmd_items: Vec<Item>, files: Vec<Item>, k: usize) -> Vec<Item> {
+    // A recent row that points at a file replaces the same file from the index.
+    let recent: std::collections::HashSet<String> = cmd_items
+        .iter()
+        .filter(|i| i.source == "recent")
+        .map(|i| i.id.0.to_lowercase())
+        .collect();
+    let files: Vec<Item> = files
+        .into_iter()
+        .filter(|f| !recent.contains(&f.id.0.to_lowercase()))
+        .collect();
     let (apps, mut rows): (Vec<Item>, Vec<Item>) =
         cmd_items.into_iter().partition(|i| i.source == "apps");
     let (programs, apps): (Vec<Item>, Vec<Item>) = apps
@@ -567,6 +577,15 @@ mod tests {
         let got = compose_open(vec![a("a0")], files, 4);
         assert_eq!(ids_of(&got), ["a0", "f0", "f1", "f2"]);
         assert!(compose_open(Vec::new(), Vec::new(), 8).is_empty());
+    }
+
+    #[test]
+    fn compose_open_drops_files_shown_as_recent_rows() {
+        let recent = row("file:C:/Docs/A.txt", ItemKind::File, "recent", false);
+        let dup = row("file:c:/docs/a.txt", ItemKind::File, "files", false);
+        let other = row("file:C:/Docs/B.txt", ItemKind::File, "files", false);
+        let got = compose_open(vec![recent], vec![dup, other], 8);
+        assert_eq!(ids_of(&got), ["file:C:/Docs/A.txt", "file:C:/Docs/B.txt"]);
     }
 
     #[test]

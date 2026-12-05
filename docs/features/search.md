@@ -49,3 +49,7 @@ Flick are listed.
 - `ctrl+p` pins or unpins the selected app or file, in Home and in Open.
 - Up to 24 pins are kept under `[home] pins` in `config.toml`. Each is an `app:` or `file:` id.
 - Commands, calculator results and answers are never recalled, so they cannot be pinned.
+
+## Recent files in Open (`/`)
+
+When you type after `/`, up to three files you opened lately appear above apps and indexed files. A file matches when its name contains every word you typed (any case). The newest come first. Flick reads Windows' own Recent folder (`%APPDATA%\Microsoft\Windows\Recent`) and keeps the newest 300 shortcuts in memory. A file that also matches the index shows once. Recent rows offer Open, Open file location and Copy path. Turn it off in Settings, Features (Recent files); the cache is then dropped.

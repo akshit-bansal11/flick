@@ -57,6 +57,8 @@ Fuzzy search of installed apps (including Store apps, as Start's All apps lists 
 
 Plain-language requests work after `/`: `the invoice i downloaded last week` is parsed on your machine. Flick opens only a clear winner of a safe file type and lists the candidates otherwise. Decision engines (Laya, Kev, your AI provider, Jev) are optional and off by default. Details: [features/natural-language-finder.md](features/natural-language-finder.md), [features/programs.md](features/programs.md), [features/search.md](features/search.md).
 
+Files you opened lately (from the Windows Recent folder) show first when their name matches what you type.
+
 The empty bar lists recent picks. Pin up to 24 apps, files and folders with `Ctrl+P`.
 
 ## Commands (`>`)
