@@ -19,7 +19,7 @@ internal static class IconLookup
             return icon.EndsWith(".png", StringComparison.OrdinalIgnoreCase) && File.Exists(icon) ? icon : null;
         }
 
-        if (icon.Contains('/', StringComparison.Ordinal) || icon.Contains('\', StringComparison.Ordinal))
+        if (icon.Contains('/', StringComparison.Ordinal) || icon.Contains('\\', StringComparison.Ordinal))
         {
             return null;
         }

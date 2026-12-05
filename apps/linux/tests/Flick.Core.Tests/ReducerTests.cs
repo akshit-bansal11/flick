@@ -13,9 +13,9 @@ public class ReducerTests
 
     private static LauncherResult R(LauncherState state, LauncherEvent ev) => LauncherReducer.Reduce(state, ev);
 
-    private static LauncherEvent Key(string name, bool ctrl = false, bool shift = false) => new LauncherEvent.Key(new KeyInput(name, ctrl, false, shift));
+    private static LauncherEvent.Key Key(string name, bool ctrl = false, bool shift = false) => new LauncherEvent.Key(new KeyInput(name, ctrl, false, shift));
 
-    private static LauncherEvent Typed(string text) => new LauncherEvent.Text(text);
+    private static LauncherEvent.Text Typed(string text) => new LauncherEvent.Text(text);
 
     private static void Fx(LauncherResult result, params LauncherEffect[] expected) => Assert.Equal(expected, result.Effects);
 
