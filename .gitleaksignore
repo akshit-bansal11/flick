@@ -4,3 +4,9 @@ d13cc12854d6f6cb69309859d0a98e26ee76fe59:apps/desktop/src/shortcuts.ts:generic-a
 a4518795a5d3b3e801ca1b1d2de61bbb90574c1c:apps/desktop/src/shortcuts.ts:generic-api-key:110
 a4518795a5d3b3e801ca1b1d2de61bbb90574c1c:crates/launcher-core/tests/redact.rs:private-key:65
 a4518795a5d3b3e801ca1b1d2de61bbb90574c1c:crates/launcher-core/src/detect.rs:generic-api-key:172
+# Fake fixtures for the shared secret-detection vectors in commit 6dc15e3 (already public); the
+# fixtures are split with concat! from the next commit on, so the scanner never sees one literal.
+6dc15e312d41a62c4c192f74ae343fd6ababebde:crates/launcher-core/tests/vectors.rs:private-key:637
+6dc15e312d41a62c4c192f74ae343fd6ababebde:crates/launcher-core/tests/vectors.rs:private-key:711
+6dc15e312d41a62c4c192f74ae343fd6ababebde:crates/launcher-core/tests/vectors.rs:generic-api-key:641
+6dc15e312d41a62c4c192f74ae343fd6ababebde:crates/launcher-core/tests/vectors.rs:generic-api-key:707

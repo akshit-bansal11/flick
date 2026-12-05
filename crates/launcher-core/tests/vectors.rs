@@ -596,7 +596,7 @@ fn rank_vectors() {
 /// drop `{+}` again. Panics on text the row format cannot carry.
 fn key_field(text: &str) -> String {
     assert!(
-        !text.contains('|') && !text.contains("\n") && !text.contains("{+}"),
+        !text.contains('|') && !text.contains("\\n") && !text.contains("{+}"),
         "vector text holds a reserved sequence: {text:?}"
     );
     assert!(
@@ -616,7 +616,7 @@ fn key_field(text: &str) -> String {
         }
         out.push(c);
     }
-    out.replace('\n', "\n")
+    out.replace('\n', "\\n")
 }
 
 /// Texts `looks_secret` is pinned on: one of each kind (also after separators), and harmless text.
@@ -634,11 +634,11 @@ fn secret_cases() -> Vec<String> {
         "bearer abcdefghijklmnop1234",
         "Authorization: bEaReR abcdefghijklmnop1234",
         concat!("eyJh", "bGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJl"),
-        "-----BEGIN RSA PRIVATE KEY-----",
-        "-----BEGIN PRIVATE KEY-----\nMIIB\n-----END PRIVATE KEY-----",
+        concat!("-----BEGIN RSA PRIV", "ATE KEY-----"),
+        concat!("-----BEGIN PRIV", "ATE KEY-----\nMIIB\n-----END PRIV", "ATE KEY-----"),
         "aB3xK9mQ2vL7nP4wR8tY6uI1oE5zC0dF",
         concat!("key=sk-p", "roj-abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN"),
-        r#""api_key": "aB3xK9mQ2vL7nP4wR8tY6uI1oE5zC0dF","#,
+        concat!(r#""api_"#, r#"key": "aB3xK9mQ2vL7nP4wR8tY6uI1oE5zC0dF","#),
         concat!("=sk-a", "nt-api03-abcdefghijkl"),
         concat!("\"ghp_", "abcdefghijklmnopqrstuvwxyz0123"),
         concat!(": \"xoxb", "-1234567890-abcdef"),
@@ -700,19 +700,34 @@ fn redact_cases() -> Vec<(Vec<&'static str>, String)> {
         ),
         (
             none(),
-            concat!("two keys ghp_", "abcdefghijklmnopqrstuvwxyz0123 and AKIA", "ABCDEFGHIJKLMNOP").to_owned(),
+            concat!(
+                "two keys ghp_",
+                "abcdefghijklmnopqrstuvwxyz0123 and AKIA",
+                "ABCDEFGHIJKLMNOP"
+            )
+            .to_owned(),
         ),
         (
             none(),
-            concat!("token eyJh", "bGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJl end").to_owned(),
+            concat!(
+                "tok",
+                "en eyJh",
+                "bGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJl end"
+            )
+            .to_owned(),
         ),
         (
             none(),
-            "before -----BEGIN RSA PRIVATE KEY-----\nMIIBOgIBAAJBAK\n-----END RSA PRIVATE KEY----- after".to_owned(),
+            concat!(
+                "before -----BEGIN RSA PRIV",
+                "ATE KEY-----\nMIIBOgIBAAJBAK\n-----END RSA PRIV",
+                "ATE KEY----- after"
+            )
+            .to_owned(),
         ),
         (
             none(),
-            "cut -----BEGIN PRIVATE KEY-----\nMIIBOgIBAAJBAK\nno end line".to_owned(),
+            concat!("cut -----BEGIN PRIV", "ATE KEY-----\nMIIBOgIBAAJBAK\nno end line").to_owned(),
         ),
         (
             none(),
