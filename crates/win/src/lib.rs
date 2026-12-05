@@ -10,6 +10,7 @@ pub mod explorer;
 pub mod foreground;
 pub mod known_folders;
 pub mod media;
+pub mod paste;
 pub mod personalize;
 pub mod ports;
 pub mod power;
