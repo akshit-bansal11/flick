@@ -2,6 +2,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MODES } from "../launcher/reducer";
 import * as api from "./api";
 import { Prefixes } from "./Prefixes";
 import { PREFIX_GROUPS } from "./prefixGroups";
@@ -79,9 +80,37 @@ describe("Prefixes", () => {
   it("renders groups in prefix order, each feature once", async () => {
     const all = PREFIX_GROUPS.flatMap((g) => g.features).map((id) => make(id, `Mod ${id}`));
     await mount(all);
-    expect(headings()).toEqual(["Open", "Commands", "Calc", "Ask", "Everywhere"]);
+    expect(headings()).toEqual([
+      "Open",
+      "Commands",
+      "Calc",
+      "Ask",
+      "Translate",
+      "Windows",
+      "Snippets",
+      "Clipboard",
+      "Emoji",
+      "Everywhere",
+    ]);
     for (const m of all) expect(screen.getAllByText(m.title)).toHaveLength(1);
     expect(headings()).not.toContain("Other");
+  });
+
+  it("every prefix group heading shows its glyph and label from MODES", async () => {
+    await mount(PREFIX_GROUPS.flatMap((g) => g.features).map((id) => make(id, `Mod ${id}`)));
+    for (const g of PREFIX_GROUPS) {
+      if (!g.mode) continue;
+      const h = document.getElementById(`f-head-${g.id}`);
+      expect(h?.querySelector(".f-key")?.textContent, g.id).toBe(MODES[g.mode].prefix);
+      expect(h?.lastChild?.textContent, g.id).toBe(MODES[g.mode].label);
+    }
+  });
+
+  it("hides a new tool group until its feature exists", async () => {
+    await mount();
+    for (const label of ["Translate", "Windows", "Snippets", "Clipboard", "Emoji"]) {
+      expect(headings()).not.toContain(label);
+    }
   });
 
   it("puts an unknown feature in Other", async () => {
