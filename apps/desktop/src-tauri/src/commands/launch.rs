@@ -8,7 +8,7 @@ use launcher_core::{Action, ActionKind, Input, Item, Mode, Outcome};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, State};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 
@@ -59,12 +59,38 @@ fn item(state: &AppState, id: &str) -> Result<Item, CommandError> {
     find_item(&state.last_results.lock(), id)
 }
 
-/// `Outcome::Paste` never reaches the UI. The shell has no paste path yet, so it is refused.
-fn refuse_paste(outcome: Outcome) -> Result<Outcome, CommandError> {
+/// How long a paste waits for the focus to leave the hidden launcher before it restores the
+/// window that was in front when the bar opened.
+const PASTE_FOCUS_WAIT: Duration = Duration::from_millis(300);
+
+/// A paste the shell still has to type: the text and the Left presses after it.
+type PasteJob = (String, usize);
+
+/// `Outcome::Paste` never reaches the UI: it becomes `HideLauncher` plus a paste job for the shell.
+fn split_paste(outcome: Outcome) -> (Outcome, Option<PasteJob>) {
     match outcome {
-        Outcome::Paste { .. } => Err(CommandError::new("unsupported", "pasting is not available")),
-        other => Ok(other),
+        Outcome::Paste { text, caret_back } => (Outcome::HideLauncher, Some((text, caret_back))),
+        other => (other, None),
     }
+}
+
+/// Pastes into the window behind the launcher; call after the launcher is hidden. On a blocking
+/// thread: waits up to [`PASTE_FOCUS_WAIT`] for the focus to leave the launcher, restores the
+/// window recorded on show if it did not, then pastes. Errors are logged without the text.
+fn paste_into_previous(app: &AppHandle, (text, caret_back): PasteJob) {
+    let launcher = crate::window::launcher_hwnd(app);
+    let previous = crate::window::previous_foreground();
+    tauri::async_runtime::spawn_blocking(move || {
+        if !win::paste::wait_for_foreground_change(launcher, PASTE_FOCUS_WAIT)
+            && previous != 0
+            && let Err(err) = win::paste::restore_foreground(previous)
+        {
+            tracing::warn!(%err, "restoring the previous window failed");
+        }
+        if let Err(err) = win::paste::paste_text(&text, caret_back) {
+            tracing::warn!(%err, "paste failed");
+        }
+    });
 }
 
 /// The app entry for a parsing name and whether it is a scanned program (not a real app).
@@ -232,7 +258,7 @@ pub async fn launch(
                 .map_err(|e| CommandError::new("feature_failed", e.to_string()))?
         }
     };
-    let outcome = refuse_paste(outcome)?;
+    let (outcome, paste) = split_paste(outcome);
     if let Outcome::ShowItems { items } = &outcome {
         // The list replaces the results; later Enter/reveal/copy look items up here.
         *state.last_results.lock() = items.iter().map(|i| (i.id.0.clone(), i.clone())).collect();
@@ -240,7 +266,10 @@ pub async fn launch(
     tracing::debug!(ms = t0.elapsed().as_millis() as u64, "launch call");
     if outcome == Outcome::HideLauncher {
         record(&state, &it);
-        crate::window::hide_launcher(app).await?;
+        crate::window::hide_launcher(app.clone()).await?;
+    }
+    if let Some(job) = paste {
+        paste_into_previous(&app, job);
     }
     Ok(outcome)
 }
@@ -248,6 +277,7 @@ pub async fn launch(
 /// Runs a feature-defined action (for example close a window) on an item from the last search.
 #[tauri::command]
 pub async fn item_action(
+    app: AppHandle,
     state: State<'_, Arc<AppState>>,
     item_id: String,
     action: String,
@@ -262,9 +292,13 @@ pub async fn item_action(
         .execute(&it, action)
         .await
         .map_err(|e| CommandError::new("feature_failed", e.to_string()))?;
-    let outcome = refuse_paste(outcome)?;
+    let (outcome, paste) = split_paste(outcome);
     if let Outcome::ShowItems { items } = &outcome {
         *state.last_results.lock() = items.iter().map(|i| (i.id.0.clone(), i.clone())).collect();
+    }
+    if let Some(job) = paste {
+        crate::window::hide_now(&app);
+        paste_into_previous(&app, job);
     }
     Ok(outcome)
 }
@@ -404,13 +438,22 @@ mod tests {
     }
 
     #[test]
-    fn paste_is_refused_until_the_shell_can_paste() {
+    fn paste_hides_the_launcher_and_queues_a_paste_job() {
         let paste = Outcome::Paste {
             text: "x".into(),
-            caret_back: 0,
+            caret_back: 2,
         };
-        assert!(refuse_paste(paste).is_err());
-        assert_eq!(refuse_paste(Outcome::Done).ok(), Some(Outcome::Done));
+        assert_eq!(
+            split_paste(paste),
+            (Outcome::HideLauncher, Some(("x".to_owned(), 2)))
+        );
+    }
+
+    #[test]
+    fn other_outcomes_pass_through_without_a_paste() {
+        for o in [Outcome::Done, Outcome::HideLauncher, Outcome::Copied] {
+            assert_eq!(split_paste(o.clone()), (o, None));
+        }
     }
 
     #[test]

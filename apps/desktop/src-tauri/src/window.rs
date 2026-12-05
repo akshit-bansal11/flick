@@ -1,5 +1,6 @@
 //! Launcher window lifecycle: prewarmed, shown on demand, hidden on blur.
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicIsize, Ordering};
 use std::time::Instant;
 
 use crate::error::CommandError;
@@ -141,6 +142,21 @@ fn hide(app: &AppHandle, win: &WebviewWindow) {
     emit(app, "launcher://hidden", json!({}));
 }
 
+/// Window that was in front when the launcher was last shown; a paste falls back to it.
+static PREVIOUS_FOREGROUND: AtomicIsize = AtomicIsize::new(0);
+
+/// The window that was in front when the launcher was last shown, or 0 if none.
+pub fn previous_foreground() -> isize {
+    PREVIOUS_FOREGROUND.load(Ordering::Relaxed)
+}
+
+/// The launcher's window handle, or 0 if the window or its handle is missing.
+pub fn launcher_hwnd(app: &AppHandle) -> isize {
+    app.get_webview_window(LABEL)
+        .and_then(|w| w.hwnd().ok())
+        .map_or(0, |h| h.0 as isize)
+}
+
 /// Hides the launcher window if it exists.
 pub fn hide_now(app: &AppHandle) {
     if let Some(win) = app.get_webview_window(LABEL) {
@@ -201,6 +217,7 @@ pub fn show(app: &AppHandle, reason: &str) {
 
 fn show_window(app: &AppHandle, win: &WebviewWindow, reason: &str, t0: Instant) {
     set_menu(app, false);
+    PREVIOUS_FOREGROUND.store(win::foreground::foreground_window(), Ordering::Relaxed);
     if let Err(err) = place(app, win) {
         tracing::warn!(%err, "positioning failed");
     }
