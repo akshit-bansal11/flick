@@ -1,0 +1,58 @@
+# Matcher and rank vectors, written by hand. They pin constraints, not nucleo's scores: the Rust test
+# rank_vectors asserts every row against nucleo and the Rust ranking; the Swift matcher must satisfy them too.
+# Fields are separated by |; lists by ;
+# K | query | keyword | keyword_score, or - for none   (exact, f32 compared to 1e-6)
+# E | a | b | true or false                              (one_edit)
+# N | query | haystack                                    (must not match)
+# B | query | better haystack | worse haystack            (both match, the first scores higher)
+# W | query | haystacks;... | the one that scores highest
+# T | query | haystacks;... | the matches, any order, as a set  (the others must not match)
+# R | id:title:raw score;... | hook id=boost;... or - | ids best first   (ranking order, exact)
+K | lock | lock | 1.0
+K | loc | lock | 0.95
+K | off | bluetooth off | 0.6
+K | slep | sleep | 0.45
+K | shtdwn | shut down | 0.45
+K | sleeo | sleep | 0.4
+K | lcok | lock | 0.4
+K | blutooth off | bluetooth off | 0.45
+K | sl | lock | -
+K | xyz | lock | -
+K | LOC | Lock | 0.95
+K |   lock  | lock | 1.0
+E | lcok | lock | true
+E | lock | locks | true
+E | locks | lock | true
+E | lack | lock | true
+E | lock | LOCK | true
+E | lock | lock | true
+E | lcokk | lock | false
+E | abc | xyz | false
+E | ab | abcd | false
+N | xyz | Code
+N | zz | Code
+N | cod | Dock
+N | Code | code
+N | ^code | Visual Studio Code
+N | code$ | Codec Tool
+N | !code | Code
+N | 'cdo | Code
+B | code | Codec Tool | Visual Studio Code
+B | code | Code | Visual Studio Code
+W | code | Terminal;Code;Codec Tool;Notepad;Visual Studio Code | Code
+W | spot | Photoshop;Spotify;Notepad | Spotify
+W | code | CODE;Notepad | CODE
+W | Code | code;Code;Notepad | Code
+T | ^vis | Code;Visual Studio Code;Visio | Visual Studio Code;Visio
+T | code$ | Codec Tool;Visual Studio Code;Code | Visual Studio Code;Code
+T | 'ode | Code;Notepad;Terminal | Code
+T | vs code | Visual Studio Code;Code;Studio | Visual Studio Code
+T | note !pad | Notepad;Notes;Note | Notes;Note
+R | a:Alpha:100;b:Beta:90 | b=0.5 | b,a
+R | a:Alpha:100;b:Beta:90 | - | a,b
+R | a:Alpha:50;b:Beta:100 | - | b,a
+R | 1:beta:10;2:Alpha:10;3:Zed:10;4:alpha:10 | - | 3,1,2,4
+R | a:Same:0;b:Same:0 | - | a,b
+R | a:Long name:10;b:Short:10 | - | b,a
+R | a:Alpha:10;b:Beta:10 | a=-1;b=0 | b,a
+R | a:Alpha:10;b:Beta:10 | a=0.25;b=0.25 | a,b

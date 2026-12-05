@@ -11,6 +11,7 @@ Shared test fixtures as plain text. The Rust crates are the reference: the Rust 
 | `config/*.toml`, `config.txt` | Each `config/*.toml` is loaded the way `Config::load` loads it; `config.txt` lists what that gives (rows below). Also `validate_skip` cases. Written by the Rust test `config_vectors`; never edit `config.txt` by hand. |
 | `frecency.txt` | The frecency numbers of `launcher-core/src/store.rs` and `features/src/frecency/mod.rs`: decay (`D`), squash (`S`), boost (`B`), tolerance 1e-6. Written by the Rust test `frecency_vectors`. |
 | `store.txt` | Store behaviour: which rows the prune at open removes (`P`) and which item a typed prefix learned (`Q`). Written by the Rust test `store_vectors`. |
+| `rank.txt` | Matcher and rank: `keyword_score` tiers (`K`), `one_edit` (`E`), match constraints (`N`, `B`, `W`, `T`) and exact rank order (`R`). Hand-written; the Rust test `rank_vectors` asserts it against nucleo, so a Swift matcher need only satisfy constraints, never nucleo scores. |
 
 ## Format
 

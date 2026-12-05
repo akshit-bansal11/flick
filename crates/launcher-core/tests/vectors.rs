@@ -8,9 +8,12 @@ use std::path::PathBuf;
 
 use launcher_core::config::{Config, validate_skip};
 use launcher_core::hotkeys::{conflicts, normalize};
+use launcher_core::matcher::{FuzzyMatcher, MatchIndex, keyword_score, one_edit};
+use launcher_core::ranking::{RankHook, rank};
 use launcher_core::store::Store;
 use launcher_core::theme::Registry;
 use launcher_core::theme::color::{parse_colour, to_hex};
+use launcher_core::types::{Item, ItemId, ItemKind};
 
 fn vectors_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../vectors")
@@ -484,4 +487,106 @@ fn frecency_vectors() {
 #[test]
 fn store_vectors() {
     write_or_check("store.txt", &store_text());
+}
+
+fn matches_of(query: &str, haystacks: &[&str]) -> Vec<usize> {
+    let idx = MatchIndex::new(haystacks);
+    FuzzyMatcher::new()
+        .top_k(query, &idx, haystacks.len())
+        .into_iter()
+        .map(|hit| hit.idx)
+        .collect()
+}
+
+struct VectorBoost(Vec<(String, f32)>);
+
+impl RankHook for VectorBoost {
+    fn boost(&self, _query: &str, item_id: &str) -> f32 {
+        self.0
+            .iter()
+            .find(|(id, _)| id == item_id)
+            .map_or(0.0, |(_, boost)| *boost)
+    }
+}
+
+fn vector_item(spec: &str) -> Item {
+    let mut parts = spec.splitn(3, ':');
+    let id = parts.next().expect("id");
+    let title = parts.next().expect("title");
+    let score: f32 = parts
+        .next()
+        .expect("score")
+        .parse()
+        .expect("score is a number");
+    Item {
+        id: ItemId(id.into()),
+        kind: ItemKind::App,
+        title: title.into(),
+        subtitle: String::new(),
+        icon: None,
+        score,
+        source: "apps".into(),
+        actions: vec![],
+        payload: serde_json::Value::Null,
+    }
+}
+
+/// vectors/rank.txt is hand-written: every row is asserted against nucleo and the Rust ranking here.
+#[test]
+fn rank_vectors() {
+    let rows = rows("rank.txt");
+    assert!(!rows.is_empty());
+    for row in rows {
+        let text = row.join(" | ");
+        match row[0].as_str() {
+            "K" => {
+                let want = (row[3] != "-").then(|| row[3].parse::<f32>().expect("number"));
+                assert_eq!(keyword_score(&row[1], &row[2]), want, "{text}");
+            }
+            "E" => assert_eq!(one_edit(&row[1], &row[2]), row[3] == "true", "{text}"),
+            "N" => assert!(matches_of(&row[1], &[&row[2]]).is_empty(), "{text}"),
+            "B" => {
+                let idx = MatchIndex::new(&[row[2].as_str(), row[3].as_str()]);
+                let hits = FuzzyMatcher::new().top_k(&row[1], &idx, 2);
+                assert_eq!(hits.len(), 2, "{text}");
+                assert_eq!(hits[0].idx, 0, "{text}");
+                assert!(hits[0].score > hits[1].score, "{text}");
+            }
+            "W" => {
+                let names: Vec<&str> = row[2].split(';').collect();
+                let hits = matches_of(&row[1], &names);
+                assert_eq!(names[hits[0]], row[3], "{text}");
+            }
+            "T" => {
+                let names: Vec<&str> = row[2].split(';').collect();
+                let mut got: Vec<&str> = matches_of(&row[1], &names)
+                    .into_iter()
+                    .map(|i| names[i])
+                    .collect();
+                got.sort_unstable();
+                let mut want: Vec<&str> = row[3].split(';').collect();
+                want.sort_unstable();
+                assert_eq!(got, want, "{text}");
+            }
+            "R" => {
+                let mut items: Vec<Item> = row[1].split(';').map(vector_item).collect();
+                let boosts = if row[2] == "-" {
+                    Vec::new()
+                } else {
+                    row[2]
+                        .split(';')
+                        .map(|pair| {
+                            let (id, boost) = pair.split_once('=').expect("id=boost");
+                            (id.to_owned(), boost.parse().expect("boost is a number"))
+                        })
+                        .collect()
+                };
+                let hook = VectorBoost(boosts);
+                rank(&mut items, "q", &[&hook]);
+                let ids: Vec<&str> = items.iter().map(|i| i.id.0.as_str()).collect();
+                assert_eq!(ids.join(","), row[3], "{text}");
+            }
+            other => panic!("vectors/rank.txt: unknown row kind {other} in `{text}`"),
+        }
+    }
 }
