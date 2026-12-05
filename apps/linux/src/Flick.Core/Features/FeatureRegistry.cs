@@ -73,7 +73,7 @@ internal abstract record FeatureSel
 /// Owns all features. Toggles are serialized by a semaphore; the keystroke path reads an immutable snapshot of the running features
 /// and never waits.
 /// </summary>
-internal sealed class FeatureRegistry
+internal sealed class FeatureRegistry : IDisposable
 {
     private sealed class Entry(IFeature feature)
     {
@@ -356,6 +356,9 @@ internal sealed class FeatureRegistry
             gate.Release();
         }
     }
+
+    /// <summary>Releases the lock. Call <see cref="StopAll"/> first; this does not stop features.</summary>
+    public void Dispose() => gate.Dispose();
 
     /// <summary>Stops every feature (app quit).</summary>
     public async Task StopAll()

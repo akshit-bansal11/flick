@@ -88,7 +88,7 @@ public class RegistryTests
     public async Task OnByDefaultThenToggleOffLeavesNoTask()
     {
         var stub = new Stub("a");
-        var registry = new FeatureRegistry();
+        using var registry = new FeatureRegistry();
         await registry.Register(stub);
         var ctx = Context();
         await registry.ApplyConfig(ctx.Config.Current, ctx);
@@ -114,7 +114,7 @@ public class RegistryTests
     {
         var a = new Stub("a");
         var b = new Stub("b");
-        var registry = new FeatureRegistry();
+        using var registry = new FeatureRegistry();
         await registry.Register(a);
         await registry.Register(b);
         var ctx = Context();
@@ -158,7 +158,7 @@ public class RegistryTests
     public async Task ConfigOffStopsAndOnStartsAgain()
     {
         var stub = new Stub("a");
-        var registry = new FeatureRegistry();
+        using var registry = new FeatureRegistry();
         await registry.Register(stub);
         var config = WithFeature("a", new TomlTable { ["enabled"] = false });
         var ctx = Context(config);
@@ -180,7 +180,7 @@ public class RegistryTests
     [Fact]
     public async Task FailedStartIsSkippedAndKeepsItsError()
     {
-        var registry = new FeatureRegistry();
+        using var registry = new FeatureRegistry();
         await registry.Register(new Stub("bad", fail: true));
         await registry.Register(new Stub("good"));
         var ctx = Context();
@@ -202,7 +202,7 @@ public class RegistryTests
     [Fact]
     public async Task UnknownIdThrows()
     {
-        var registry = new FeatureRegistry();
+        using var registry = new FeatureRegistry();
 
         var error = await Assert.ThrowsAsync<FeatureException>(() => registry.SetEnabled("nope", true, Context()));
 
@@ -213,7 +213,7 @@ public class RegistryTests
     public async Task AnUnavailableFeatureIsNeverStartedNorOffered()
     {
         var stub = new Stub("windows", modes: [SearchMode.Windows], availability: Availability.No("needs X11"));
-        var registry = new FeatureRegistry();
+        using var registry = new FeatureRegistry();
         await registry.Register(stub);
         var ctx = Context();
 
@@ -233,7 +233,7 @@ public class RegistryTests
     [Fact]
     public async Task AnAvailableFeatureOffersItsMode()
     {
-        var registry = new FeatureRegistry();
+        using var registry = new FeatureRegistry();
         await registry.Register(new Stub("windows", modes: [SearchMode.Windows]));
         var ctx = Context();
 
@@ -245,7 +245,7 @@ public class RegistryTests
     [Fact]
     public async Task QueryFiltersByModeAndSelection()
     {
-        var registry = new FeatureRegistry();
+        using var registry = new FeatureRegistry();
         await registry.Register(new Stub("a", modes: [SearchMode.Command]));
         await registry.Register(new Stub("b", modes: [SearchMode.Windows]));
         var ctx = Context();
@@ -265,7 +265,7 @@ public class RegistryTests
     {
         var a = new Stub("a", modes: [SearchMode.Command]);
         var b = new Stub("b", modes: [SearchMode.Windows]);
-        var registry = new FeatureRegistry();
+        using var registry = new FeatureRegistry();
         await registry.Register(a);
         await registry.Register(b);
         var ctx = Context();
@@ -283,7 +283,7 @@ public class RegistryTests
     public async Task OptionsRestartOnlyWhenARestartKeyChanges()
     {
         var stub = new Stub("a");
-        var registry = new FeatureRegistry();
+        using var registry = new FeatureRegistry();
         await registry.Register(stub);
         var ctx = Context();
         await registry.ApplyConfig(ctx.Config.Current, ctx);
@@ -302,7 +302,7 @@ public class RegistryTests
     [Fact]
     public async Task InvalidOptionsAreRejectedAndNotApplied()
     {
-        var registry = new FeatureRegistry();
+        using var registry = new FeatureRegistry();
         await registry.Register(new Stub("a"));
         var ctx = Context();
 
@@ -316,7 +316,7 @@ public class RegistryTests
     [Fact]
     public async Task OptionsKeepEnabled()
     {
-        var registry = new FeatureRegistry();
+        using var registry = new FeatureRegistry();
         await registry.Register(new Stub("a"));
         var ctx = Context();
         await registry.SetEnabled("a", false, ctx);
