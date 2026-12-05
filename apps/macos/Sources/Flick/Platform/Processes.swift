@@ -1,6 +1,6 @@
 import Darwin
-import Foundation
 import FlickCore
+import Foundation
 
 /// Reads listeners with `lsof`, processes with `ps`, and ends one with `SIGTERM`.
 struct MacProcesses: PortsOS {

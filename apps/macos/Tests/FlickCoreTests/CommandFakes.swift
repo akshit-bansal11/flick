@@ -129,7 +129,7 @@ final class FakeSettingsOpener: SettingsOpener, @unchecked Sendable {
 }
 
 /// Starts light; applies what it is told.
-final class FakeAppearance: Appearance, @unchecked Sendable {
+final class FakeAppearance: DarkAppearance, @unchecked Sendable {
     private let isDark = Locked<Bool>(false)
 
     func setDark(_ action: DarkModeAction) async throws -> Bool {

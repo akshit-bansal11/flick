@@ -12,7 +12,7 @@ public enum DarkModeAction: Equatable, Sendable {
 
 /// Switches the system appearance. The app implements it with System Events AppleScript (Automation permission);
 /// tests pass a fake.
-public protocol Appearance: Sendable {
+public protocol DarkAppearance: Sendable {
     /// Applies `action` and returns whether the system is dark afterwards.
     func setDark(_ action: DarkModeAction) async throws -> Bool
 }

@@ -156,7 +156,7 @@ public final class CaptureFeature: Feature, @unchecked Sendable {
     }
 
     private func deliver(
-        _ config: Config, _ target: String, _ parsed: Parsed, _ moment: (date: CivilDate, time: ClockTime)
+        _ config: Config, _ target: String, _ parsed: CaptureParsed, _ moment: (date: CivilDate, time: ClockTime)
     ) async throws {
         let line = parsed.line(now: moment.time)
         switch target {
@@ -173,7 +173,7 @@ public final class CaptureFeature: Feature, @unchecked Sendable {
         }
     }
 
-    private func toWebhook(_ config: Config, _ target: String, _ parsed: Parsed) async throws {
+    private func toWebhook(_ config: Config, _ target: String, _ parsed: CaptureParsed) async throws {
         let name = target.hasPrefix("webhook.") ? String(target.dropFirst("webhook.".count)) : ""
         guard let hook = config.integrations.webhooks.first(where: { $0.name == name && $0.enabled }) else {
             throw CaptureError.notConfigured("That webhook is not enabled")
@@ -188,7 +188,7 @@ public final class CaptureFeature: Feature, @unchecked Sendable {
         try await WebhookPost.post(sender, url: url, boundHost: hook.host, body: body)
     }
 
-    private func toNotion(_ config: Config, _ parsed: Parsed, _ today: CivilDate) async throws {
+    private func toNotion(_ config: Config, _ parsed: CaptureParsed, _ today: CivilDate) async throws {
         let database = config.integrations.notionDatabaseId
         guard let token = await secrets.secret(id: "notion", host: NotionSchema.host) else {
             throw CaptureError.notConfigured("Add the Notion token first")

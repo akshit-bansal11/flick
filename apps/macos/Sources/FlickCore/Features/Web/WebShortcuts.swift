@@ -1,7 +1,7 @@
 import Foundation
 
 /// One validated web shortcut.
-struct Shortcut: Equatable, Sendable {
+struct WebShortcut: Equatable, Sendable {
     var keyword: String
     var title: String
     var url: String
@@ -24,7 +24,7 @@ struct WebShortcuts: Sendable {
     static let queryAllowed = CharacterSet(
         charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.~")
 
-    private(set) var list: [Shortcut] = []
+    private(set) var list: [WebShortcut] = []
     private var byKeyword: [String: Int] = [:]
 
     /// Percent-encodes `text` for a `{q}` slot.
@@ -71,7 +71,7 @@ struct WebShortcuts: Sendable {
             let title = row.title.trimmingCharacters(in: .whitespacesAndNewlines)
             byKeyword[key] = list.count
             let host = WebShortcuts.host(of: fixed)
-            list.append(Shortcut(keyword: key, title: title.isEmpty ? key : title, url: fixed, host: host))
+            list.append(WebShortcut(keyword: key, title: title.isEmpty ? key : title, url: fixed, host: host))
         }
     }
 

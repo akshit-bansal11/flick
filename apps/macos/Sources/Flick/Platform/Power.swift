@@ -1,5 +1,5 @@
-import Foundation
 import FlickCore
+import Foundation
 
 /// Runs the system commands: `pmset` for Lock and Sleep, System Events and Finder AppleScript for Restart, Shut
 /// down, Sign out and Empty Trash (they need the Automation permission, which macOS asks for on the first run),

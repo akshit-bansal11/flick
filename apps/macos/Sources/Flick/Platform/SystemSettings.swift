@@ -14,7 +14,7 @@ struct SystemSettingsOpener: SettingsOpener {
 }
 
 /// Switches dark mode through System Events, which needs the Automation permission macOS asks for on first use.
-struct SystemAppearance: Appearance {
+struct SystemAppearance: DarkAppearance {
     /// The script failed or printed something unexpected.
     struct Failed: Error {}
 

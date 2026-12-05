@@ -1,5 +1,5 @@
-import Foundation
 import FlickCore
+import Foundation
 
 /// Wi-Fi and Bluetooth power. Wi-Fi goes through `networksetup`. Bluetooth has no public setter: the symbol
 /// `IOBluetoothPreferenceSetControllerPowerState` is looked up at run time, and the commands are hidden when it is

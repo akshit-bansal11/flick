@@ -223,7 +223,7 @@ struct NotionSchema: Equatable, Sendable {
 
     /// The `POST /v1/pages` body: title <- text, number <- amount, date <- date (default today), multi_select <-
     /// tags. Properties the database lacks are skipped.
-    func page(_ parsed: Parsed, today: CivilDate) throws -> JSONValue {
+    func page(_ parsed: CaptureParsed, today: CivilDate) throws -> JSONValue {
         guard let title = first("title") else {
             throw CaptureError.notConfigured("The Notion database has no title property")
         }
@@ -237,7 +237,8 @@ struct NotionSchema: Equatable, Sendable {
             fields[name] = .object(["date": .object(["start": .string((parsed.date ?? today).iso)])])
         }
         if !parsed.tags.isEmpty, let name = first("multi_select") {
-            fields[name] = .object(["multi_select": .array(parsed.tags.map { .object(["name": .string($0)]) })])
+            let names: [JSONValue] = parsed.tags.map { JSONValue.object(["name": JSONValue.string($0)]) }
+            fields[name] = .object(["multi_select": .array(names)])
         }
         return .object([
             "parent": .object(["type": .string("data_source_id"), "data_source_id": .string(dataSourceId)]),

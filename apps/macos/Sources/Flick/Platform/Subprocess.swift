@@ -1,5 +1,5 @@
-import Foundation
 import FlickCore
+import Foundation
 
 /// What one finished tool printed and returned.
 struct ToolResult: Sendable {

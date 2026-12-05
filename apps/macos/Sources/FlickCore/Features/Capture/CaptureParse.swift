@@ -33,7 +33,7 @@ public enum CaptureKind: Equatable, Sendable {
 }
 
 /// One captured entry (`crates/features/src/capture/parse.rs`). Parsing is local and pure.
-public struct Parsed: Equatable, Sendable {
+public struct CaptureParsed: Equatable, Sendable {
     /// Keyword used.
     public var kind: CaptureKind
     /// The text without the recognised fields (raw text for notes and todos).
@@ -127,8 +127,8 @@ public enum CaptureParse {
     }
 
     /// Parses the text after the keyword. `today` is passed in so tests are stable.
-    public static func parse(_ kind: CaptureKind, _ rest: String, today: CivilDate) -> Parsed {
-        var parsed = Parsed(kind: kind)
+    public static func parse(_ kind: CaptureKind, _ rest: String, today: CivilDate) -> CaptureParsed {
+        var parsed = CaptureParsed(kind: kind)
         let tokens = rest.split(whereSeparator: \.isWhitespace)
         if kind != .log {
             parsed.text = rest.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -154,7 +154,7 @@ public enum CaptureParse {
     }
 }
 
-extension Parsed {
+extension CaptureParsed {
     private static func formatAmount(_ value: Double) -> String {
         value == value.rounded(.towardZero) ? String(format: "%.0f", value) : String(format: "%.2f", value)
     }
@@ -163,7 +163,7 @@ extension Parsed {
     public var preview: String {
         var parts: [String] = []
         if let amount {
-            parts.append(Parsed.formatAmount(amount))
+            parts.append(CaptureParsed.formatAmount(amount))
         }
         if !text.isEmpty {
             parts.append(text)
@@ -197,7 +197,7 @@ extension Parsed {
         let flat = text.replacingOccurrences(of: "\r", with: " ").replacingOccurrences(of: "\n", with: " ")
         var out = kind == .todo ? "- [ ] \(flat)" : "- \((time ?? now).text) \(flat)"
         if let amount {
-            out += " (\(Parsed.formatAmount(amount)))"
+            out += " (\(CaptureParsed.formatAmount(amount)))"
         }
         if kind == .log {
             for tag in tags {

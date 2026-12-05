@@ -16,11 +16,11 @@ public final class SysSettingsFeature: Feature, @unchecked Sendable {
     static let scoreScale: Float = 0.9
 
     private let opener: SettingsOpener
-    private let appearance: Appearance
+    private let appearance: DarkAppearance
     private let dark = Locked<Bool?>(nil)
 
     /// The feature opening panes through `opener` and switching appearance through `appearance`.
-    public init(opener: SettingsOpener, appearance: Appearance) {
+    public init(opener: SettingsOpener, appearance: DarkAppearance) {
         self.opener = opener
         self.appearance = appearance
     }

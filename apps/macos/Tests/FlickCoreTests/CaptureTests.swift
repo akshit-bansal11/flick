@@ -6,7 +6,7 @@ final class CaptureTests: XCTestCase {
     private let today = CivilDate(2026, 10, 19)
     private let clock = (date: CivilDate(2026, 10, 19), time: ClockTime(9, 5))
 
-    private func parsed(_ text: String) throws -> Parsed {
+    private func parsed(_ text: String) throws -> CaptureParsed {
         let split = try XCTUnwrap(CaptureParse.splitKeyword("log \(text)"))
         return CaptureParse.parse(split.kind, split.rest, today: today)
     }
@@ -428,6 +428,6 @@ final class CaptureTests: XCTestCase {
 
     func testNotionDatabaseWithoutATitleIsNotConfigured() {
         let schema = NotionSchema(dataSourceId: "x", props: [(name: "Cost", kind: "number")])
-        XCTAssertThrowsError(try schema.page(Parsed(kind: .note), today: today))
+        XCTAssertThrowsError(try schema.page(CaptureParsed(kind: .note), today: today))
     }
 }
