@@ -16,6 +16,8 @@ namespace Flick;
 public class ConfigVectorTests
 {
     private const string DefaultFile = "default.toml";
+    private const string HotkeyKey = "general.hotkey";
+    private const string WindowsHotkey = "\"Alt+Space\"";
 
     private static string ConfigFolder => Vectors.Path("vectors", "config");
 
@@ -90,6 +92,13 @@ public class ConfigVectorTests
                 {
                     want.Remove(row[2]);
                 }
+            }
+
+            // Linux keeps its own default hotkey (Alt+Space opens the window menu on most desktops), so a file that
+            // does not set one lists the Linux default where the Windows reference lists its own.
+            if (want.TryGetValue(HotkeyKey, out var hotkey) && hotkey == WindowsHotkey && !text.Contains("hotkey", StringComparison.Ordinal))
+            {
+                want[HotkeyKey] = "\"" + Hotkeys.LinuxDefault + "\"";
             }
 
             var got = Listing(AppConfig.Parse(text));

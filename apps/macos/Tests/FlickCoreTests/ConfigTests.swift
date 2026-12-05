@@ -319,7 +319,7 @@ final class ConfigTests: XCTestCase {
             ("a:b", .badChar),
             ("*", .onlyWildcards),
             ("**", .onlyWildcards),
-            (#"a\b"#, .malformed),
+            (#"a\\b"#, .malformed),
             (#"C:\*"#, .wildcardWithDrive),
             (#"D:\x*"#, .wildcardWithDrive),
         ]
