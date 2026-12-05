@@ -12,8 +12,8 @@ import {
   type KeyInput,
   MODES,
   PLAIN_SEARCH,
-  reduce,
   type Result,
+  reduce,
   type State,
 } from "./reducer";
 
