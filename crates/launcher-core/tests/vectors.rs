@@ -635,10 +635,18 @@ fn secret_cases() -> Vec<String> {
         "Authorization: bEaReR abcdefghijklmnop1234",
         concat!("eyJh", "bGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.c2lnbmF0dXJl"),
         concat!("-----BEGIN RSA PRIV", "ATE KEY-----"),
-        concat!("-----BEGIN PRIV", "ATE KEY-----\nMIIB\n-----END PRIV", "ATE KEY-----"),
+        concat!(
+            "-----BEGIN PRIV",
+            "ATE KEY-----\nMIIB\n-----END PRIV",
+            "ATE KEY-----"
+        ),
         "aB3xK9mQ2vL7nP4wR8tY6uI1oE5zC0dF",
         concat!("key=sk-p", "roj-abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN"),
-        concat!(r#""api_"#, r#"key": "aB3xK9mQ2vL7nP4wR8tY6uI1oE5zC0dF","#),
+        concat!(
+            r#""api_"#,
+            r#"key": "aB3xK9mQ"#,
+            r#"2vL7nP4wR8tY6uI1oE5zC0dF","#
+        ),
         concat!("=sk-a", "nt-api03-abcdefghijkl"),
         concat!("\"ghp_", "abcdefghijklmnopqrstuvwxyz0123"),
         concat!(": \"xoxb", "-1234567890-abcdef"),
@@ -727,7 +735,11 @@ fn redact_cases() -> Vec<(Vec<&'static str>, String)> {
         ),
         (
             none(),
-            concat!("cut -----BEGIN PRIV", "ATE KEY-----\nMIIBOgIBAAJBAK\nno end line").to_owned(),
+            concat!(
+                "cut -----BEGIN PRIV",
+                "ATE KEY-----\nMIIBOgIBAAJBAK\nno end line"
+            )
+            .to_owned(),
         ),
         (
             none(),
@@ -748,7 +760,11 @@ fn redact_cases() -> Vec<(Vec<&'static str>, String)> {
         ),
         (
             vec!["stored-secret-9"],
-            concat!("both stored-secret-9 and sk-p", "roj-abcdefghijklmnopqrstuvwx").to_owned(),
+            concat!(
+                "both stored-secret-9 and sk-p",
+                "roj-abcdefghijklmnopqrstuvwx"
+            )
+            .to_owned(),
         ),
         (
             none(),
