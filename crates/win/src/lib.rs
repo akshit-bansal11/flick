@@ -8,6 +8,7 @@ pub mod dwm;
 pub mod error;
 pub mod explorer;
 pub mod foreground;
+pub mod known_folders;
 pub mod media;
 pub mod personalize;
 pub mod ports;
