@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/Flick.Core/Flick.Core.csproj" />
+  <Project Path="src/Flick.Linux/Flick.Linux.csproj" />
+  <Project Path="tests/Flick.Core.Tests/Flick.Core.Tests.csproj" />
+  <Project Path="tests/Flick.Linux.Tests/Flick.Linux.Tests.csproj" />
+</Solution>

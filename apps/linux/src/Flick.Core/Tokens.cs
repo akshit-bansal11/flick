@@ -34,8 +34,14 @@ internal static class Tokens
     /// <summary>Space step 6 (<c>--l-sp-6</c>).</summary>
     public const double Sp6 = 12;
 
+    /// <summary>Space step 7 (<c>--l-sp-7</c>).</summary>
+    public const double Sp7 = 14;
+
     /// <summary>Space step 8 (<c>--l-sp-8</c>).</summary>
     public const double Sp8 = 16;
+
+    /// <summary>Space step 9 (<c>--l-sp-9</c>).</summary>
+    public const double Sp9 = 20;
 
     /// <summary>Radius of a control (<c>--l-r-control</c>).</summary>
     public const double RControl = 6;

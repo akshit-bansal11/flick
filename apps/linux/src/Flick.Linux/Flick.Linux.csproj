@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Exe, not WinExe: there is no console window to hide on Linux. -->
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Flick</RootNamespace>
+    <!-- Flick.Linux because Flick.Core's InternalsVisibleTo names this assembly. The release file name is packaging's to choose. -->
+    <AssemblyName>Flick.Linux</AssemblyName>
+    <!-- A self-contained single file must start on a distribution with no libicu installed. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- LibraryImport generates unsafe marshalling code for the libc and Xlib P/Invokes. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The release publishes for linux-x64 and linux-arm64. Naming them here puts those runtimes' packages in packages.lock.json,
+         which the locked-mode restore of `dotnet publish -r <rid>` needs. -->
+    <RuntimeIdentifiers>linux-x64;linux-arm64</RuntimeIdentifiers>
+    <!-- The analyzer's ILLink package then sits in every restore, so one lock file serves build, test and publish, and
+         single-file hazards show at build time. -->
+    <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
+    <NeutralLanguage>en</NeutralLanguage>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Flick.Linux.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Avalonia 12.2.1 has only an X11 backend on Linux, so on Wayland the app is an XWayland client. Same versions as Edgepad's Linux app. -->
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <!-- D-Bus (the desktop's colour scheme now; logind, MPRIS and the Secret Service later). The exact version Avalonia asks for. -->
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- IBM Plex Sans and Mono (OFL 1.1, text beside them), from IBM's official repository. The UI is built in C# with no XAML;
+         avares://Flick.Linux/Fonts reads these. -->
+    <AvaloniaResource Include="Fonts\*.ttf" />
+    <AvaloniaResource Include="Fonts\OFL.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Flick.Core\Flick.Core.csproj" />
+  </ItemGroup>
+
+</Project>
