@@ -92,7 +92,7 @@ internal sealed class CaptureFeature(ISecretStore secrets, Func<DateTimeOffset>?
     /// <inheritdoc />
     public IReadOnlyList<Item> Query(Input input)
     {
-        if (CaptureParse.SplitKeyword(input.Text) is not { } split || split.Rest.Length == 0)
+        if (CaptureParse.SplitKeyword(input.Text) is not { } split || split.Body.Length == 0)
         {
             return [];
         }

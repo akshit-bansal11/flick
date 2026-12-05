@@ -74,7 +74,7 @@ public class CaptureTests
     {
         Assert.Equal(CaptureKind.Log, CaptureParse.SplitKeyword("log 250 lunch")!.Value.Kind);
         Assert.Equal((CaptureKind.Note, "hi"), CaptureParse.SplitKeyword("NOTE hi")!.Value);
-        Assert.Equal("buy milk", CaptureParse.SplitKeyword("todo  buy milk")!.Value.Rest);
+        Assert.Equal("buy milk", CaptureParse.SplitKeyword("todo  buy milk")!.Value.Body);
         Assert.Null(CaptureParse.SplitKeyword("log"));
         Assert.Null(CaptureParse.SplitKeyword("logs 1 x"));
         Assert.Equal(CaptureKind.Todo, CaptureParse.SplitKeyword("tood buy milk")!.Value.Kind);

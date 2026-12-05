@@ -100,7 +100,7 @@ internal static class CaptureParse
     private static readonly string[] Typos = ["note", "todo"];
 
     /// <summary>Splits the leading keyword from the rest. Null when the text is not a capture.</summary>
-    public static (CaptureKind Kind, string Rest)? SplitKeyword(string text)
+    public static (CaptureKind Kind, string Body)? SplitKeyword(string text)
     {
         var trimmed = text.TrimStart();
         var cut = Words.FirstWhiteSpace(trimmed);
