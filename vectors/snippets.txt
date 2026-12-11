@@ -1,0 +1,24 @@
+# Snippets (crates/features/src/snippets/{expand,file}.rs). Hand-written from the Rust unit tests of those files;
+# the Rust crate has no vectors harness for it yet.
+#
+# E | template | clipboard text, - for none | expanded text | caret_back in UTF-16 units (what Windows presses) |
+#     caret_back in grapheme clusters (what Left moves by on the Mac)
+# Expansion runs at the local time 2026-12-05 09:07:03.
+E | {date} {time} [{clipboard}] | clip | 2026-12-05 09:07 [clip] | 0 | 0
+E | [{clipboard}] | - | [] | 0 | 0
+E | a{cursor}😀b | - | a😀b | 3 | 2
+E | hé{cursor}llo | - | héllo | 3 | 3
+E | x{cursor}y{cursor}z | - | xyz | 2 | 2
+E | {cursor}👍🏽 | - | 👍🏽 | 4 | 1
+E | {nope} { | - | {nope} { | 0 | 0
+E | {{date} | - | {2026-12-05 | 0 | 0
+E | a}b | - | a}b | 0 | 0
+E | {clipboard} | {cursor}{date} | {cursor}{date} | 0 | 0
+#
+# P | snippets.toml text | names kept, joined by ; | entries skipped (no name, no text, blank name, wrong type)
+P | [[snippet]]\nname = "ok"\ntext = "t"\n\n[[snippet]]\nname = "no text"\n\n[[snippet]]\nname = "  "\ntext = "t"\n\n[[snippet]]\nname = 3\ntext = "t"\n | ok | 3
+P | [[snippet]]\nname = "k"\ntext = "t"\nkeywords = ["a", "b"]\n\n[[snippet]]\nname = "bad keywords"\ntext = "t"\nkeywords = "a"\n | k | 1
+P |  |  | 0
+#
+# X | snippets.toml text that is not TOML at all: an error, the previous list is kept
+X | [[snippet\nname =

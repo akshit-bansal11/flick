@@ -1,0 +1,22 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "snip",
+  "description": "Snip overlay window: listen to events and snip commands only",
+  "windows": ["snip"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-open-settings",
+    "allow-snip-session",
+    "allow-get-appearance",
+    "allow-snip-ocr",
+    "allow-snip-translate",
+    "allow-snip-ask",
+    "allow-snip-colour",
+    "allow-snip-loupe",
+    "allow-snip-copy-text",
+    "allow-snip-copy-image",
+    "allow-snip-save-png",
+    "allow-snip-close"
+  ]
+}

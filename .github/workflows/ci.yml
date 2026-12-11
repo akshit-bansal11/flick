@@ -1,0 +1,204 @@
+name: CI
+
+on:
+  # Every branch: work happens on branches (remake) and main gets only green merges.
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+  # Manual run (gh workflow run ci.yml): every job, whatever changed.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Decides which jobs run from the files this push or PR changed. Anything it cannot
+  # diff (manual run, new branch, rewritten history) runs everything.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.f.outputs.rust }}
+      js: ${{ steps.f.outputs.js }}
+      web: ${{ steps.f.outputs.web }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - id: f
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            files=$(git diff --name-only "$BASE" "$GITHUB_SHA")
+          else
+            files=ALL
+          fi
+          printf '%s\n' "$files"
+          hit() { [ "$files" = ALL ] || grep -qE "$1" <<<"$files"; }
+          ci='^\.github/workflows/ci\.yml$'
+          pkg='^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$'
+          out() { if hit "$2"; then echo "$1=true"; else echo "$1=false"; fi >> "$GITHUB_OUTPUT"; }
+          out rust "$ci|^crates/|^vectors/|^apps/desktop/src-tauri/|^Cargo\.(toml|lock)$|^deny\.toml$|^rust-toolchain\.toml$"
+          # Biome lints every JS/TS/JSON/CSS file in the repo.
+          out js "$ci|$pkg|^biome\.json$|^apps/desktop/|\.(jsx?|tsx?|mjs|cjs|jsonc?|css|html)$"
+          out web "$ci|$pkg|^apps/web/|^packages/tokens/|^docs/features/"
+          cat "$GITHUB_OUTPUT"
+
+  # The repo is public: every push is scanned for committed secrets (keys, tokens, .env values).
+  # Fake test keys are split with concat! so they never match as one literal.
+  secrets:
+    name: secrets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  rust:
+    name: rust
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: windows-latest
+    env:
+      # No debug info: tests do not need it, and it is most of the compile time and cache size on Windows.
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          components: clippy, rustfmt
+
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      # tauri::generate_context! needs frontendDist (apps/desktop/dist) to exist before clippy.
+      - name: Build desktop frontend
+        run: pnpm --filter desktop build
+
+      - name: Install cargo-deny and cargo-audit
+        uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2
+        with:
+          tool: cargo-deny,cargo-audit
+
+      # fmt, clippy, tests, cargo deny, cargo audit (root package.json).
+      - name: Rust gate
+        run: pnpm check:rust
+
+  js:
+    name: js
+    needs: changes
+    if: needs.changes.outputs.js == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      # biome, typecheck, tests (root package.json).
+      - name: JS gate
+        run: pnpm check:js
+
+      - name: pnpm audit (production)
+        run: pnpm audit --prod
+
+  web:
+    name: web
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Chromium
+        run: pnpm --filter web exec playwright install --with-deps chromium
+
+      # next build, then Playwright (root package.json).
+      - name: Web gate
+        run: pnpm check:web
+
+  # Only Windows ships, but the snip crate has macOS and Linux backends. This keeps them compiling.
+  snip-cross:
+    name: snip-cross (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install xcap build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libclang-dev libxcb1-dev libxcb-shm0-dev libxcb-randr0-dev libxrandr-dev libdbus-1-dev libpipewire-0.3-dev libwayland-dev libegl-dev libgbm-dev
+
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+
+      - name: Clippy (snip)
+        run: cargo clippy -p snip --all-targets -- -D warnings
+
+      - name: Tests (snip)
+        run: cargo test -p snip
+
+  # The one check branch protection waits for, so adding or renaming a job never needs a settings change.
+  # It fails if any job failed or was cancelled; a job skipped on purpose passes.
+  ci-ok:
+    if: always()
+    needs: [changes, secrets, rust, js, web, snip-cross]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do
+            case "$r" in success|skipped) ;; *) echo "::error::A CI job ended $r."; exit 1;; esac
+          done

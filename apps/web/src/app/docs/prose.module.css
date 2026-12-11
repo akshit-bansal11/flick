@@ -1,0 +1,84 @@
+.prose {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: var(--l-sp-11) var(--l-sp-10) var(--l-sp-14);
+}
+.prose h1,
+.prose h2,
+.prose h3 {
+  margin: 1.6em 0 0.5em;
+  line-height: 1.25;
+}
+.prose h1 {
+  font-size: var(--l-fs-section);
+  margin-top: 0;
+}
+.prose h2 {
+  font-size: var(--l-fs-lead);
+}
+.prose h3 {
+  font-size: var(--l-fs-text);
+}
+.prose p,
+.prose ul,
+.prose ol,
+.prose pre,
+.prose table,
+.prose blockquote {
+  margin: 0 0 1em;
+}
+.prose ul {
+  list-style: disc;
+  padding-left: var(--l-sp-10);
+}
+.prose ol {
+  list-style: decimal;
+  padding-left: var(--l-sp-10);
+}
+.prose a {
+  color: var(--l-accent-text);
+  text-decoration: underline;
+}
+.prose code {
+  padding: 0 var(--l-sp-2);
+  background: var(--l-surface);
+  border-radius: var(--l-r-key);
+  overflow-wrap: anywhere;
+}
+.prose pre {
+  overflow-x: auto;
+  padding: var(--l-sp-8);
+  background: var(--l-surface);
+  border-radius: var(--l-r-card);
+}
+.prose pre code {
+  padding: 0;
+  background: none;
+}
+.prose table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+.prose th,
+.prose td {
+  padding: var(--l-sp-3) var(--l-sp-6);
+  text-align: left;
+  vertical-align: top;
+}
+.prose th {
+  background: var(--l-surface);
+}
+.prose td {
+  border-bottom: 1px solid var(--l-line);
+}
+.prose blockquote {
+  padding: var(--l-sp-4) var(--l-sp-8);
+  background: var(--l-panel);
+  border-radius: var(--l-r-card);
+  color: var(--l-muted);
+}
+.prose hr {
+  height: var(--l-sp-8);
+  border: 0;
+}

@@ -1,0 +1,11 @@
+[features.frecency]
+enabled = false
+half_life_days = 14
+
+[features.web]
+enabled = true
+
+[[features.web.shortcuts]]
+keyword = "d"
+name = "Docs"
+url = "https://docs.example.com/?q={q}"

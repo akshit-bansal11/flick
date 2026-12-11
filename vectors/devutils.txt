@@ -1,0 +1,130 @@
+# Developer utilities vectors, written by the Rust test devutils_vectors (FLICK_WRITE_VECTORS=1); never edit by hand.
+# P | text | the parsed command, or -: uuid4, uuid7, ulid, password:N, b64enc:X, b64dec:X, urlenc:X, urldec:X, sha256:X, sha512:X, ts, ts:X, json:X
+# Q | text | index | title | subtitle | value: a row DevUtils.query shows (the "Local time" row is left out: it depends on the machine's zone)
+# QN | text: no rows
+# JE | text: one row with the subtitle "Invalid JSON"; its title and value are the parser's own message, which differs per platform
+# U4 | 16 random bytes, hex | uuid_v4_from
+# U7 | now, Unix ms | 16 random bytes, hex | uuid_v7_from
+# UL | now, Unix ms | 10 random bytes, hex | ulid_from
+# PW | length asked | seed | password(n, below), below(k): s = s * 6364136223846793005 + 1442695040888963407 (wrapping u64), then (s >> 33) % k
+# TU | n | unix_to_date(n).utc, or - when it fails
+# TD | text | date_to_unix(text), or - when it fails
+P | uuid | uuid4
+P | UUID v4 | uuid4
+P | uuid v7 | uuid7
+P | uuid V7 | uuid7
+P | uuid   v7 | uuid7
+P | uuid v9 | -
+P | ulid | ulid
+P | ulid x | -
+P | password | password:20
+P | pw | password:20
+P | password 32 | password:32
+P | pw 8 | password:8
+P | password 0 | password:0
+P | password abc | -
+P | password -1 | -
+P | b64 enc hi there | b64enc:hi there
+P | base64 encode hi | b64enc:hi
+P | b64  enc   x | b64enc:x
+P | base64 dec aGk= | b64dec:aGk=
+P | B64 DECODE aGk= | b64dec:aGk=
+P | url enc a b | urlenc:a b
+P | URL ENCODE x | urlenc:x
+P | url dec a%20b | urldec:a%20b
+P | url decode x | urldec:x
+P | sha256 abc | sha256:abc
+P | SHA256 abc | sha256:abc
+P | sha512 abc | sha512:abc
+P | ts | ts
+P | timestamp | ts
+P | ts 1700000000 | ts:1700000000
+P | timestamp 2026-12-05 10:00 | ts:2026-12-05 10:00
+P | json {"a":1} | json:{"a":1}
+P | json | -
+P | b64 | -
+P | b64 enc | -
+P | b64 foo x | -
+P | url enc | -
+P | sha256 | -
+P | sha1 abc | -
+P | md5 abc | -
+P |  | -
+P | 2+2 | -
+P | hello | -
+Q | b64 enc hello | 0 | aGVsbG8= | Base64 | aGVsbG8=
+Q | base64 encode hi there | 0 | aGkgdGhlcmU= | Base64 | aGkgdGhlcmU=
+Q | b64 enc héllo wörld ✓ | 0 | aMOpbGxvIHfDtnJsZCDinJM= | Base64 | aMOpbGxvIHfDtnJsZCDinJM=
+Q | b64 dec aGVsbG8= | 0 | hello | Base64 decoded | hello
+Q | b64 dec not base64!! | 0 | not valid base64 | Base64 decode failed | not valid base64
+Q | b64 dec /w== | 0 | result is not UTF-8 text | Base64 decode failed | result is not UTF-8 text
+Q | url enc a b&c=d/é | 0 | a%20b%26c%3Dd%2F%C3%A9 | URL encoded | a%20b%26c%3Dd%2F%C3%A9
+Q | url encode A-z_0.9~ | 0 | A-z_0.9~ | URL encoded | A-z_0.9~
+Q | url dec a%20b | 0 | a b | URL decoded | a b
+Q | url dec q%3Drust+lang | 0 | q=rust+lang | URL decoded | q=rust+lang
+Q | url dec %FF | 0 | result is not UTF-8 text | URL decode failed | result is not UTF-8 text
+Q | sha256 abc | 0 | ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad | SHA-256 | ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+Q | sha256 hello world | 0 | b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9 | SHA-256 | b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9
+Q | SHA256 abc | 0 | ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad | SHA-256 | ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+Q | sha512 abc | 0 | ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f | SHA-512 | ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f
+Q | ts 1700000000 | 0 | 2023-11-14 22:13:20 UTC | UTC | 2023-11-14 22:13:20 UTC
+Q | ts 0 | 0 | 1970-01-01 00:00:00 UTC | UTC | 1970-01-01 00:00:00 UTC
+Q | ts 1700000000000 | 0 | 2023-11-14 22:13:20 UTC | UTC | 2023-11-14 22:13:20 UTC
+Q | ts -1 | 0 | 1969-12-31 23:59:59 UTC | UTC | 1969-12-31 23:59:59 UTC
+Q | ts 99999999999 | 0 | 5138-11-16 09:46:39 UTC | UTC | 5138-11-16 09:46:39 UTC
+Q | ts 100000000000 | 0 | 1973-03-03 09:46:40 UTC | UTC | 1973-03-03 09:46:40 UTC
+Q | ts 2026-12-05 10:00 | 0 | 1796464800 | Unix seconds, read as UTC | 1796464800
+Q | ts 2026-12-05 10:00 | 1 | 1796464800000 | Unix milliseconds, read as UTC | 1796464800000
+Q | ts 2023-11-14T22:13:20 | 0 | 1700000000 | Unix seconds, read as UTC | 1700000000
+Q | ts 2023-11-14T22:13:20 | 1 | 1700000000000 | Unix milliseconds, read as UTC | 1700000000000
+Q | ts 1970-01-02 | 0 | 86400 | Unix seconds, read as UTC | 86400
+Q | ts 1970-01-02 | 1 | 86400000 | Unix milliseconds, read as UTC | 86400000
+QN | ts yesterday
+QN | ts 99999999999999999
+Q | json {"a":1,"b":[true,null]} | 0 | Formatted JSON | { "a": 1, "b": [ true, null ] } | {\n  "a": 1,\n  "b": [\n    true,\n    null\n  ]\n}
+Q | json [] | 0 | Formatted JSON | [] | []
+Q | json {} | 0 | Formatted JSON | {} | {}
+Q | json [1,2,3] | 0 | Formatted JSON | [ 1, 2, 3 ] | [\n  1,\n  2,\n  3\n]
+Q | json {"z":1,"a":{"c":"x","b":2.5}} | 0 | Formatted JSON | { "a": { "b": 2.5, "c": "x" }, "z": 1 } | {\n  "a": {\n    "b": 2.5,\n    "c": "x"\n  },\n  "z": 1\n}
+Q | json "text" | 0 | Formatted JSON | "text" | "text"
+Q | json 42 | 0 | Formatted JSON | 42 | 42
+Q | json {"list":[{"k":"v"},[]],"n":-3} | 0 | Formatted JSON | { "list": [ { "k": "v" }, [] ], "n": -3 } | {\n  "list": [\n    {\n      "k": "v"\n    },\n    []\n  ],\n  "n": -3\n}
+JE | json {
+JE | json nope
+JE | json {'a':1}
+QN | hello
+QN | uuid v9
+U4 | 00000000000000000000000000000000 | 00000000-0000-4000-8000-000000000000
+U4 | ffffffffffffffffffffffffffffffff | ffffffff-ffff-4fff-bfff-ffffffffffff
+U4 | 000102030405060708090a0b0c0d0e0f | 00010203-0405-4607-8809-0a0b0c0d0e0f
+U7 | 1250999896491 | ffffffffffffffffffffffffffffffff | 01234567-89ab-7fff-bfff-ffffffffffff
+U7 | 1700000000000 | 000102030405060708090a0b0c0d0e0f | 018bcfe5-6800-7607-8809-0a0b0c0d0e0f
+U7 | 0 | 00000000000000000000000000000000 | 00000000-0000-7000-8000-000000000000
+UL | 1469918176385 | 00000000000000000000 | 01ARYZ6S410000000000000000
+UL | 0 | 00000000000000000000 | 00000000000000000000000000
+UL | 1700000000000 | ffffffffffffffffffff | 01HF7YAT00ZZZZZZZZZZZZZZZZ
+UL | 281474976710655 | 0019324b647d96afc8e1 | 7ZZZZZZZZZ00CK4JV4FPBAZJ71
+PW | 0 | 1 | Dq#6
+PW | 3 | 2 | Ui6?
+PW | 4 | 3 | :N5d
+PW | 20 | 42 | 4O&GY2fDNoN2[y]c8jq3
+PW | 128 | 7 | 3r+g$V^1{c8=miH{^PY*Up[;69$*6Xqf!pV-E=SeY#@1HlJYW$xIf*fY&:Cy3dih4umqAmI.IIB:=m+o-V-g8Pde9iBMd8m:pFBQ7;96d=FbXzTE7)4z+XSEajHWsE!N
+PW | 500 | 9 | oVv&dSX7BDZAr98%P:o0Y#CN4{!EWPh4%2PtcITPX5Mt-Cvt,^n)xxug,XEEGSB?BWGin2FaN-kIKAJz6eeIy}4=*LS$v8Cd3Vj,pngvcsoS-5wP3tD2[0?&$1&h7PH-
+TU | 1700000000 | 2023-11-14 22:13:20 UTC
+TU | 0 | 1970-01-01 00:00:00 UTC
+TU | -1 | 1969-12-31 23:59:59 UTC
+TU | 1700000000000 | 2023-11-14 22:13:20 UTC
+TU | 99999999999 | 5138-11-16 09:46:39 UTC
+TU | 100000000000 | 1973-03-03 09:46:40 UTC
+TU | 253402300799 | 1978-01-11 21:31:40 UTC
+TU | 9223372036854775807 | -
+TD | 2023-11-14 22:13:20 | 1700000000
+TD | 2023-11-14T22:13:20 | 1700000000
+TD | 2023-11-14 22:13 | 1699999980
+TD | 2023-11-14T22:13 | 1699999980
+TD | 1970-01-02 | 86400
+TD | 2024-02-29 | 1709164800
+TD | 2023-02-29 | -
+TD | 2023-13-40 | -
+TD | yesterday | -
+TD | 2026-12-05 10:00 | 1796464800

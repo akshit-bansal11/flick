@@ -1,0 +1,9 @@
+{
+  "name": "@flick/tokens",
+  "private": true,
+  "version": "1.0.0",
+  "exports": {
+    "./scale.css": "./scale.css",
+    "./palette.css": "./palette.css"
+  }
+}

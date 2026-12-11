@@ -1,0 +1,18 @@
+# Hotkey vectors: `normalize` and `conflicts` (crates/launcher-core/src/hotkeys.rs, apps/macos Hotkeys.swift).
+# N | accelerator | normalized, or - when there is none
+# C | label=accelerator ; label=accelerator ... | first>second>accelerator ; ... , or - when none clash
+N | control+alt+t | Ctrl+Alt+T
+N | Win+Shift+s | Shift+Super+S
+N | Meta+Option+a | Alt+Super+A
+N | Cmd+Option+Space | Alt+Super+SPACE
+N | Alt+Space | Alt+SPACE
+N | Shift+Alt+Ctrl+K | Ctrl+Alt+Shift+K
+N | Alt+Ctrl+C | Ctrl+Alt+C
+N | Ctrl+Ctrl+A | Ctrl+A
+N | CommandOrControl+Q | Ctrl+Q
+N |  | -
+N | Ctrl+ | -
+N | Hyper+K | -
+C | Pick colour= ; Other= | -
+C | Launcher=Alt+Space ; Explain this=Alt+Shift+Space | -
+C | Explain this=Ctrl+Alt+T ; Launcher=Alt+Space ; Translate=alt+control+t ; Copy text=Control+Alt+T | Explain this>Translate>Ctrl+Alt+T ; Explain this>Copy text>Ctrl+Alt+T ; Translate>Copy text>Ctrl+Alt+T

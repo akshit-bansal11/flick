@@ -1,0 +1,31 @@
+import XCTest
+
+@testable import FlickCore
+
+final class ModeTests: XCTestCase {
+    func testSharedVectors() throws {
+        let rows = try Vectors.rows("modes.txt")
+        XCTAssertFalse(rows.isEmpty)
+        for row in rows {
+            let listed = row[2].split(separator: ",").compactMap { Mode(rawValue: String($0)) }
+            let among = row[2] == "*" ? Mode.allCases : listed
+            XCTAssertEqual(Mode.of(row[1], among: among)?.rawValue ?? "-", row[3], "\(row)")
+        }
+    }
+
+    func testPrefixesAreUniqueAndOrdered() {
+        XCTAssertEqual(Mode.allCases.map(\.prefix), ["/", ">", "=", "?", "?=", "@", ";", "<", ":"])
+        XCTAssertEqual(Set(Mode.allCases.map(\.prefix)).count, Mode.allCases.count)
+    }
+
+    func testPlainPlaceholderListsEveryPrefix() {
+        XCTAssertEqual(Mode.plainPlaceholder, "Search apps and commands, or type / > = ? ?= @ ; < :")
+    }
+
+    func testEveryModeHasLabelAndPlaceholder() {
+        for mode in Mode.allCases {
+            XCTAssertFalse(mode.label.isEmpty)
+            XCTAssertFalse(mode.placeholder.isEmpty)
+        }
+    }
+}

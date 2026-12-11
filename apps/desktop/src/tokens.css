@@ -1,0 +1,133 @@
+@import "@flick/tokens/scale.css";
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-weight: 400;
+  font-display: block;
+  src: url("./fonts/plex-sans-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-weight: 500;
+  font-display: block;
+  src: url("./fonts/plex-sans-500.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-weight: 600;
+  font-display: block;
+  src: url("./fonts/plex-sans-600.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-weight: 400;
+  font-display: block;
+  src: url("./fonts/plex-mono-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-weight: 500;
+  font-display: block;
+  src: url("./fonts/plex-mono-500.woff2") format("woff2");
+}
+
+/* Raw palette (tier 1): the pre-theme fallback, Dark Modern and Light Modern (the defaults). Each value is the role
+   Rust resolves for that theme, contrast lifts included (vectors/themes.txt, lines 4 and 5), so a missed show looks the
+   same as a theme sent by Rust. Every colour literal lives here once; components never read --l-raw-*. */
+:root {
+  --l-raw-dark-bg: #181818;
+  --l-raw-dark-panel: #1f1f1f;
+  --l-raw-dark-surface: #313131;
+  --l-raw-dark-sel: #04395e;
+  --l-raw-dark-line: #2b2b2b;
+  --l-raw-dark-text: #cccccc;
+  --l-raw-dark-muted: #a1a1a1;
+  --l-raw-dark-accent: #0078d4;
+  --l-raw-dark-accent-text: #5ca9e3;
+  --l-raw-dark-on-accent: #000000;
+  --l-raw-dark-ok: #4cc38a;
+  --l-raw-dark-err: #f6ada6;
+  --l-raw-dark-warn: #eab85c;
+  --l-raw-light-bg: #f8f8f8;
+  --l-raw-light-panel: #ffffff;
+  --l-raw-light-surface: #f2f2f2;
+  --l-raw-light-sel: #e8e8e8;
+  --l-raw-light-line: #e5e5e5;
+  --l-raw-light-text: #3b3b3b;
+  --l-raw-light-muted: #3b3b3b;
+  --l-raw-light-accent: #005fb8;
+  --l-raw-light-accent-text: #005fb8;
+  --l-raw-light-on-accent: #ffffff;
+  --l-raw-light-ok: #16583b;
+  --l-raw-light-err: #8c2c22;
+  --l-raw-light-warn: #6c4600;
+}
+
+/* Roles, dark (base). Theme and scheme rules also match plain elements (not only :root) so Settings can preview a
+   swatch. data-scheme is the resolved dark/light; named theme colours come from Rust (applyTheme in theme.ts). */
+:root {
+  color-scheme: dark;
+  --l-bg: var(--l-raw-dark-bg);
+  --l-panel: var(--l-raw-dark-panel);
+  --l-surface: var(--l-raw-dark-surface);
+  --l-line: var(--l-raw-dark-line);
+  --l-text: var(--l-raw-dark-text);
+  --l-muted: var(--l-raw-dark-muted);
+  --l-accent: var(--l-raw-dark-accent);
+  --l-accent-text: var(--l-raw-dark-accent-text);
+  --l-on-accent: var(--l-raw-dark-on-accent);
+  --l-sel: var(--l-raw-dark-sel);
+  --l-ok: var(--l-raw-dark-ok);
+  --l-err: var(--l-raw-dark-err);
+  --l-warn: var(--l-raw-dark-warn);
+}
+
+/* Roles, light: the OS-preference fallback (no data-scheme yet), then the resolved light scheme. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-scheme]) {
+    color-scheme: light;
+    --l-bg: var(--l-raw-light-bg);
+    --l-panel: var(--l-raw-light-panel);
+    --l-surface: var(--l-raw-light-surface);
+    --l-line: var(--l-raw-light-line);
+    --l-text: var(--l-raw-light-text);
+    --l-muted: var(--l-raw-light-muted);
+    --l-accent: var(--l-raw-light-accent);
+    --l-accent-text: var(--l-raw-light-accent-text);
+    --l-on-accent: var(--l-raw-light-on-accent);
+    --l-sel: var(--l-raw-light-sel);
+    --l-ok: var(--l-raw-light-ok);
+    --l-err: var(--l-raw-light-err);
+    --l-warn: var(--l-raw-light-warn);
+  }
+}
+
+[data-scheme="light"] {
+  color-scheme: light;
+  --l-bg: var(--l-raw-light-bg);
+  --l-panel: var(--l-raw-light-panel);
+  --l-surface: var(--l-raw-light-surface);
+  --l-line: var(--l-raw-light-line);
+  --l-text: var(--l-raw-light-text);
+  --l-muted: var(--l-raw-light-muted);
+  --l-accent: var(--l-raw-light-accent);
+  --l-accent-text: var(--l-raw-light-accent-text);
+  --l-on-accent: var(--l-raw-light-on-accent);
+  --l-sel: var(--l-raw-light-sel);
+  --l-ok: var(--l-raw-light-ok);
+  --l-err: var(--l-raw-light-err);
+  --l-warn: var(--l-raw-light-warn);
+}
+
+/* Derived roles: Rust writes the role colours; everything else is computed from them. Declared on the element so a
+   themed child (the tour demo) recomputes them. */
+:root,
+[data-scheme] {
+  --l-muted-strong: var(--l-muted);
+  --l-ok-text: var(--l-ok);
+  --l-scrim: color-mix(in oklab, var(--l-bg) 70%, transparent);
+  --l-focus: var(--l-accent-text);
+  --l-control-edge: var(--l-muted);
+  --l-hover: var(--l-surface);
+  --l-border: 1px solid var(--l-line);
+}

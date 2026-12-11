@@ -1,0 +1,567 @@
+html,
+body,
+#root {
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+  font: var(--l-fs-body) / var(--l-lh-body) var(--l-ui);
+  color: var(--l-text);
+}
+
+/* Flat opaque panel with a 1px line edge. The edge is an inset shadow because a shadow outside the window is clipped. */
+.launcher {
+  position: relative;
+  width: 100%;
+  /* The window is sized once per show and never resizes, so the panel fills it. */
+  height: 100vh;
+  max-height: var(--l-panel-max);
+  display: flex;
+  flex-direction: column;
+  background: var(--l-panel);
+  border-radius: var(--l-r-window);
+  overflow: hidden;
+  outline: 1px solid var(--l-line);
+  outline-offset: -1px;
+}
+
+.launch-error {
+  margin: 0;
+  padding: var(--l-sp-5) var(--l-sp-8);
+  border-top: var(--l-border);
+  font-size: var(--l-fs-caption);
+  color: var(--l-err);
+}
+
+.migrate-notice {
+  padding: var(--l-sp-5) var(--l-sp-8);
+  border-top: var(--l-border);
+  font-size: var(--l-fs-caption);
+  color: var(--l-muted);
+}
+
+.migrate-notice p {
+  margin: 0;
+}
+
+.migrate-title {
+  color: var(--l-text);
+}
+
+.migrate-dismiss {
+  margin-top: var(--l-sp-4);
+  padding: var(--l-sp-1) var(--l-sp-4);
+  border: 1px solid var(--l-line);
+  border-radius: var(--l-r-control);
+  background: var(--l-surface);
+  color: var(--l-text);
+  font: inherit;
+}
+
+.launcher-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.launcher-body::-webkit-scrollbar {
+  width: 8px;
+}
+
+.launcher-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.launcher-body::-webkit-scrollbar-thumb {
+  border-radius: var(--l-r-key);
+  background: var(--l-line);
+}
+
+/* The flick: the bar arrives on every show (many times a day), so it is short and already readable on frame one.
+   The duration token is 0ms under prefers-reduced-motion, which leaves no animation. */
+.launcher.show {
+  animation: launcher-in var(--l-dur-press) var(--l-ease-out);
+}
+
+@keyframes launcher-in {
+  from {
+    opacity: 0.85;
+    transform: translateY(calc(-1 * var(--l-sp-3)));
+  }
+}
+
+.inputbar {
+  display: flex;
+  align-items: center;
+  gap: var(--l-sp-5);
+  height: var(--l-input);
+  padding: 0 var(--l-sp-8);
+  min-width: 0;
+  color: var(--l-muted);
+  border-bottom: var(--l-border);
+}
+
+.prompt {
+  flex: none;
+  color: var(--l-accent-text);
+  font: 600 var(--l-fs-input) / var(--l-lh-input) var(--l-ui);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  font: 400 var(--l-fs-input) / var(--l-lh-input) var(--l-ui);
+  color: var(--l-text);
+  caret-color: var(--l-accent);
+  caret-shape: block;
+  text-overflow: ellipsis;
+}
+
+.input::placeholder {
+  color: var(--l-muted);
+}
+
+.bar-note {
+  flex: none;
+  color: var(--l-muted);
+  font-size: var(--l-fs-caption);
+  white-space: nowrap;
+}
+
+.bar-note em {
+  font-style: normal;
+  color: var(--l-text);
+}
+
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--l-sp-1);
+  flex: none;
+  padding: 0 var(--l-sp-5);
+  border-bottom: var(--l-border);
+  background: var(--l-bg);
+}
+
+.tab {
+  position: relative;
+  height: var(--l-tab-h);
+  padding: 0 var(--l-sp-5);
+  border: 0;
+  background: none;
+  color: var(--l-muted);
+  font: inherit;
+  font-size: var(--l-fs-caption);
+  cursor: pointer;
+}
+
+.tab b {
+  color: var(--l-accent-text);
+  font-weight: 500;
+}
+
+.tab:hover {
+  color: var(--l-text);
+}
+
+.tab[aria-selected="true"] {
+  color: var(--l-text);
+  background: var(--l-panel);
+}
+
+.tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: var(--l-sp-1);
+  background: var(--l-accent);
+}
+
+/* More than six mode tabs: unselected tabs show their prefix only, so the strip fits the bar. */
+.tabs-compact .tab {
+  padding: 0 var(--l-sp-4);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--l-focus);
+  outline-offset: -2px;
+}
+
+.tabs-note {
+  margin-left: auto;
+  padding-right: var(--l-sp-4);
+}
+
+.detail-act:active {
+  transform: scale(0.98);
+}
+
+.split {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.left {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: var(--l-left-w);
+  box-sizing: border-box;
+  padding: var(--l-sp-3) 0;
+  border-right: 1px solid var(--l-line);
+  overflow: hidden;
+}
+
+.right {
+  flex: 1;
+  min-width: 0;
+  padding: var(--l-sp-9) var(--l-sp-10);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--l-sp-4);
+  height: var(--l-row);
+  box-sizing: border-box;
+  margin: 0 var(--l-sp-3);
+  padding: 0 var(--l-sp-6) 0 var(--l-sp-4);
+  border-radius: var(--l-r-control);
+  transition: background var(--l-dur-press) var(--l-ease-out);
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--l-hover);
+}
+
+.row.sel {
+  background: var(--l-sel);
+}
+
+.row-mark {
+  flex: none;
+  width: var(--l-sp-6);
+  color: var(--l-accent-text);
+}
+
+.row-glyph {
+  flex: none;
+  min-width: var(--l-sp-7);
+  text-align: center;
+  color: var(--l-muted);
+}
+
+.row-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--l-fs-body);
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.row-title mark {
+  background: none;
+  color: var(--l-accent-text);
+  font-weight: 600;
+}
+
+.row-meta {
+  flex: none;
+  font-size: var(--l-fs-caption);
+  color: var(--l-muted);
+  white-space: nowrap;
+}
+
+.group {
+  height: var(--l-group-h);
+  box-sizing: border-box;
+  padding: var(--l-sp-4) var(--l-sp-8) var(--l-sp-1);
+  font-size: var(--l-fs-caption);
+  font-weight: 500;
+  color: var(--l-muted);
+}
+
+.empty {
+  padding: var(--l-sp-9) var(--l-sp-7);
+  color: var(--l-muted);
+}
+
+.foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--l-sp-8);
+  height: var(--l-foot-h);
+  box-sizing: border-box;
+  padding: 0 var(--l-sp-8);
+  border-top: var(--l-border);
+  background: var(--l-bg);
+  font-size: var(--l-fs-caption);
+  line-height: var(--l-lh-caption);
+  color: var(--l-muted);
+}
+
+.brand {
+  font-weight: 600;
+  color: var(--l-text);
+  white-space: nowrap;
+}
+
+.count {
+  flex: none;
+  white-space: nowrap;
+}
+
+.acts {
+  display: flex;
+  gap: var(--l-sp-8);
+  justify-content: flex-end;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.act {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--l-sp-3);
+}
+
+.hint-keys {
+  color: var(--l-text);
+}
+
+.rh {
+  display: flex;
+  align-items: baseline;
+  gap: var(--l-sp-5);
+}
+
+.detail-title {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--l-fs-body);
+  line-height: var(--l-lh-body);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag {
+  flex: none;
+  font-size: var(--l-fs-caption);
+  color: var(--l-muted);
+}
+
+.swatches {
+  display: flex;
+  gap: var(--l-sp-3);
+  margin-top: var(--l-sp-7);
+}
+
+.swatch {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--l-line);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  row-gap: var(--l-sp-3);
+  margin: var(--l-sp-7) 0 0;
+  font-size: var(--l-fs-caption);
+}
+
+.fact {
+  display: contents;
+}
+
+.facts dt {
+  color: var(--l-muted);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.detail-acts {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--l-sp-9);
+  padding-top: var(--l-sp-5);
+  border-top: 1px dashed var(--l-line);
+}
+
+.detail-act {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 30px;
+  margin: 0 calc(-1 * var(--l-sp-4));
+  padding: 0 var(--l-sp-4);
+  border: 0;
+  background: none;
+  color: var(--l-text);
+  font: inherit;
+  font-size: var(--l-fs-caption);
+  text-align: left;
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  transition:
+    background var(--l-dur-fast) var(--l-ease-out),
+    transform var(--l-dur-fast) var(--l-ease-out),
+    outline-color var(--l-dur-fast) var(--l-ease-out);
+}
+
+.detail-act.pri {
+  background: var(--l-surface);
+}
+
+.detail-act:hover {
+  background: var(--l-surface);
+}
+
+.detail-act:focus-visible {
+  outline-color: var(--l-focus);
+}
+
+.detail-keys {
+  color: var(--l-muted);
+}
+
+.input:focus-visible {
+  outline: none;
+}
+
+.copied {
+  color: var(--l-accent-text);
+  animation: copied-in var(--l-dur) var(--l-ease-out);
+}
+
+.copied.out {
+  animation: copied-out var(--l-dur) var(--l-ease-out) forwards;
+}
+
+@keyframes copied-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes copied-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.sheet {
+  animation: sheet-in var(--l-dur-slow) var(--l-ease-out);
+  max-height: calc(var(--l-row) * 8);
+  overflow-y: auto;
+  padding: var(--l-sp-3) var(--l-sp-7);
+}
+
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.sheet-title {
+  margin: 0 0 var(--l-sp-3);
+  font: 600 var(--l-fs-body) var(--l-ui);
+  color: var(--l-text);
+}
+
+.sheet-scope {
+  margin: var(--l-sp-5) 0 var(--l-sp-2);
+  font: 600 var(--l-fs-micro) var(--l-ui);
+  color: var(--l-muted);
+}
+
+.sheet-list {
+  margin: 0;
+}
+
+.sheet-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--l-sp-6);
+  padding: var(--l-sp-1) 0;
+}
+
+.sheet-row dt {
+  color: var(--l-text);
+}
+
+.sheet-row dd {
+  margin: 0;
+}
+
+.sheet-when {
+  color: var(--l-muted);
+}
+
+.welcome {
+  padding: var(--l-sp-9) var(--l-sp-10);
+  color: var(--l-muted);
+}
+
+.welcome-title {
+  margin: 0 0 var(--l-sp-3);
+  font-size: var(--l-fs-title);
+  font-weight: 600;
+  color: var(--l-text);
+}
+
+.welcome p {
+  margin: 0 0 var(--l-sp-6);
+}
+
+.welcome-list {
+  margin: 0 0 var(--l-sp-6);
+  padding: 0;
+  list-style: none;
+}
+
+.welcome-list li {
+  padding: var(--l-sp-1) 0;
+}
+
+.welcome-list kbd {
+  font: inherit;
+  display: inline-block;
+  min-width: var(--l-sp-9);
+  color: var(--l-accent-text);
+}
+
+.welcome-desc {
+  margin-left: var(--l-sp-6);
+}
+
+.welcome-keys kbd {
+  font: inherit;
+  color: var(--l-accent-text);
+}

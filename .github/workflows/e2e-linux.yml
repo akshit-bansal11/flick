@@ -1,0 +1,98 @@
+name: E2E Linux
+
+# Manual only (gh workflow run e2e-linux.yml): never runs on push, so it costs nothing per commit.
+# Publishes the native Linux app (apps/linux) exactly as linux.yml and the release's linux job do, starts it on a virtual X display
+# with a fresh HOME (so the config is first-run), drives it with xdotool and asserts on what the bar shows, read from the JSON file
+# the app writes when FLICK_E2E_STATE is set (apps/linux/src/Flick.Linux/Ui/Bar/E2eState.cs; inert without the variable).
+# apps/linux/e2e/run.py holds the scenarios. xdotool, wmctrl, openbox and ImageMagick are CI-only tools, never app dependencies.
+# openbox: the bar asks the window manager for focus (_NET_ACTIVE_WINDOW) and hides when it loses it, and Settings and the welcome
+# window are closed through WM_DELETE_WINDOW (wmctrl -c); with no window manager neither exists on a bare Xvfb.
+# Download with: gh run download <run-id> -n e2e-linux
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The SDK from apps/linux/global.json (10.0.405, rollForward disabled), as linux.yml. CI=true makes the restore locked.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: apps/linux/global.json
+
+      - name: Publish the x64 app
+        working-directory: apps/linux
+        run: >
+          dotnet publish src/Flick.Linux/Flick.Linux.csproj -c Release -r linux-x64 --self-contained
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
+
+      - name: Install the virtual display and input tools
+        timeout-minutes: 5
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb openbox xdotool wmctrl imagemagick dbus x11-utils \
+            libice6 libsm6 libfontconfig1 libglib2.0-bin
+
+      - name: Run E2E
+        timeout-minutes: 20
+        run: |
+          set -u
+          out="$GITHUB_WORKSPACE/e2e"
+          mkdir -p "$out"
+          root="$RUNNER_TEMP/flick-e2e"
+          rm -rf "$root"
+          mkdir -p "$root/home" "$root/config" "$root/data" "$root/state" "$root/cache" "$root/run"
+          chmod 700 "$root/run"
+          export HOME="$root/home" XDG_CONFIG_HOME="$root/config" XDG_DATA_HOME="$root/data" XDG_STATE_HOME="$root/state"
+          export XDG_CACHE_HOME="$root/cache" XDG_RUNTIME_DIR="$root/run" XDG_SESSION_TYPE=x11 DISPLAY=:99
+          unset WAYLAND_DISPLAY
+          # PIDs for the always() step: pkill by name would also hit the system's own dbus-daemon.
+          pids="$RUNNER_TEMP/flick-e2e-pids"
+          Xvfb :99 -screen 0 1280x800x24 -nolisten tcp > "$out/xvfb.txt" 2>&1 &
+          echo $! > "$pids"
+          for _ in $(seq 1 50); do xdpyinfo > /dev/null 2>&1 && break; sleep 0.2; done
+          xdpyinfo > /dev/null || { echo "::error::Xvfb did not start"; exit 1; }
+          # A session bus: the app talks to the desktop over it (colour scheme, Secret Service, notifications); each call fails
+          # softly when nothing answers, as on a bare desktop.
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          dbus-daemon --session --fork --print-pid=1 --address="$DBUS_SESSION_BUS_ADDRESS" >> "$pids" 2> "$out/dbus.txt"
+          openbox > "$out/openbox.txt" 2>&1 &
+          echo $! >> "$pids"
+          for _ in $(seq 1 50); do wmctrl -m > /dev/null 2>&1 && break; sleep 0.2; done
+          wmctrl -m || echo "::warning::no window manager answered"
+          export FLICK_BIN="$GITHUB_WORKSPACE/apps/linux/publish/Flick.Linux" E2E_OUT="$out" FLICK_E2E_STATE="$out/state.json"
+          python3 apps/linux/e2e/run.py || echo "::error::run.py exited with $?"
+          if [ -f "$XDG_STATE_HOME/flick/app.log" ]; then cp "$XDG_STATE_HOME/flick/app.log" "$out/app.log"; fi
+          if [ -f "$out/result.md" ]; then cat "$out/result.md" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Stop every process the run started
+        if: always()
+        run: |
+          pids="$RUNNER_TEMP/flick-e2e-pids"
+          pkill -x Flick.Linux || true
+          if [ -f "$pids" ]; then xargs -r kill < "$pids" 2> /dev/null || true; fi
+          sleep 2
+          left=$(pgrep -l -x 'Flick.Linux|openbox|Xvfb' || true)
+          if [ -f "$pids" ]; then xargs -r kill -9 < "$pids" 2> /dev/null || true; fi
+          if [ -n "$left" ]; then echo "Still running: $left"; pkill -9 -x 'Flick.Linux|openbox|Xvfb' || true; else echo "All stopped"; fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: e2e-linux
+          path: e2e/
+          retention-days: 14
+
+      - name: Fail on any failed scenario
+        if: always()
+        run: |
+          if [ ! -f e2e/result.md ]; then echo "::error::no result.md: the run did not finish"; exit 1; fi
+          if grep -q '\*\*FAIL\*\*' e2e/result.md; then echo "::error::a scenario failed (see the job summary)"; exit 1; fi

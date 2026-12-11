@@ -1,0 +1,42 @@
+/* AI providers and Decision engine pages: status pill, inline options form. */
+.pv-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--l-sp-2);
+  padding: var(--l-sp-1) var(--l-sp-4);
+  border-radius: var(--l-r-pill);
+  background: var(--l-surface);
+  color: var(--l-text);
+  font-size: var(--l-fs-caption);
+  white-space: nowrap;
+}
+.pv-pill[data-ok="true"] {
+  color: var(--l-accent-text);
+}
+.pv-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--l-sp-6);
+}
+.pv-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--l-sp-2);
+  font-size: var(--l-fs-caption);
+  color: var(--l-muted-strong);
+}
+.pv-field .s-input {
+  flex: none;
+  font-size: var(--l-fs-body);
+}
+.pv-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--l-sp-4);
+}
+.pv-warn {
+  margin: 0;
+  color: var(--l-warn);
+  font-size: var(--l-fs-caption);
+}

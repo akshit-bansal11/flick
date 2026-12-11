@@ -1,0 +1,103 @@
+name: E2E
+
+# Manual only (gh workflow run e2e.yml): never runs on push, so it costs nothing per commit.
+# Builds the release exe with the cargo feature `e2e` (WebView2 remote debugging on port 9222 in
+# every window; test builds only, release.yml never sets it), starts it, attaches msedgedriver
+# (W3C WebDriver) with apps/desktop/e2e/real/run.mjs, and asserts on what a user sees.
+# Not tauri-driver: its launch mode waits for DevToolsActivePort in msedgedriver's temp profile, but
+# Tauri sets its own WebView2 user data folder, so session creation failed (run 48259329743).
+# WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS cannot replace the feature: run 48264895821 showed the
+# WebView2 command line with wry's --disable-features but no --remote-debugging-port.
+# Download with: gh run download <run-id> -n e2e
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # chippers/msedgedriver-tool, the tool the Tauri WebDriver docs install on Windows.
+  MSEDGEDRIVER_TOOL_REV: 8c4b34f51b45f5cf08013366d703de464ab871d1
+
+jobs:
+  e2e:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build release exe (no installer) with the e2e feature
+        run: pnpm --filter desktop tauri build --no-bundle --features e2e
+
+      - name: Install a msedgedriver matching the WebView2 runtime
+        shell: pwsh
+        run: |
+          cargo install --git https://github.com/chippers/msedgedriver-tool --rev $env:MSEDGEDRIVER_TOOL_REV
+          $dir = Join-Path $env:RUNNER_TEMP 'msedgedriver'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Push-Location $dir
+          & "$HOME/.cargo/bin/msedgedriver-tool.exe"
+          Pop-Location
+          $dir | Add-Content $env:GITHUB_PATH
+          # msedgedriver must match the WebView2 runtime; log both so a mismatch is visible.
+          & (Join-Path $dir 'msedgedriver.exe') --version
+          $wv = Get-ItemProperty -ErrorAction SilentlyContinue 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          Write-Output "WebView2 runtime: $($wv.pv)"
+
+      # Same seed as perf.yml: first run is done, so the settings window does not open.
+      - name: Seed config
+        shell: pwsh
+        run: |
+          $conf = Get-Content -Raw apps/desktop/src-tauri/tauri.conf.json | ConvertFrom-Json
+          $dir = Join-Path $env:APPDATA ([string]$conf.productName)
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Set-Content -LiteralPath (Join-Path $dir 'config.toml') -Value "[general]`nfirst_run_done = true`n"
+
+      - name: Run E2E
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force e2e | Out-Null
+          $edge = Join-Path $env:RUNNER_TEMP 'msedgedriver/msedgedriver.exe'
+          # Stopped by name in the always() step below.
+          Start-Process -FilePath $edge -ArgumentList '--port=4444' -WindowStyle Hidden `
+            -RedirectStandardOutput e2e/msedgedriver.out.txt -RedirectStandardError e2e/msedgedriver.err.txt
+          $env:FLICK_EXE = Join-Path $PWD 'target/release/desktop-shell.exe'
+          $env:E2E_OUT = Join-Path $PWD 'e2e'
+          node apps/desktop/e2e/real/run.mjs
+          $code = $LASTEXITCODE
+          $conf = Get-Content -Raw apps/desktop/src-tauri/tauri.conf.json | ConvertFrom-Json
+          $log = Join-Path $env:LOCALAPPDATA "$([string]$conf.productName)/logs/app.log"
+          if (Test-Path -LiteralPath $log) { Copy-Item -LiteralPath $log e2e/app.log }
+          if (Test-Path e2e/result.md) { Get-Content e2e/result.md | Add-Content $env:GITHUB_STEP_SUMMARY }
+          exit $code
+
+      - name: Stop every process the run started
+        if: always()
+        shell: pwsh
+        run: |
+          $names = 'msedgedriver', 'desktop-shell', 'msedgewebview2'
+          Get-Process -Name $names -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 2
+          $left = Get-Process -Name $names -ErrorAction SilentlyContinue
+          if ($left) { Write-Output "Still running: $($left.Name -join ', ')" } else { Write-Output 'All stopped' }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: e2e
+          path: e2e/
+          retention-days: 14

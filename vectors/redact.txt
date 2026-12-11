@@ -1,0 +1,18 @@
+# Redaction vectors, written by the Rust test redact_vectors (FLICK_WRITE_VECTORS=1); never edit by hand.
+# Pins launcher-core redact.rs: key patterns and registered literal secrets (8 or more bytes) become [REDACTED].
+# R | literals registered first, separated by ` ; `, or - for none | log line | redacted line
+R | - | plain log line with nothin{+}g secret | plain log line with nothin{+}g secret
+R | - | callin{+}g with key=sk-pro{+}j-abcd{+}efghij{+}klmnop{+}qrstuv{+}wx now | callin{+}g with key=[REDACT{+}ED] now
+R | - | anthro{+}pic sk-ant{+}-api03{+}-abcde{+}fghijk{+}lmnopq{+}rstuvw{+}xyz done | anthro{+}pic [REDACT{+}ED] done
+R | - | header Author{+}izatio{+}n: Bearer abcdef{+}ghijkl{+}mnop12{+}34 sent | header Author{+}izatio{+}n: [REDACT{+}ED] sent
+R | - | two keys ghp_ab{+}cdefgh{+}ijklmn{+}opqrst{+}uvwxyz{+}0123 and AKIAAB{+}CDEFGH{+}IJKLMN{+}OP | two keys [REDACT{+}ED] and [REDACT{+}ED]
+R | - | token eyJhbG{+}ciOiJI{+}UzI1Ni{+}J9.eyJzdW{+}IiOiIx{+}MjM0In{+}0.c2lnbm{+}F0dXJl end | token [REDACT{+}ED] end
+R | - | before -----B{+}EGIN RSA PRIVAT{+}E KEY---{+}--\nMIIBOg{+}IBAAJB{+}AK\n-----E{+}ND RSA PRIVAT{+}E KEY---{+}-- after | before [REDACT{+}ED] after
+R | - | cut -----B{+}EGIN PRIVAT{+}E KEY---{+}--\nMIIBOg{+}IBAAJB{+}AK\nno end line | cut [REDACT{+}ED]
+R | - | é ü sk-pro{+}j-abcd{+}efghij{+}klmnop{+}qrstuv{+}wx ö | é ü [REDACT{+}ED] ö
+R | my-sto{+}red-va{+}lue-12{+}34 | postin{+}g to https://hooks.exampl{+}e.com/my-sto{+}red-va{+}lue-12{+}34/x | postin{+}g to https://hooks.exampl{+}e.com/[REDACT{+}ED]/x
+R | my-sto{+}red-va{+}lue-12{+}34 | my-sto{+}red-va{+}lue-12{+}34 twice my-sto{+}red-va{+}lue-12{+}34 | [REDACT{+}ED] twice [REDACT{+}ED]
+R | abc | short litera{+}l abc stays | short litera{+}l abc stays
+R | aaaaaa{+}aa ; bbbbbb{+}bb | joined xaaaaa{+}aaabbb{+}bbbbby here | joined x[REDACT{+}ED]y here
+R | stored{+}-secre{+}t-9 | both stored{+}-secre{+}t-9 and sk-pro{+}j-abcd{+}efghij{+}klmnop{+}qrstuv{+}wx | both [REDACT{+}ED] and [REDACT{+}ED]
+R | - | harmle{+}ss da39a3{+}ee5e6b{+}4b0d32{+}55bfef{+}956018{+}90afd8{+}0709 sha | harmle{+}ss da39a3{+}ee5e6b{+}4b0d32{+}55bfef{+}956018{+}90afd8{+}0709 sha

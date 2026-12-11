@@ -1,0 +1,148 @@
+# Time-zone vectors, written by the Rust test zones_vectors (FLICK_WRITE_VECTORS=1); never edit by hand.
+# crates/features/src/math/zones.rs: places from crates/features/data/zones.tsv and the IANA zone list.
+# LOCAL | IANA id: the computer's zone every row below assumes (a time with no source place is read in it)
+# Z | now, Unix ms | input | row number from 1 | row text, copied on Enter | note shown after the typed text in the subtitle, joined by " · "; - when none
+# ZR | now, Unix ms | input : no row at that instant
+LOCAL | Europe/Berlin
+Z | 1768478400000 | 5pm ist in pst | 1 | 3:30 AM PST | -
+Z | 1768478400000 | 17:30 utc to jst | 1 | 2:30 AM (next day) JST | 17:30 read as 24-hour time
+Z | 1768478400000 | 9am est to cet | 1 | 3:00 PM CET | -
+Z | 1768478400000 | 12:00 gmt in ist | 1 | 5:30 PM IST | 12:00 read as 24-hour time
+Z | 1768478400000 | 8:15am pst to est | 1 | 11:15 AM EST | -
+Z | 1768478400000 | 11pm cet to utc | 1 | 10:00 PM UTC | -
+Z | 1768478400000 | 6pm to ist | 1 | 10:30 PM IST | from your time
+Z | 1768478400000 | 3:45pm sgt in london | 1 | 7:45 AM LONDON | -
+Z | 1768478400000 | 10am aest to utc | 1 | 11:00 PM (previous day) UTC | -
+Z | 1768478400000 | 7 pm edt in ist | 1 | 5:30 AM (next day) IST | -
+Z | 1768478400000 | 0:30 jst to utc | 1 | 3:30 PM (previous day) UTC | 0:30 read as 24-hour time
+Z | 1768478400000 | now in tokyo | 1 | 9:00 PM TOKYO | -
+Z | 1768478400000 | now in utc | 1 | 12:00 PM UTC | -
+Z | 1768478400000 | now in dubai | 1 | 4:00 PM DUBAI | -
+Z | 1768478400000 | 12am utc in pst | 1 | 4:00 PM (previous day) PST | -
+Z | 1768478400000 | 12pm ist to utc | 1 | 6:30 AM UTC | -
+Z | 1768478400000 | 1:30 indian to sydney | 1 | 7:00 AM SYDNEY | 1:30 read as 24-hour time
+Z | 1768478400000 | 1:30pm indian to sydney | 1 | 7:00 PM SYDNEY | -
+Z | 1768478400000 | 9am new york to india | 1 | 7:30 PM INDIA | -
+Z | 1768478400000 | 9am New_York to India | 1 | 7:30 PM INDIA | -
+Z | 1768478400000 | 17:30 asia/kolkata to london | 1 | 12:00 PM LONDON | 17:30 read as 24-hour time
+Z | 1768478400000 | 12:00 kolkata to los angeles | 1 | 10:30 PM (previous day) LOS ANGELES | 12:00 read as 24-hour time
+Z | 1768478400000 | 10am japanese in british | 1 | 1:00 AM BRITISH | -
+Z | 1768478400000 | 2:30pm sao paulo to port-au-prince | 1 | 12:30 PM PORT-AU-PRINCE | -
+Z | 1768478400000 | now in kolkata | 1 | 5:30 PM KOLKATA | -
+Z | 1768478400000 | 1:30 to sydney | 1 | 11:30 AM SYDNEY | 1:30 read as 24-hour time · from your time
+Z | 1768478400000 | 9am to new york | 1 | 3:00 AM NEW YORK | from your time
+Z | 1768478400000 | now in usa | 1 | 7:00 AM Eastern (New York) | -
+Z | 1768478400000 | now in usa | 2 | 6:00 AM Central (Chicago) | -
+Z | 1768478400000 | now in usa | 3 | 5:00 AM Mountain (Denver) | -
+Z | 1768478400000 | now in usa | 4 | 5:00 AM Arizona (Phoenix) | -
+Z | 1768478400000 | now in usa | 5 | 4:00 AM Pacific (Los Angeles) | -
+Z | 1768478400000 | now in usa | 6 | 3:00 AM Alaska (Anchorage) | -
+Z | 1768478400000 | now in usa | 7 | 2:00 AM Hawaii (Honolulu) | -
+Z | 1768478400000 | 1:30 indian to american | 1 | 3:00 PM (previous day) Eastern (New York) | 1:30 read as 24-hour time
+Z | 1768478400000 | 1:30 indian to american | 2 | 2:00 PM (previous day) Central (Chicago) | 1:30 read as 24-hour time
+Z | 1768478400000 | 1:30 indian to american | 3 | 1:00 PM (previous day) Mountain (Denver) | 1:30 read as 24-hour time
+Z | 1768478400000 | 1:30 indian to american | 4 | 1:00 PM (previous day) Arizona (Phoenix) | 1:30 read as 24-hour time
+Z | 1768478400000 | 1:30 indian to american | 5 | 12:00 PM (previous day) Pacific (Los Angeles) | 1:30 read as 24-hour time
+Z | 1768478400000 | 1:30 indian to american | 6 | 11:00 AM (previous day) Alaska (Anchorage) | 1:30 read as 24-hour time
+Z | 1768478400000 | 1:30 indian to american | 7 | 10:00 AM (previous day) Hawaii (Honolulu) | 1:30 read as 24-hour time
+Z | 1768478400000 | 6pm india to canada | 1 | 9:00 AM Newfoundland (St Johns) | -
+Z | 1768478400000 | 6pm india to canada | 2 | 8:30 AM Atlantic (Halifax) | -
+Z | 1768478400000 | 6pm india to canada | 3 | 7:30 AM Eastern (Toronto) | -
+Z | 1768478400000 | 6pm india to canada | 4 | 6:30 AM Central (Winnipeg) | -
+Z | 1768478400000 | 6pm india to canada | 5 | 6:30 AM Saskatchewan (Regina) | -
+Z | 1768478400000 | 6pm india to canada | 6 | 5:30 AM Mountain (Edmonton) | -
+Z | 1768478400000 | 6pm india to canada | 7 | 5:30 AM Yukon (Whitehorse) | -
+Z | 1768478400000 | 6pm india to canada | 8 | 4:30 AM Pacific (Vancouver) | -
+Z | 1768478400000 | 9am usa to india | 1 | 7:30 PM INDIA from Eastern (New York) | -
+Z | 1768478400000 | 9am usa to india | 2 | 8:30 PM INDIA from Central (Chicago) | -
+Z | 1768478400000 | 9am usa to india | 3 | 9:30 PM INDIA from Mountain (Denver) | -
+Z | 1768478400000 | 9am usa to india | 4 | 9:30 PM INDIA from Arizona (Phoenix) | -
+Z | 1768478400000 | 9am usa to india | 5 | 10:30 PM INDIA from Pacific (Los Angeles) | -
+Z | 1768478400000 | 9am usa to india | 6 | 11:30 PM INDIA from Alaska (Anchorage) | -
+Z | 1768478400000 | 9am usa to india | 7 | 12:30 AM (next day) INDIA from Hawaii (Honolulu) | -
+Z | 1768478400000 | now in russia | 1 | 3:00 PM MSK (Moscow) | -
+Z | 1768478400000 | now in russia | 2 | 4:00 PM MSK+1 (Samara) | -
+Z | 1768478400000 | now in russia | 3 | 5:00 PM MSK+2 (Yekaterinburg) | -
+Z | 1768478400000 | now in russia | 4 | 6:00 PM MSK+3 (Omsk) | -
+Z | 1768478400000 | now in russia | 5 | 7:00 PM MSK+4 (Novosibirsk) | -
+Z | 1768478400000 | now in russia | 6 | 8:00 PM MSK+5 (Irkutsk) | -
+Z | 1768478400000 | now in russia | 7 | 9:00 PM MSK+6 (Yakutsk) | -
+Z | 1768478400000 | now in russia | 8 | 10:00 PM MSK+7 (Vladivostok) | -
+ZR | 1768478400000 | 5pm ist in
+ZR | 1768478400000 | 13pm ist in pst
+ZR | 1768478400000 | 25:00 utc to ist
+ZR | 1768478400000 | 1:30 foo to bar
+ZR | 1768478400000 | 9am usa to russia
+ZR | 1768478400000 | 5pm india to gb
+ZR | 1768478400000 | 2 kg to lb
+Z | 1784116800000 | 5pm ist in pst | 1 | 4:30 AM PST | -
+Z | 1784116800000 | 17:30 utc to jst | 1 | 2:30 AM (next day) JST | 17:30 read as 24-hour time
+Z | 1784116800000 | 9am est to cet | 1 | 3:00 PM CET | -
+Z | 1784116800000 | 12:00 gmt in ist | 1 | 5:30 PM IST | 12:00 read as 24-hour time
+Z | 1784116800000 | 8:15am pst to est | 1 | 11:15 AM EST | -
+Z | 1784116800000 | 11pm cet to utc | 1 | 9:00 PM UTC | -
+Z | 1784116800000 | 6pm to ist | 1 | 9:30 PM IST | from your time
+Z | 1784116800000 | 3:45pm sgt in london | 1 | 8:45 AM LONDON | -
+Z | 1784116800000 | 10am aest to utc | 1 | 12:00 AM UTC | -
+Z | 1784116800000 | 7 pm edt in ist | 1 | 4:30 AM (next day) IST | -
+Z | 1784116800000 | 0:30 jst to utc | 1 | 3:30 PM (previous day) UTC | 0:30 read as 24-hour time
+Z | 1784116800000 | now in tokyo | 1 | 9:00 PM TOKYO | -
+Z | 1784116800000 | now in utc | 1 | 12:00 PM UTC | -
+Z | 1784116800000 | now in dubai | 1 | 4:00 PM DUBAI | -
+Z | 1784116800000 | 12am utc in pst | 1 | 5:00 PM (previous day) PST | -
+Z | 1784116800000 | 12pm ist to utc | 1 | 6:30 AM UTC | -
+Z | 1784116800000 | 1:30 indian to sydney | 1 | 6:00 AM SYDNEY | 1:30 read as 24-hour time
+Z | 1784116800000 | 1:30pm indian to sydney | 1 | 6:00 PM SYDNEY | -
+Z | 1784116800000 | 9am new york to india | 1 | 6:30 PM INDIA | -
+Z | 1784116800000 | 9am New_York to India | 1 | 6:30 PM INDIA | -
+Z | 1784116800000 | 17:30 asia/kolkata to london | 1 | 1:00 PM LONDON | 17:30 read as 24-hour time
+Z | 1784116800000 | 12:00 kolkata to los angeles | 1 | 11:30 PM (previous day) LOS ANGELES | 12:00 read as 24-hour time
+Z | 1784116800000 | 10am japanese in british | 1 | 2:00 AM BRITISH | -
+Z | 1784116800000 | 2:30pm sao paulo to port-au-prince | 1 | 1:30 PM PORT-AU-PRINCE | -
+Z | 1784116800000 | now in kolkata | 1 | 5:30 PM KOLKATA | -
+Z | 1784116800000 | 1:30 to sydney | 1 | 9:30 AM SYDNEY | 1:30 read as 24-hour time · from your time
+Z | 1784116800000 | 9am to new york | 1 | 3:00 AM NEW YORK | from your time
+Z | 1784116800000 | now in usa | 1 | 8:00 AM Eastern (New York) | -
+Z | 1784116800000 | now in usa | 2 | 7:00 AM Central (Chicago) | -
+Z | 1784116800000 | now in usa | 3 | 6:00 AM Mountain (Denver) | -
+Z | 1784116800000 | now in usa | 4 | 5:00 AM Arizona (Phoenix) | -
+Z | 1784116800000 | now in usa | 5 | 5:00 AM Pacific (Los Angeles) | -
+Z | 1784116800000 | now in usa | 6 | 4:00 AM Alaska (Anchorage) | -
+Z | 1784116800000 | now in usa | 7 | 2:00 AM Hawaii (Honolulu) | -
+Z | 1784116800000 | 1:30 indian to american | 1 | 4:00 PM (previous day) Eastern (New York) | 1:30 read as 24-hour time
+Z | 1784116800000 | 1:30 indian to american | 2 | 3:00 PM (previous day) Central (Chicago) | 1:30 read as 24-hour time
+Z | 1784116800000 | 1:30 indian to american | 3 | 2:00 PM (previous day) Mountain (Denver) | 1:30 read as 24-hour time
+Z | 1784116800000 | 1:30 indian to american | 4 | 1:00 PM (previous day) Arizona (Phoenix) | 1:30 read as 24-hour time
+Z | 1784116800000 | 1:30 indian to american | 5 | 1:00 PM (previous day) Pacific (Los Angeles) | 1:30 read as 24-hour time
+Z | 1784116800000 | 1:30 indian to american | 6 | 12:00 PM (previous day) Alaska (Anchorage) | 1:30 read as 24-hour time
+Z | 1784116800000 | 1:30 indian to american | 7 | 10:00 AM (previous day) Hawaii (Honolulu) | 1:30 read as 24-hour time
+Z | 1784116800000 | 6pm india to canada | 1 | 10:00 AM Newfoundland (St Johns) | -
+Z | 1784116800000 | 6pm india to canada | 2 | 9:30 AM Atlantic (Halifax) | -
+Z | 1784116800000 | 6pm india to canada | 3 | 8:30 AM Eastern (Toronto) | -
+Z | 1784116800000 | 6pm india to canada | 4 | 7:30 AM Central (Winnipeg) | -
+Z | 1784116800000 | 6pm india to canada | 5 | 6:30 AM Saskatchewan (Regina) | -
+Z | 1784116800000 | 6pm india to canada | 6 | 6:30 AM Mountain (Edmonton) | -
+Z | 1784116800000 | 6pm india to canada | 7 | 5:30 AM Yukon (Whitehorse) | -
+Z | 1784116800000 | 6pm india to canada | 8 | 5:30 AM Pacific (Vancouver) | -
+Z | 1784116800000 | 9am usa to india | 1 | 6:30 PM INDIA from Eastern (New York) | -
+Z | 1784116800000 | 9am usa to india | 2 | 7:30 PM INDIA from Central (Chicago) | -
+Z | 1784116800000 | 9am usa to india | 3 | 8:30 PM INDIA from Mountain (Denver) | -
+Z | 1784116800000 | 9am usa to india | 4 | 9:30 PM INDIA from Arizona (Phoenix) | -
+Z | 1784116800000 | 9am usa to india | 5 | 9:30 PM INDIA from Pacific (Los Angeles) | -
+Z | 1784116800000 | 9am usa to india | 6 | 10:30 PM INDIA from Alaska (Anchorage) | -
+Z | 1784116800000 | 9am usa to india | 7 | 12:30 AM (next day) INDIA from Hawaii (Honolulu) | -
+Z | 1784116800000 | now in russia | 1 | 3:00 PM MSK (Moscow) | -
+Z | 1784116800000 | now in russia | 2 | 4:00 PM MSK+1 (Samara) | -
+Z | 1784116800000 | now in russia | 3 | 5:00 PM MSK+2 (Yekaterinburg) | -
+Z | 1784116800000 | now in russia | 4 | 6:00 PM MSK+3 (Omsk) | -
+Z | 1784116800000 | now in russia | 5 | 7:00 PM MSK+4 (Novosibirsk) | -
+Z | 1784116800000 | now in russia | 6 | 8:00 PM MSK+5 (Irkutsk) | -
+Z | 1784116800000 | now in russia | 7 | 9:00 PM MSK+6 (Yakutsk) | -
+Z | 1784116800000 | now in russia | 8 | 10:00 PM MSK+7 (Vladivostok) | -
+ZR | 1784116800000 | 5pm ist in
+ZR | 1784116800000 | 13pm ist in pst
+ZR | 1784116800000 | 25:00 utc to ist
+ZR | 1784116800000 | 1:30 foo to bar
+ZR | 1784116800000 | 9am usa to russia
+ZR | 1784116800000 | 5pm india to gb
+ZR | 1784116800000 | 2 kg to lb

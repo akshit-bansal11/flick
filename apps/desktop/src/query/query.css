@@ -1,0 +1,130 @@
+.query-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--l-sp-4);
+  padding: var(--l-sp-10) var(--l-sp-10) var(--l-sp-9);
+  border-top: 1px solid var(--l-line);
+  text-align: center;
+}
+
+.right .query-q {
+  margin-bottom: var(--l-sp-5);
+  font-size: var(--l-fs-body);
+  line-height: var(--l-lh-body);
+  font-weight: 600;
+}
+
+/* Persistent AI disclosure: stays above the answer while it is on screen. */
+.ai-mark {
+  margin: 0 0 var(--l-sp-5);
+  font-size: var(--l-fs-caption);
+  line-height: var(--l-lh-caption);
+  color: var(--l-muted);
+}
+
+.left .dot {
+  flex: none;
+  width: var(--l-sp-4);
+  height: var(--l-sp-4);
+  border-radius: var(--l-r-pill);
+  background: var(--l-ok);
+}
+
+.effort {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+.effort:hover {
+  background: var(--l-hover);
+}
+
+.effort:focus-visible,
+.query-btn:focus-visible {
+  outline: 2px solid var(--l-focus);
+  outline-offset: -2px;
+}
+
+.query-btn:active {
+  transform: scale(0.98);
+}
+
+/* Rounded accent caret after the streamed text; the text itself is never animated. */
+[data-answer][aria-busy="true"] > :last-child::after {
+  content: "";
+  display: inline-block;
+  width: var(--l-sp-4);
+  height: var(--l-sp-8);
+  margin-left: var(--l-sp-1);
+  vertical-align: text-bottom;
+  border-radius: var(--l-r-key);
+  background: var(--l-accent);
+  animation: caret var(--l-dur-caret) var(--l-ease-out) infinite;
+}
+
+@keyframes caret {
+  50% {
+    opacity: 0.15;
+  }
+}
+
+.query-thinking {
+  font: 500 var(--l-fs-caption) var(--l-mono);
+  color: var(--l-muted);
+}
+
+[data-answer] {
+  font-family: var(--l-prose);
+  white-space: pre-wrap;
+  font-size: var(--l-fs-body);
+  line-height: var(--l-lh-answer);
+}
+
+.query-error {
+  font-size: var(--l-fs-body);
+  line-height: var(--l-lh-body);
+  color: var(--l-err);
+}
+
+.query-empty-title {
+  font-size: var(--l-fs-title);
+  line-height: var(--l-lh-title);
+  font-weight: 600;
+}
+
+.query-empty-body {
+  max-width: 380px;
+  font-size: var(--l-fs-body);
+  line-height: var(--l-lh-body);
+  color: var(--l-muted);
+}
+
+.query-btn {
+  margin-top: var(--l-sp-4);
+  font: 500 var(--l-fs-body) var(--l-ui);
+  background: var(--l-accent);
+  color: var(--l-on-accent);
+  border: 0;
+  border-radius: var(--l-r-control);
+  padding: var(--l-sp-3) var(--l-sp-8);
+  cursor: pointer;
+  transition: transform var(--l-dur-fast) var(--l-ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-answer][aria-busy="true"] > :last-child::after {
+    animation: none;
+  }
+}
+
+/* The fetched model list can be long; it scrolls instead of pushing the effort row out. */
+.left .models {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}

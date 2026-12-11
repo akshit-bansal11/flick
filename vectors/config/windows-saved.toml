@@ -1,0 +1,63 @@
+# What the Windows app writes, with values changed from the defaults.
+schema_version = 1
+
+[general]
+hotkey = "Ctrl+Space"
+explain_hotkey = "Alt+Shift+E"
+launch_at_startup = true
+first_run_done = true
+tutorial_done = true
+check_updates = false
+snipslate_migrated = true
+
+[appearance]
+scheme = "dark"
+dark_theme = "midnight"
+
+[window]
+max_results = 7
+
+[modes.find]
+enabled = true
+roots = ["Desktop", "Documents"]
+extra_roots = ['D:\dev']
+include_drives = false
+
+[modes.query]
+enabled = true
+effort = "high"
+max_tokens = 2048
+thinking_mode = "ollama/llama3"
+
+[apps]
+scan_programs = false
+skip = ["node_modules", 'target\*\deps', 'E:\']
+
+[home]
+pins = ["app:com.apple.Safari", "file:/Users/x/notes.txt"]
+
+[integrations]
+markdown_file = "/Users/x/capture.md"
+
+[integrations.spotify]
+client_id = "abc123"
+redirect_port = 43920
+
+[integrations.youtube]
+use_api = true
+
+[integrations.obsidian]
+vault = "/Users/x/Vault"
+daily_note_format = "YYYY-MM-DD"
+daily_folder = "Daily"
+
+[integrations.notion]
+database_id = "db1"
+
+[[integrations.webhooks]]
+name = "ops"
+enabled = true
+host = "hooks.example.com"
+
+[[integrations.webhooks]]
+name = "second"

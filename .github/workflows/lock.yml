@@ -1,0 +1,41 @@
+name: Lock
+
+# Regenerates pnpm-lock.yaml and Cargo.lock on GitHub, because nothing runs pnpm or cargo on the maintainer's laptop.
+# Run: gh workflow run lock.yml --ref <branch>, then gh run download <run-id> -n locks and commit both files.
+on:
+  # A manifest change on any branch produces the matching lock file as an artifact.
+  push:
+    paths: ["**/package.json", "pnpm-workspace.yaml", "**/Cargo.toml", ".github/workflows/lock.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Regenerate the lock files
+        run: |
+          pnpm install --lockfile-only --ignore-scripts
+          cargo metadata --format-version 1 > /dev/null
+          # Transitive only; keeps it at its newest compatible release (RUSTSEC-2026-0594).
+          cargo update -p cookie
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: locks
+          path: |
+            pnpm-lock.yaml
+            Cargo.lock

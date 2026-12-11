@@ -1,0 +1,61 @@
+name: E2E macOS
+
+# Manual only (gh workflow run e2e-macos.yml): never runs on push, so it costs nothing per commit.
+# GitHub's macOS runners cannot grant Accessibility (TCC), so no key can be injected from outside the app (CGEventPost,
+# osascript System Events). The closest honest run is in process: `Flick --e2e <dir>` (apps/macos/Sources/Flick/Platform/
+# EndToEnd.swift) builds the real feature registry with every real feature and its bundled data, the real BarController and
+# bar panel, over a fresh config in a temporary home, hands key events to the panel as AppKit delivers a key press, and reads
+# what the bar's views hold. Not covered: the global hotkey (Carbon), the menu bar item, the Settings window (the run records
+# which section the bar asked for) and anything that needs Accessibility or Screen Recording.
+# Writes result.md (pass/FAIL rows, the Windows and Linux scenarios that exist on the Mac) and one PNG of the bar per scenario.
+# Download with: gh run download <run-id> -n e2e-macos
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-macos:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build
+        working-directory: apps/macos
+        timeout-minutes: 15
+        run: swift build --product Flick
+
+      - name: Run E2E
+        working-directory: apps/macos
+        timeout-minutes: 12
+        run: |
+          out="$GITHUB_WORKSPACE/e2e"
+          mkdir -p "$out"
+          swift run --skip-build Flick --e2e "$out" > "$out/app.stdout.txt" 2> "$out/app.stderr.txt" \
+            || echo "::error::Flick --e2e exited with $?"
+          cat "$out/app.stdout.txt"
+          if [ -f "$out/result.md" ]; then cat "$out/result.md" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Stop the app
+        if: always()
+        run: |
+          pkill -x Flick || true
+          sleep 1
+          if pgrep -x Flick > /dev/null; then pkill -9 -x Flick || true; echo "Killed a stuck Flick"; else echo "All stopped"; fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: e2e-macos
+          path: e2e/
+          retention-days: 14
+
+      - name: Fail on any failed scenario
+        if: always()
+        run: |
+          if [ ! -f e2e/result.md ]; then echo "::error::no result.md: the run did not finish"; exit 1; fi
+          if grep -q '\*\*FAIL\*\*' e2e/result.md; then echo "::error::a scenario failed (see the job summary)"; exit 1; fi

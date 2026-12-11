@@ -1,0 +1,10 @@
+# Copied data files: a stale copy fails a test. Rust checks each copy is byte-identical to its source; the
+# Swift test checks the SHA-256 of its bundled copy.
+# H | file under crates/launcher-core/src/theme/, copied to the same path under
+#     apps/macos/Sources/FlickCore/Resources/ | sha256 of its bytes
+# F | source file from the repo root | its copy under apps/macos/Sources/FlickCore/Resources/ | sha256 of its bytes
+H | seeds/flick.json | fa1e9530d35bb39d11b348b8bea312ecae73d5aa9bf70b1a2c8bbb0e2050818b
+H | seeds/ports.json | e7a864457c1c83d7b0ce760d63935d4dde4646b7e08f9ac9f7fb9f1283c0097b
+F | crates/features/data/emoji.tsv | emoji/emoji.tsv | 0cabb4820e18779bfb2752d0378e3955721011a2f90692d0af7db4e8d32ceb25
+F | crates/features/data/symbols.tsv | emoji/symbols.tsv | 1b1103cd56d8690d54f281a6e73ff391fb3885515079675c573b3124804e39ad
+F | crates/features/data/zones.tsv | zones/zones.tsv | d502218e91e4abe2730631a6b7a4326738528547e6b3b117ae8f1c61d541bd71

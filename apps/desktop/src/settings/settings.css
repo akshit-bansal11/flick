@@ -1,0 +1,394 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--l-line) transparent;
+}
+
+/* The settings window: sidebar and a scrolling page, in the sans face. */
+.s-shell {
+  display: grid;
+  grid-template-columns: var(--l-snav-w) minmax(0, 1fr);
+  height: 100%;
+  overflow: hidden;
+  background: var(--l-bg);
+  color: var(--l-text);
+  font: var(--l-fs-body) / var(--l-lh-body) var(--l-prose);
+}
+.s-mono {
+  font-family: var(--l-mono);
+}
+.s-muted {
+  color: var(--l-muted);
+}
+
+/* Sidebar: header, grouped icon items, About pinned to the bottom. */
+.s-nav {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: var(--l-sp-8) var(--l-sp-4);
+  overflow-y: auto;
+  border-right: var(--l-border);
+  background: var(--l-panel);
+}
+.s-nav-head {
+  display: flex;
+  align-items: center;
+  gap: var(--l-sp-4);
+  padding: 0 var(--l-sp-6) var(--l-sp-6);
+  font-weight: 600;
+}
+.s-nav-brand {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--l-sp-1);
+  background: var(--l-accent);
+}
+.s-nav-group {
+  padding: var(--l-sp-6) var(--l-sp-6) var(--l-sp-2);
+  color: var(--l-muted);
+  font-size: var(--l-fs-caption);
+  font-weight: 600;
+}
+.s-nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--l-sp-6);
+  min-height: var(--l-row);
+  padding: 0 var(--l-sp-6);
+  border: 0;
+  border-radius: var(--l-r-control);
+  background: transparent;
+  color: var(--l-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--l-dur-press) var(--l-ease-out);
+}
+.s-nav-item:hover {
+  background: var(--l-hover);
+}
+.s-nav-item[aria-current="page"] {
+  background: var(--l-sel);
+}
+.s-nav-item[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 3px;
+  height: 16px;
+  border-radius: var(--l-r-pill);
+  background: var(--l-accent);
+  transform: translateY(-50%);
+}
+.s-nav-meta {
+  margin-left: auto;
+  color: var(--l-muted);
+  font-size: var(--l-fs-micro);
+}
+.s-nav-count {
+  padding: 0 var(--l-sp-3);
+  border-radius: var(--l-r-pill);
+  background: var(--l-surface);
+}
+.s-nav-end {
+  margin-top: auto;
+}
+.s-ico {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+/* Page: scrolls inside the window; .s-page keeps the line length readable. */
+.s-main {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  animation: page-in var(--l-dur-press) var(--l-ease-out);
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+  }
+}
+.s-page {
+  box-sizing: border-box;
+  max-width: var(--l-panel-w);
+  padding: var(--l-sp-11);
+}
+.s-head {
+  display: flex;
+  align-items: center;
+  gap: var(--l-sp-8);
+  margin-bottom: var(--l-sp-11);
+}
+.s-tile {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--l-r-card);
+  background: var(--l-sel);
+  color: var(--l-accent-text);
+}
+.s-tile .s-ico {
+  width: 22px;
+  height: 22px;
+}
+.s-h1 {
+  margin: 0;
+  font-size: var(--l-fs-title);
+  line-height: var(--l-lh-title);
+  font-weight: 600;
+}
+.s-lede {
+  margin: 0;
+  color: var(--l-muted);
+  font-size: var(--l-fs-body);
+  line-height: var(--l-lh-body);
+}
+
+/* Section: a heading over one card of rows. */
+.s-sec + .s-sec {
+  margin-top: var(--l-sp-11);
+}
+.s-h2 {
+  margin: 0 0 var(--l-sp-4);
+  font-size: var(--l-fs-body);
+  line-height: var(--l-lh-body);
+  font-weight: 600;
+}
+.s-cap {
+  margin: 0 0 var(--l-sp-4);
+  color: var(--l-muted);
+  font-size: var(--l-fs-caption);
+  line-height: var(--l-lh-caption);
+}
+.s-card {
+  overflow: hidden;
+  border: var(--l-border);
+  border-radius: var(--l-r-card);
+  background: var(--l-panel);
+}
+
+/* Row (SettingRow): label and description left, value and control right, body underneath. */
+.sr {
+  display: grid;
+  /* The label keeps at least 40%: a long value (a URL) truncates instead of squeezing it. */
+  grid-template-columns: minmax(40%, 1fr) minmax(0, auto);
+  align-items: center;
+  column-gap: var(--l-sp-8);
+  padding: var(--l-sp-7) var(--l-sp-9);
+}
+.sr + .sr {
+  border-top: var(--l-border);
+}
+.sr-label {
+  font-weight: 500;
+}
+.sr-desc {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--l-muted-strong);
+  font-size: var(--l-fs-caption);
+  line-height: var(--l-lh-caption);
+}
+.sr-ctl {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--l-sp-4);
+  min-width: 0;
+}
+.sr-ctl > .s-mono {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sr-ctl > :not(.s-mono) {
+  flex: none;
+}
+.sr-body {
+  grid-column: 1 / -1;
+  margin-top: var(--l-sp-5);
+}
+.sr-body:empty {
+  display: none;
+}
+/* A hotkey in a row reads as a keycap chip. */
+.sr-ctl .key {
+  padding: var(--l-sp-2) var(--l-sp-4);
+  border: var(--l-border);
+  border-radius: var(--l-r-key);
+  background: var(--l-surface);
+  font-size: var(--l-fs-caption);
+}
+/* A hotkey's recorder and Clear share the row's one control cell. */
+.hk {
+  display: flex;
+  gap: var(--l-sp-3);
+}
+
+/* Switch (OnOff): the On or Off text, then a native checkbox drawn as a track and knob. */
+.sw {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--l-sp-4);
+  color: var(--l-muted);
+  font-size: var(--l-fs-caption);
+  cursor: pointer;
+}
+.sw:has(input:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+.sw input {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 22px;
+  margin: 0;
+  border: 1px solid var(--l-control-edge);
+  border-radius: var(--l-r-pill);
+  background: transparent;
+  cursor: inherit;
+  transition:
+    background-color var(--l-dur-press) var(--l-ease-out),
+    border-color var(--l-dur-press) var(--l-ease-out);
+}
+.sw input::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--l-r-pill);
+  background: var(--l-muted);
+  transform: translateY(-50%);
+  transition:
+    transform var(--l-dur-press) var(--l-ease-out),
+    background-color var(--l-dur-press) var(--l-ease-out);
+}
+.sw input:checked {
+  border-color: var(--l-accent);
+  background: var(--l-accent);
+}
+.sw input:checked::before {
+  background: var(--l-on-accent);
+  transform: translate(18px, -50%);
+}
+
+/* Buttons. Control edges use --l-control-edge: 3:1 against the ground, unlike the hairline --l-line. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--l-sp-3);
+  min-height: var(--l-control-h);
+  padding: 0 var(--l-sp-7);
+  border: 1px solid var(--l-control-edge);
+  border-radius: var(--l-r-control);
+  background: var(--l-surface);
+  color: var(--l-text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--l-dur-press) var(--l-ease-out);
+}
+.btn:hover:not(:disabled) {
+  background: var(--l-hover);
+}
+.btn.pri {
+  border-color: var(--l-accent);
+  background: var(--l-accent);
+  color: var(--l-on-accent);
+  font-weight: 600;
+}
+.btn.pri:hover:not(:disabled) {
+  background: var(--l-accent);
+  filter: brightness(1.08);
+}
+.btn.danger {
+  border-color: var(--l-err);
+  color: var(--l-err);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Shared form rules used by the settings pages. */
+.s-row-label {
+  font-weight: 500;
+}
+.s-help {
+  color: var(--l-muted-strong);
+  font-size: var(--l-fs-caption);
+  line-height: var(--l-lh-caption);
+}
+.s-error {
+  color: var(--l-err);
+  font-size: var(--l-fs-caption);
+  line-height: var(--l-lh-caption);
+}
+.s-select,
+.s-input {
+  box-sizing: border-box;
+  min-height: var(--l-control-h);
+  padding: 0 var(--l-sp-6);
+  border: 1px solid var(--l-control-edge);
+  border-radius: var(--l-r-control);
+  background: var(--l-bg);
+  color: var(--l-text);
+  font: inherit;
+}
+.s-roots {
+  display: flex;
+  flex-direction: column;
+  gap: var(--l-sp-4);
+}
+.s-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.s-list-item,
+.s-add {
+  display: flex;
+  align-items: center;
+  gap: var(--l-sp-4);
+}
+.s-list-item {
+  justify-content: space-between;
+  padding: var(--l-sp-2) 0;
+}
+.s-path {
+  font-family: var(--l-mono);
+  font-size: var(--l-fs-caption);
+  overflow-wrap: anywhere;
+}
+.s-input {
+  flex: 1;
+}
+
+.s-nav-item:focus-visible,
+.btn:focus-visible,
+.sw input:focus-visible,
+.s-select:focus-visible,
+.s-input:focus-visible {
+  outline: 2px solid var(--l-focus);
+  outline-offset: 2px;
+}

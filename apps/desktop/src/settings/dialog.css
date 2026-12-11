@@ -1,0 +1,96 @@
+.key-dialog-scrim {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--l-scrim);
+}
+.key-dialog {
+  width: min(480px, 90vw);
+  display: flex;
+  flex-direction: column;
+  gap: var(--l-sp-6);
+  padding: var(--l-sp-9);
+  background: var(--l-panel);
+  color: var(--l-text);
+  border: var(--l-border);
+  border-radius: var(--l-r-card);
+  box-shadow: var(--l-shadow-modal);
+  font-family: var(--l-prose);
+  font-size: var(--l-fs-body);
+  line-height: var(--l-lh-body);
+}
+.key-dialog h2 {
+  margin: 0;
+  font-size: var(--l-fs-title);
+  font-weight: 600;
+  line-height: var(--l-lh-title);
+}
+.key-dialog p {
+  margin: 0;
+  color: var(--l-muted);
+}
+.key-dialog-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--l-sp-2);
+  font-weight: 500;
+}
+.key-dialog input[type="password"] {
+  flex: none;
+  font-family: var(--l-mono);
+}
+.key-dialog-ack {
+  display: flex;
+  gap: var(--l-sp-4);
+  align-items: center;
+}
+.key-dialog p.key-dialog-error {
+  color: var(--l-err);
+}
+.key-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--l-sp-4);
+}
+.key-dialog :focus-visible {
+  outline: 2px solid var(--l-focus);
+  outline-offset: 1px;
+}
+.imp-dialog {
+  width: min(640px, 92vw);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+.imp-map {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--l-fs-caption);
+}
+.imp-map th,
+.imp-map td {
+  padding: var(--l-sp-2) var(--l-sp-4) var(--l-sp-2) 0;
+  text-align: left;
+  font-weight: normal;
+}
+.imp-map thead th {
+  color: var(--l-muted);
+}
+.imp-map td:nth-child(3) {
+  font-family: var(--l-mono);
+  white-space: nowrap;
+}
+.imp-sw {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: var(--l-sp-3);
+  vertical-align: middle;
+  border-radius: var(--l-r-control);
+  box-shadow: 0 0 0 1px var(--l-line);
+}
+.imp-notes {
+  margin: 0;
+  padding-left: var(--l-sp-7);
+  color: var(--l-warn);
+}

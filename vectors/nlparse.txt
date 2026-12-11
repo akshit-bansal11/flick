@@ -1,0 +1,192 @@
+# Natural-language parser vectors, written by the Rust test nlparse_vectors (FLICK_WRITE_VECTORS=1); never edit by hand.
+# P | today | phrase | terms | roots | exts | modified: parse(phrase, today). terms, roots and exts are space-separated in order, - for none;
+#   roots are Desktop, Documents, Downloads, Pictures, Music, Videos; modified is start..end (inclusive days, YYYY-MM-DD) or -
+# N | phrase | 1 or 0: is_natural(phrase)
+# A | ext | 1 or 0: may_auto_open(ext)
+P | 2024-05-15 | open my pfp from pictures | - | Pictures | jpg jpeg png webp heic gif bmp | -
+P | 2024-05-15 | pdf from yesterday | - | - | pdf | 2024-05-14..2024-05-14
+P | 2024-05-15 | the invoice i downloaded last week | invoice | - | - | 2024-05-06..2024-05-12
+P | 2024-05-15 | screenshots from today | - | - | jpg jpeg png webp heic gif bmp | 2024-05-15..2024-05-15
+P | 2024-05-15 | budget sheet | budget | - | xlsx xls csv | -
+P | 2024-05-15 | resume.pdf | resume | - | pdf | -
+P | 2024-05-15 | photos from march | - | - | jpg jpeg png webp heic gif bmp | 2024-03-01..2024-03-31
+P | 2024-05-15 | song from downloads | - | Downloads | mp3 flac wav m4a ogg | -
+P | 2024-05-15 | that deck from last month | - | - | pptx ppt odp | 2024-04-01..2024-04-30
+P | 2024-05-15 | notes on desktop | notes | Desktop | - | -
+P | 2024-05-15 | video from 3 days ago | - | - | mp4 mkv mov avi webm | 2024-05-12..2024-05-12
+P | 2024-05-15 | files from monday | - | - | - | 2024-05-13..2024-05-13
+P | 2024-05-15 | find tax return in my documents | tax return | Documents | - | -
+P | 2024-05-15 | show me the report on the desktop | report | Desktop | - | -
+P | 2024-05-15 | get my music from the music folder | - | Music | mp3 flac wav m4a ogg | -
+P | 2024-05-15 | downloads folder zip | - | Downloads | zip 7z rar tar gz | -
+P | 2024-05-15 | archive from this week | - | - | zip 7z rar tar gz | 2024-05-13..2024-05-19
+P | 2024-05-15 | slides from this month | - | - | pptx ppt odp | 2024-05-01..2024-05-31
+P | 2024-05-15 | spreadsheet from last year | - | - | xlsx xls csv | 2023-01-01..2023-12-31
+P | 2024-05-15 | excel this year | - | - | xlsx xls csv | 2024-01-01..2024-12-31
+P | 2024-05-15 | document from last 7 days | - | - | docx doc odt rtf txt | 2024-05-08..2024-05-15
+P | 2024-05-15 | movie called inception | inception | - | mp4 mkv mov avi webm | -
+P | 2024-05-15 | image named logo | logo | - | jpg jpeg png webp heic gif bmp | -
+P | 2024-05-15 | clip from friday | - | - | mp4 mkv mov avi webm | 2024-05-10..2024-05-10
+P | 2024-05-15 | notes from wednesday | notes | - | - | 2024-05-08..2024-05-08
+P | 2024-05-15 | report in june | report | - | - | 2023-06-01..2023-06-30
+P | 2024-05-15 | report in may | report | - | - | 2024-05-01..2024-05-31
+P | 2024-05-15 | report in december | report | - | - | 2023-12-01..2023-12-31
+P | 2024-05-15 | a .pdf | - | - | pdf | -
+P | 2024-05-15 | .docx contract | contract | - | docx | -
+P | 2024-05-15 | Notes.TXT | notes | - | txt | -
+P | 2024-05-15 | PHOTOS FROM PICTURES! | - | Pictures | jpg jpeg png webp heic gif bmp | -
+P | 2024-05-15 | budget, sheet. | budget | - | xlsx xls csv | -
+P | 2024-05-15 | pictures folder holiday | holiday | Pictures | - | -
+P | 2024-05-15 | holiday photos from the pictures folder | holiday | Pictures | jpg jpeg png webp heic gif bmp | -
+P | 2024-05-15 | meeting notes from last month on desktop | meeting notes | Desktop | - | 2024-04-01..2024-04-30
+P | 2024-05-15 | find the pdf called taxes from last year | taxes | - | pdf | 2023-01-01..2023-12-31
+P | 2024-05-15 | pic pdf | - | - | jpg jpeg png webp heic gif bmp pdf | -
+P | 2024-05-15 | photo photos | - | - | jpg jpeg png webp heic gif bmp | -
+P | 2024-05-15 | which file was modified yesterday | - | - | - | 2024-05-14..2024-05-14
+P | 2024-05-15 | hello | hello | - | - | -
+P | 2024-05-15 |  | - | - | - | -
+P | 2024-05-15 | open | - | - | - | -
+P | 2024-05-15 | last | - | - | - | -
+P | 2024-05-15 | in videos | - | Videos | - | -
+P | 2024-05-15 | ppt from the docs | - | Documents | pptx ppt odp | -
+P | 2024-05-15 | song track 2 days ago | - | - | mp3 flac wav m4a ogg | 2024-05-13..2024-05-13
+P | 2024-05-15 | report today yesterday | report | - | - | 2024-05-14..2024-05-14
+P | 2024-05-15 | in the downloads folder | - | Downloads | - | -
+P | 2024-05-15 | from my desktop | - | Desktop | - | -
+P | 2024-05-15 | inside documents | - | Documents | - | -
+P | 2024-05-15 | into the my your music | - | Music | - | -
+P | 2024-05-15 | at desktop | - | Desktop | - | -
+P | 2024-05-15 | of videos | - | Videos | - | -
+P | 2024-05-15 | to download | - | Downloads | - | -
+P | 2024-05-15 | docs folder | - | Documents | - | -
+P | 2024-05-15 | video folder | - | Videos | - | -
+P | 2024-05-15 | desktop | desktop | - | - | -
+P | 2024-05-15 | documents | - | - | docx doc odt rtf txt | -
+P | 2024-05-15 | pictures | - | - | jpg jpeg png webp heic gif bmp | -
+P | 2024-05-15 | in pictures and in music | - | Pictures Music | - | -
+P | 2024-05-15 | the desktop folder report | report | Desktop | - | -
+P | 2024-05-15 | notes in the | notes | - | - | -
+P | 2024-05-15 | last 0 days | - | - | - | 2024-05-15..2024-05-15
+P | 2024-05-15 | 0 days ago | - | - | - | 2024-05-15..2024-05-15
+P | 2024-05-15 | 1 day ago | - | - | - | 2024-05-14..2024-05-14
+P | 2024-05-15 | last 1 day | - | - | - | 2024-05-14..2024-05-15
+P | 2024-05-15 | last 30 days | - | - | - | 2024-04-15..2024-05-15
+P | 2024-05-15 | last two days | two days | - | - | -
+P | 2024-05-15 | few days ago | few days ago | - | - | -
+P | 2024-05-15 | last monday | - | - | - | 2024-05-13..2024-05-13
+P | 2024-05-15 | this friday | - | - | - | 2024-05-10..2024-05-10
+P | 2024-05-15 | on sunday | - | - | - | 2024-05-12..2024-05-12
+P | 2024-05-15 | sat | - | - | - | 2024-05-11..2024-05-11
+P | 2024-05-15 | tues | - | - | - | 2024-05-14..2024-05-14
+P | 2024-05-15 | thurs | - | - | - | 2024-05-09..2024-05-09
+P | 2024-05-15 | wed | - | - | - | 2024-05-08..2024-05-08
+P | 2024-05-15 | in may | - | - | - | 2024-05-01..2024-05-31
+P | 2024-05-15 | may | - | - | - | 2024-05-01..2024-05-31
+P | 2024-05-15 | january report | report | - | - | 2024-01-01..2024-01-31
+P | 2024-05-15 | this week | - | - | - | 2024-05-13..2024-05-19
+P | 2024-05-15 | last week | - | - | - | 2024-05-06..2024-05-12
+P | 2024-05-15 | this month | - | - | - | 2024-05-01..2024-05-31
+P | 2024-05-15 | this year | - | - | - | 2024-01-01..2024-12-31
+P | 2024-05-15 | last year | - | - | - | 2023-01-01..2023-12-31
+P | 2024-05-15 | yesterday | - | - | - | 2024-05-14..2024-05-14
+P | 2024-05-15 | today | - | - | - | 2024-05-15..2024-05-15
+P | 2024-05-15 | last month this week | - | - | - | 2024-05-13..2024-05-19
+P | 2024-05-15 | march april | - | - | - | 2024-04-01..2024-04-30
+P | 2024-05-15 | report.final.pdf | report.final | - | pdf | -
+P | 2024-05-15 | v1.2 notes | v1.2 notes | - | - | -
+P | 2024-05-15 | tar.gz backup | tar backup | - | gz | -
+P | 2024-05-15 | .tar.gz | .tar | - | gz | -
+P | 2024-05-15 | ...pdf | .. | - | pdf | -
+P | 2024-05-15 | photo.jpeg from today | photo | - | jpeg | 2024-05-15..2024-05-15
+P | 2024-05-15 | my .MP3 | - | - | mp3 | -
+P | 2024-05-15 | .toolong | .toolong | - | - | -
+P | 2024-05-15 | .123 | .123 | - | - | -
+P | 2024-05-15 | x.123 | x.123 | - | - | -
+P | 2024-05-15 | music video | - | - | mp3 flac wav m4a ogg mp4 mkv mov avi webm | -
+P | 2024-05-15 | word document | - | - | docx doc odt rtf txt | -
+P | 2024-05-15 | powerpoint presentations | - | - | pptx ppt odp | -
+P | 2024-05-15 | spreadsheets sheets | - | - | xlsx xls csv | -
+P | 2024-05-15 | track tracks audio | - | - | mp3 flac wav m4a ogg | -
+P | 2024-05-15 | archives | - | - | zip 7z rar tar gz | -
+P | 2024-05-15 | pdfs | - | - | pdf | -
+P | 2024-05-15 | please find me some files | - | - | - | -
+P | 2024-05-15 | all of your files about tax | tax | - | - | -
+P | 2024-05-15 | (invoice) | invoice | - | - | -
+P | 2024-05-15 | "quoted name" | quoted name | - | - | -
+P | 2024-05-15 | -dash- name | dash name | - | - | -
+P | 2024-05-15 | it was the thing i created | thing | - | - | -
+P | 2024-05-15 | edited saved modified | - | - | - | -
+P | 2024-05-15 | Open My Budget | budget | - | - | -
+P | 2024-05-13 | monday | - | - | - | 2024-05-06..2024-05-06
+P | 2024-05-13 | sunday | - | - | - | 2024-05-12..2024-05-12
+P | 2024-05-13 | this week | - | - | - | 2024-05-13..2024-05-19
+P | 2024-05-13 | last week | - | - | - | 2024-05-06..2024-05-12
+P | 2024-05-13 | tuesday report | report | - | - | 2024-05-07..2024-05-07
+P | 2024-01-10 | last month | - | - | - | 2023-12-01..2023-12-31
+P | 2024-01-10 | photos from march | - | - | jpg jpeg png webp heic gif bmp | 2023-03-01..2023-03-31
+P | 2024-01-10 | january | - | - | - | 2024-01-01..2024-01-31
+P | 2024-01-10 | december | - | - | - | 2023-12-01..2023-12-31
+P | 2024-01-10 | last week | - | - | - | 2024-01-01..2024-01-07
+P | 2024-01-10 | last 15 days | - | - | - | 2023-12-26..2024-01-10
+P | 2024-03-01 | yesterday | - | - | - | 2024-02-29..2024-02-29
+P | 2024-03-01 | last month | - | - | - | 2024-02-01..2024-02-29
+P | 2024-03-01 | february | - | - | - | 2024-02-01..2024-02-29
+P | 2024-03-01 | 1 day ago | - | - | - | 2024-02-29..2024-02-29
+P | 2024-03-01 | this month | - | - | - | 2024-03-01..2024-03-31
+P | 2023-12-31 | this week | - | - | - | 2023-12-25..2023-12-31
+P | 2023-12-31 | sunday | - | - | - | 2023-12-24..2023-12-24
+P | 2023-12-31 | last week | - | - | - | 2023-12-18..2023-12-24
+P | 2023-12-31 | this year | - | - | - | 2023-01-01..2023-12-31
+P | 2023-12-31 | december | - | - | - | 2023-12-01..2023-12-31
+P | 2023-12-31 | january | - | - | - | 2023-01-01..2023-01-31
+P | 2024-12-31 | last week | - | - | - | 2024-12-23..2024-12-29
+P | 2024-12-31 | this week | - | - | - | 2024-12-30..2025-01-05
+P | 2024-12-31 | monday | - | - | - | 2024-12-30..2024-12-30
+P | 2024-12-31 | next year | next year | - | - | -
+P | 2024-12-31 | last year | - | - | - | 2023-01-01..2023-12-31
+N | open my file | 1
+N | a b c | 1
+N | from x | 1
+N | the x | 1
+N | last | 1
+N | yesterday | 1
+N | invoice.pdf in | 1
+N | My Photo | 1
+N |  | 0
+N | budget | 0
+N | budget sheet | 0
+N | notes pdf | 0
+N | Chrome | 0
+N | that | 1
+N | in | 1
+N | THE | 1
+N | budget sheet 2024 | 1
+N | today | 0
+N | this week | 0
+N | !!! ??? | 0
+N | a, b | 0
+N | my. | 1
+A | pdf | 1
+A | .PNG | 1
+A | docx | 1
+A | mp4 | 1
+A | md | 1
+A | jpeg | 1
+A | heic | 1
+A | csv | 1
+A | MD | 1
+A | txt | 1
+A | pptx | 1
+A | flac | 1
+A | exe | 0
+A | lnk | 0
+A | xlsm | 0
+A | zip | 0
+A | gz | 0
+A | html | 0
+A | svg | 0
+A | sh | 0
+A | unknownext | 0
+A |  | 0
+A | pdf:evil.exe | 0
+A | ..pdf | 1

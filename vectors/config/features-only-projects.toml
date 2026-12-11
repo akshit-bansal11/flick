@@ -1,0 +1,5 @@
+[general]
+first_run_done = true
+
+[features.projects]
+roots = ['D:\dev']

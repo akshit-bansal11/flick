@@ -1,0 +1,16 @@
+# Store vectors, written by the Rust test store_vectors (FLICK_WRITE_VECTORS=1); never edit by hand.
+# P | age of the last launch, days | launches | kept or pruned when the store opens (older than 90 days and decayed below 0.05 goes)
+# Q | picks as prefix>item;... in order | typed text | learned item, or - when none
+P | 100 | 1 | pruned
+P | 91 | 1 | pruned
+P | 89 | 1 | kept
+P | 30 | 1 | kept
+P | 200 | 5 | pruned
+P | 100 | 2000 | kept
+P | 91 | 800 | kept
+Q | a>x;a>y | a | y
+Q | a>x;a>y;a>x | a | x
+Q | Ab>x | aB | x
+Q | a>x | b | -
+Q | ab>x;a>y;ab>x | a | y
+Q | ab>x;a>y;ab>x | AB | x

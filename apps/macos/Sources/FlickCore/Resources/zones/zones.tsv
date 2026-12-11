@@ -1,0 +1,297 @@
+# Place names for the Calc time-zone conversion (`=` prefix): countries, demonyms and abbreviations.
+# Shared byte-for-byte by Windows (crates/features/src/math/zones.rs), Mac and Linux.
+# City names are not listed here: each app reads them from its own IANA zone list at run time.
+#
+# Format: one place per line, two fields separated by one tab. Lines starting with # are comments.
+#   names: lowercase names separated by "," (a name may hold spaces; never a comma or a tab)
+#   zones: IANA ids separated by ","; when there are several, each is followed by "=" and a label
+#          and the place gives one row per zone, shown as "label (city)", in the order listed.
+# A name here wins over a city of the same name.
+#
+# Sources: country names from iso3166.tab and zones from zone.tab of the IANA tz database 2025b
+# (public domain), https://data.iana.org/time-zones/. Names with brackets, "&" or accents are
+# rewritten in plain English; demonyms and abbreviations are added by hand.
+#
+# Countries with several zones in zone.tab: one zone per distinct clock (UTC offset in January and
+# in July), the main city of that clock, in zone.tab order. Clocks that cover only outlying islands
+# or a single small locality are left out; type their city instead (galapagos, azores, chatham).
+# At most 8 zones per place. Russia has 11 clocks: Kaliningrad, Magadan and Kamchatka, the three
+# with the fewest people, are left out. Countries listed with one zone although zone.tab has more:
+# Argentina, China, Cyprus, Germany, Ecuador, Greenland, Kazakhstan, Malaysia, Marshall Islands,
+# New Zealand, French Polynesia, Papua New Guinea, Palestine, Portugal, Ukraine and Uzbekistan
+# (their other zones share the main clock or are left out as above). Antarctica and the US minor
+# outlying islands are not listed.
+#
+# Abbreviations are ambiguous in the wild; choices made: IST is India (not Irish or Israel), CST is
+# US Central (not China), BST is British Summer Time. Zones follow DST, so "pst" in July gives
+# Pacific daylight time.
+
+# Abbreviations
+ist	Asia/Kolkata
+pst,pdt	America/Los_Angeles
+mst,mdt	America/Denver
+cst,cdt	America/Chicago
+est,edt	America/New_York
+cet,cest	Europe/Paris
+eet,eest	Europe/Athens
+gmt	GMT
+utc	UTC
+bst	Europe/London
+jst	Asia/Tokyo
+kst	Asia/Seoul
+sgt	Asia/Singapore
+hkt	Asia/Hong_Kong
+aest,aedt	Australia/Sydney
+nzst	Pacific/Auckland
+
+# Cities that are not IANA zone names
+delhi,new delhi,mumbai	Asia/Kolkata
+
+# Countries with several clocks
+united states,united states of america,usa,us,american	America/New_York=Eastern,America/Chicago=Central,America/Denver=Mountain,America/Phoenix=Arizona,America/Los_Angeles=Pacific,America/Anchorage=Alaska,Pacific/Honolulu=Hawaii
+canada,canadian	America/St_Johns=Newfoundland,America/Halifax=Atlantic,America/Toronto=Eastern,America/Winnipeg=Central,America/Regina=Saskatchewan,America/Edmonton=Mountain,America/Whitehorse=Yukon,America/Vancouver=Pacific
+russia,russian	Europe/Moscow=MSK,Europe/Samara=MSK+1,Asia/Yekaterinburg=MSK+2,Asia/Omsk=MSK+3,Asia/Novosibirsk=MSK+4,Asia/Irkutsk=MSK+5,Asia/Yakutsk=MSK+6,Asia/Vladivostok=MSK+7
+australia,australian	Australia/Sydney=New South Wales,Australia/Brisbane=Queensland,Australia/Adelaide=South Australia,Australia/Darwin=Northern Territory,Australia/Perth=Western Australia
+brazil,brazilian	America/Sao_Paulo=Brasilia,America/Manaus=Amazon,America/Rio_Branco=Acre
+mexico,mexican	America/Mexico_City=Central,America/Cancun=Southeast,America/Mazatlan=Pacific,America/Tijuana=Northwest
+indonesia,indonesian	Asia/Jakarta=Western,Asia/Makassar=Central,Asia/Jayapura=Eastern
+chile,chilean	America/Santiago=Mainland,America/Punta_Arenas=Magallanes
+spain,spanish	Europe/Madrid=Mainland,Atlantic/Canary=Canary Islands
+democratic republic of the congo,dr congo,drc	Africa/Kinshasa=West,Africa/Lubumbashi=East
+mongolia,mongolian	Asia/Ulaanbaatar=Most areas,Asia/Hovd=West
+kiribati	Pacific/Tarawa=Gilbert Islands,Pacific/Kanton=Phoenix Islands,Pacific/Kiritimati=Line Islands
+micronesia	Pacific/Chuuk=Chuuk and Yap,Pacific/Pohnpei=Pohnpei and Kosrae
+
+# Countries with one clock, or one main clock (see above)
+afghanistan,afghan	Asia/Kabul
+aland islands	Europe/Mariehamn
+albania	Europe/Tirane
+algeria	Africa/Algiers
+american samoa	Pacific/Pago_Pago
+andorra	Europe/Andorra
+angola	Africa/Luanda
+anguilla	America/Anguilla
+antigua and barbuda	America/Antigua
+argentina,argentine,argentinian	America/Argentina/Buenos_Aires
+armenia	Asia/Yerevan
+aruba	America/Aruba
+austria,austrian	Europe/Vienna
+azerbaijan	Asia/Baku
+bahamas	America/Nassau
+bahrain	Asia/Bahrain
+bangladesh,bangladeshi	Asia/Dhaka
+barbados	America/Barbados
+belarus	Europe/Minsk
+belgium,belgian	Europe/Brussels
+belize	America/Belize
+benin	Africa/Porto-Novo
+bermuda	Atlantic/Bermuda
+bhutan	Asia/Thimphu
+bolivia	America/La_Paz
+bosnia and herzegovina	Europe/Sarajevo
+botswana	Africa/Gaborone
+british indian ocean territory	Indian/Chagos
+british virgin islands	America/Tortola
+brunei	Asia/Brunei
+bulgaria	Europe/Sofia
+burkina faso	Africa/Ouagadougou
+burundi	Africa/Bujumbura
+cambodia	Asia/Phnom_Penh
+cameroon	Africa/Douala
+cape verde	Atlantic/Cape_Verde
+caribbean netherlands	America/Kralendijk
+cayman islands	America/Cayman
+central african republic	Africa/Bangui
+chad	Africa/Ndjamena
+china,chinese	Asia/Shanghai
+christmas island	Indian/Christmas
+cocos islands	Indian/Cocos
+colombia,colombian	America/Bogota
+comoros	Indian/Comoro
+cook islands	Pacific/Rarotonga
+costa rica	America/Costa_Rica
+cote d'ivoire,ivory coast	Africa/Abidjan
+croatia	Europe/Zagreb
+cuba,cuban	America/Havana
+curacao	America/Curacao
+cyprus	Asia/Nicosia
+czech republic,czechia,czech	Europe/Prague
+denmark,danish	Europe/Copenhagen
+djibouti	Africa/Djibouti
+dominica	America/Dominica
+dominican republic	America/Santo_Domingo
+east timor,timor leste	Asia/Dili
+ecuador	America/Guayaquil
+egypt,egyptian	Africa/Cairo
+el salvador	America/El_Salvador
+equatorial guinea	Africa/Malabo
+eritrea	Africa/Asmara
+estonia	Europe/Tallinn
+eswatini,swaziland	Africa/Mbabane
+ethiopia,ethiopian	Africa/Addis_Ababa
+falkland islands	Atlantic/Stanley
+faroe islands	Atlantic/Faroe
+fiji	Pacific/Fiji
+finland,finnish	Europe/Helsinki
+france,french	Europe/Paris
+french guiana	America/Cayenne
+french polynesia	Pacific/Tahiti
+french southern territories	Indian/Kerguelen
+gabon	Africa/Libreville
+gambia	Africa/Banjul
+georgia	Asia/Tbilisi
+germany,german	Europe/Berlin
+ghana,ghanaian	Africa/Accra
+gibraltar	Europe/Gibraltar
+greece,greek	Europe/Athens
+greenland	America/Nuuk
+grenada	America/Grenada
+guadeloupe	America/Guadeloupe
+guam	Pacific/Guam
+guatemala	America/Guatemala
+guernsey	Europe/Guernsey
+guinea	Africa/Conakry
+guinea bissau	Africa/Bissau
+guyana	America/Guyana
+haiti	America/Port-au-Prince
+honduras	America/Tegucigalpa
+hong kong	Asia/Hong_Kong
+hungary,hungarian	Europe/Budapest
+iceland	Atlantic/Reykjavik
+india,indian	Asia/Kolkata
+iran,iranian	Asia/Tehran
+iraq,iraqi	Asia/Baghdad
+ireland,irish	Europe/Dublin
+isle of man	Europe/Isle_of_Man
+israel,israeli	Asia/Jerusalem
+italy,italian	Europe/Rome
+jamaica,jamaican	America/Jamaica
+japan,japanese	Asia/Tokyo
+jersey	Europe/Jersey
+jordan	Asia/Amman
+kazakhstan	Asia/Almaty
+kenya,kenyan	Africa/Nairobi
+kuwait,kuwaiti	Asia/Kuwait
+kyrgyzstan	Asia/Bishkek
+laos	Asia/Vientiane
+latvia	Europe/Riga
+lebanon	Asia/Beirut
+lesotho	Africa/Maseru
+liberia	Africa/Monrovia
+libya	Africa/Tripoli
+liechtenstein	Europe/Vaduz
+lithuania	Europe/Vilnius
+luxembourg	Europe/Luxembourg
+macau	Asia/Macau
+madagascar	Indian/Antananarivo
+malawi	Africa/Blantyre
+malaysia,malaysian	Asia/Kuala_Lumpur
+maldives	Indian/Maldives
+mali	Africa/Bamako
+malta	Europe/Malta
+marshall islands	Pacific/Majuro
+martinique	America/Martinique
+mauritania	Africa/Nouakchott
+mauritius	Indian/Mauritius
+mayotte	Indian/Mayotte
+moldova	Europe/Chisinau
+monaco	Europe/Monaco
+montenegro	Europe/Podgorica
+montserrat	America/Montserrat
+morocco,moroccan	Africa/Casablanca
+mozambique	Africa/Maputo
+myanmar,burma	Asia/Yangon
+namibia	Africa/Windhoek
+nauru	Pacific/Nauru
+nepal,nepali,nepalese	Asia/Kathmandu
+netherlands,holland,dutch	Europe/Amsterdam
+new caledonia	Pacific/Noumea
+new zealand,nz	Pacific/Auckland
+nicaragua	America/Managua
+niger	Africa/Niamey
+nigeria,nigerian	Africa/Lagos
+niue	Pacific/Niue
+norfolk island	Pacific/Norfolk
+north korea	Asia/Pyongyang
+north macedonia	Europe/Skopje
+northern mariana islands	Pacific/Saipan
+norway,norwegian	Europe/Oslo
+oman	Asia/Muscat
+pakistan,pakistani	Asia/Karachi
+palau	Pacific/Palau
+palestine	Asia/Gaza
+panama	America/Panama
+papua new guinea	Pacific/Port_Moresby
+paraguay	America/Asuncion
+peru,peruvian	America/Lima
+philippines,filipino	Asia/Manila
+pitcairn	Pacific/Pitcairn
+poland,polish	Europe/Warsaw
+portugal,portuguese	Europe/Lisbon
+puerto rico	America/Puerto_Rico
+qatar,qatari	Asia/Qatar
+republic of the congo	Africa/Brazzaville
+reunion	Indian/Reunion
+romania,romanian	Europe/Bucharest
+rwanda	Africa/Kigali
+saint barthelemy	America/St_Barthelemy
+saint helena	Atlantic/St_Helena
+saint kitts and nevis	America/St_Kitts
+saint lucia	America/St_Lucia
+saint martin	America/Marigot
+saint pierre and miquelon	America/Miquelon
+saint vincent	America/St_Vincent
+samoa	Pacific/Apia
+san marino	Europe/San_Marino
+sao tome and principe	Africa/Sao_Tome
+saudi arabia,saudi	Asia/Riyadh
+senegal	Africa/Dakar
+serbia	Europe/Belgrade
+seychelles	Indian/Mahe
+sierra leone	Africa/Freetown
+singapore,singaporean	Asia/Singapore
+sint maarten	America/Lower_Princes
+slovakia	Europe/Bratislava
+slovenia	Europe/Ljubljana
+solomon islands	Pacific/Guadalcanal
+somalia	Africa/Mogadishu
+south africa,south african	Africa/Johannesburg
+south georgia	Atlantic/South_Georgia
+south korea,korea,korean	Asia/Seoul
+south sudan	Africa/Juba
+sri lanka,sri lankan	Asia/Colombo
+sudan	Africa/Khartoum
+suriname	America/Paramaribo
+svalbard	Arctic/Longyearbyen
+sweden,swedish	Europe/Stockholm
+switzerland,swiss	Europe/Zurich
+syria	Asia/Damascus
+taiwan,taiwanese	Asia/Taipei
+tajikistan	Asia/Dushanbe
+tanzania	Africa/Dar_es_Salaam
+thailand,thai	Asia/Bangkok
+togo	Africa/Lome
+tokelau	Pacific/Fakaofo
+tonga	Pacific/Tongatapu
+trinidad and tobago	America/Port_of_Spain
+tunisia	Africa/Tunis
+turkey,turkiye,turkish	Europe/Istanbul
+turkmenistan	Asia/Ashgabat
+turks and caicos islands	America/Grand_Turk
+tuvalu	Pacific/Funafuti
+uganda	Africa/Kampala
+ukraine,ukrainian	Europe/Kyiv
+united arab emirates,uae,emirati	Asia/Dubai
+united kingdom,uk,britain,great britain,british,england,english,scotland,scottish,wales,welsh	Europe/London
+uruguay	America/Montevideo
+us virgin islands	America/St_Thomas
+uzbekistan	Asia/Tashkent
+vanuatu	Pacific/Efate
+vatican city,vatican	Europe/Vatican
+venezuela,venezuelan	America/Caracas
+vietnam,vietnamese	Asia/Ho_Chi_Minh
+wallis and futuna	Pacific/Wallis
+western sahara	Africa/El_Aaiun
+yemen	Asia/Aden
+zambia	Africa/Lusaka
+zimbabwe	Africa/Harare

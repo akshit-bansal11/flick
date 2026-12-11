@@ -1,0 +1,55 @@
+/* @flick/tokens palette: Dark Modern (dark) and Light Modern (light), the default themes since 2026-12-09,
+   ported from VS Code (MIT, THIRD-PARTY-THEMES.md). Flick Dusk and Flick Day stay selectable in the app.
+   Owner: Flick maintainers. Added 2026-12-03 (MERGE-PLAN decision 13, DES-D13); contrast swept 2026-12-09.
+   For the SITE only. The desktop app takes its colours from the Rust theme engine, which seeds from
+   the same strings in crates/launcher-core/src/theme/registry.rs; apps/desktop/src/palette.test.ts
+   fails when the two differ (DES-17). Change both together.
+   Roles: bg = window ground, panel = bar and cards, surface = hover rows, inputs, popovers,
+   sel = selected row, line = hairlines, text = body, muted = secondary text, accent = focus ring,
+   selection frame and primary action. Site only: accent-text = links and accent-coloured text
+   (VS Code textLink.foreground), on-accent = text on accent fills (VS Code button.foreground);
+   plain #0078d4 is under 4.5:1 as text on the dark grounds. */
+
+:root {
+  color-scheme: dark;
+  --l-bg: #181818;
+  --l-panel: #1f1f1f;
+  --l-surface: #313131;
+  --l-sel: #04395e;
+  --l-line: #2b2b2b;
+  --l-text: #cccccc;
+  --l-muted: #9d9d9d;
+  --l-accent: #0078d4;
+  --l-accent-text: #4daafc;
+  --l-on-accent: #ffffff;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --l-bg: #f8f8f8;
+    --l-panel: #ffffff;
+    --l-surface: #f2f2f2;
+    --l-sel: #e8e8e8;
+    --l-line: #e5e5e5;
+    --l-text: #3b3b3b;
+    --l-muted: #3b3b3b;
+    --l-accent: #005fb8;
+    --l-accent-text: #005fb8;
+    --l-on-accent: #ffffff;
+  }
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --l-bg: #f8f8f8;
+  --l-panel: #ffffff;
+  --l-surface: #f2f2f2;
+  --l-sel: #e8e8e8;
+  --l-line: #e5e5e5;
+  --l-text: #3b3b3b;
+  --l-muted: #3b3b3b;
+  --l-accent: #005fb8;
+  --l-accent-text: #005fb8;
+  --l-on-accent: #ffffff;
+}

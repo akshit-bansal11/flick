@@ -1,0 +1,250 @@
+/* First run: a welcoming card centred in the window, in the sans face. */
+.fr-shell {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: var(--l-sp-10);
+  background: var(--l-bg);
+  color: var(--l-text);
+  font-family: var(--l-prose);
+  font-size: var(--l-fs-body);
+  line-height: var(--l-lh-body);
+}
+.fr-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--l-sp-8);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--l-panel-w);
+  padding: var(--l-sp-11);
+  border: var(--l-border);
+  border-radius: var(--l-r-card);
+  background: var(--l-panel);
+}
+.fr-card p {
+  margin: 0;
+}
+
+/* Hotkey and ask steps: progress on top, steps on the left, body on the right, all in one card. */
+.fr-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--l-bg);
+  color: var(--l-text);
+  font-family: var(--l-prose);
+  font-size: var(--l-fs-body);
+  line-height: var(--l-lh-body);
+}
+.fr-prog {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--l-sp-2);
+  flex: none;
+}
+.fr-prog span {
+  height: var(--l-sp-1);
+  background: var(--l-line);
+}
+.fr-prog span[data-done="true"] {
+  background: var(--l-accent);
+}
+.fr-frame {
+  display: flex;
+  flex: none;
+  width: calc(100% - var(--l-sp-10) * 2);
+  max-width: var(--l-panel-w);
+  margin: auto;
+  overflow: hidden;
+  border: var(--l-border);
+  border-radius: var(--l-r-card);
+  background: var(--l-panel);
+}
+.fr-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--l-sp-1);
+  flex: none;
+  width: 200px;
+  margin: 0;
+  padding: var(--l-sp-9) var(--l-sp-6);
+  list-style: none;
+  border-right: var(--l-border);
+}
+.fr-st {
+  display: flex;
+  align-items: center;
+  gap: var(--l-sp-4);
+  min-height: var(--l-row);
+  padding: 0 var(--l-sp-6);
+  border-radius: var(--l-r-control);
+  color: var(--l-muted);
+}
+.fr-st[aria-current="step"] {
+  background: var(--l-sel);
+  color: var(--l-text);
+}
+.fr-mark {
+  width: var(--l-sp-7);
+  color: var(--l-accent-text);
+}
+.fr-skipped {
+  margin-left: auto;
+  font-size: var(--l-fs-caption);
+}
+.fr-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--l-sp-8);
+  flex: 1;
+  min-width: 0;
+  padding: var(--l-sp-11);
+}
+.fr-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+}
+.fr-step {
+  margin: 0;
+  color: var(--l-muted);
+  font-size: var(--l-fs-caption);
+}
+
+.fr-hotkey {
+  display: flex;
+  flex-direction: column;
+  gap: var(--l-sp-3);
+  align-items: flex-start;
+}
+.fr-field {
+  display: block;
+  box-sizing: border-box;
+  min-width: 220px;
+  min-height: var(--l-control-h);
+  padding: 0 var(--l-sp-8);
+  border: 1px solid var(--l-control-edge);
+  border-radius: var(--l-r-control);
+  background: var(--l-bg);
+  color: var(--l-text);
+  font-family: var(--l-mono);
+  font-size: inherit;
+  cursor: pointer;
+}
+.fr-field[data-capturing="true"] {
+  border-color: var(--l-accent);
+}
+.fr-field:focus-visible {
+  outline: 2px solid var(--l-focus);
+  outline-offset: 2px;
+}
+.fr-status {
+  margin: var(--l-sp-4) 0 0;
+  min-height: 1.35em;
+  font-size: var(--l-fs-caption);
+}
+.fr-status[data-kind="ok"] {
+  color: var(--l-ok-text);
+}
+.fr-status[data-kind="error"] {
+  color: var(--l-err);
+}
+.fr-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--l-sp-4);
+}
+
+/* Radio group: the native input stays focusable, a ring draws the choice. */
+.tr {
+  min-width: 0;
+  margin: 0 0 var(--l-sp-6);
+  padding: 0;
+  border: var(--l-border);
+  border-radius: var(--l-r-control);
+  overflow: hidden;
+}
+.tr-legend {
+  padding: 0;
+  color: var(--l-muted);
+  font-size: var(--l-fs-caption);
+}
+.tr-opt {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--l-sp-6);
+  min-height: var(--l-row);
+  padding: var(--l-sp-3) var(--l-sp-7);
+  cursor: pointer;
+}
+.tr-opt + .tr-opt {
+  border-top: var(--l-border);
+}
+.tr-opt:has(input:checked) {
+  background: var(--l-sel);
+}
+.tr-opt:has(input:focus-visible) {
+  outline: 2px solid var(--l-focus);
+  outline-offset: -2px;
+}
+.tr-opt input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.tr-mark {
+  box-sizing: border-box;
+  width: var(--l-sp-8);
+  height: var(--l-sp-8);
+  border: 1px solid var(--l-control-edge);
+  border-radius: var(--l-r-pill);
+}
+input:checked + .tr-mark {
+  border: var(--l-sp-2) solid var(--l-accent);
+  background: var(--l-on-accent);
+}
+.tr-hint {
+  overflow: hidden;
+  color: var(--l-muted);
+  font-size: var(--l-fs-caption);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fr-welcome {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--l-sp-6);
+}
+.fr-chips {
+  display: flex;
+  gap: var(--l-sp-4);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.fr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--l-sp-3);
+  padding: var(--l-sp-2) var(--l-sp-6);
+  border: var(--l-border);
+  border-radius: var(--l-r-control);
+  animation: fr-rise var(--l-dur-slow) var(--l-ease-out) backwards;
+  animation-delay: calc(var(--i) * var(--l-dur-slow));
+}
+.fr-rise {
+  animation: fr-rise var(--l-dur-slow) var(--l-ease-out) backwards;
+}
+@keyframes fr-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

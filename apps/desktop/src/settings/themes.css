@@ -1,0 +1,294 @@
+/* Settings > Appearance: the mode control and the theme picker. Theme colours arrive as --tm-* inline properties. */
+.seg {
+  display: inline-flex;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--l-control-edge);
+  border-radius: var(--l-r-control);
+}
+.seg-legend {
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+  overflow: hidden;
+}
+.seg-opt {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--l-control-h);
+  padding: 0 var(--l-sp-7);
+  color: var(--l-muted);
+  font-weight: 500;
+  cursor: pointer;
+}
+.seg-opt input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.seg-opt:hover {
+  background: var(--l-hover);
+}
+.seg-opt:has(input:checked) {
+  background: var(--l-accent);
+  color: var(--l-on-accent);
+  font-weight: 600;
+}
+.seg-opt:has(input:focus-visible) {
+  outline: 2px solid var(--l-focus);
+  outline-offset: -2px;
+}
+
+.tp {
+  display: flex;
+  flex-direction: column;
+  gap: var(--l-sp-6);
+  min-width: 0;
+  margin: 0;
+  padding: var(--l-sp-7) var(--l-sp-9);
+  border: 0;
+}
+
+.tp-filter {
+  display: flex;
+  align-items: center;
+  gap: var(--l-sp-4);
+  min-height: var(--l-control-h);
+  padding: 0 var(--l-sp-5);
+  border: 1px solid var(--l-control-edge);
+  border-radius: var(--l-r-control);
+  background: var(--l-bg);
+}
+.tp-filter:focus-within {
+  border-color: var(--l-focus);
+}
+.tp-filter input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--l-text);
+  caret-color: var(--l-accent);
+  font: inherit;
+}
+.tp-keys {
+  color: var(--l-muted);
+  font-size: var(--l-fs-caption);
+  white-space: nowrap;
+}
+
+.tp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--l-sp-3);
+}
+.tp-chip {
+  min-height: var(--l-sp-10);
+  padding: 0 var(--l-sp-5);
+  border: 1px solid var(--l-control-edge);
+  border-radius: var(--l-r-pill);
+  background: none;
+  color: var(--l-muted);
+  font: inherit;
+  font-size: var(--l-fs-caption);
+  cursor: pointer;
+}
+.tp-chip:hover {
+  background: var(--l-hover);
+}
+.tp-chip[aria-pressed="true"] {
+  border-color: var(--l-accent);
+  background: var(--l-sel);
+  color: var(--l-text);
+  font-weight: 600;
+}
+.tp-chip:focus-visible {
+  outline: 2px solid var(--l-focus);
+  outline-offset: 2px;
+}
+
+.tp-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--l-tile-lg) * 5), 1fr));
+  gap: var(--l-sp-5);
+  max-height: calc(var(--l-tile-lg) * 9);
+  overflow-y: auto;
+}
+.tp-empty {
+  grid-column: 1 / -1;
+  margin: var(--l-sp-4) 0;
+  color: var(--l-muted);
+}
+.tp-opt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--l-sp-3);
+  min-width: 0;
+  padding: var(--l-sp-5);
+  border: 1px solid var(--l-line);
+  border-radius: var(--l-r-control);
+  background: var(--l-surface);
+  cursor: pointer;
+}
+.tp-opt:hover {
+  background: var(--l-hover);
+}
+.tp-opt[aria-selected="true"] {
+  border-color: var(--l-focus);
+  background: var(--l-sel);
+}
+.tp-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--l-sp-3);
+  min-width: 0;
+}
+.tp-name b {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tp-check {
+  color: var(--l-accent-text);
+  font-weight: 700;
+}
+.tp-sw {
+  display: flex;
+  overflow: hidden;
+  border-radius: var(--l-r-key);
+  box-shadow: 0 0 0 1px var(--tm-line);
+}
+.tp-sw i {
+  flex: 1;
+  height: var(--l-sp-9);
+}
+.tp-sw i:nth-child(1) {
+  background: var(--tm-panel);
+}
+.tp-sw i:nth-child(2) {
+  background: var(--tm-sel);
+}
+.tp-sw i:nth-child(3) {
+  background: var(--tm-text);
+}
+.tp-sw i:nth-child(4) {
+  background: var(--tm-muted);
+}
+.tp-sw i:nth-child(5) {
+  background: var(--tm-accent);
+}
+.tp-meta {
+  display: flex;
+  gap: var(--l-sp-4);
+  color: var(--l-muted);
+  font-size: var(--l-fs-caption);
+}
+.tp-cur {
+  color: var(--l-ok);
+}
+
+.tp-prev {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--l-sp-9);
+  align-items: start;
+  padding-top: var(--l-sp-6);
+  border-top: var(--l-border);
+  font-size: var(--l-fs-caption);
+}
+.tp-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.tp-info h3 {
+  margin: 0 0 var(--l-sp-1);
+  font-size: var(--l-fs-body);
+  font-weight: 600;
+}
+.tp-sub {
+  display: block;
+  color: var(--l-muted);
+  overflow-wrap: anywhere;
+}
+.tp-ratios {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--l-sp-6);
+  margin: var(--l-sp-6) 0 0;
+}
+.tp-ratios dt {
+  color: var(--l-muted);
+}
+.tp-ratios dd {
+  margin: 0;
+}
+.tp-fix {
+  margin: var(--l-sp-2) 0 0;
+  color: var(--l-warn);
+}
+.tp-btns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--l-sp-4);
+  margin-top: var(--l-sp-7);
+}
+
+/* Mini launcher drawn from the theme's roles. */
+.tm {
+  overflow: hidden;
+  border-radius: var(--l-r-control);
+  background: var(--tm-panel);
+  box-shadow: 0 0 0 1px var(--tm-line);
+  color: var(--tm-text);
+}
+.tm-in,
+.tm-tabs,
+.tm-row,
+.tm-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--l-sp-4);
+  padding: var(--l-sp-2) var(--l-sp-4);
+}
+.tm-in b {
+  color: var(--tm-accent-text);
+}
+.tm-caret {
+  width: var(--l-sp-3);
+  height: var(--l-sp-8);
+  background: var(--tm-accent);
+}
+.tm-tabs,
+.tm-foot {
+  background: var(--tm-bg);
+  color: var(--tm-muted);
+}
+.tm-tabs span:first-child {
+  color: var(--tm-text);
+}
+.tm-foot {
+  justify-content: space-between;
+}
+.tm-on {
+  background: var(--tm-sel);
+}
+.tm-row span:first-child {
+  width: 1ch;
+  color: var(--tm-accent-text);
+}
+.tm-row em {
+  margin-left: auto;
+  color: var(--tm-muted);
+  font-style: normal;
+}

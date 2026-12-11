@@ -1,0 +1,12 @@
+[decision]
+order = ["laya", "custom"]
+candidates = 3
+threshold = 1
+
+[decision.laya]
+enabled = true
+base_url = "http://localhost:9000"
+timeout_ms = 1500
+
+[decision.mine]
+enabled = true

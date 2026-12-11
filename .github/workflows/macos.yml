@@ -1,0 +1,194 @@
+name: macOS
+
+# The native Mac app (apps/macos). Its own workflow so the Windows jobs of ci.yml never wait for a Mac runner.
+# Runs when the Mac app, the shared vectors or the theme seeds change; a manual run (gh workflow run macos.yml)
+# also regenerates the generated vector files (the `vectors` job).
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'apps/macos/**'
+      - 'vectors/**'
+      - 'crates/launcher-core/src/theme/seeds/**'
+      - '.github/workflows/macos.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/macos/**'
+      - 'vectors/**'
+      - 'crates/launcher-core/src/theme/seeds/**'
+      - '.github/workflows/macos.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Format lint, build with warnings as errors, unit tests (including the shared vectors).
+  macos:
+    name: macos
+    runs-on: macos-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/macos
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Format lint
+        run: swift format lint --strict -r Sources Tests Package.swift
+
+      # Nobody working from Windows can run swift format, so a red lint step hands back the fix: what the
+      # formatter would have changed, as a patch to apply with `git apply` from the repo root.
+      - name: Write the formatting fix as a patch
+        if: failure()
+        run: |
+          swift format format --in-place --recursive Sources Tests Package.swift
+          git diff > "$RUNNER_TEMP/macos-format.patch"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: macos-format-patch
+          path: ${{ runner.temp }}/macos-format.patch
+          if-no-files-found: ignore
+
+      - name: Build
+        run: swift build -Xswiftc -warnings-as-errors
+
+      - name: Test
+        run: swift test
+
+      # The matcher's 2 ms budget for 2,000 names holds for an optimised build, so it is asserted here; the debug run
+      # above only checks a loose bound. -enable-testing lets the release build compile the @testable imports.
+      - name: Speed budgets (release)
+        if: ${{ !cancelled() }}
+        run: >-
+          swift test -c release -Xswiftc -enable-testing
+          --filter "MatcherTests/testMatchSpeedOver2000Names|AppsTests/test.*Speed|FindTests/test.*Speed|SysCmdTests/test.*Speed|CaptureTests/test.*Speed|CalcTests/test.*Speed|RatesTests/test.*Speed|DevUtilsTests/test.*Speed|AskTests/test.*Speed|SnipFeatureTests/test.*Speed|EmojiTests/test.*Speed|RecentTests/test.*Speed|SnippetsTests/test.*Speed|WindowsTests/test.*Speed"
+
+  # A universal menu bar app, ad hoc signed. Its own job: the release build is the slowest part.
+  macos-app:
+    name: macos-app
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the app
+        run: bash apps/macos/bundle.sh 0.0.0-dev publish
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flick-macos
+          path: publish/Flick-mac.zip
+          if-no-files-found: error
+
+  # Draws the bar and the tray menu offscreen in Dusk and Day, for the owner to compare with the Windows
+  # screenshots. Not gating: a runner without a window server cannot draw.
+  macos-gallery:
+    name: macos-gallery
+    runs-on: macos-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Render the gallery
+        working-directory: apps/macos
+        run: swift run Flick --gallery "$RUNNER_TEMP/gallery"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flick-macos-gallery
+          path: ${{ runner.temp }}/gallery
+          if-no-files-found: error
+
+  # Manual runs only: writes the generated vector files (themes.txt, config.txt, frecency.txt, store.txt, nlparse.txt) from the Rust reference. Download
+  # them with `gh run download <run-id> -n vectors` and commit them (vectors/README.md). The features crate's vectors come from the
+  # `vectors-features` job.
+  vectors:
+    name: vectors
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+
+      - name: Write the generated vectors
+        env:
+          FLICK_WRITE_VECTORS: '1'
+        run: |
+          cargo test -p launcher-core --test vectors
+          cargo test -p decision --test vectors
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vectors
+          path: |
+            vectors/themes.txt
+            vectors/config.txt
+            vectors/frecency.txt
+            vectors/store.txt
+            vectors/secrets.txt
+            vectors/redact.txt
+            vectors/nlparse.txt
+          if-no-files-found: error
+
+  # Manual runs only: writes calc.txt, calc-reject.txt, zones.txt, rates.txt, devutils.txt and links.txt from the features crate (fend, time zones, the ECB parser,
+  # the developer utilities, the link classifier) and sse.txt, wire.txt and presets.txt from the providers crate. On Windows because the features crate links the `win` crate. Download them with
+  # `gh run download <run-id> -n vectors-features -D vectors` and commit them (vectors/README.md).
+  vectors-features:
+    name: vectors-features
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+
+      - name: Write the generated vectors
+        env:
+          FLICK_WRITE_VECTORS: '1'
+        run: |
+          cargo test -p features --test vectors
+          cargo test -p providers --test vectors
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vectors-features
+          path: |
+            vectors/calc.txt
+            vectors/calc-reject.txt
+            vectors/rates.txt
+            vectors/devutils.txt
+            vectors/sse.txt
+            vectors/wire.txt
+            vectors/presets.txt
+            vectors/links.txt
+            vectors/zones.txt
+          if-no-files-found: error

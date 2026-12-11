@@ -1,0 +1,104 @@
+# Typed links and paths vectors, written by the Rust test links_vectors (FLICK_WRITE_VECTORS=1); never edit by hand.
+# L | os | text | kind | target | verb: classify(text) on that os. kind is url, path or - (neither, then target and verb are -);
+#   target is the normalised URL or the expanded path; verb is the start of the row title, Open or Open folder.
+# os is windows or any (every platform agrees). The Rust classifier is the Windows one, so there are no mac or linux rows;
+#   the Mac and Linux path rules are pinned by their own tests. Windows rows expand APPDATA=C:\Users\me\AppData\Roaming,
+#   USERPROFILE=C:\Users\me and TEMP=\\server\tmp, and no other variable.
+L | any | https://github.com/x | url | https://github.com/x | Open
+L | any | HTTP://Example.com | url | http://example.com/ | Open
+L | any | HTTPS://GITHUB.COM/X | url | https://github.com/X | Open
+L | any | github.com/x | url | https://github.com/x | Open
+L | any | github.com | url | https://github.com/ | Open
+L | any | example.org | url | https://example.org/ | Open
+L | any | docs.rs.dev:8080/a?b=c | url | https://docs.rs.dev:8080/a?b=c | Open
+L | any | http://localhost:3000 | url | http://localhost:3000/ | Open
+L | any | https://example.com:443/x | url | https://example.com/x | Open
+L | any | http://example.com:80 | url | http://example.com/ | Open
+L | any | https://Example.COM/Path?Q=1#Frag | url | https://example.com/Path?Q=1#Frag | Open
+L | any | http://127.0.0.1:8080/x | url | http://127.0.0.1:8080/x | Open
+L | any | sub.example.co.uk/path | url | https://sub.example.co.uk/path | Open
+L | any | example.io#top | url | https://example.io/#top | Open
+L | any | example.dev?q=1 | url | https://example.dev/?q=1 | Open
+L | any | github.com/a.exe | url | https://github.com/a.exe | Open
+L | any |  | - | - | -
+L | any | hello | - | - | -
+L | any | hello world | - | - | -
+L | any | relative/path | - | - | -
+L | any | localhost:3000 | - | - | -
+L | any | notes.md | - | - | -
+L | any | main.rs | - | - | -
+L | any | readme.txt | - | - | -
+L | any | a.zip | - | - | -
+L | any | script.py | - | - | -
+L | any | photo.mov | - | - | -
+L | any | example.invalid | - | - | -
+L | any | javascript:alert(1) | - | - | -
+L | any | JavaScript:alert(1) | - | - | -
+L | any | file:///c:/x | - | - | -
+L | any | data:text/html,hi | - | - | -
+L | any | ms-settings: | - | - | -
+L | any | ms-settings:display | - | - | -
+L | any | ftp://x.com | - | - | -
+L | any | two words.com | - | - | -
+L | any | https://exa mple.com | - | - | -
+L | any | https://exa	mple.com | - | - | -
+L | any | https://a.com\nx | - | - | -
+L | any | line\nbreak.com | - | - | -
+L | any | C:\a\nb | - | - | -
+L | any | https://bank.com@evil.com | - | - | -
+L | any | https://user:pw@example.com | - | - | -
+L | any | bank.com@evil.com | - | - | -
+L | any | https:// | - | - | -
+L | any | example.com: | - | - | -
+L | any | example.com:123456 | - | - | -
+L | any | example.com:80a | - | - | -
+L | any | https://example.com:99999 | - | - | -
+L | any | -bad.com | - | - | -
+L | any | a-.com | - | - | -
+L | any | a..com | - | - | -
+L | any | .com | - | - | -
+L | any | example.com\x | - | - | -
+L | windows | C:\Users\me\Docs | path | C:\Users\me\Docs | Open folder
+L | windows | C:/tmp/a | path | C:/tmp/a | Open folder
+L | windows | d:\Program Files\x | path | d:\Program Files\x | Open folder
+L | windows | %APPDATA%\Foo | path | C:\Users\me\AppData\Roaming\Foo | Open folder
+L | windows | %appdata%\Foo | path | C:\Users\me\AppData\Roaming\Foo | Open folder
+L | windows | ~\Downloads | path | C:\Users\me\Downloads | Open folder
+L | windows | ~/Downloads | path | C:\Users\me\Downloads | Open folder
+L | windows | C:\x\report.txt | path | C:\x\report.txt | Open
+L | windows | C:\x\Report.PDF | path | C:\x\Report.PDF | Open
+L | windows | C:\x\a.exe.txt | path | C:\x\a.exe.txt | Open
+L | windows | C:\x\a.tar.gz | path | C:\x\a.tar.gz | Open
+L | windows | C:\x\a.pdf. | path | C:\x\a.pdf. | Open
+L | windows | C:\x\a.py | path | C:\x\a.py | Open folder
+L | windows | C:\x\a.exe | path | C:\x\a.exe | Open folder
+L | windows | C:\x\a.appref-ms | path | C:\x\a.appref-ms | Open folder
+L | windows | C:\x\setup.msi | path | C:\x\setup.msi | Open folder
+L | windows | C:\x\plain | path | C:\x\plain | Open folder
+L | windows | C:\x\a.pdf.exe | path | C:\x\a.pdf.exe | Open folder
+L | windows | C:\x\COM0 | path | C:\x\COM0 | Open folder
+L | windows | C:\x\console | path | C:\x\console | Open folder
+L | windows | C:\x\LPT10 | path | C:\x\LPT10 | Open folder
+L | windows | \\server\share | - | - | -
+L | windows | \\?\C:\x | - | - | -
+L | windows | \\.\PhysicalDrive0 | - | - | -
+L | windows | C:\a\..\b | - | - | -
+L | windows | C:/a/../b | - | - | -
+L | windows | C:\.. | - | - | -
+L | windows | C:foo | - | - | -
+L | windows | C:\a:stream | - | - | -
+L | windows | C:\a"b | - | - | -
+L | windows | %TEMP%\x | - | - | -
+L | windows | %WINDIR%\x | - | - | -
+L | windows | %PATH% | - | - | -
+L | windows | %APPDATA | - | - | -
+L | windows | %APPDATA%foo | - | - | -
+L | windows | %APPDATA% | - | - | -
+L | windows | C:\CON | - | - | -
+L | windows | C:\x\con.txt | - | - | -
+L | windows | C:\x\NUL | - | - | -
+L | windows | C:\x\aux.tar.gz | - | - | -
+L | windows | C:\x\Prn \y | - | - | -
+L | windows | C:\x\COM1 | - | - | -
+L | windows | C:\x\lpt9.log | - | - | -
+L | windows | C:/x/com3/y | - | - | -

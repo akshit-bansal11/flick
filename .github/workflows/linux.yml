@@ -1,0 +1,145 @@
+name: Linux
+
+# The native Linux app (apps/linux, C# on .NET). Its own workflow file so it never collides with ci.yml. Built and tested only: nothing
+# here can run the app, and the README says it is untested on real desktops. Branch protection must list `linux` (and `linux-arm64`
+# once that runner works) as required checks, since ci.yml's ci-ok does not wait for this file.
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'apps/linux/**'
+      - 'vectors/**'
+      - 'crates/launcher-core/src/theme/seeds/**'
+      - 'packages/tokens/**'
+      - '.github/workflows/linux.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/linux/**'
+      - 'vectors/**'
+      - 'crates/launcher-core/src/theme/seeds/**'
+      - 'packages/tokens/**'
+      - '.github/workflows/linux.yml'
+  # Manual run (gh workflow run linux.yml): every job.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The Linux app on the OS it runs on: format, build with warnings as errors, test, then publish self-contained single files for
+  # x64 and arm64 and pack both archives.
+  linux:
+    name: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/linux
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The SDK comes from apps/linux/global.json. No NuGet cache yet: setup-dotnet's cache needs a committed packages.lock.json,
+      # which the lockfiles job below produces; add `cache: true` and `cache-dependency-path: apps/linux/**/packages.lock.json` then.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: apps/linux/global.json
+      - name: Format (verify)
+        run: dotnet format Flick.Linux.slnx --verify-no-changes
+      - name: Build
+        run: dotnet build Flick.Linux.slnx -c Release -warnaserror
+      - name: Test
+        run: dotnet test --solution Flick.Linux.slnx -c Release --no-build
+      # Self-contained single file: runs on a laptop with no .NET installed. The native libraries (SkiaSharp, HarfBuzz) are bundled
+      # into it and unpacked on first start, so the archive needs no .so beside the binary.
+      - name: Publish the x64 app
+        run: >
+          dotnet publish src/Flick.Linux/Flick.Linux.csproj -c Release -r linux-x64 --self-contained
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
+      - name: Publish the arm64 app
+        run: >
+          dotnet publish src/Flick.Linux/Flick.Linux.csproj -c Release -r linux-arm64 --self-contained
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish-arm64
+      - name: Validate the desktop entry
+        run: |
+          sudo apt-get install -y --no-install-recommends desktop-file-utils
+          desktop-file-validate packaging/flick.desktop
+      # packaging/notices.sh reads the licences of every locked package, so the archives need packages.lock.json committed
+      # (lockfiles job). Until then this step says so and the archives are skipped.
+      - name: Build the archives
+        run: |
+          if [ ! -f src/Flick.Linux/packages.lock.json ]; then
+            echo "::warning::packages.lock.json is not committed yet, so the release archives were not built. Run the lockfiles job and commit its artifact."
+            exit 0
+          fi
+          sh packaging/pack.sh 0.0.0-dev publish Flick-linux-x64.tar.gz
+          sh packaging/pack.sh 0.0.0-dev publish-arm64 Flick-linux-arm64.tar.gz linux-arm64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flick-linux
+          path: |
+            apps/linux/Flick-linux-x64.tar.gz
+            apps/linux/Flick-linux-arm64.tar.gz
+          if-no-files-found: warn
+
+  # The same quality gate on an arm64 machine. If the runner label is unavailable to this repository, delete this job: the arm64
+  # archive is still published by the linux job above.
+  linux-arm64:
+    name: linux-arm64
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/linux
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: apps/linux/global.json
+      - name: Build
+        run: dotnet build Flick.Linux.slnx -c Release -warnaserror
+      - name: Test
+        run: dotnet test --solution Flick.Linux.slnx -c Release --no-build
+
+  # Produces the packages.lock.json files the locked-mode restore needs, only while the app's own is missing. Download with
+  # `gh run download <run-id> -n flick-linux-lockfiles`, copy the files to the same paths under apps/linux/, commit, push.
+  # Locked mode is switched off on the command line because CI=true would otherwise fail the restore over the very files being written.
+  lockfiles:
+    name: lockfiles
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/linux
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check for lock files
+        id: have
+        run: |
+          if [ -f src/Flick.Linux/packages.lock.json ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: steps.have.outputs.present == 'false'
+        with:
+          global-json-file: apps/linux/global.json
+      - name: Regenerate the lock files
+        if: steps.have.outputs.present == 'false'
+        run: |
+          for project in src/Flick.Core src/Flick.Linux tests/Flick.Core.Tests tests/Flick.Linux.Tests; do
+            dotnet restore "$project" --force-evaluate -p:RestoreLockedMode=false
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.have.outputs.present == 'false'
+        with:
+          name: flick-linux-lockfiles
+          path: apps/linux/**/packages.lock.json
+          if-no-files-found: warn

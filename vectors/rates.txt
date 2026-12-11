@@ -1,0 +1,84 @@
+# Rates vectors, written by the Rust test rates_vectors (FLICK_WRITE_VECTORS=1); never edit by hand.
+# The live file comes from https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml
+# FIXTURE | ECB XML file, from the repo root | fetched_at, Unix ms: every row below reads this file
+# DATE | ECB reference date
+# RATE | code | units per EUR (compare as numbers)
+# ASK | text | amount | from | to | result row title (format_amount of the conversion), or ASK | text | - when it is no currency question
+# SUB | typed | now, Unix ms | subtitle
+# FMT | value | code | format_amount
+# XERR | xml | Xml or Empty: parse fails this way
+FIXTURE | crates/features/tests/fixtures/eurofxref-daily.xml | 0
+DATE | 2026-10-16
+RATE | AUD | 1.6171
+RATE | BRL | 5.7197
+RATE | CAD | 1.5935
+RATE | CHF | 0.9272
+RATE | CNY | 7.524
+RATE | CZK | 24.323
+RATE | DKK | 7.4748
+RATE | EUR | 1
+RATE | GBP | 0.84385
+RATE | HKD | 8.8316
+RATE | HUF | 363.08
+RATE | IDR | 20290.28
+RATE | ILS | 3.4822
+RATE | INR | 106.864
+RATE | ISK | 136.2
+RATE | JPY | 177.82
+RATE | KRW | 1499.01
+RATE | MXN | 20.6871
+RATE | MYR | 4.5929
+RATE | NOK | 10.624
+RATE | NZD | 1.9868
+RATE | PHP | 70.858
+RATE | PLN | 4.37
+RATE | RON | 5.331
+RATE | SEK | 11.145
+RATE | SGD | 1.4395
+RATE | THB | 37.602
+RATE | TRY | 55.7328
+RATE | USD | 1.1253
+RATE | ZAR | 18.493
+ASK | 250 usd in inr | 250 | USD | INR | 23741.22 INR
+ASK | $20 in inr | 20 | USD | INR | 1899.30 INR
+ASK | $ 1,000.5 to Rupees | 1000.5 | USD | INR | 95012.38 INR
+ASK | 20 dollars as INR | 20 | USD | INR | 1899.30 INR
+ASK | ₹500 to usd | 500 | INR | USD | 5.27 USD
+ASK | 100 eur to gbp | 100 | EUR | GBP | 84.39 GBP
+ASK | 100 EUR to GBP | 100 | EUR | GBP | 84.39 GBP
+ASK | 1 usd to eur | 1 | USD | EUR | 0.8887 EUR
+ASK | £50 in usd | 50 | GBP | USD | 66.68 USD
+ASK | ¥1000 to usd | 1000 | JPY | USD | 6.33 USD
+ASK | €10 in jpy | 10 | EUR | JPY | 1778.20 JPY
+ASK | 10 euros to yen | 10 | EUR | JPY | 1778.20 JPY
+ASK | 5 pounds in dollars | 5 | GBP | USD | 6.67 USD
+ASK | .5 usd to inr | 0.5 | USD | INR | 47.48 INR
+ASK | 1000000 inr to usd | 1000000 | INR | USD | 10530.21 USD
+ASK | 1 jpy to usd | 1 | JPY | USD | 0.0063 USD
+ASK | 2 chf to cad | 2 | CHF | CAD | 3.44 CAD
+ASK | 5pm ist in pst | -
+ASK | 2.5 kg to lb | -
+ASK | 250 usd in xyz | -
+ASK | $5 usd in inr | -
+ASK | usd in inr | -
+ASK | 100 usd | -
+SUB | 100 usd in inr | 0 | 100 usd in inr · ECB rates 2026-10-16
+SUB | 100 usd in inr | 86399999 | 100 usd in inr · ECB rates 2026-10-16
+SUB | 100 usd in inr | 172800000 | 100 usd in inr · ECB rates 2026-10-16
+SUB | 100 usd in inr | 259199999 | 100 usd in inr · ECB rates 2026-10-16
+SUB | 100 usd in inr | 259200000 | 100 usd in inr · rates from 3 days ago
+SUB | 100 usd in inr | 864000000 | 100 usd in inr · rates from 10 days ago
+SUB | 100 usd in inr | -86400000 | 100 usd in inr · ECB rates 2026-10-16
+FMT | 1234.5 | USD | 1234.50 USD
+FMT | 1 | EUR | 1.00 EUR
+FMT | 0.5 | INR | 0.5000 INR
+FMT | 0.12345 | GBP | 0.1235 GBP
+FMT | 0.99999 | JPY | 1.0000 JPY
+FMT | -2.5 | CHF | -2.50 CHF
+FMT | 1000000 | INR | 1000000.00 INR
+FMT | 2.675 | USD | 2.67 USD
+XERR |  | Empty
+XERR | <a><b></a> | Xml
+XERR | <Cube time='2026-01-01'></Cube> | Empty
+XERR | <Cube currency='USD' rate='1.1'/> | Empty
+XERR | <Cube time='2026-01-01'><Cube currency='USD' rate='0'/></Cube> | Empty

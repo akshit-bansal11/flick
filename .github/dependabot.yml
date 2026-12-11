@@ -1,0 +1,25 @@
+# Monthly version updates. Every pull request goes through CI like any other.
+version: 2
+updates:
+  # Workflow actions stay pinned to a commit SHA; Dependabot moves the SHA and its tag comment.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: monthly
+  # The pnpm workspace: the desktop UI, the site and the shared tokens, one lockfile.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: nuget
+    directory: /apps/linux
+    schedule:
+      interval: monthly
+  - package-ecosystem: swift
+    directory: /apps/macos
+    schedule:
+      interval: monthly

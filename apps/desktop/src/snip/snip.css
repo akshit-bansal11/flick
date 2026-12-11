@@ -1,0 +1,324 @@
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font: var(--l-fs-body) / var(--l-lh-body) var(--l-ui);
+  color: var(--l-text);
+}
+
+/* The overlay fills the monitor and stays see-through: the scrim tints the live desktop. */
+.snip {
+  /* Scrim strength from MERGE-PLAN section 3: while selecting, then while a card is open. */
+  --snip-scrim: 42%;
+  --snip-card-w: 520px;
+  position: fixed;
+  inset: 0;
+  cursor: crosshair;
+  user-select: none;
+}
+
+.snip--card {
+  --snip-scrim: 22%;
+  cursor: default;
+}
+
+.snip-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: snip-fade var(--l-dur-reveal) var(--l-ease-out) backwards;
+}
+
+.snip-scrim > div {
+  position: absolute;
+  background: color-mix(in oklab, var(--l-bg) var(--snip-scrim), transparent);
+  transition: background var(--l-dur-reveal) var(--l-ease-out);
+}
+
+@keyframes snip-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.snip-hint {
+  position: absolute;
+  top: var(--l-sp-8);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - var(--l-sp-11));
+  margin: 0;
+  padding: var(--l-sp-3) var(--l-sp-8);
+  background: var(--l-panel);
+  border: var(--l-border);
+  border-radius: var(--l-r-pill);
+  color: var(--l-muted);
+  font-size: var(--l-fs-caption);
+  line-height: var(--l-lh-caption);
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+}
+
+.snip-hint:empty {
+  display: none;
+}
+
+/* The selection: the accent outline plus a thin bg ring so it reads on any screenshot. */
+.snip-frame {
+  position: absolute;
+  box-sizing: border-box;
+  outline: 1.5px solid var(--l-accent);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--l-bg) 60%, transparent);
+  pointer-events: none;
+  transition: opacity var(--l-dur-scene) var(--l-ease-in-out);
+}
+
+.snip--card .snip-frame {
+  opacity: 0;
+}
+
+.snip-handle {
+  position: absolute;
+  width: var(--l-sp-4);
+  height: var(--l-sp-4);
+  margin: calc(var(--l-sp-4) / -2);
+  background: var(--l-accent);
+  border: 1px solid var(--l-bg);
+  box-sizing: border-box;
+}
+
+.snip-handle--nw,
+.snip-handle--w,
+.snip-handle--sw {
+  left: 0;
+}
+
+.snip-handle--n,
+.snip-handle--s {
+  left: 50%;
+}
+
+.snip-handle--ne,
+.snip-handle--e,
+.snip-handle--se {
+  left: 100%;
+}
+
+.snip-handle--nw,
+.snip-handle--n,
+.snip-handle--ne {
+  top: 0;
+}
+
+.snip-handle--w,
+.snip-handle--e {
+  top: 50%;
+}
+
+.snip-handle--sw,
+.snip-handle--s,
+.snip-handle--se {
+  top: 100%;
+}
+
+.snip-size {
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  margin-bottom: var(--l-sp-3);
+  padding: 0 var(--l-sp-3);
+  background: var(--l-panel);
+  border-radius: var(--l-r-key);
+  color: var(--l-text);
+  font: var(--l-fs-caption) / var(--l-lh-caption) var(--l-mono);
+  white-space: nowrap;
+}
+
+.snip-size--in {
+  top: var(--l-sp-2);
+  bottom: auto;
+  left: var(--l-sp-2);
+  margin: 0;
+}
+
+/* Colour mode: 9 by 9 cells at 16px (--l-sp-8). Keep loupePosition's LOUPE_BOX in step with the size. */
+.snip-loupe {
+  position: absolute;
+  box-sizing: border-box;
+  width: 160px;
+  padding: var(--l-sp-3);
+  background: var(--l-panel);
+  border: var(--l-border);
+  border-radius: var(--l-r-card);
+  box-shadow: var(--l-shadow-overlay);
+  pointer-events: none;
+}
+
+.snip-loupe-grid {
+  display: grid;
+  grid-template-columns: repeat(9, var(--l-sp-8));
+  grid-auto-rows: var(--l-sp-8);
+}
+
+.snip-loupe-cell--mid {
+  outline: 2px solid var(--l-text);
+  outline-offset: -2px;
+}
+
+.snip-loupe-hex {
+  display: block;
+  min-height: var(--l-lh-caption);
+  margin-top: var(--l-sp-3);
+  color: var(--l-text);
+  font: var(--l-fs-caption) / var(--l-lh-caption) var(--l-mono);
+  text-align: center;
+}
+
+/* The card: the frame grows into it from the selection (FLIP; ResultCard sets --snip-dx/dy/sx/sy). */
+.snip-card {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--l-sp-6);
+  width: var(--snip-card-w);
+  max-width: 100%;
+  max-height: 70vh;
+  padding: var(--l-sp-8);
+  font-family: var(--l-prose);
+  background: var(--l-panel);
+  border: var(--l-border);
+  border-radius: var(--l-r-card);
+  box-shadow: var(--l-shadow-overlay);
+  transform-origin: 0 0;
+  animation: snip-morph var(--l-dur-scene) var(--l-ease-in-out) backwards;
+}
+
+.snip-card:focus-visible {
+  outline: 2px solid var(--l-focus);
+  outline-offset: 2px;
+}
+
+@keyframes snip-morph {
+  from {
+    opacity: 0;
+    transform: translate(var(--snip-dx), var(--snip-dy)) scale(var(--snip-sx), var(--snip-sy));
+  }
+}
+
+/* Reduced motion: the carry becomes a short cross-fade (UX-31). The tokens are 0ms here, so the
+   120ms is spelled out once. */
+@media (prefers-reduced-motion: reduce) {
+  .snip-card {
+    animation: snip-fade 120ms linear backwards;
+  }
+}
+
+.snip-card--toast {
+  width: auto;
+  padding: var(--l-sp-5) var(--l-sp-8);
+}
+
+.snip-card--toast p {
+  margin: 0;
+}
+
+.snip-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--l-sp-6);
+}
+
+.snip-card-title {
+  display: flex;
+  align-items: center;
+  gap: var(--l-sp-4);
+  min-width: 0;
+}
+
+.snip-card-head h2 {
+  margin: 0;
+  font-size: var(--l-fs-title);
+  line-height: var(--l-lh-title);
+  font-weight: 500;
+}
+
+.snip-pill {
+  padding: 0 var(--l-sp-4);
+  background: var(--l-surface);
+  border-radius: var(--l-r-pill);
+  color: var(--l-muted);
+  font-size: var(--l-fs-caption);
+  line-height: var(--l-lh-caption);
+  white-space: nowrap;
+}
+
+.snip-card-body {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.snip-card-body > * {
+  margin: 0 0 var(--l-sp-4);
+}
+
+.snip-card-body > :last-child {
+  margin-bottom: 0;
+}
+
+.snip-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--l-sp-6);
+  padding-top: var(--l-sp-6);
+  border-top: var(--l-border);
+}
+
+.snip-card-actions {
+  display: flex;
+  flex: none;
+  gap: var(--l-sp-3);
+  margin-left: auto;
+}
+
+.snip-colour {
+  display: flex;
+  align-items: center;
+  gap: var(--l-sp-8);
+}
+
+.snip-swatch {
+  flex: none;
+  width: var(--l-tile-lg);
+  height: var(--l-tile-lg);
+  border: var(--l-border);
+  border-radius: var(--l-r-control);
+}
+
+.snip-colour-rows {
+  display: grid;
+  gap: var(--l-sp-2);
+  margin: 0;
+  font-family: var(--l-mono);
+  user-select: text;
+}
+
+.snip-colour-rows div {
+  display: flex;
+  gap: var(--l-sp-6);
+}
+
+.snip-colour-rows dt {
+  width: var(--l-sp-12);
+  color: var(--l-muted);
+}
+
+.snip-colour-rows dd {
+  margin: 0;
+}

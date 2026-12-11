@@ -1,0 +1,12 @@
+# Read by the CI secrets job (gitleaks finds this file at the repo root). Every default rule stays on.
+[extend]
+useDefault = true
+
+# Keyboard shortcut strings such as "Ctrl+Shift+Tab" after a `keys:` field match generic-api-key on
+# entropy alone. They are key names, never secrets, so only a whole value made of modifier names
+# joined by + and ending in one key name is allowed. Fake keys in tests are split instead, so the
+# scanner never sees one whole.
+[allowlist]
+description = "Keyboard shortcut strings"
+regexTarget = "secret"
+regexes = ['''^(?:(?:Ctrl|Alt|Shift|Win|Cmd|Option|Super)\+)+[A-Za-z0-9,./]+$''']

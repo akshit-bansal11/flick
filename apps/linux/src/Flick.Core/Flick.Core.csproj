@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <!-- Plain net10.0: no UI, no D-Bus, no OS suffix. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Flick</RootNamespace>
+    <AssemblyName>Flick.Core</AssemblyName>
+    <NeutralLanguage>en</NeutralLanguage>
+    <IsPackable>false</IsPackable>
+    <!-- The app publishes single-file for linux-x64 and linux-arm64; naming them here puts those runtimes and the
+         single-file analyzer's package in this project's lock file too, which the locked restore of `dotnet publish -r` needs. -->
+    <RuntimeIdentifiers>linux-x64;linux-arm64</RuntimeIdentifiers>
+    <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The theme seeds are the Rust crate's own files, linked, not copied: a copy would go stale. Read through
+         Registry.Builtin as "seeds/<file>". -->
+    <EmbeddedResource Include="..\..\..\..\crates\launcher-core\src\theme\seeds\*.json" LogicalName="seeds/%(Filename)%(Extension)" WithCulture="false" />
+    <!-- The emoji and symbol tables, linked the same way (EmojiFeature reads "data/<file>"); a test checks their SHA-256 against
+         the Windows files. -->
+    <EmbeddedResource Include="..\..\..\..\crates\features\data\*.tsv" LogicalName="data/%(Filename)%(Extension)" WithCulture="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Tomlyn: config.toml (BSD-2-Clause). Microsoft.Data.Sqlite: the store, with its bundled native SQLite (MIT). Exact versions, as
+         DECISIONS.md pins them; packages.lock.json locks them and their transitive packages. -->
+    <PackageReference Include="Tomlyn" Version="2.11.1" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Linux only: the file-mode calls (File.SetUnixFileMode, UnixCreateMode) are unsupported on Windows, which CA1416 checks. -->
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>linux</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Every type here stays internal. -->
+    <InternalsVisibleTo Include="Flick.Linux" />
+    <InternalsVisibleTo Include="Flick.Core.Tests" />
+    <InternalsVisibleTo Include="Flick.Linux.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,2 @@
+[modes.find]
+roots = ["Desktop", 4]
