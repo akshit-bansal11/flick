@@ -13,7 +13,7 @@
 
   <ItemGroup>
     <!-- xunit v3 runs on Microsoft.Testing.Platform (opted into in global.json); no VSTest adapter needed. -->
-    <PackageReference Include="xunit.v3" Version="4.0.3" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 
   <ItemGroup>
