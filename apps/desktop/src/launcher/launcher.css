@@ -199,10 +199,6 @@ body,
   padding-right: var(--l-sp-4);
 }
 
-.detail-act:active {
-  transform: scale(0.98);
-}
-
 .split {
   display: flex;
   flex: 1 1 auto;
@@ -441,6 +437,10 @@ body,
 
 .detail-act:focus-visible {
   outline-color: var(--l-focus);
+}
+
+.detail-act:active {
+  transform: scale(0.98);
 }
 
 .detail-keys {
