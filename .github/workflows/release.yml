@@ -89,7 +89,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # tauri::generate_context! needs apps/desktop/dist before clippy.
       - run: pnpm --filter desktop build
-      - uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2
         with:
           tool: cargo-deny,cargo-audit
       # The desktop app's gate: what ships is what passed. The site's gate (check:web) ships nothing here.
