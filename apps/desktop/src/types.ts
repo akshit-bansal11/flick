@@ -4,14 +4,7 @@
 // (math syscmd web media ports capture nlfind links frecency explain devutils winsettings recent
 // windows snippets clipboard emoji).
 export type Mode =
-  | "command"
-  | "find"
-  | "query"
-  | "calc"
-  | "windows"
-  | "snippets"
-  | "clipboard"
-  | "emoji";
+  "command" | "find" | "query" | "calc" | "windows" | "snippets" | "clipboard" | "emoji";
 
 /** UI mode: "none" is the prefix-hint state; the others map onto a wire `Mode` and its sources. */
 export type LaunchMode =
