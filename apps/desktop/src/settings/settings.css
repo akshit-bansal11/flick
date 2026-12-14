@@ -308,9 +308,6 @@ body,
   cursor: pointer;
   transition: background-color var(--l-dur-press) var(--l-ease-out);
 }
-.btn:hover:not(:disabled) {
-  background: var(--l-hover);
-}
 .btn.pri {
   border-color: var(--l-accent);
   background: var(--l-accent);
@@ -391,4 +388,7 @@ body,
 .s-input:focus-visible {
   outline: 2px solid var(--l-focus);
   outline-offset: 2px;
+}
+.btn:hover:not(:disabled) {
+  background: var(--l-hover);
 }
