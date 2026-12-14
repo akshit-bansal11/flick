@@ -144,7 +144,7 @@ fn rows_from(
     let kind = ProcessRefreshKind::nothing()
         .with_memory()
         .with_cmd(UpdateKind::OnlyIfNotSet);
-    let mut sys = System::new();
+    let mut sys = System::new().map_err(|e| format!("process list unavailable: {e}"))?;
     if name_filter.is_some() {
         sys.refresh_processes_specifics(ProcessesToUpdate::All, true, kind);
     } else {
