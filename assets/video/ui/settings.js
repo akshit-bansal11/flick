@@ -55,7 +55,7 @@
   const nav = (active) => {
     const n = h('nav', { class: 'fl-s-nav' }, h('div', { class: 'fl-s-nav-head' }, h('span', { class: 'fl-s-nav-brand' }), 'Settings'));
     PAGES.forEach(([id, label, group], i) => {
-      if (group && group !== PAGES[i - 1][2]) n.append(h('div', { class: 'fl-s-nav-group', text: group }));
+      if (group && group !== PAGES[i - 1]?.[2]) n.append(h('div', { class: 'fl-s-nav-group', text: group }));
       n.append(h('div', { class: 'fl-s-nav-item' + (id === 'about' ? ' end' : ''), 'aria-current': id === active ? 'page' : null }, ico(id), h('span', { text: label })));
     });
     return n;
