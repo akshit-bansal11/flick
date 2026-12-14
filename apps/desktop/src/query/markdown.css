@@ -82,3 +82,9 @@
   outline: 2px solid var(--l-focus);
   border-radius: var(--l-r-key);
 }
+/* The site a link opens, shown in the text because the model writes the link text and a hover tooltip needs a mouse.
+   inline-block stops the parent underline from running under it. */
+.md-host {
+  display: inline-block;
+  color: var(--l-muted);
+}

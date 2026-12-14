@@ -53,7 +53,8 @@ describe("Markdown", () => {
   it("click calls onOpenLink without navigating", () => {
     mount("[go](https://example.com/p)");
     const b = box.querySelector("button");
-    expect(b?.getAttribute("title")).toBe("example.com");
+    expect(b?.textContent).toBe("go (example.com)");
+    expect(b?.hasAttribute("title")).toBe(false);
     act(() => {
       b?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
     });
