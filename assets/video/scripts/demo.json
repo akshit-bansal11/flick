@@ -1,0 +1,55 @@
+{
+  "id": "demo",
+  "title": "Flick 1.0: the demo",
+  "aspect": "16x9",
+  "gap": 0.5,
+  "holds": { "1": 0.6, "3": 0.4, "14": 0.4, "24": 2.0 },
+  "poster_line": 24,
+  "duck_hold": 24,
+  "chapters": [
+    { "title": "Hook", "energy": 0.5, "lines": [
+      "Two and a half kilos, in pounds? Typed. Answered."
+    ]},
+    { "title": "Meet", "energy": 0.8, "lines": [
+      "This is Flick. Flick to anything.",
+      "A free, open-source launcher for apps, files, maths and your own AI. Windows, Mac and Linux."
+    ]},
+    { "title": "Open", "energy": 0.75, "lines": [
+      "Where did I save that file?",
+      "Type a slash and a few letters. Apps, files, folders and recent files, in one list."
+    ]},
+    { "title": "Commands", "energy": 0.75, "lines": [
+      "How do I flip dark mode without digging through Settings?",
+      "Greater-than, then what you want. Dark mode, a port, a lock."
+    ]},
+    { "title": "Calc", "energy": 0.8, "lines": [
+      "What's five p.m. in India, over in California?",
+      "Equals, then the sum. Time zones, units, currency."
+    ]},
+    { "title": "Ask", "energy": 0.7, "lines": [
+      "Want an answer from an AI, without leaving the keyboard?",
+      "Question mark, then your question. A local model, or your own key.",
+      "AI is off until you turn it on. Flick ships no models and no keys."
+    ]},
+    { "title": "Snip", "energy": 0.85, "lines": [
+      "Text on your screen you can't copy?",
+      "Snip it. Drag a box, and Flick reads the words. Copy them, translate them, ask about them, or pick a colour."
+    ]},
+    { "title": "Small things", "energy": 0.8, "lines": [
+      "What else is in there?",
+      "Semicolon pastes a snippet. Colon finds an emoji. At-sign jumps to a window. Question-equals translates.",
+      "Less-than pastes something you copied earlier. It's off until you switch it on."
+    ]},
+    { "title": "Yours", "energy": 0.6, "lines": [
+      "Want it your way?",
+      "Dark Modern is the default. Pick another theme, or import a VS Code one. Every feature is a switch.",
+      "No telemetry. No account."
+    ]},
+    { "title": "Get it", "energy": 1, "lines": [
+      "So, where do you get it?",
+      "Flick. Free and open source. GitHub, and flicksearch dot app.",
+      "Mac and Linux are new, so tell us when something's off.",
+      "Flick to anything."
+    ]}
+  ]
+}

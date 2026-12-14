@@ -1,0 +1,28 @@
+{
+  "id": "reel",
+  "title": "Flick in forty seconds",
+  "gap": 0.5,
+  "holds": { "1": 1.0, "9": 2.5 },
+  "fit": { "under": 37, "holds": { "9": 4.0 }, "over": 43, "gap": 0.4 },
+  "chapters": [
+    { "title": "Hook", "energy": 0.5, "lines": [
+      "Two and a half kilos, in pounds? Typed. Answered."
+    ]},
+    { "title": "Meet", "energy": 0.8, "lines": [
+      "This is Flick. Free and open source, for Windows, Mac and Linux."
+    ]},
+    { "title": "The bar", "energy": 0.85, "lines": [
+      "Apps, files and folders, after a slash.",
+      "Dark mode, a port, a lock, after greater-than.",
+      "Time zones, units and currency, after equals.",
+      "Your own AI, after a question mark. It's off until you turn it on.",
+      "Snip text off your screen: copy it, translate it, or ask about it."
+    ]},
+    { "title": "Yours", "energy": 0.7, "lines": [
+      "Every feature's a switch. No telemetry. No account."
+    ]},
+    { "title": "Get it", "energy": 1, "lines": [
+      "Flick to anything. Free, on GitHub and at flicksearch dot app."
+    ]}
+  ]
+}
