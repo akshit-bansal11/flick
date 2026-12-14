@@ -93,9 +93,9 @@ if (-not (Select-String -LiteralPath (Join-Path $root "CHANGELOG.md") -SimpleMat
 if (Get-Native git @('status', '--porcelain')) { $problems.Add('working tree is dirty') }
 $branch = (Get-Native git @('branch', '--show-current')) -join ''
 if ($branch -ne 'main') { $problems.Add("not on main (on '$branch')") }
-$tag = "v$Version"
-if (Get-Native git @('tag', '--list', $tag)) { $problems.Add("tag $tag exists locally") }
-if (Get-Native git @('ls-remote', '--tags', 'origin', "refs/tags/$tag")) { $problems.Add("tag $tag exists on origin") }
+$tagName = "v$Version"
+if (Get-Native git @('tag', '--list', $tagName)) { $problems.Add("tag $tagName exists locally") }
+if (Get-Native git @('ls-remote', '--tags', 'origin', "refs/tags/$tagName")) { $problems.Add("tag $tagName exists on origin") }
 
 # The quality gate runs on GitHub, not here: HEAD must be pushed and green in CI.
 $head = (Get-Native git @('rev-parse', 'HEAD')) -join ''
@@ -113,17 +113,17 @@ if ($problems.Count -gt 0) {
 # The tag ruleset lets only the repository admin create v* tags.
 if ($Tag) {
     if ($DryRun) {
-        Write-Host "> git tag -a $tag -m $tag"
-        if (-not $NoPush) { Write-Host "> git push origin $tag" }
+        Write-Host "> git tag -a $tagName -m $tagName"
+        if (-not $NoPush) { Write-Host "> git push origin $tagName" }
         Write-Host 'Dry run: nothing changed.'
         exit 0
     }
-    Invoke-Native git @('tag', '-a', $tag, '-m', $tag)
-    if (-not $NoPush) { Invoke-Native git @('push', 'origin', $tag) }
+    Invoke-Native git @('tag', '-a', $tagName, '-m', $tagName)
+    if (-not $NoPush) { Invoke-Native git @('push', 'origin', $tagName) }
     exit 0
 }
 
-$releaseBranch = "release/$tag"
+$releaseBranch = "release/$tagName"
 if (Get-Native git @('ls-remote', '--heads', 'origin', "refs/heads/$releaseBranch")) {
     Write-Host "$(if ($DryRun) { 'WOULD REFUSE' } else { 'REFUSED' }): branch $releaseBranch exists on origin"
     if (-not $DryRun) { exit 1 }
@@ -162,10 +162,10 @@ $changed.Add('Cargo.lock')
 if ($DryRun) {
     Write-Host '> cargo update -w --offline'
     Write-Host "> git add $($changed -join ' ')"
-    Write-Host "> git commit -m 'chore(release): $tag'"
+    Write-Host "> git commit -m 'chore(release): $tagName'"
     if (-not $NoPush) {
         Write-Host "> git push -u origin $releaseBranch"
-        Write-Host "> gh pr create --base main --head $releaseBranch --title 'chore(release): $tag'"
+        Write-Host "> gh pr create --base main --head $releaseBranch --title 'chore(release): $tagName'"
     }
     Write-Host 'Dry run: nothing changed.'
     exit 0
@@ -185,10 +185,10 @@ try {
 }
 
 Invoke-Native git (@('add', '--') + $changed)
-Invoke-Native git (@('commit', '-m', "chore(release): $tag", '--') + $changed)
+Invoke-Native git (@('commit', '-m', "chore(release): $tagName", '--') + $changed)
 if (-not $NoPush) {
     Invoke-Native git @('push', '-u', 'origin', $releaseBranch)
-    Invoke-Native gh @('pr', 'create', '--base', 'main', '--head', $releaseBranch, '--title', "chore(release): $tag",
+    Invoke-Native gh @('pr', 'create', '--base', 'main', '--head', $releaseBranch, '--title', "chore(release): $tagName",
         '--body', "Sets the version to $Version. Once this is merged: git switch main; git pull; pwsh -File scripts/release.ps1 $Version -Tag")
 }
 Write-Host "Next: when ci-ok passes, squash-merge the pull request, then on an up-to-date main run: pwsh -File scripts/release.ps1 $Version -Tag"
