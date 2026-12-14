@@ -44,16 +44,6 @@
   background: var(--l-hover);
 }
 
-.effort:focus-visible,
-.query-btn:focus-visible {
-  outline: 2px solid var(--l-focus);
-  outline-offset: -2px;
-}
-
-.query-btn:active {
-  transform: scale(0.98);
-}
-
 /* Rounded accent caret after the streamed text; the text itself is never animated. */
 [data-answer][aria-busy="true"] > :last-child::after {
   content: "";
@@ -114,6 +104,16 @@
   padding: var(--l-sp-3) var(--l-sp-8);
   cursor: pointer;
   transition: transform var(--l-dur-fast) var(--l-ease-out);
+}
+
+.effort:focus-visible,
+.query-btn:focus-visible {
+  outline: 2px solid var(--l-focus);
+  outline-offset: -2px;
+}
+
+.query-btn:active {
+  transform: scale(0.98);
 }
 
 @media (prefers-reduced-motion: reduce) {

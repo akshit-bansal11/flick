@@ -53,12 +53,7 @@ export interface About {
 }
 
 export type FeatureState =
-  | "registered"
-  | "starting"
-  | "running"
-  | "stopping"
-  | "stopped"
-  | "failed";
+  "registered" | "starting" | "running" | "stopping" | "stopped" | "failed";
 
 export interface Column {
   key: string;
@@ -234,12 +229,7 @@ export interface SpotifyState {
 }
 
 export type IntegrationTarget =
-  | "spotify"
-  | "youtube"
-  | "obsidian"
-  | "markdown"
-  | "notion"
-  | "webhook";
+  "spotify" | "youtube" | "obsidian" | "markdown" | "notion" | "webhook";
 
 /** Webhook URLs are never part of a patch: they go through setSecret. */
 export interface IntegrationPatch {

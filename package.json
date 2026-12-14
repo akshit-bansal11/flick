@@ -13,6 +13,6 @@
     "check:web": "pnpm --filter web build && pnpm --filter web e2e"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.15"
+    "@biomejs/biome": "^2.6.10"
   }
 }
