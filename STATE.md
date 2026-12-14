@@ -2,35 +2,31 @@
 
 Snapshot. Rewritten in place at the end of each task.
 
-- **Version:** 1.0.0, the remake. Branch `remake`. Not tagged. The owner still has to delete the earlier v1.0.0 release and tag before this one can be tagged.
-- **Date:** 2026-12-03.
-- **Stack:** Tauri 2 shell, Rust crates for logic (`launcher-core`, `features`, `providers`, `snip`, `index-apps`, `index-files`, `win`, `decision`), React 19 and TypeScript UI in `apps/desktop`, Next.js site in `apps/web`, shared CSS tokens in `packages/tokens`.
+- **Version:** 1.0.0 in the manifests. `CHANGELOG.md` has a `## [1.0.0] - 2026-12-06` section and an `## [Unreleased]` section with later changes. The recreated repo has no releases and no tags yet.
+- **Date:** 2026-12-14.
+- **Repo:** https://github.com/akshit-bansal11/flick, public. Recreated on 2026-12-11 from one commit (`3a2768a`) with no older history. Only `main` exists. Rulesets: "Protect main" (pull request with squash only, required check `ci-ok`, no deletion, no force push) and "Protect release tags".
+- **Apps:** Windows in `apps/desktop` (Tauri 2 shell, Rust crates in `crates/`, React 19 and TypeScript UI). Mac in `apps/macos` (Swift). Linux in `apps/linux` (.NET and Avalonia). Site in `apps/web` (Next.js). Shared CSS tokens in `packages/tokens`.
 
 ## What works (by CI and tests)
 
-- Bar with four prefixes (`/`, `>`, `=`, `?`), plain-text search, features and settings as before the remake.
-- Snip: capture, overlay, keyboard and mouse selection, Copy text, Translate, Ask about this snip, Pick colour, Copy image, Save PNG, Settings page, hotkey clash check.
-- Providers with image parts and a vision fallback.
-- Flick Dusk and Flick Day themes in OKLCH, shared tokens, and the bar redesign.
-- Snipslate migration (read-only, never deletes).
-- Site with landing page, Snip docs, download and verify steps, SEO files, Playwright and axe tests.
-- CI: `ci.yml` with path-split jobs and `ci-ok`, gitleaks, `cargo check -p snip` on Ubuntu and macOS. `release.yml`, `lock.yml`, `bench.yml`, `perf.yml`, `icons.yml` and `site.yml` exist. No Claude workflows (removed 2026-12-10).
-- Docs: README, CHANGELOG (1.0.0), CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, USER-GUIDE, DATA-AND-PERMISSIONS, ADR-016 to ADR-022, DECISIONS.
+- Windows: the bar with its prefixes, plain-text search, Snip, the eight tools (ADR-023), Settings, themes with Dark Modern and Light Modern as defaults, Calc time zones.
+- Mac and Linux: the same features, with their own workflows (`macos.yml`, `linux.yml`). `ci-ok` does not wait for them.
+- End-to-end tests of the real app on all three systems (`e2e.yml`, `e2e-linux.yml`, `e2e-macos.yml`), run by hand.
+- CI: `ci.yml` with path-split jobs and `ci-ok`. Other workflows: `release.yml`, `lock.yml`, `site.yml`, `bench.yml`, `perf.yml`, `icons.yml`, `gen-data.yml`. CodeQL default setup. Dependabot version updates.
+- Dependencies current as of 2026-12-14. All 16 Dependabot pull requests are merged, including Biome 2.6.10 (Markdown and YAML handling off in `biome.json`), sysinfo 0.40.5 and install-action 2.90.19.
+- The site deploys from `site.yml` to Vercel at https://flicksearch.app. The deploy passed on `412c910`.
 
 ## Dark or not done
 
-- The release signs in the `release` environment (owner approval), like Edgepad. The repo-level copy of `TAURI_SIGNING_PRIVATE_KEY` is removed once a release has signed from the environment.
-- The site deploys from `site.yml` to Vercel, at https://flicksearch.app (owner bought the domain 2026-12-06; the Vercel project URL is https://flick-nine-sepia.vercel.app). Support email: support@flicksearch.app.
-- winget: the package is not submitted. The README says "once the package is accepted".
-- macOS and Linux builds are not shipped. Snip's macOS OCR code compiles behind `cfg` and is not tested on a Mac.
-- UNVERIFIED on a device (CI cannot check): overlay on a real monitor, DPI 150%, OCR language packs, clipboard, the first-run migration on a machine with Snipslate, hotkey clashes with other apps.
-- M9 (deep review of keys, migration, screen pixels, clipboard) is not done.
-- `KICKOFF.md` and `docs/spec/*` still describe git-cliff and the old commit prefixes. Not updated in M8.
+- No release in the recreated repo. A release signs in the `release` environment (owner approval). Signing key id AAEEE474ED4DACAD, rotated 2026-12-10.
+- Nine CodeQL alerts are open: seven cleartext-logging alerts in test code, plus `crates/features/src/media/spotify.rs:364` and `apps/macos/Sources/FlickCore/Features/Capture/CaptureNet.swift:132`. All were reviewed on 2026-12-14 as false positives. They are not dismissed yet; that waits on the owner.
+- Dependabot security updates fail on `glib` (pulled in by Tauri's GTK on Linux). The advisory lists no fixed version.
+- winget: not submitted.
+- UNVERIFIED on a device (CI cannot check): the overlay on a real monitor, DPI 150%, OCR language packs, the clipboard, hotkey clashes with other apps.
+- `KICKOFF.md` and `docs/spec/*` still describe git-cliff and the old commit prefixes.
 
 ## Next steps
 
-1. Owner: delete the old v1.0.0 release and tag.
-2. Owner: set the release secrets and the Vercel secrets.
-3. Write the `site.yml` screenshot step and fill `apps/web/public/shots/`.
-4. Run the device checks above and record the results.
-5. M9 review, fixes, then `pwsh -File scripts/release.ps1 1.0.0` once HEAD is green in CI.
+1. Owner: decide whether to dismiss the nine CodeQL alerts.
+2. Owner: install a test build and try it by hand (`gh workflow run release.yml -f label=<name>`, then approve the two `release` jobs).
+3. Release: `pwsh -File scripts/release.ps1 <version>` opens the release pull request; after it merges, `pwsh -File scripts/release.ps1 <version> -Tag`.
