@@ -106,6 +106,16 @@ final class EditField: NSTextField, NSTextFieldDelegate {
     func controlTextDidChange(_ obj: Notification) {
         onChange?(stringValue)
     }
+
+    /// Settings hold keys, hosts, paths and model ids: macOS must not correct or replace
+    /// what is typed (smart quotes break a URL; a corrected model id stops matching).
+    func controlTextDidBeginEditing(_ obj: Notification) {
+        guard let editor = obj.userInfo?["NSFieldEditor"] as? NSTextView else { return }
+        editor.isAutomaticSpellingCorrectionEnabled = false
+        editor.isAutomaticTextReplacementEnabled = false
+        editor.isAutomaticQuoteSubstitutionEnabled = false
+        editor.isAutomaticDashSubstitutionEnabled = false
+    }
 }
 
 /// A pop-up menu of fixed choices that runs a closure with the chosen value.
