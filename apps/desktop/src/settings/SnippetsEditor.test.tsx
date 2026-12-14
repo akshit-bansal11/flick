@@ -15,7 +15,7 @@ let root: Root | undefined;
 
 async function mount() {
   vi.mocked(api.snippetsGet).mockResolvedValue({
-    path: "C:cfgsnippets.toml",
+    path: "C:\\cfg\\snippets.toml",
     snippets: [
       { name: "Sig", text: "Regards", keywords: ["mail", "end"] },
       { name: "Today", text: "{date}" },
@@ -44,7 +44,7 @@ afterEach(() => {
 describe("SnippetsEditor", () => {
   it("renders the file path, the placeholders and each snippet", async () => {
     await mount();
-    expect(screen.getByText("C:cfgsnippets.toml")).toBeTruthy();
+    expect(screen.getByText("C:\\cfg\\snippets.toml")).toBeTruthy();
     expect(screen.getByText(/\{date\} \{time\} \{clipboard\} \{cursor\}/)).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>("Snippet 1 name").value).toBe("Sig");
     expect(screen.getByLabelText<HTMLInputElement>("Snippet 1 keywords").value).toBe("mail, end");
