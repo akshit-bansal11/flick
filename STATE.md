@@ -19,7 +19,7 @@ Snapshot. Rewritten in place at the end of each task.
 ## Dark or not done
 
 - No release in the recreated repo. A release signs in the `release` environment (owner approval). Signing key id AAEEE474ED4DACAD, rotated 2026-12-10.
-- Nine CodeQL alerts are open: seven cleartext-logging alerts in test code, plus `crates/features/src/media/spotify.rs:364` and `apps/macos/Sources/FlickCore/Features/Capture/CaptureNet.swift:132`. All were reviewed on 2026-12-14 as false positives. They are not dismissed yet; that waits on the owner.
+- CodeQL: 0 open alerts. On 2026-12-14 the owner dismissed nine false positives: seven in test code ("used in tests"), plus `crates/features/src/media/spotify.rs:364` and `apps/macos/Sources/FlickCore/Features/Capture/CaptureNet.swift:132` ("false positive").
 - Dependabot security updates fail on `glib` (pulled in by Tauri's GTK on Linux). The advisory lists no fixed version.
 - winget: not submitted.
 - UNVERIFIED on a device (CI cannot check): the overlay on a real monitor, DPI 150%, OCR language packs, the clipboard, hotkey clashes with other apps.
@@ -27,6 +27,5 @@ Snapshot. Rewritten in place at the end of each task.
 
 ## Next steps
 
-1. Owner: decide whether to dismiss the nine CodeQL alerts.
-2. Owner: install a test build and try it by hand (`gh workflow run release.yml -f label=<name>`, then approve the two `release` jobs).
-3. Release: `pwsh -File scripts/release.ps1 <version>` opens the release pull request; after it merges, `pwsh -File scripts/release.ps1 <version> -Tag`.
+1. Owner: install a test build and try it by hand (`gh workflow run release.yml -f label=<name>`, then approve the two `release` jobs).
+2. Release: `pwsh -File scripts/release.ps1 <version>` opens the release pull request; after it merges, `pwsh -File scripts/release.ps1 <version> -Tag`.
