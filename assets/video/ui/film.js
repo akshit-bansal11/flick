@@ -34,6 +34,8 @@
   const settings = FL.settings.mount(world);
   const bar = FL.bar.mount(world);
   const snip = FL.snip.mount(world);
+  // film.css positions only the stage's direct children (`.fl-stage > *`), so what lives in the world is placed here.
+  [...wins, settings.el, bar.el, snip.el].forEach((e) => { e.style.position = 'absolute'; });
   const keys = FL.keys.mount(stage);
   const identEl = stage.appendChild(FL.h('div'));
 
