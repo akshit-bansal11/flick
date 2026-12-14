@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280, height=720">
+<title>Flick cover, landscape</title>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<link rel="stylesheet" href="../film.css">
+<style>html, body { width: 100%; height: 100%; } #root { position: relative; width: 100%; height: 100%; overflow: hidden; background: #0a0a0b; } .fl-world { transform-origin: 50% 50%; }</style>
+</head>
+<body>
+<!-- Flick cover, landscape: the director (ui/film.js) lays this cut out for 1280 x 720 from the canvas size; the narration (voice.py) sets its length. -->
+<div id="root" data-composition-id="thumb-landscape" data-start="0" data-width="1280" data-height="720" data-duration="1">
+</div>
+<script>window.CUT = { id: 'thumb-landscape', cover: true, w: 1280, h: 720, headline: 'Flick to *anything.*', headlineSize: '150px' };</script>
+<script src="../ui/kit.js"></script>
+<script src="../ui/bar.js"></script>
+<script src="../ui/keys.js"></script>
+<script src="../ui/snip.js"></script>
+<script src="../ui/settings.js"></script>
+<script src="../ui/ident.js"></script>
+<script src="../ui/beats.js"></script>
+<script src="../ui/film.js"></script>
+<script>window.__filmReady.then((tl) => { window.__timelines["thumb-landscape"] = tl; window.__hfForceTimelineRebind?.(); });</script>
+</body>
+</html>

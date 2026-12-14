@@ -92,6 +92,7 @@
         h('footer', { class: 'fl-snip-foot' },
           h('div', { class: 'fl-snip-meta' }, h('p', { class: 'fl-snip-note', text: 'AI generated · Local model' })),
           h('div', { class: 'fl-snip-actions' }, btn('Copy image', '', false, 'Copy image'), btn('Save PNG', '', false, 'Save PNG'), btn('Ask about this', '', false, 'Ask about this'))));
+    }
     if (result === 'colour') {
       const rgb = rgbOf(PICK.hex);
       return h('section', { class: 'fl-snip-card' }, head(`Picked ${PICK.hex}`),
