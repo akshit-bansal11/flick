@@ -14,6 +14,8 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 
 ### Fixed
 
+- Ask: a link in an answer shows the site it opens, such as "docs (example.com)". The site was only in a tooltip that needed a mouse hover, while the answer writes the link text.
+- Settings: keys, hosts, paths, model ids and names are no longer spell-checked or corrected as you type. Windows underlined them in red, and on a Mac automatic correction or smart quotes could change a URL or a model id. Snippet text is still spell-checked.
 - Settings: removing a webhook, or an Integrations or Decision engine key, asks Confirm remove or Keep first. One press deleted the stored URL or key.
 - Settings, General: the program count updates when a background program scan finishes, not only when Settings reopens. Rebuild index says the rebuild started in the background instead of flashing "Rebuilding…".
 - Settings: a Test result disappears once the key, path or URL it tested changes. Snippets drops "Every snippet needs a name and text." once the rows are fixed. An AI providers page error clears when the next action works.

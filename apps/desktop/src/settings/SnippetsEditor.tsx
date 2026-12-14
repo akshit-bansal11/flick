@@ -113,6 +113,7 @@ export function SnippetsEditor() {
                 <textarea
                   className="s-input sn-text"
                   rows={3}
+                  spellCheck
                   aria-label={`Snippet ${i + 1} text`}
                   value={r.text}
                   onChange={(e) => edit(r.id, { text: e.target.value })}

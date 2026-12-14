@@ -36,14 +36,8 @@ function inlineNode(n: Inline, k: number, open: Open): ReactNode {
       );
     case "link":
       return (
-        <button
-          key={k}
-          type="button"
-          className="md-link"
-          title={host(n.url)}
-          onClick={() => open(n.url)}
-        >
-          {inline(n.c, open)}
+        <button key={k} type="button" className="md-link" onClick={() => open(n.url)}>
+          {inline(n.c, open)} <span className="md-host">({host(n.url)})</span>
         </button>
       );
   }
