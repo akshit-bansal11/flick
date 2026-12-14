@@ -4,13 +4,65 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-14
+
+Flick 1.0.0 is the first release of the remake, for Windows, Mac and Linux, and the first from this repository. It replaces every earlier 1.0.0 build (2026-10-27, 2026-12-04 and 2026-12-06) and folds the separate app Snipslate into Flick as Snip. The version number is the same, so installs of an earlier 1.0.0 do not update to this one. Install it fresh.
+
 ### Added
 
+- Flick for Mac: a native app for macOS 13 or later (Intel and Apple Silicon), downloaded as `Flick-<version>-mac.zip`. It is ad hoc signed and not notarised, so the first open goes through right-click > Open or System Settings > Privacy & Security > Open Anyway. Untested: nobody has run it on a real Mac; it is compiled and unit-tested in CI only.
+- Flick for Linux: a native app for x64 and arm64, downloaded as `Flick-<version>-linux-x64.tar.gz` or `Flick-<version>-linux-arm64.tar.gz`, installed with `sudo ./install.sh`. On Wayland, bind `flick --toggle` to a key for the hotkey. Untested: nobody has run it on a real Linux machine; it is compiled and unit-tested in CI only.
+- Website at https://flicksearch.app and a support address, support@flicksearch.app, shown in Settings > About, on the site and in the README. The About page's Docs link now opens https://flicksearch.app/docs.
+- Translate after `?=`: type text and press Enter to get a Natural and a Literal translation from your AI provider, into Snip's target language. Nothing is sent while you type, secret-looking text is blocked, Enter again copies Natural and Ctrl+Shift+C copies Literal. Works with Ask off.
+- Clear clipboard history: a button in Settings > Prefixes > Clipboard deletes every saved entry after a confirm step.
+- Clipboard history after `<`, off by default: text you copy is kept on this PC only, Enter pastes, Ctrl+Shift+C copies, Delete forgets. Password-manager copies, ignored apps and secret-looking text are never saved. Options: pause, items kept, ignored apps. Clearing all history in Settings also clears it.
+- Window switcher after `@`: list open windows, Enter to switch, Ctrl+W to close.
+- Recent files in Open: the three newest files you opened whose name matches show first.
+- Windows Settings in Commands: open any Settings page by name and switch dark mode on, off or back.
+- Snippets after `;`: saved text with `{date}`, `{time}`, `{clipboard}` and `{cursor}`, kept in `snippets.toml` next to `config.toml`.
+- Snippets editor in Settings > Prefixes: add, edit and delete snippets, save them, or open `snippets.toml` in Explorer.
+- Emoji and symbols after `:`: search by name, paste with Enter, look up Alt codes.
+- Developer utilities after `=`: UUID v4 and v7, ULID, passwords, base64, URL encoding, SHA-256 and SHA-512, timestamps and JSON formatting.
+
+- Snip, a feature module in the new `crates/snip` crate. The hotkey captures the monitor under the cursor, and an overlay lets you select an area with the mouse or the keyboard.
+  - Copy text (`Ctrl+Alt+C`) reads the text with the OCR built into Windows, offline, and copies it.
+  - Translate (`Ctrl+Alt+T`) translates the text into your target language (48 languages, English by default) through your own provider.
+  - Ask about this snip (`Ctrl+Alt+A`) opens the bar in Ask with the snip attached. You see its size and recognised text before anything is sent.
+  - Pick colour (no default hotkey, `>` in the bar) shows a pixel loupe, copies the hex, and shows hex, rgb and oklch on the card.
+  - Copy image and Save PNG on every result card. PNGs are saved to `Pictures\Flick`.
+  - A result card with clear messages for no text, no OCR language, protected video, no provider, offline, provider errors and blocked capture.
+- Images in provider requests: Anthropic image blocks and OpenAI-compatible data URLs. A model without vision gets the recognised text instead, and the card says so.
+- Settings page for Snip: on or off, four hotkey fields, target language, and Send as text only.
+- Hotkey clash check across the launcher, Explain this and every Snip hotkey. Settings shows the clash and refuses to save it.
+- One-time migration from Snipslate on first run: settings and provider keys are copied, Snipslate's own keys are never deleted, and a notice lists what moved.
+- Flick Dusk and Flick Day themes, authored in OKLCH. The theme engine parses `oklch(L C H)` seeds and lifts any role that misses its contrast target.
+- `packages/tokens`, one CSS token scale shared by the app and the site. A test checks that its palette equals the Rust seeds.
+- A redesigned bar with a short arrival motion (6 px drop and fade over 120 ms) and a frame-to-card morph for Snip results.
+- A rebuilt site in `apps/web`: landing page, Snip docs, download page with hash checks, metadata, robots and sitemap, with Playwright and axe tests.
+- One quality gate, `pnpm check`, run by CI with path-split jobs and a `ci-ok` aggregator. A secret scan runs on every push.
+- Release workflow that builds the installer and a portable exe, writes `SHA256SUMS.txt`, signs it with minisign, attests build provenance, and prepares winget manifests. The signing jobs wait for the owner's approval; a tag publishes, a manual run makes a private draft.
+- CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, a user guide, a data and permissions guide, DECISIONS.md and STATE.md.
 - Calc (`=`) converts times between any places: cities (`9am new york to india`), countries and their people (`1:30 indian to sydney`, `5pm japan in uk`), full zone names (`17:30 asia/kolkata to london`) and the usual abbreviations (`5pm ist in pst`). A country with several time zones shows one row per zone, such as `now in usa` giving Eastern (New York), Central (Chicago) and the rest. A time without am or pm is read as 24-hour time and the row says so. A time without a place is your computer's time (`1:30 to sydney`); it used to be UTC.
 
 ### Changed
 
+- Flick is now one public repository with full source. The private split and `scripts/publish.ps1` are gone.
+- Commits follow Conventional Commits. The changelog is written by hand.
+- Providers: Translate and Ask about this snip go through the same provider hub, order, fallback and Credential Manager vault as Ask.
+- Ask in the bar and Settings use one button system and the shared tokens. The first-run welcome and the tour include Snip.
+- The tagline is "Flick to anything."
+- Dependency security updates: next 16.5.0, url 2.5.9, rusqlite 0.43, cookie 0.18.3.
+- The Snip translation card shows the original text, the target language, and Natural and Literal sections with a Copy button each; the other actions sit in one row.
+- Snip translation: the Original section shows the text in its own language even when Windows OCR cannot read the script (the model transcribes it and names the language), and a Copy button shows a check and "Copied" for a moment after it copies, including when Enter runs it.
+- Settings is redesigned: a sidebar with an icon for each page, a header on every page, titled sections with one card of rows each, a description under every setting, real on/off switches and sentence-case buttons, in the sans face. Hotkeys show as keycaps. Appearance picks themes from a tile grid, and Light, Dark and System are one segmented control. First run and the tour match.
 - The default theme is now Dark Modern when your system is dark and Light Modern when it is light, the VS Code themes with their blue accent, on Windows, Mac, Linux and the website. If you never picked a theme, Flick switches to them. Flick Dusk and Flick Day remain in Settings > Appearance, and a theme you picked stays picked.
+
+### Removed
+
+- The Projects prefix (`@`) and its feature. The bar has four prefixes: `/`, `>`, `=` and `?`.
+- git-cliff and the `feat/`, `fix/`, `up/` commit prefix scheme.
+- Snipslate's own client, provider list and keyring service. Its prompt and reply parser moved into `crates/snip`.
+- Unused dependencies, including `motion` on the site.
 
 ### Fixed
 
@@ -60,74 +112,12 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 - A config.toml that is not valid UTF-8 is set aside as config.toml.bad instead of being overwritten with defaults, on the Mac. The bar says so the first time it opens.
 - Changes made quickly one after another in Settings are saved in order, on the Mac, so an older setting can no longer win.
 - The bar takes accented letters typed with dead keys (Option+E, then E gives é), Japanese and Chinese input methods, and Cmd+V paste, on the Mac.
-
-### Security
-
-- serde_json 1.0.157 fixes RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659.
-
-## [1.0.0] - 2026-12-06
-
-Flick 1.0.0 is the first release of the remake, for Windows, Mac and Linux. It replaces the earlier 1.0.0 releases (2026-10-27 and 2026-12-04) and folds the separate app Snipslate into Flick as Snip. The version number is the same, so installs of an earlier 1.0.0 do not update to this one. Install it fresh.
-
-### Added
-
-- Flick for Mac: a native app for macOS 13 or later (Intel and Apple Silicon), downloaded as `Flick-<version>-mac.zip`. It is ad hoc signed and not notarised, so the first open goes through right-click > Open or System Settings > Privacy & Security > Open Anyway. Untested: nobody has run it on a real Mac; it is compiled and unit-tested in CI only.
-- Flick for Linux: a native app for x64 and arm64, downloaded as `Flick-<version>-linux-x64.tar.gz` or `Flick-<version>-linux-arm64.tar.gz`, installed with `sudo ./install.sh`. On Wayland, bind `flick --toggle` to a key for the hotkey. Untested: nobody has run it on a real Linux machine; it is compiled and unit-tested in CI only.
-- Website at https://flicksearch.app and a support address, support@flicksearch.app, shown in Settings > About, on the site and in the README. The About page's Docs link now opens https://flicksearch.app/docs.
-- Translate after `?=`: type text and press Enter to get a Natural and a Literal translation from your AI provider, into Snip's target language. Nothing is sent while you type, secret-looking text is blocked, Enter again copies Natural and Ctrl+Shift+C copies Literal. Works with Ask off.
-- Clear clipboard history: a button in Settings > Prefixes > Clipboard deletes every saved entry after a confirm step.
-- Clipboard history after `<`, off by default: text you copy is kept on this PC only, Enter pastes, Ctrl+Shift+C copies, Delete forgets. Password-manager copies, ignored apps and secret-looking text are never saved. Options: pause, items kept, ignored apps. Clearing all history in Settings also clears it.
-- Window switcher after `@`: list open windows, Enter to switch, Ctrl+W to close.
-- Recent files in Open: the three newest files you opened whose name matches show first.
-- Windows Settings in Commands: open any Settings page by name and switch dark mode on, off or back.
-- Snippets after `;`: saved text with `{date}`, `{time}`, `{clipboard}` and `{cursor}`, kept in `snippets.toml` next to `config.toml`.
-- Snippets editor in Settings > Prefixes: add, edit and delete snippets, save them, or open `snippets.toml` in Explorer.
-- Emoji and symbols after `:`: search by name, paste with Enter, look up Alt codes.
-- Developer utilities after `=`: UUID v4 and v7, ULID, passwords, base64, URL encoding, SHA-256 and SHA-512, timestamps and JSON formatting.
-
-- Snip, a feature module in the new `crates/snip` crate. The hotkey captures the monitor under the cursor, and an overlay lets you select an area with the mouse or the keyboard.
-  - Copy text (`Ctrl+Alt+C`) reads the text with the OCR built into Windows, offline, and copies it.
-  - Translate (`Ctrl+Alt+T`) translates the text into your target language (48 languages, English by default) through your own provider.
-  - Ask about this snip (`Ctrl+Alt+A`) opens the bar in Ask with the snip attached. You see its size and recognised text before anything is sent.
-  - Pick colour (no default hotkey, `>` in the bar) shows a pixel loupe, copies the hex, and shows hex, rgb and oklch on the card.
-  - Copy image and Save PNG on every result card. PNGs are saved to `Pictures\Flick`.
-  - A result card with clear messages for no text, no OCR language, protected video, no provider, offline, provider errors and blocked capture.
-- Images in provider requests: Anthropic image blocks and OpenAI-compatible data URLs. A model without vision gets the recognised text instead, and the card says so.
-- Settings page for Snip: on or off, four hotkey fields, target language, and Send as text only.
-- Hotkey clash check across the launcher, Explain this and every Snip hotkey. Settings shows the clash and refuses to save it.
-- One-time migration from Snipslate on first run: settings and provider keys are copied, Snipslate's own keys are never deleted, and a notice lists what moved.
-- Flick Dusk and Flick Day themes, authored in OKLCH. The theme engine parses `oklch(L C H)` seeds and lifts any role that misses its contrast target.
-- `packages/tokens`, one CSS token scale shared by the app and the site. A test checks that its palette equals the Rust seeds.
-- A redesigned bar with a short arrival motion (6 px drop and fade over 120 ms) and a frame-to-card morph for Snip results.
-- A rebuilt site in `apps/web`: landing page, Snip docs, download page with hash checks, metadata, robots and sitemap, with Playwright and axe tests.
-- One quality gate, `pnpm check`, run by CI with path-split jobs and a `ci-ok` aggregator. A secret scan runs on every push.
-- Release workflow that builds the installer and a portable exe, writes `SHA256SUMS.txt`, signs it with minisign, attests build provenance, and prepares winget manifests. The signing jobs wait for the owner's approval; a tag publishes, a manual run makes a private draft.
-- CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, a user guide, a data and permissions guide, DECISIONS.md and STATE.md.
-
-### Changed
-
-- Flick is now one public repository with full source. The private split and `scripts/publish.ps1` are gone.
-- Commits follow Conventional Commits. The changelog is written by hand.
-- Providers: Translate and Ask about this snip go through the same provider hub, order, fallback and Credential Manager vault as Ask.
-- Ask in the bar and Settings use one button system and the shared tokens. The first-run welcome and the tour include Snip.
-- The tagline is "Flick to anything."
-- Dependency security updates: next 16.5.0, url 2.5.9, rusqlite 0.43, cookie 0.18.3.
-- The Snip translation card shows the original text, the target language, and Natural and Literal sections with a Copy button each; the other actions sit in one row.
-- Snip translation: the Original section shows the text in its own language even when Windows OCR cannot read the script (the model transcribes it and names the language), and a Copy button shows a check and "Copied" for a moment after it copies, including when Enter runs it.
-- Settings is redesigned: a sidebar with an icon for each page, a header on every page, titled sections with one card of rows each, a description under every setting, real on/off switches and sentence-case buttons, in the sans face. Hotkeys show as keycaps. Appearance picks themes from a tile grid, and Light, Dark and System are one segmented control. First run and the tour match.
-
-### Removed
-
-- The Projects prefix (`@`) and its feature. The bar has four prefixes: `/`, `>`, `=` and `?`.
-- git-cliff and the `feat/`, `fix/`, `up/` commit prefix scheme.
-- Snipslate's own client, provider list and keyring service. Its prompt and reply parser moved into `crates/snip`.
-- Unused dependencies, including `motion` on the site.
-
-### Fixed
-
 - Snip no longer flashes the previous snip's frame or card when a new snip starts. The overlay paints empty before it hides, including after Ask about this snip.
 
 ### Security
+
+Flick 1.0.0 is the first release of the remake, for Windows, Mac and Linux. It replaces the earlier 1.0.0 releases (2026-10-27 and 2026-12-04) and folds the separate app Snipslate into Flick as Snip. The version number is the same, so installs of an earlier 1.0.0 do not update to this one. Install it fresh.
+
 
 - Screen pixels never reach the WebView. Capture, cropping, OCR and sending happen in Rust.
 - OCR text that looks like a secret blocks the send, with the same rule as Explain this.
@@ -135,6 +125,7 @@ Flick 1.0.0 is the first release of the remake, for Windows, Mac and Linux. It r
 - The release signing key is scoped to the signing steps only.
 - Secret scanning (gitleaks) runs in CI.
 - The `chrono` and `chrono-tz` "unmaintained" notices (RUSTSEC-2026-0543 and RUSTSEC-2026-0555) are acknowledged in `deny.toml` by owner decision. Vulnerability advisories still fail CI. See ADR-022.
+- serde_json 1.0.157 fixes RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659.
 
 ## [1.0.0-previous] - 2026-10-27
 
