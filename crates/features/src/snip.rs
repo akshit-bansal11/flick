@@ -1,7 +1,8 @@
-//! Snip: capture the monitor under the cursor, then copy its text, translate it, ask about it, pick
-//! a colour or copy the image. The feature gates the hotkeys and offers the Commands (`>`) rows;
-//! capture, the overlay window and the clipboard live in the shell, which acts while
-//! [`is_running`] is true. Copy text is offline; Translate and Ask send nothing without a provider.
+//! Snip: capture the monitor under the cursor, then copy its text, take a screenshot or copy a
+//! colour. Each function has its own switch and hotkey; the feature switch stops them all. The
+//! feature gates the hotkeys and offers the Commands (`>`) rows; capture, the overlay window, the
+//! clipboard and the capture folder live in the shell, which acts while [`is_running`] is true.
+//! Every function works offline.
 
 use crate::ctx::FeatureCtx;
 use crate::error::FeatureError;
@@ -17,7 +18,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
-/// Live config while running, so rows can show each mode's current hotkey.
+/// Live config while running, so rows follow each function's switch and hotkey.
 static CONFIG: Mutex<Option<Arc<ArcSwap<Config>>>> = Mutex::new(None);
 
 /// True between `start` and `stop`; the shell binds the Snip hotkeys and captures only then.
@@ -25,7 +26,7 @@ pub fn is_running() -> bool {
     RUNNING.load(Ordering::Acquire)
 }
 
-/// Target languages offered for Translate (from Snipslate).
+/// Target languages offered for Translate (`?=`) and, later, Text to AI.
 pub const LANGUAGES: [&str; 48] = [
     "Arabic",
     "Bengali",
@@ -77,109 +78,134 @@ pub const LANGUAGES: [&str; 48] = [
     "Vietnamese",
 ];
 
-/// What a snip does once the area is chosen.
+/// A Snip function: what happens once the area is chosen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum SnipMode {
+pub enum SnipFn {
     /// Read the text and copy it.
-    Copy,
-    /// Translate the text with a provider.
-    Translate,
-    /// Attach the snip to an Ask question.
-    Ask,
-    /// Pick a pixel's colour.
+    Text,
+    /// Copy the image and save it to the capture folder.
+    Shot,
+    /// Copy a pixel's colour.
     Colour,
-    /// Copy or save the image only.
-    Image,
 }
 
-/// Every mode with its Commands row title and lowercase keywords, in row order.
-const ROWS: [(SnipMode, &str, &[&str]); 5] = [
+/// Every function with its Commands row title and lowercase keywords, in row order.
+const ROWS: [(SnipFn, &str, &[&str]); 3] = [
     (
-        SnipMode::Copy,
+        SnipFn::Text,
         "Copy text from the screen",
-        &["copy text", "snip", "ocr", "text", "screenshot"],
+        &["copy text", "snip", "ocr", "text"],
     ),
     (
-        SnipMode::Translate,
-        "Translate the screen",
-        &["translate", "snip", "ocr"],
+        SnipFn::Shot,
+        "Take a screenshot",
+        &["screenshot", "snip", "image", "capture"],
     ),
     (
-        SnipMode::Ask,
-        "Ask about the screen",
-        &["ask about", "snip", "screenshot"],
-    ),
-    (
-        SnipMode::Colour,
-        "Pick a colour",
+        SnipFn::Colour,
+        "Copy a colour",
         &["pick a color", "colour", "color", "eyedropper"],
-    ),
-    (
-        SnipMode::Image,
-        "Snip an image",
-        &["snip", "screenshot", "image"],
     ),
 ];
 
-impl SnipMode {
-    /// Wire name, also the tail of the row's `snip:<mode>` action id.
-    pub fn as_str(self) -> &'static str {
+impl SnipFn {
+    /// Wire name, the prefix of its option keys and the tail of the row's `snip:<id>` action.
+    pub fn id(self) -> &'static str {
         match self {
-            Self::Copy => "copy",
-            Self::Translate => "translate",
-            Self::Ask => "ask",
+            Self::Text => "text",
+            Self::Shot => "shot",
             Self::Colour => "colour",
-            Self::Image => "image",
         }
     }
 
-    /// Name of the mode's hotkey in Settings and in clash messages.
+    /// Name of the function in Settings and in clash messages.
     pub fn label(self) -> &'static str {
         match self {
-            Self::Copy => "Copy text",
-            Self::Translate => "Translate",
-            Self::Ask => "Ask about this snip",
-            Self::Colour => "Pick colour",
-            Self::Image => "Snip an image",
+            Self::Text => "Copy text",
+            Self::Shot => "Screenshot",
+            Self::Colour => "Copy colour",
         }
     }
 
-    /// The mode of a row's `Custom("snip:<mode>")` action.
+    /// The function of a row's `Custom("snip:<id>")` action.
     pub fn from_action(kind: &ActionKind) -> Option<Self> {
         let ActionKind::Custom(id) = kind else {
             return None;
         };
         let tail = id.strip_prefix("snip:")?;
-        ROWS.iter().map(|r| r.0).find(|m| m.as_str() == tail)
+        ROWS.iter().map(|r| r.0).find(|f| f.id() == tail)
+    }
+}
+
+/// Which part of the screen a screenshot starts with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Area {
+    /// A dragged rectangle.
+    Rectangle,
+    /// The window under the pointer.
+    Window,
+    /// The whole monitor under the pointer, at once and without the overlay.
+    Screen,
+}
+
+/// Area option values, in Settings order.
+pub const AREAS: [&str; 3] = ["rectangle", "window", "screen"];
+/// Image formats a screenshot can be saved in (option values); the first is the default.
+pub const SHOT_FORMATS: [&str; 4] = ["png", "jpg", "webp", "bmp"];
+/// Text formats Copy colour writes (option values); the first is the default.
+pub const COLOUR_FORMATS: [&str; 3] = ["hex", "rgb", "oklch"];
+
+impl Area {
+    /// The area named `s` (one of [`AREAS`]).
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "rectangle" => Some(Self::Rectangle),
+            "window" => Some(Self::Window),
+            "screen" => Some(Self::Screen),
+            _ => None,
+        }
     }
 }
 
 /// `[features.snip]` with defaults filled in.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SnipOptions {
+    /// Copy text is on.
+    pub text_enabled: bool,
     /// Copy text hotkey; empty = unbound.
-    pub copy_hotkey: String,
-    /// Translate hotkey; empty = unbound.
-    pub translate_hotkey: String,
-    /// Ask about this snip hotkey; empty = unbound.
-    pub ask_hotkey: String,
-    /// Pick colour hotkey; empty = unbound.
+    pub text_hotkey: String,
+    /// Screenshot is on.
+    pub shot_enabled: bool,
+    /// Screenshot hotkey; empty = unbound.
+    pub shot_hotkey: String,
+    /// The area a screenshot starts with.
+    pub shot_area: Area,
+    /// One of [`SHOT_FORMATS`].
+    pub shot_format: String,
+    /// JPEG quality, 1 to 100.
+    pub shot_quality: u8,
+    /// Copy colour is on.
+    pub colour_enabled: bool,
+    /// Copy colour hotkey; empty = unbound.
     pub colour_hotkey: String,
+    /// One of [`COLOUR_FORMATS`].
+    pub colour_format: String,
+    /// Capture folder; empty = `Pictures\<App>`.
+    pub folder: String,
     /// One of [`LANGUAGES`].
     pub target_language: String,
-    /// Send OCR text instead of the image.
-    pub text_only: bool,
 }
 
-/// (key, mode, default) of the four hotkey fields.
-const HOTKEYS: [(&str, SnipMode, &str); 4] = [
-    ("copy_hotkey", SnipMode::Copy, "Ctrl+Alt+C"),
-    ("translate_hotkey", SnipMode::Translate, "Ctrl+Alt+T"),
-    ("ask_hotkey", SnipMode::Ask, "Ctrl+Alt+A"),
-    ("colour_hotkey", SnipMode::Colour, ""),
+/// (function, default hotkey) in row order.
+const HOTKEYS: [(SnipFn, &str); 3] = [
+    (SnipFn::Text, "Alt+Shift+T"),
+    (SnipFn::Shot, "Alt+Shift+S"),
+    (SnipFn::Colour, "Alt+Shift+C"),
 ];
 const DEFAULT_LANGUAGE: &str = "English";
+const DEFAULT_QUALITY: u8 = 90;
 
 impl Default for SnipOptions {
     fn default() -> Self {
@@ -188,7 +214,8 @@ impl Default for SnipOptions {
 }
 
 impl SnipOptions {
-    /// Reads the options from a `[features.snip]` table; missing or mistyped keys get defaults.
+    /// Reads the options from a `[features.snip]` table; missing, mistyped or unknown values get
+    /// defaults. Keys this version does not know (old modes) are ignored.
     pub fn from_table(t: &toml::Table) -> Self {
         let text = |key: &str, default: &str| {
             t.get(key)
@@ -196,17 +223,42 @@ impl SnipOptions {
                 .unwrap_or(default)
                 .to_owned()
         };
-        let [copy, translate, ask, colour] = HOTKEYS.map(|(k, _, d)| text(k, d));
-        Self {
-            copy_hotkey: copy,
-            translate_hotkey: translate,
-            ask_hotkey: ask,
-            colour_hotkey: colour,
-            target_language: text("target_language", DEFAULT_LANGUAGE),
-            text_only: t
-                .get("text_only")
+        let pick = |key: &str, allowed: &[&str]| {
+            t.get(key)
+                .and_then(toml::Value::as_str)
+                .filter(|v| allowed.contains(v))
+                .unwrap_or(allowed[0])
+                .to_owned()
+        };
+        let on = |f: SnipFn| {
+            t.get(&format!("{}_enabled", f.id()))
                 .and_then(toml::Value::as_bool)
-                .unwrap_or(false),
+                .unwrap_or(true)
+        };
+        let [text_hotkey, shot_hotkey, colour_hotkey] =
+            HOTKEYS.map(|(f, d)| text(&format!("{}_hotkey", f.id()), d));
+        let quality = match t.get("shot_quality") {
+            Some(toml::Value::Integer(i)) => Some(*i as f64),
+            Some(toml::Value::Float(x)) if x.is_finite() => Some(*x),
+            _ => None,
+        };
+        Self {
+            text_enabled: on(SnipFn::Text),
+            text_hotkey,
+            shot_enabled: on(SnipFn::Shot),
+            shot_hotkey,
+            shot_area: t
+                .get("shot_area")
+                .and_then(toml::Value::as_str)
+                .and_then(Area::parse)
+                .unwrap_or(Area::Rectangle),
+            shot_format: pick("shot_format", &SHOT_FORMATS),
+            shot_quality: quality.map_or(DEFAULT_QUALITY, |q| q.round().clamp(1.0, 100.0) as u8),
+            colour_enabled: on(SnipFn::Colour),
+            colour_hotkey,
+            colour_format: pick("colour_format", &COLOUR_FORMATS),
+            folder: text("folder", ""),
+            target_language: text("target_language", DEFAULT_LANGUAGE),
         }
     }
 
@@ -218,14 +270,77 @@ impl SnipOptions {
             .unwrap_or_default()
     }
 
-    /// Each hotkey with its mode, empty ones included.
-    pub fn hotkeys(&self) -> [(SnipMode, &str); 4] {
-        [
-            (SnipMode::Copy, self.copy_hotkey.as_str()),
-            (SnipMode::Translate, self.translate_hotkey.as_str()),
-            (SnipMode::Ask, self.ask_hotkey.as_str()),
-            (SnipMode::Colour, self.colour_hotkey.as_str()),
-        ]
+    /// Whether `f` is switched on.
+    pub fn enabled(&self, f: SnipFn) -> bool {
+        match f {
+            SnipFn::Text => self.text_enabled,
+            SnipFn::Shot => self.shot_enabled,
+            SnipFn::Colour => self.colour_enabled,
+        }
+    }
+
+    /// `f`'s hotkey; empty = unbound.
+    pub fn hotkey(&self, f: SnipFn) -> &str {
+        match f {
+            SnipFn::Text => &self.text_hotkey,
+            SnipFn::Shot => &self.shot_hotkey,
+            SnipFn::Colour => &self.colour_hotkey,
+        }
+    }
+
+    /// The hotkeys to bind, in row order: each function that is on and has one. A function that
+    /// is off binds nothing.
+    pub fn hotkeys(&self) -> Vec<(SnipFn, String)> {
+        HOTKEYS
+            .iter()
+            .map(|(f, _)| *f)
+            .filter(|f| self.enabled(*f) && !self.hotkey(*f).is_empty())
+            .map(|f| (f, self.hotkey(f).to_owned()))
+            .collect()
+    }
+}
+
+/// The Commands rows matching `text`: one per function that is on.
+fn rows(opts: &SnipOptions, text: &str) -> Vec<Item> {
+    if text.trim().is_empty() {
+        return Vec::new();
+    }
+    ROWS.iter()
+        .filter(|(f, _, _)| opts.enabled(*f))
+        .filter_map(|&(f, title, keywords)| {
+            let score = std::iter::once(title)
+                .chain(keywords.iter().copied())
+                .filter_map(|k| keyword_score(text, k))
+                .fold(0.0f32, f32::max);
+            (score > 0.0).then(|| Item {
+                id: ItemId(format!("snip:{}", f.id())),
+                kind: ItemKind::Command,
+                title: title.to_owned(),
+                subtitle: "Snip".to_owned(),
+                icon: None,
+                score,
+                source: "snip".to_owned(),
+                actions: vec![ActionKind::Custom(format!("snip:{}", f.id()))],
+                payload: serde_json::json!({ "hotkey": opts.hotkey(f) }),
+            })
+        })
+        .collect()
+}
+
+fn field(key: &str, label: &str, help: &str, kind: FieldKind, default: serde_json::Value) -> Field {
+    Field {
+        key: key.into(),
+        label: label.into(),
+        help: help.into(),
+        kind,
+        default,
+        restart: false,
+    }
+}
+
+fn select(options: &[&str]) -> FieldKind {
+    FieldKind::Select {
+        options: options.iter().map(|o| (*o).to_owned()).collect(),
     }
 }
 
@@ -245,7 +360,7 @@ impl Feature for Snip {
         "v0.0.1"
     }
     fn description(&self) -> &'static str {
-        "Hotkeys that copy text from the screen, translate it, ask about it or pick a colour. Copy text works offline."
+        "Hotkeys that copy text from the screen, take a screenshot or copy a colour. Everything works offline."
     }
     fn default_enabled(&self) -> bool {
         true
@@ -254,37 +369,85 @@ impl Feature for Snip {
         &[Mode::Command]
     }
     fn settings_schema(&self) -> SettingsSchema {
-        let mut fields: Vec<Field> = HOTKEYS
-            .iter()
-            .map(|(key, mode, default)| Field {
-                key: (*key).into(),
-                label: mode.label().into(),
-                help: "Empty means no hotkey; the Commands row still works.".into(),
-                kind: FieldKind::Text {
-                    placeholder: "Ctrl+Alt+Key".into(),
+        const HOTKEY_HELP: &str = "Empty means no hotkey; the Commands row still works.";
+        let hotkey = |f: SnipFn, default: &str| {
+            field(
+                &format!("{}_hotkey", f.id()),
+                "Hotkey",
+                HOTKEY_HELP,
+                FieldKind::Text {
+                    placeholder: "Alt+Shift+Key".into(),
                 },
-                default: serde_json::json!(default),
-                restart: false,
-            })
-            .collect();
-        fields.push(Field {
-            key: "target_language".into(),
-            label: "Translate into".into(),
-            help: String::new(),
-            kind: FieldKind::Select {
-                options: LANGUAGES.iter().map(|l| (*l).to_owned()).collect(),
-            },
-            default: serde_json::json!(DEFAULT_LANGUAGE),
-            restart: false,
-        });
-        fields.push(Field {
-            key: "text_only".into(),
-            label: "Send as text only".into(),
-            help: "OCR text is sent instead of the image. Faster, cheaper, loses layout.".into(),
-            kind: FieldKind::Bool,
-            default: serde_json::json!(false),
-            restart: false,
-        });
+                serde_json::json!(default),
+            )
+        };
+        let switch = |f: SnipFn, help: &str| {
+            field(
+                &format!("{}_enabled", f.id()),
+                f.label(),
+                help,
+                FieldKind::Bool,
+                serde_json::json!(true),
+            )
+        };
+        let [(_, text_key), (_, shot_key), (_, colour_key)] = HOTKEYS;
+        let fields = vec![
+            switch(SnipFn::Text, "Reads the text in the area and copies it."),
+            hotkey(SnipFn::Text, text_key),
+            switch(
+                SnipFn::Shot,
+                "Copies the area as an image and saves it to the capture folder.",
+            ),
+            hotkey(SnipFn::Shot, shot_key),
+            field(
+                "shot_area",
+                "Area",
+                "Rectangle and window open the overlay (Tab switches between them). Screen takes the whole monitor at once. A window shot shows whatever covers the window.",
+                select(&AREAS),
+                serde_json::json!(AREAS[0]),
+            ),
+            field(
+                "shot_format",
+                "Image format",
+                "WebP is saved lossless. The clipboard always gets the image itself.",
+                select(&SHOT_FORMATS),
+                serde_json::json!(SHOT_FORMATS[0]),
+            ),
+            field(
+                "shot_quality",
+                "JPEG quality",
+                "1 to 100. Used only for JPEG.",
+                FieldKind::Number {
+                    min: 1.0,
+                    max: 100.0,
+                    step: 1.0,
+                },
+                serde_json::json!(DEFAULT_QUALITY),
+            ),
+            switch(SnipFn::Colour, "Copies the colour of the pixel you click."),
+            hotkey(SnipFn::Colour, colour_key),
+            field(
+                "colour_format",
+                "Colour format",
+                "hex #1E90FF, rgb rgb(30, 144, 255) or oklch.",
+                select(&COLOUR_FORMATS),
+                serde_json::json!(COLOUR_FORMATS[0]),
+            ),
+            field(
+                "folder",
+                "Capture folder",
+                "Where screenshots are saved. Empty means your Pictures folder.",
+                FieldKind::Path,
+                serde_json::json!(""),
+            ),
+            field(
+                "target_language",
+                "Translate into",
+                "Used by Translate (?=).",
+                select(&LANGUAGES),
+                serde_json::json!(DEFAULT_LANGUAGE),
+            ),
+        ];
         SettingsSchema { fields }
     }
     fn start(&self, ctx: FeatureCtx) -> Result<(), FeatureError> {
@@ -297,37 +460,12 @@ impl Feature for Snip {
         *CONFIG.lock() = None;
     }
     fn query(&self, input: &Input) -> Vec<Item> {
-        if input.text.trim().is_empty() {
-            return Vec::new();
-        }
         let opts = CONFIG
             .lock()
             .as_ref()
-            .map(|c| SnipOptions::from_config(&c.load()));
-        let hotkey = |mode: SnipMode| {
-            opts.as_ref()
-                .and_then(|o| o.hotkeys().into_iter().find(|(m, _)| *m == mode))
-                .map_or(String::new(), |(_, h)| h.to_owned())
-        };
-        ROWS.iter()
-            .filter_map(|&(mode, title, keywords)| {
-                let score = std::iter::once(title)
-                    .chain(keywords.iter().copied())
-                    .filter_map(|k| keyword_score(&input.text, k))
-                    .fold(0.0f32, f32::max);
-                (score > 0.0).then(|| Item {
-                    id: ItemId(format!("snip:{}", mode.as_str())),
-                    kind: ItemKind::Command,
-                    title: title.to_owned(),
-                    subtitle: "Snip".to_owned(),
-                    icon: None,
-                    score,
-                    source: "snip".to_owned(),
-                    actions: vec![ActionKind::Custom(format!("snip:{}", mode.as_str()))],
-                    payload: serde_json::json!({ "hotkey": hotkey(mode) }),
-                })
-            })
-            .collect()
+            .map(|c| SnipOptions::from_config(&c.load()))
+            .unwrap_or_default();
+        rows(&opts, &input.text)
     }
     async fn execute(&self, _item: &Item, _action: Action) -> Result<Outcome, FeatureError> {
         // The shell runs snip rows itself (launch.rs); they need the screen and a window.
@@ -348,61 +486,116 @@ mod tests {
         }
     }
 
+    fn opts(toml: &str) -> SnipOptions {
+        SnipOptions::from_table(&toml.parse().unwrap())
+    }
+
     #[test]
-    fn defaults_match_snipslate() {
+    fn defaults_bind_three_hotkeys_all_on() {
         let o = SnipOptions::default();
-        assert_eq!(o.copy_hotkey, "Ctrl+Alt+C");
-        assert_eq!(o.translate_hotkey, "Ctrl+Alt+T");
-        assert_eq!(o.ask_hotkey, "Ctrl+Alt+A");
-        assert_eq!(o.colour_hotkey, "");
+        assert_eq!(
+            o.hotkeys(),
+            [
+                (SnipFn::Text, "Alt+Shift+T".to_owned()),
+                (SnipFn::Shot, "Alt+Shift+S".to_owned()),
+                (SnipFn::Colour, "Alt+Shift+C".to_owned()),
+            ]
+        );
+        assert!(o.text_enabled && o.shot_enabled && o.colour_enabled);
+        assert_eq!(o.shot_area, Area::Rectangle);
+        assert_eq!((o.shot_format.as_str(), o.shot_quality), ("png", 90));
+        assert_eq!(o.colour_format, "hex");
+        assert_eq!(o.folder, "");
         assert_eq!(o.target_language, "English");
-        assert!(!o.text_only);
         assert!(Snip.default_enabled());
         assert_eq!(LANGUAGES.len(), 48);
     }
 
     #[test]
-    fn schema_defaults_and_options_agree() {
-        let s = Snip.settings_schema();
-        let field = |k: &str| s.fields.iter().find(|f| f.key == k).expect(k);
-        assert_eq!(field("copy_hotkey").default, "Ctrl+Alt+C");
-        assert_eq!(field("target_language").default, "English");
-        assert!(
-            crate::schema::validate(&s, &"target_language = \"Klingon\"".parse().unwrap()).is_err()
+    fn old_keys_load_and_yield_defaults() {
+        let o = opts(
+            "copy_hotkey = \"Ctrl+Alt+C\"\ntranslate_hotkey = \"Ctrl+Alt+T\"\n\
+             ask_hotkey = \"Ctrl+Alt+A\"\ntext_only = true",
         );
-        let o = SnipOptions::from_table(&"ask_hotkey = \"\"\ntext_only = true".parse().unwrap());
-        assert_eq!(o.ask_hotkey, "");
-        assert!(o.text_only);
+        assert_eq!(o, SnipOptions::default());
     }
 
     #[test]
-    fn rows_present_with_snip_actions() {
-        let items = Snip.query(&input("snip"));
-        let modes: Vec<_> = items
-            .iter()
-            .filter_map(|i| i.actions.first().and_then(SnipMode::from_action))
-            .collect();
-        assert!(modes.contains(&SnipMode::Copy));
-        assert!(modes.contains(&SnipMode::Image));
-        let colour = Snip.query(&input("eyedropper"));
-        assert_eq!(colour.len(), 1);
-        assert_eq!(colour[0].title, "Pick a colour");
-        assert!(
-            Snip.query(&input("color"))
-                .iter()
-                .any(|i| i.title == "Pick a colour")
+    fn a_function_that_is_off_binds_nothing() {
+        let o = opts("shot_enabled = false\ncolour_hotkey = \"\"");
+        assert_eq!(o.hotkeys(), [(SnipFn::Text, "Alt+Shift+T".to_owned())]);
+    }
+
+    #[test]
+    fn bad_values_fall_back() {
+        let o = opts(
+            "shot_area = \"moon\"\nshot_format = \"gif\"\nshot_quality = 400\n\
+             colour_format = \"cmyk\"",
         );
-        assert!(
-            Snip.query(&input("translate"))
-                .iter()
-                .any(|i| i.title == "Translate the screen")
-        );
-        assert!(Snip.query(&input("")).is_empty());
+        assert_eq!(o.shot_area, Area::Rectangle);
+        assert_eq!(o.shot_format, "png");
+        assert_eq!(o.shot_quality, 100);
+        assert_eq!(o.colour_format, "hex");
+        assert_eq!(opts("shot_quality = 0.4").shot_quality, 1);
+        assert_eq!(opts("shot_area = \"screen\"").shot_area, Area::Screen);
+    }
+
+    #[test]
+    fn schema_defaults_and_options_agree() {
+        let s = Snip.settings_schema();
+        let mut table = toml::Table::new();
+        for f in &s.fields {
+            let v = match &f.default {
+                serde_json::Value::Bool(b) => toml::Value::Boolean(*b),
+                serde_json::Value::Number(n) => toml::Value::Integer(n.as_i64().unwrap()),
+                serde_json::Value::String(t) => toml::Value::String(t.clone()),
+                other => panic!("unexpected default {other}"),
+            };
+            table.insert(f.key.clone(), v);
+        }
+        assert!(crate::schema::validate(&s, &table).is_ok());
+        assert_eq!(SnipOptions::from_table(&table), SnipOptions::default());
+        let bad = |t: &str| crate::schema::validate(&s, &t.parse().unwrap()).is_err();
+        assert!(bad("shot_format = \"gif\""));
+        assert!(bad("shot_quality = 0"));
+        assert!(bad("colour_format = \"cmyk\""));
+        assert!(bad("target_language = \"Klingon\""));
+        assert!(bad("text_enabled = \"yes\""));
+    }
+
+    #[test]
+    fn rows_only_for_functions_that_are_on() {
+        let titles = |o: &SnipOptions, q: &str| -> Vec<String> {
+            rows(o, q).into_iter().map(|i| i.title).collect()
+        };
+        let all = SnipOptions::default();
         assert_eq!(
-            SnipMode::from_action(&ActionKind::Custom("snip:ask".into())),
-            Some(SnipMode::Ask)
+            titles(&all, "snip"),
+            ["Copy text from the screen", "Take a screenshot"]
         );
-        assert_eq!(SnipMode::from_action(&ActionKind::Primary), None);
+        assert_eq!(titles(&all, "eyedropper"), ["Copy a colour"]);
+        assert_eq!(titles(&all, "color"), ["Copy a colour"]);
+        assert!(titles(&all, "").is_empty());
+        let off = opts("shot_enabled = false");
+        assert_eq!(titles(&off, "snip"), ["Copy text from the screen"]);
+        let item = &rows(&all, "screenshot")[0];
+        assert_eq!(item.payload["hotkey"], "Alt+Shift+S");
+        assert_eq!(
+            item.actions.first().and_then(SnipFn::from_action),
+            Some(SnipFn::Shot)
+        );
+        assert_eq!(
+            SnipFn::from_action(&ActionKind::Custom("snip:ask".into())),
+            None
+        );
+        assert_eq!(SnipFn::from_action(&ActionKind::Primary), None);
+    }
+
+    #[test]
+    fn kind_serializes_by_id() {
+        for f in [SnipFn::Text, SnipFn::Shot, SnipFn::Colour] {
+            assert_eq!(serde_json::to_value(f).unwrap(), f.id());
+        }
     }
 
     #[test]

@@ -9,15 +9,15 @@
 //! `{ code, message }`; `message` is the copy to show.
 //!
 //! Events (emitted to the `snip` window only):
-//! - `snip://start` `{ mode, width, height, scale }`: a capture is ready. `mode` is
-//!   `"copy" | "translate" | "ask" | "colour" | "image"`; `width`/`height` in CSS px.
+//! - `snip://start` `{ kind, width, height, scale }`: a capture is ready. `kind` is
+//!   `"text" | "shot" | "colour"`; `width`/`height` in CSS px.
 //! - `snip://error` `{ code, message }`: the capture failed (`"permission" | "capture" |
 //!   "no_monitor"`). The window is shown anyway so the message can be toasted.
 //!
 //! Commands (allowed for the `snip` window only):
-//! - `snip_session() -> { mode, width, height, scale }`: the current capture, for a freshly loaded
+//! - `snip_session() -> { kind, width, height, scale }`: the current capture, for a freshly loaded
 //!   page that missed `snip://start`. Errors: the capture error, `no_capture`.
-//! - `snip_ocr(rect) -> { text, lines, words }`: Copy mode also writes `text` to the clipboard.
+//! - `snip_ocr(rect) -> { text, lines, words }`: Copy text also writes `text` to the clipboard.
 //!   Errors: `no_text`, `no_language`, `ocr`, `clipboard`, `no_selection`, `no_capture`.
 //! - `snip_colour(x, y) -> { hex: "#RRGGBB", rgb: [r, g, b] }`. Errors: `out_of_bounds`, `no_capture`.
 //! - `snip_loupe(x, y) -> string[]`: 81 hex colours, the 9x9 pixels around the point, row by row;
@@ -29,15 +29,17 @@
 //! - `snip_close() -> ()`: drops the capture, hides the overlay.
 use crate::commands::blocking;
 use crate::error::CommandError;
+use crate::state::AppState;
 use crate::window;
 use ::snip::capture::Shot;
 use ::snip::geometry::{Rect, selection_to_pixels};
 use ::snip::{OcrError, SnipError, imaging};
-use features::snip::SnipMode;
+use features::snip::{SnipFn, SnipOptions};
 use image::RgbaImage;
 use launcher_core::brand::APP_DISPLAY_NAME;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 use std::time::Duration;
 use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder,
@@ -52,7 +54,7 @@ const CLIPBOARD_RETRIES: u32 = 5;
 
 /// One capture, from the hotkey until `snip_close` (or the next capture).
 struct Session {
-    mode: SnipMode,
+    kind: SnipFn,
     shot: Result<Shot, CommandError>,
 }
 
@@ -62,7 +64,7 @@ static SESSION: Mutex<Option<Session>> = Mutex::new(None);
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Start {
-    mode: SnipMode,
+    kind: SnipFn,
     width: f64,
     height: f64,
     scale: f64,
@@ -127,9 +129,9 @@ fn no_text() -> CommandError {
     )
 }
 
-fn start_payload(mode: SnipMode, shot: &Shot) -> Start {
+fn start_payload(kind: SnipFn, shot: &Shot) -> Start {
     Start {
-        mode,
+        kind,
         width: f64::from(shot.size.0) / shot.scale,
         height: f64::from(shot.size.1) / shot.scale,
         scale: shot.scale,
@@ -181,11 +183,20 @@ fn retry_clipboard<E: std::fmt::Display>(
     }
 }
 
-/// Captures the monitor under the cursor and opens the overlay in `mode`. A no-op while the Snip
-/// feature is off.
-pub fn start(app: &AppHandle, mode: SnipMode) {
+/// The saved Snip options.
+fn options(app: &AppHandle) -> SnipOptions {
+    SnipOptions::from_config(&app.state::<Arc<AppState>>().config.load())
+}
+
+/// Captures the monitor under the cursor and opens the overlay for `kind`. A no-op while the Snip
+/// feature or the function is off.
+pub fn start(app: &AppHandle, kind: SnipFn) {
     if !features::snip::is_running() {
         tracing::info!("snip skipped: the feature is off");
+        return;
+    }
+    if !options(app).enabled(kind) {
+        tracing::info!(kind = kind.id(), "snip skipped: the function is off");
         return;
     }
     let app = app.clone();
@@ -217,9 +228,9 @@ pub fn start(app: &AppHandle, mode: SnipMode) {
         };
         let event = shot
             .as_ref()
-            .map(|s| start_payload(mode, s))
+            .map(|s| start_payload(kind, s))
             .map_err(Clone::clone);
-        *SESSION.lock() = Some(Session { mode, shot });
+        *SESSION.lock() = Some(Session { kind, shot });
         if let Err(err) = open_window(&app, bounds) {
             tracing::warn!(%err, "snip window failed");
         }
@@ -296,13 +307,13 @@ pub async fn snip_session() -> Result<Start, CommandError> {
     let guard = SESSION.lock();
     let s = guard.as_ref().ok_or_else(no_capture)?;
     let shot = s.shot.as_ref().map_err(Clone::clone)?;
-    Ok(start_payload(s.mode, shot))
+    Ok(start_payload(s.kind, shot))
 }
 
-/// Reads the text in `rect`; Copy mode also copies it.
+/// Reads the text in `rect`; Copy text also copies it.
 #[tauri::command]
 pub async fn snip_ocr(app: AppHandle, rect: SelRect) -> Result<OcrResult, CommandError> {
-    let copy = SESSION.lock().as_ref().map(|s| s.mode) == Some(SnipMode::Copy);
+    let copy = SESSION.lock().as_ref().map(|s| s.kind) == Some(SnipFn::Text);
     blocking(move || {
         let img = crop(&rect)?;
         let text = ::snip::ocr::read_text(&img).map_err(ocr_error)?;

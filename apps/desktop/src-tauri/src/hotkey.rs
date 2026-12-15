@@ -1,6 +1,6 @@
 //! Global hotkey registration (Rust-side only).
 use features::explain;
-use features::snip::{SnipMode, SnipOptions};
+use features::snip::{SnipFn, SnipOptions};
 use serde_json::json;
 use tauri::{AppHandle, Emitter};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
@@ -25,11 +25,11 @@ pub fn plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
             let snip = snip_active()
                 .into_iter()
                 .find(|(_, a)| pressed(a))
-                .map(|(m, _)| m);
+                .map(|(f, _)| f);
             if explain_active().is_some_and(|a| pressed(&a)) {
                 crate::explain::on_hotkey(app);
-            } else if let Some(mode) = snip {
-                crate::snip::start(app, mode);
+            } else if let Some(kind) = snip {
+                crate::snip::start(app, kind);
             } else {
                 window::toggle(app, "hotkey");
             }
@@ -125,23 +125,19 @@ pub fn sync_explain(app: &AppHandle, accelerator: &str) -> Result<(), CommandErr
     Ok(())
 }
 
-/// The Snip accelerators this app holds right now, by mode; empty while the feature is off.
-static SNIP: Mutex<Vec<(SnipMode, String)>> = Mutex::new(Vec::new());
+/// The Snip accelerators this app holds right now, by function; empty while the feature is off.
+static SNIP: Mutex<Vec<(SnipFn, String)>> = Mutex::new(Vec::new());
 
-fn snip_active() -> Vec<(SnipMode, String)> {
+fn snip_active() -> Vec<(SnipFn, String)> {
     SNIP.lock().unwrap_or_else(|p| p.into_inner()).clone()
 }
 
-/// Makes the Snip bindings match the feature: every non-empty hotkey in `opts` while it runs, none
-/// when it is off. Keys no longer wanted are released first; a key that fails to register is left
-/// out and its error returned after the rest are bound.
+/// Makes the Snip bindings match the feature: the hotkey of every function that is on while it
+/// runs, none when it is off. Keys no longer wanted are released first; a key that fails to
+/// register is left out and its error returned after the rest are bound.
 pub fn sync_snip(app: &AppHandle, opts: &SnipOptions) -> Result<(), CommandError> {
-    let want: Vec<(SnipMode, String)> = if features::snip::is_running() {
+    let want: Vec<(SnipFn, String)> = if features::snip::is_running() {
         opts.hotkeys()
-            .into_iter()
-            .filter(|(_, a)| !a.is_empty())
-            .map(|(m, a)| (m, a.to_owned()))
-            .collect()
     } else {
         Vec::new()
     };
@@ -178,15 +174,17 @@ pub fn sync_snip(app: &AppHandle, opts: &SnipOptions) -> Result<(), CommandError
     }
 }
 
-/// Refuses bindings where two of launcher, Explain and the Snip modes share one accelerator, e.g.
-/// "Ctrl+Alt+T is used by Explain this and Translate. Pick another key for one of them."
+/// Refuses bindings where two of launcher, Explain and the Snip functions that are on share one
+/// accelerator, e.g. "Alt+Shift+T is used by Explain this and Copy text. Pick another key for one
+/// of them."
 pub fn check_clashes(
     launcher: &str,
     explain: &str,
     snip: &SnipOptions,
 ) -> Result<(), CommandError> {
+    let snip = snip.hotkeys();
     let mut all = vec![("Launcher", launcher), ("Explain this", explain)];
-    all.extend(snip.hotkeys().map(|(m, a)| (m.label(), a)));
+    all.extend(snip.iter().map(|(f, a)| (f.label(), a.as_str())));
     match launcher_core::hotkeys::conflicts(&all).into_iter().next() {
         Some((a, b, accel)) => Err(CommandError::new(
             "hotkey_clash",
@@ -261,13 +259,21 @@ mod tests {
     #[test]
     fn clash_names_both_bindings() {
         let snip = SnipOptions::default();
-        let e = check_clashes("Alt+Space", "control+alt+t", &snip).unwrap_err();
+        let e = check_clashes("Alt+Space", "shift+alt+t", &snip).unwrap_err();
         assert_eq!(e.code, "hotkey_clash");
         assert_eq!(
             e.message,
-            "Ctrl+Alt+T is used by Explain this and Translate. Pick another key for one of them."
+            "Alt+Shift+T is used by Explain this and Copy text. Pick another key for one of them."
         );
         assert!(check_clashes("Alt+Space", "Alt+Shift+Space", &snip).is_ok());
+        // A function that is off holds no key, so it cannot clash.
+        let off = SnipOptions {
+            text_enabled: false,
+            ..SnipOptions::default()
+        };
+        assert!(check_clashes("Alt+Space", "Alt+Shift+T", &off).is_ok());
+        let e = check_clashes("Alt+Shift+S", "Alt+Shift+Space", &snip).unwrap_err();
+        assert!(e.message.contains("Launcher and Screenshot"));
     }
 
     #[test]
