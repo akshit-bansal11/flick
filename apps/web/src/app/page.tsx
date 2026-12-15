@@ -26,24 +26,19 @@ const PREFIXES = [
 
 const SNIPS = [
   {
-    key: "Ctrl Alt C",
+    key: "Alt Shift T",
     name: "Copy text",
-    line: "Read the text in an area and copy it. Works offline.",
+    line: "Read the text in an area or a window and copy it. Works offline.",
   },
   {
-    key: "Ctrl Alt T",
-    name: "Translate",
-    line: "Translate the text in an area into the language you pick.",
+    key: "Alt Shift S",
+    name: "Screenshot",
+    line: "Copy an area, a window or the whole screen and save it as PNG, JPEG, WebP or BMP.",
   },
   {
-    key: "Ctrl Alt A",
-    name: "Ask about this snip",
-    line: "Ask a question about an area. You see what will be sent first.",
-  },
-  {
-    key: "Bar",
-    name: "Pick colour",
-    line: "Point at a pixel and copy its hex. The card shows rgb and oklch too.",
+    key: "Alt Shift C",
+    name: "Copy colour",
+    line: "Point at a pixel and copy its colour as hex, rgb or oklch.",
   },
 ];
 
@@ -125,8 +120,8 @@ export default function Home() {
           <div className="stack">
             <h2 id="snip-title">Snip the text on your screen</h2>
             <p className="lead">
-              Drag over anything visible and Flick reads it. Four things you can do with the area,
-              each rebindable in Settings.
+              Drag over anything visible and Flick reads it. Three functions, each with its own
+              switch and hotkey in Settings.
             </p>
             <ul className="keys">
               {SNIPS.map((s) => (
@@ -155,19 +150,17 @@ export default function Home() {
               </li>
               <li>
                 Drag a rectangle, or use the keyboard: arrows move it 8 px (with Ctrl, 1 px), Shift
-                and arrows resize it, Tab changes mode, Enter snips, Esc cancels.
+                and arrows resize it, Tab switches to picking a window, Enter snips, Esc cancels.
               </li>
               <li>
                 Windows reads the text on your machine with the language packs you have installed.
                 No network is used.
               </li>
-              <li>A card shows the result with Copy, Copy image, Save PNG and Ask about this.</li>
+              <li>A toast confirms what was copied, and where a screenshot was saved.</li>
             </ol>
             <p>
-              <strong>What is sent, and when.</strong> Copy text and Pick colour never send
-              anything. Translate sends the text, or the image if your model can read images and you
-              have not chosen text only, to the provider you set up, after you start it. Ask shows
-              the captured text first and sends nothing until you press Enter.
+              <strong>What is sent, and when.</strong> Copy text, Screenshot and Copy colour never
+              send anything. Screenshots go to the clipboard and to your capture folder.
             </p>
             <p>
               <Link className="link" href="/docs/feature-snip">
@@ -177,7 +170,7 @@ export default function Home() {
           </div>
           <div className="stack">
             <Shot name="ask-snip" />
-            <Shot name="snip-translate" />
+            <Shot name="snip-shot" />
           </div>
         </div>
       </section>
