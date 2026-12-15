@@ -118,6 +118,44 @@ internal static class ProviderSettings
     public static IReadOnlyList<string> OrderedIds(AppConfig config) =>
         [.. config.Providers.Order.Concat(ProviderPresets.All.Select(p => p.Id)).Concat(config.Providers.Entries.Keys).Distinct(StringComparer.Ordinal)];
 
+    /// <summary>The ids of the providers that are on, in fallback order.</summary>
+    public static IReadOnlyList<string> EnabledIds(AppConfig config) =>
+        [.. config.Providers.Order.Where(id => config.Providers.Entries.TryGetValue(id, out var entry) && entry.Enabled)];
+
+    /// <summary>Whether a key is saved for provider <paramref name="id"/> under the host it is bound to. Asks the keyring: call it off the UI thread.</summary>
+    public static bool HasKey(AppConfig config, ISecretVault vault, string id) =>
+        ExpectedHost(config, id) is { } host && SecretName.Provider(id, host.ToLowerInvariant()) is { } name && vault.Info(name).Present;
+
+    /// <summary>
+    /// Writes the Ctrl+T shortlist of provider <paramref name="id"/> from a fetched list: the first listed id becomes the model when none is
+    /// set, and the extra models are the cheapest others (unknown prices last, at most 20). Whether it is on is not touched. An empty list
+    /// is an error and leaves <paramref name="config"/> as it was.
+    /// </summary>
+    public static void ApplyModels(AppConfig config, string id, IReadOnlyList<ModelRecord> records)
+    {
+        if (records.Count == 0)
+        {
+            throw FeatureException.Other("the server listed no models");
+        }
+
+        var entry = Entry(config, id) ?? throw FeatureException.Other("no such provider");
+        if (entry.Model.Trim().Length == 0)
+        {
+            entry.Model = records[0].Id;
+        }
+
+        var chosen = entry.Model.Trim();
+        entry.Models =
+        [
+            .. records.Where(r => r.Id != chosen)
+                .OrderBy(r => r.Caps.Rank ?? double.PositiveInfinity)
+                .ThenBy(r => r.Id, StringComparer.Ordinal)
+                .Take(MaxModels)
+                .Select(r => r.Id),
+        ];
+        Put(config, id, entry);
+    }
+
     /// <summary>Every provider in page order with its key metadata. Asks the keyring: call it off the UI thread.</summary>
     public static IReadOnlyList<ProviderRow> Rows(AppConfig config, ISecretVault vault)
     {

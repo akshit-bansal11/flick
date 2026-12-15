@@ -87,10 +87,44 @@ internal sealed class ProviderHub
     /// <summary>The enabled provider <paramref name="id"/> rebuilt with <paramref name="model"/>; null when it is off or cannot be built.</summary>
     public IChatProvider? WithModel(string id, string model) => rebuild?.Invoke(id, model);
 
-    /// <summary>Asks with fallback, reporting through <paramref name="emit"/>. <paramref name="first"/>, when not null, is tried before the rest (a hub provider with its id is dropped).</summary>
-    public async Task Ask(ChatRequest request, IChatProvider? first, Action<HubEvent> emit, CancellationToken cancellationToken)
+    /// <summary>
+    /// A client for provider <paramref name="id"/> as the config has it, on or off (a model list can be read before the provider is
+    /// switched on); null when it has no valid base URL. A keyed provider's key host defaults to the preset's, as Windows does.
+    /// </summary>
+    public static HttpChatProvider? Create(AppConfig config, string id, ISecretStore keys, HttpClient http)
     {
-        IReadOnlyList<IChatProvider> order = first is null ? providers : [first, .. providers.Where(p => p.Spec.Id != first.Spec.Id)];
+        if (ProviderSettings.Entry(config, id) is not { } entry || (ProviderPresets.Find(id) ?? ProviderPresets.Find("custom")) is not { } preset)
+        {
+            return null;
+        }
+
+        var keyHost = entry.KeyHost ?? (preset.KeyRequired ? ProviderSettings.ExpectedHost(config, id) : null);
+        return Uri.TryCreate(entry.BaseUrl, UriKind.Absolute, out var baseUrl)
+            ? new HttpChatProvider(new ProviderSpec(id, preset.Wire, baseUrl, entry.Model, keyHost, preset.SupportsEffort), keys, http)
+            : null;
+    }
+
+    /// <summary>Asks with fallback, reporting through <paramref name="emit"/>. <paramref name="first"/>, when not null, is tried before the rest (a hub provider with its id is dropped).</summary>
+    public Task Ask(ChatRequest request, IChatProvider? first, Action<HubEvent> emit, CancellationToken cancellationToken) =>
+        Run(first is null ? providers : [first, .. providers.Where(p => p.Spec.Id != first.Spec.Id)], request, emit, pinned: false, cancellationToken);
+
+    /// <summary>
+    /// Asks exactly <paramref name="provider"/>, with the request's effort: no fallback, images sent as given. Every failure, before or after
+    /// text, ends with <c>provider_error</c> carrying the provider's own message; never <c>all_failed</c>.
+    /// </summary>
+    public Task AskPinned(ChatRequest request, IChatProvider provider, Action<HubEvent> emit, CancellationToken cancellationToken) =>
+        Run([provider], request, emit, pinned: true, cancellationToken);
+
+    /// <summary>Asks along <paramref name="route"/> (<c>ask_along</c>): a pinned model alone, an automatic one first, else the plain order. A route whose provider is no longer enabled falls back to the plain order.</summary>
+    public Task AskAlong(ModelRoute route, ChatRequest request, Action<HubEvent> emit, CancellationToken cancellationToken) => route switch
+    {
+        ModelRoute.Pinned pinned when WithModel(pinned.Provider, pinned.Model) is { } provider => AskPinned(request, provider, emit, cancellationToken),
+        ModelRoute.Auto auto => Ask(request, WithModel(auto.Provider, auto.Model), emit, cancellationToken),
+        _ => Ask(request, null, emit, cancellationToken),
+    };
+
+    private async Task Run(IReadOnlyList<IChatProvider> order, ChatRequest request, Action<HubEvent> emit, bool pinned, CancellationToken cancellationToken)
+    {
         if (order.Count == 0)
         {
             emit(new HubEvent.Error("no_provider", "no provider is enabled"));
@@ -103,7 +137,7 @@ internal sealed class ProviderHub
             var provider = order[i];
             var id = provider.Spec.Id;
             var attempt = i > 0 ? request with { Effort = null } : request;
-            if (attempt.Messages.Any(m => m.Images.Count > 0) && !ProviderRules.SupportsVision(provider.Spec.Wire, provider.Spec.Model))
+            if (!pinned && attempt.Messages.Any(m => m.Images.Count > 0) && !ProviderRules.SupportsVision(provider.Spec.Wire, provider.Spec.Model))
             {
                 attempt = attempt with { Messages = [.. attempt.Messages.Select(m => m with { Images = [] })] };
                 emit(new HubEvent.TextOnly(id));
@@ -166,6 +200,12 @@ internal sealed class ProviderHub
 
             if (cancellationToken.IsCancellationRequested)
             {
+                return;
+            }
+
+            if (pinned)
+            {
+                emit(new HubEvent.Error("provider_error", failure.Message));
                 return;
             }
 

@@ -5,7 +5,8 @@ namespace Flick.Ui.Settings;
 /// <summary>
 /// AI providers (<c>Providers.tsx</c>): every provider by group, in fallback order, with its switch, Options (base URL, model, effort)
 /// and its key. Keys are write-only (ADR-011): the page shows only whether one is saved, its last four characters, its host and when it
-/// was last used. A base URL that moves to another host drops the key bound to the old one. Probing, model refresh and key tests are not
+/// was last used. A base URL that moves to another host drops the key bound to the old one.
+/// Each row names the models detected from its list (and why a list could not be read); Options refreshes it. Probing and key tests are not
 /// on Linux yet.
 /// </summary>
 internal static class ProvidersPage
@@ -95,7 +96,10 @@ internal static class ProvidersPage
             Kit.Switch(look, row.Title, row.Enabled, on => Apply(context, row.Id, new ProviderPatch(Enabled: on))),
         ];
         var value = row.Status is { } status ? Kit.Pill(look, row.Key is not null, status) : null;
-        return Kit.Row(look, row.Title, row.Summary, value, controls, open ? Options(context, row) : null);
+        var detected = ModelPickRows.DetectionText(context.Data.Models.Providers.GetValueOrDefault(row.Id));
+        var failure = context.Data.ModelErrors.TryGetValue(row.Id, out var code) ? ModelRefresh.ErrorText(code) : null;
+        var summary = string.Join(" ", new[] { row.Summary, detected, failure }.Where(part => !string.IsNullOrEmpty(part)));
+        return Kit.Row(look, row.Title, summary, value, controls, open ? Options(context, row) : null);
     }
 
     private static StackPanel Options(PageContext context, ProviderRow row)
@@ -118,6 +122,7 @@ internal static class ProvidersPage
             form.Children.Add(KeyRow(context, row.Title, name, row.Key));
         }
 
+        form.Children.Add(Kit.Button(look, "Refresh models", () => context.Host.Bar.RefreshModels(row.Id), "Refresh models for " + row.Title));
         if (row.Removable)
         {
             form.Children.Add(Kit.Button(look, "Remove provider", () => context.Run(() =>
@@ -126,20 +131,26 @@ internal static class ProvidersPage
                 context.Host.Settings.Edit(c => doomed = ProviderSettings.Remove(row.Id, c));
                 Drop(context, doomed);
                 return Task.CompletedTask;
-            }), "Remove " + row.Title, ButtonKind.Danger));
+            }, SettingsChange.Sources), "Remove " + row.Title, ButtonKind.Danger));
         }
 
         return form;
     }
 
-    // Saves the patch; a key bound to the old host is deleted once the config is saved.
+    // Saves the patch; a key bound to the old host is deleted once the config is saved. A provider switched on that needs no key has its
+    // models read at once; a keyed one waits for its key. Switching one on or off changes whether Ask is offered.
     private static void Apply(PageContext context, string id, ProviderPatch patch) => context.Run(() =>
     {
         SecretName? doomed = null;
         context.Host.Settings.Edit(c => doomed = ProviderSettings.Apply(patch, id, c));
         Drop(context, doomed);
+        if (patch.Enabled == true && ProviderPresets.Find(id) is { KeyRequired: false })
+        {
+            context.Host.Bar.RefreshModels(id);
+        }
+
         return Task.CompletedTask;
-    });
+    }, SettingsChange.Sources);
 
     private static void Drop(PageContext context, SecretName? doomed)
     {

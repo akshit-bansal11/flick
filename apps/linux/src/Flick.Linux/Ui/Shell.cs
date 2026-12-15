@@ -101,7 +101,9 @@ internal sealed class Shell : IDisposable
         var window = new BarWindow(look, Motion.ReadEnabled(), catalog.DataDirs);
         bar = window;
         var config = settings.Box;
-        controller = new BarController(window, config) { OpenSettings = OpenSettings, ThemeName = ThemeFor(dark).Seed.Name };
+        controller = new BarController(window, settings) { OpenSettings = OpenSettings, ThemeName = ThemeFor(dark).Seed.Name };
+        Shortcuts.SetBindings(config.Current.Keys);
+        controller.ModelsChanged = () => Dispatcher.UIThread.Post(() => settingsWindow?.Reload());
         controller.Start(catalog);
         window.Prewarm();
         tray = new Tray(app, look, window.Present, () => OpenSettings(SettingsPage.General.Id()), OnUpdateRow, () => lifetime?.Shutdown());
@@ -324,6 +326,13 @@ internal sealed class Shell : IDisposable
                 break;
             case SettingsChange.Hotkeys:
                 Dispatcher.UIThread.Post(RebindHotkeys);
+                break;
+            case SettingsChange.Keys:
+                if (settings is { } saved)
+                {
+                    Shortcuts.SetBindings(saved.Box.Current.Keys);
+                }
+
                 break;
             case SettingsChange.Sources:
                 controller?.RefreshSources();

@@ -49,6 +49,12 @@ internal sealed class AppConfig
     /// <summary><c>[home]</c>: pinned items.</summary>
     public HomeConfig Home { get; set; } = new();
 
+    /// <summary><c>[models]</c>: explicit model picks per role; the table is left out while empty.</summary>
+    public ModelPicks Models { get; set; } = new();
+
+    /// <summary><c>[keys]</c>: Ask key overrides (<c>model</c>, <c>effort</c>, <c>tabPrev</c> to a chord); absent means the default.</summary>
+    public SortedDictionary<string, string> Keys { get; set; } = new(StringComparer.Ordinal);
+
     /// <summary>
     /// The config in <paramref name="text"/>, with the load-time cleanup of the Windows app: invalid skip entries and pins dropped, the
     /// <c>custom</c> engine added to an old decision order, and the legacy <c>theme</c> keys moved to the scheme and theme slots.
@@ -81,6 +87,7 @@ internal sealed class AppConfig
             Integrations = IntegrationsConfig.From(reader.Sub("integrations")),
             Apps = AppsConfig.From(reader.Sub("apps")),
             Home = HomeConfig.From(reader.Sub("home")),
+            Models = ModelPicks.From(reader.Sub("models")),
         };
         if (reader.Has("providers"))
         {
@@ -100,6 +107,12 @@ internal sealed class AppConfig
             {
                 config.Features[id] = features.Sub(id).Source;
             }
+        }
+
+        var keys = reader.Sub("keys");
+        foreach (var id in keys.KeysExcept())
+        {
+            config.Keys[id] = keys.String(id, string.Empty);
         }
 
         config.Home.Pins = HomeConfig.Sanitize(config.Home.Pins);
@@ -149,7 +162,72 @@ internal sealed class AppConfig
         raw["integrations"] = Integrations.ToTable();
         raw["apps"] = Apps.ToTable();
         raw["home"] = Home.ToTable();
+        Attach("models", Models.ToTable());
+        Attach("keys", KeysTable());
         return TomlSerializer.Serialize(raw);
+    }
+
+    /// <summary>The explicit pick (<c>provider/model</c>) of a role, or null. Ask's pick is the Ctrl+T choice in <c>modes.query.thinking_mode</c>.</summary>
+    public string? Pick(ModelRole role) => role switch
+    {
+        ModelRole.Ask => Modes.Query.ThinkingMode,
+        ModelRole.Translate => Models.Translate,
+        ModelRole.SnipText => Models.SnipText,
+        ModelRole.SnipImage => Models.SnipImage,
+        _ => Models.SnipVideo,
+    };
+
+    /// <summary>Sets or, with null, clears the explicit pick of a role.</summary>
+    public void SetPick(ModelRole role, string? id)
+    {
+        switch (role)
+        {
+            case ModelRole.Ask:
+                Modes.Query.ThinkingMode = id;
+                break;
+            case ModelRole.Translate:
+                Models.Translate = id;
+                break;
+            case ModelRole.SnipText:
+                Models.SnipText = id;
+                break;
+            case ModelRole.SnipImage:
+                Models.SnipImage = id;
+                break;
+            default:
+                Models.SnipVideo = id;
+                break;
+        }
+    }
+
+    // A table is written only while it holds something, so an app that never uses it leaves no empty table behind.
+    private void Attach(string key, TomlTable table)
+    {
+        if (table.Count == 0)
+        {
+            raw.Remove(key);
+        }
+        else
+        {
+            raw[key] = table;
+        }
+    }
+
+    // The [keys] table as read, with its string entries replaced by Keys.
+    private TomlTable KeysTable()
+    {
+        var table = raw.TryGetValue("keys", out var held) && held is TomlTable kept ? kept : new TomlTable();
+        foreach (var stale in table.Where(p => p.Value is string).Select(p => p.Key).ToList())
+        {
+            table.Remove(stale);
+        }
+
+        foreach (var (id, chord) in Keys)
+        {
+            table[id] = chord;
+        }
+
+        return table;
     }
 
     /// <summary>The feature tables a fresh config starts with.</summary>
