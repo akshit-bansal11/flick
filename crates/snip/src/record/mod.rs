@@ -1,9 +1,10 @@
 //! Screen recording that is written to disk while it runs, so a crash keeps what was recorded.
 //!
 //! [`types`] says what to record, [`mixer`] keeps audio on the video clock, [`mp4`] checks that
-//! an MP4 file is fragmented, [`sink`] writes the file and [`capture`] supplies the frames. Only
-//! the system parts are Windows-only.
+//! an MP4 file is fragmented, [`sink`] writes the file, and [`capture`] and [`audio`] supply
+//! frames and sound. Only the system parts are Windows-only.
 
+pub mod audio;
 pub mod capture;
 pub mod mixer;
 pub mod mp4;
@@ -23,11 +24,24 @@ pub struct Frame {
     pub bgra: Vec<u8>,
 }
 
+/// One audio chunk: interleaved stereo `f32` at 48 kHz.
+#[derive(Debug)]
+pub struct Chunk {
+    /// Which source sent it (an index the recorder assigns).
+    pub source: usize,
+    /// Capture time from the recording start, in 100-ns units.
+    pub ts_hns: i64,
+    /// Samples.
+    pub samples: Vec<f32>,
+}
+
 /// What the capture threads send to the writer.
 #[derive(Debug)]
 pub enum Msg {
     /// A video frame.
     Video(Frame),
+    /// An audio chunk.
+    Audio(Chunk),
     /// A source failed or went away; the recording stops and keeps what it has.
     Lost(RecordError),
 }
