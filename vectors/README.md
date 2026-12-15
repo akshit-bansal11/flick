@@ -19,6 +19,8 @@ Shared test fixtures as plain text. The Rust crates are the reference: the Rust 
 | `devutils.txt` | Developer utilities: `parse` of every command form, the rows of the clock- and random-free commands, UUID v4/v7 and ULID from fixed bytes and time, passwords from a fixed number source, unix time to date and back. Written by the Rust test `devutils_vectors`. |
 | `nlparse.txt` | The offline phrase parser of ADR-005 (`decision/src/parser.rs`): `parse` against fixed days (`P`), `is_natural` (`N`), `may_auto_open` (`A`). Written by the Rust test `nlparse_vectors` of `crates/decision/tests/vectors.rs`. |
 | `links.txt` | Typed links and paths (`features/src/links/mod.rs`): kind, normalised target and row verb (`L`), with an `os` column. The Rust classifier is the Windows one, so rows are `windows` or `any` (every platform agrees: links, and text that is neither); the Mac and Linux path rules are pinned by their apps' own tests. Written by the Rust test `links_vectors`. |
+| `models.txt` | The model index and pick rule of `launcher-core/src/models.rs`: index records (`I`, after a clear `N`), what a role resolves to and whether the pick is pinned (`Q`), role names (`R`), index file parse (`J`). Hand-written; the Rust test `models_vectors` asserts it. |
+| `catalog.txt` | The built-in model catalog (`providers/src/catalog.rs`, `catalog.json`): which entry an id matches (`L`) and the merge of API fields, entry and local default (`M`). Hand-written; the Rust test `catalog_vectors` asserts it. |
 
 ## Format
 

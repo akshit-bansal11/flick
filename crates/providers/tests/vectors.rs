@@ -1,14 +1,16 @@
-//! The shared vectors of this crate under `vectors/`: `sse.txt`, `wire.txt` and `presets.txt`.
-//! Written by these tests with `FLICK_WRITE_VECTORS=1`, checked otherwise. The Linux and Mac apps
-//! read the same files, so their provider clients cannot drift from these.
+//! The shared vectors of this crate under `vectors/`: `sse.txt`, `wire.txt` and `presets.txt`, written by these tests with
+//! `FLICK_WRITE_VECTORS=1` and checked otherwise; `catalog.txt` is hand-written and only checked.
+//! The Linux and Mac apps read the same files, so their provider clients cannot drift from these.
 
 use std::fmt::Write;
 use std::fs;
 use std::path::PathBuf;
 
+use launcher_core::models::ModelCaps;
+use providers::catalog;
 use providers::presets::PRESETS;
 use providers::sse::{SseEvent, SseParser};
-use providers::{Message, PngImage, ProviderConfig, Request, Role, Wire, parse_effort};
+use providers::{Message, ModelInfo, PngImage, ProviderConfig, Request, Role, Wire, parse_effort};
 use url::Url;
 
 fn vectors_dir() -> PathBuf {
@@ -309,4 +311,86 @@ fn presets_text() -> String {
 #[test]
 fn presets_vectors() {
     write_or_check("presets.txt", &presets_text());
+}
+
+/// The rows of a hand-written vector file: comments and blank lines dropped, fields split on `|` and trimmed.
+fn hand_rows(name: &str) -> Vec<Vec<String>> {
+    let text =
+        fs::read_to_string(vectors_dir().join(name)).unwrap_or_else(|e| panic!("{name}: {e}"));
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|l| l.split('|').map(|f| f.trim().to_owned()).collect())
+        .collect()
+}
+
+/// `k=v` pairs separated by `,`; `-` is none.
+fn pairs(field: &str) -> Vec<(&str, &str)> {
+    if field == "-" {
+        return Vec::new();
+    }
+    field
+        .split(',')
+        .map(|p| p.split_once('=').expect("k=v"))
+        .collect()
+}
+
+fn efforts_of(v: &str) -> Vec<String> {
+    v.split(';')
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+fn number(v: &str) -> Option<f64> {
+    (v != "-").then(|| v.parse().expect("a number"))
+}
+
+/// vectors/catalog.txt is hand-written: every row is asserted against `catalog.rs` here.
+#[test]
+fn catalog_vectors() {
+    let rows = hand_rows("catalog.txt");
+    assert!(!rows.is_empty());
+    for row in rows {
+        let text = row.join(" | ");
+        match row[0].as_str() {
+            "L" => {
+                let got = catalog::lookup(&row[1]).map_or("none", |e| e.pattern.as_str());
+                assert_eq!(got, row[2], "{text}");
+            }
+            "M" => {
+                let mut api = ModelInfo {
+                    id: row[1].clone(),
+                    ..ModelInfo::default()
+                };
+                for (k, v) in pairs(&row[2]) {
+                    match k {
+                        "efforts" => api.efforts = Some(efforts_of(v)),
+                        "image" => api.image = Some(v == "true"),
+                        "video" => api.video = Some(v == "true"),
+                        "price_in" => api.price_in = number(v),
+                        "price_out" => api.price_out = number(v),
+                        other => {
+                            panic!("vectors/catalog.txt: unknown API field {other} in `{text}`")
+                        }
+                    }
+                }
+                let mut want = ModelCaps::default();
+                for (k, v) in pairs(&row[4]) {
+                    match k {
+                        "efforts" => want.efforts = efforts_of(v),
+                        "image" => want.image = v == "true",
+                        "video" => want.video = v == "true",
+                        "price_in" => want.price_in = number(v),
+                        "price_out" => want.price_out = number(v),
+                        other => {
+                            panic!("vectors/catalog.txt: unknown caps field {other} in `{text}`")
+                        }
+                    }
+                }
+                assert_eq!(catalog::merge(&api, row[3] == "true"), want, "{text}");
+            }
+            other => panic!("vectors/catalog.txt: unknown row kind {other} in `{text}`"),
+        }
+    }
 }
