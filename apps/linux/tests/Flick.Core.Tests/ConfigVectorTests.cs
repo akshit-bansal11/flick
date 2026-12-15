@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Tomlyn;
 using Tomlyn.Model;
 
@@ -18,6 +19,9 @@ public class ConfigVectorTests
     private const string DefaultFile = "default.toml";
     private const string HotkeyKey = "general.hotkey";
     private const string WindowsHotkey = "\"Alt+Space\"";
+
+    // The launcher's own `hotkey = …` line; Snip keys such as `text_hotkey` do not count.
+    private static readonly Regex LauncherHotkeyLine = new(@"(?m)^\s*hotkey\s*=", RegexOptions.CultureInvariant);
 
     private static string ConfigFolder => Vectors.Path("vectors", "config");
 
@@ -99,7 +103,7 @@ public class ConfigVectorTests
 
             // Linux keeps its own default hotkey (Alt+Space opens the window menu on most desktops), so a file that
             // does not set one lists the Linux default where the Windows reference lists its own.
-            if (want.TryGetValue(HotkeyKey, out var hotkey) && hotkey == WindowsHotkey && !text.Contains("hotkey", StringComparison.Ordinal))
+            if (want.TryGetValue(HotkeyKey, out var hotkey) && hotkey == WindowsHotkey && !LauncherHotkeyLine.IsMatch(text))
             {
                 want[HotkeyKey] = "\"" + Hotkeys.LinuxDefault + "\"";
             }
