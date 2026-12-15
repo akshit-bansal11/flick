@@ -36,6 +36,8 @@ internal static class ProviderPresets
         new("openrouter", "OpenRouter", ProviderGroup.FreeGateway, WireKind.OpenAi, "https://openrouter.ai/api/v1", true, false),
         new("anthropic", "Anthropic", ProviderGroup.OwnKey, WireKind.Anthropic, "https://api.anthropic.com", true, true),
         new("openai", "OpenAI", ProviderGroup.OwnKey, WireKind.OpenAi, "https://api.openai.com/v1", true, true),
+        new("gemini", "Gemini", ProviderGroup.OwnKey, WireKind.OpenAi, "https://generativelanguage.googleapis.com/v1beta/openai", true, true),
+        new("groq", "Groq", ProviderGroup.OwnKey, WireKind.OpenAi, "https://api.groq.com/openai/v1", true, true),
         new("custom", "Custom", ProviderGroup.OwnKey, WireKind.OpenAi, string.Empty, false, false),
     ];
 
