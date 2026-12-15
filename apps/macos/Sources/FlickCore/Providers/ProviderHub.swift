@@ -103,8 +103,9 @@ public final class ProviderHub: @unchecked Sendable {
             if index > 0 {
                 attempt.effort = nil
             }
-            if !pinned, attempt.messages.contains(where: { !$0.images.isEmpty })
-                && !ProviderRules.supportsVision(provider.spec.wire, provider.spec.model)
+            if !pinned,
+                attempt.messages.contains(where: { !$0.images.isEmpty })
+                    && !ProviderRules.supportsVision(provider.spec.wire, provider.spec.model)
             {
                 attempt.messages = attempt.messages.map { ChatMessage(role: $0.role, content: $0.content) }
                 emit(.textOnly(provider: id))

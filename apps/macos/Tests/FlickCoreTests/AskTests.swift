@@ -117,7 +117,8 @@ final class AskTests: XCTestCase {
         var config = self.config(enabled: ["ollama", "anthropic"])
         config.providers.entries["anthropic"]?.models = ["m-anthropic", " second ", ""]
         var index = ModelIndex()
-        index.replace("anthropic", [ModelRecord(id: "second", caps: ModelCaps(efforts: ["low", "high"]))], fetched: "t")
+        index.replace(
+            "anthropic", [ModelRecord(id: "second", caps: ModelCaps(efforts: ["low", "high"]))], fetched: "t")
         let found = Thinking.modes(config, index)
         XCTAssertEqual(found.map(\.id), ["ollama/m-ollama", "anthropic/m-anthropic", "anthropic/second"])
         XCTAssertEqual(found.first?.efforts, [])

@@ -10,9 +10,10 @@ public enum AskKeyRules {
     static let maxKey = 20
 
     /// Key names the reducer knows besides single characters, with their spelling.
-    private static let named = [
-        "Enter", "Esc", "Tab", "Up", "Down", "Left", "Right", "Backspace", "Delete", "Space",
-    ] + (1...12).map { "F\($0)" }
+    private static let named =
+        [
+            "Enter", "Esc", "Tab", "Up", "Down", "Left", "Right", "Backspace", "Delete", "Space",
+        ] + (1...12).map { "F\($0)" }
 
     /// Chords macOS or the text box keeps for itself, or the bar already needs for typing.
     static let reserved: Set<String> = [
