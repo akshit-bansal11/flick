@@ -87,11 +87,7 @@ function node(t: Token, key: number): ReactNode {
       return h("br", { key });
     case "link": {
       const x = t as Tokens.Link;
-      return h(
-        "a",
-        { key, href: x.href, title: x.title ?? undefined },
-        inline(x.tokens),
-      );
+      return h("a", { key, href: x.href, title: x.title ?? undefined }, inline(x.tokens));
     }
     case "image":
       return (t as Tokens.Image).text;
