@@ -38,6 +38,8 @@ fn main() {
         "refresh_provider_models",
         "list_models",
         "set_model_pick",
+        "get_key_bindings",
+        "set_key_bindings",
         "list_engines",
         "probe_decision_engines",
         "set_engine",

@@ -40,6 +40,9 @@ pub struct Config {
     /// Explicit model picks per role; the table is omitted while empty.
     #[serde(skip_serializing_if = "ModelPicks::is_empty")]
     pub models: ModelPicks,
+    /// `[keys]`: Ask key overrides (`model`, `effort`, `tabPrev` to a chord); absent = default.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub keys: BTreeMap<String, String>,
 }
 
 /// `[models]`: explicit `<provider>/<model>` picks. Absent means the cheapest capable model.
@@ -853,6 +856,7 @@ impl Default for Config {
             integrations: Integrations::default(),
             home: HomeConfig::default(),
             models: ModelPicks::default(),
+            keys: BTreeMap::new(),
         }
     }
 }

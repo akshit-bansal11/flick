@@ -8,6 +8,7 @@ pub mod features;
 pub mod firstrun;
 pub mod home;
 pub mod integrations;
+pub mod keys;
 pub mod launch;
 pub mod models;
 pub mod providers;
