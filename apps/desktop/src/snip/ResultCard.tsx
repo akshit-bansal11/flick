@@ -24,7 +24,12 @@ function fix(kind: FixKind, dispatch: Dispatch<Event>) {
   }
 }
 
-function CloseButton({ dispatch }: { dispatch: Dispatch<Event> }) {
+interface CloseProps {
+  dispatch: Dispatch<Event>;
+  label?: string;
+}
+
+function CloseButton({ dispatch, label = "Close" }: CloseProps) {
   return (
     <button
       type="button"
@@ -32,7 +37,7 @@ function CloseButton({ dispatch }: { dispatch: Dispatch<Event> }) {
       aria-keyshortcuts="Escape"
       onClick={() => dispatch({ type: "close" })}
     >
-      Close <Keycaps caps={["esc"]} decorative />
+      {label} <Keycaps caps={["esc"]} decorative />
     </button>
   );
 }
@@ -40,14 +45,18 @@ function CloseButton({ dispatch }: { dispatch: Dispatch<Event> }) {
 /** The card the selection grows into: a toast for a finished snip, the original next to the
  * answer for an AI function, a dialog for an error. */
 export function ResultCard({ state, dispatch }: { state: State; dispatch: Dispatch<Event> }) {
-  const { phase, kind, result, error, rect, screen } = state;
+  const { phase, kind, result, error, rect, screen, video, stage } = state;
   const ref = useRef<HTMLElement>(null);
   const [held, setHeld] = useState(false);
   const [copied, setCopied] = useState(false);
   const ai = result?.kind === "ai" ? result.ai : null;
-  const aiCard = isAi(kind) && (phase === "working" || ai !== null);
+  const working = phase === "working" && (isAi(kind) || video !== null);
+  const aiCard = working || ai !== null;
   const toast = phase === "result" && result !== null && ai === null;
-  const button = error ? errorCopy(error).fix : undefined;
+  const fixed = error ? errorCopy(error).fix : undefined;
+  // A recording's card has no job to run again; only its Settings buttons stay.
+  const opensSettings = fixed?.kind === "provider" || fixed?.kind === "models";
+  const button = video && !opensSettings ? undefined : fixed;
   const copyResult = () => {
     if (ai) copyText(ai.result).then(() => setCopied(true), warn);
   };
@@ -136,10 +145,10 @@ export function ResultCard({ state, dispatch }: { state: State; dispatch: Dispat
       <section {...shared} className="snip-card snip-card--ai" aria-busy={ai === null}>
         <header className="snip-card-head">
           <h2 id="card-title">{KIND_LABEL[kind]}</h2>
-          <CloseButton dispatch={dispatch} />
+          <CloseButton dispatch={dispatch} label={video && working ? "Cancel" : "Close"} />
         </header>
         <div className="snip-card-body" aria-live="polite">
-          <AiBody kind={kind} ai={ai} copy={copy} />
+          <AiBody kind={kind} ai={ai} copy={copy} video={video} stage={stage} />
         </div>
         {ai && (
           <footer className="snip-card-foot">

@@ -1,7 +1,7 @@
 // Error code to card copy (UX-03): what happened, then what to do. Codes without a line here show
 // the shell's own message, which every command writes as copy.
 import { APP_DISPLAY_NAME } from "../brand";
-import type { Area, SnipError, SnipKind, SnipResult } from "./types";
+import type { Area, SnipError, SnipKind, SnipResult, VideoFile } from "./types";
 
 /** What the card's one button does. "provider" and "models" open that Settings page. */
 export type FixKind = "force" | "retry" | "again" | "provider" | "models";
@@ -62,7 +62,7 @@ export function hintFor(kind: SnipKind, area: Area): string {
   if (kind === "colour") {
     return "Move to a pixel · Click or Enter copies its colour · Arrows nudge · Esc cancels";
   }
-  if (kind === "record") {
+  if (kind === "record" || kind === "ai_video") {
     const how =
       area === "window"
         ? "Point at a window · Click or Enter records it · Tab: rectangle"
@@ -93,4 +93,11 @@ export function toastText(result: SnipResult): string {
     case "ai":
       return "Answer ready.";
   }
+}
+
+/** A recording's size and length, such as "2.4 MB · 1:05". */
+export function videoFacts({ bytes, durationMs }: VideoFile): string {
+  const seconds = Math.round(durationMs / 1000);
+  const length = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  return `${(bytes / 1_000_000).toFixed(1)} MB · ${length}`;
 }

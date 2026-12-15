@@ -5,7 +5,15 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { Appearance } from "../theme";
 import { colourText, type Rgb } from "./colour";
 import type { Point } from "./geometry";
-import type { AiResult, Job, SnipError, SnipResult, SnipSession } from "./types";
+import type {
+  AiResult,
+  Job,
+  SnipError,
+  SnipResult,
+  SnipSession,
+  VideoProgress,
+  VideoResult,
+} from "./types";
 
 export const session = () => invoke<SnipSession>("snip_session");
 
@@ -17,6 +25,12 @@ export const onStart = (cb: (s: SnipSession) => void): Promise<UnlistenFn> =>
 
 export const onError = (cb: (e: SnipError) => void): Promise<UnlistenFn> =>
   listen<SnipError>("snip://error", (e) => cb(e.payload));
+
+export const onAiProgress = (cb: (p: VideoProgress) => void): Promise<UnlistenFn> =>
+  listen<VideoProgress>("snip://ai-progress", (e) => cb(e.payload));
+
+export const onAiResult = (cb: (r: VideoResult) => void): Promise<UnlistenFn> =>
+  listen<VideoResult>("snip://ai-result", (e) => cb(e.payload));
 
 export const close = () => invoke<void>("snip_close");
 
@@ -58,8 +72,10 @@ export async function run(job: Job): Promise<SnipResult> {
       await copyText(text);
       return { kind: "colour", hex, text };
     }
-    case "record": {
-      // Resolves once recording runs; the shell has hidden the overlay by then.
+    case "record":
+    case "ai_video": {
+      // Resolves once recording runs; the shell has hidden the overlay by then. Recording to AI
+      // sends the file when it stops (snip://ai-progress, snip://ai-result).
       await invoke<void>("snip_record_start", { target: need(job.target) });
       return { kind: "record" };
     }

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Keycaps } from "../Keycaps";
-import type { AiResult, SnipKind, Translation } from "./types";
+import { videoFacts } from "./copy";
+import type { AiResult, SnipKind, Translation, VideoFile, VideoProgress } from "./types";
 
 const SKELETON_LINES = ["a", "b", "c", "d", "e", "f"];
 
@@ -134,12 +135,30 @@ interface AiProps {
   /** Null while the model works. */
   ai: AiResult | null;
   copy: Copyable;
+  /** Recording to AI: the file, and whether it is being read or sent. */
+  video: VideoFile | null;
+  stage: VideoProgress["stage"] | null;
+}
+
+/** What the answer column says while the model works. */
+function waiting(stage: AiProps["stage"]): string {
+  if (stage === "reading") return "Reading the recording…";
+  if (stage === "sending") return "Sending the recording to your model…";
+  return "Waiting for the answer…";
 }
 
 /** An AI function's card body: the original on the left, the model's answer on the right. */
-export function AiBody({ kind, ai, copy }: AiProps) {
+export function AiBody({ kind, ai, copy, video, stage }: AiProps) {
   let original: ReactNode;
-  if (!ai) {
+  if (video) {
+    original = (
+      <>
+        <p className="snip-card-text">{video.name}</p>
+        <p className="snip-card-note">{videoFacts(video)}</p>
+        <p className="snip-card-note snip-mono">{video.path}</p>
+      </>
+    );
+  } else if (!ai) {
     const doing = kind === "ai_shot" ? "Sending the image…" : "Reading the text…";
     original = <Skeleton label={doing} />;
   } else if (ai.thumbnail) {
@@ -157,7 +176,7 @@ export function AiBody({ kind, ai, copy }: AiProps) {
         {ai ? (
           <Section title="Result" text={ai.result} copy={copy} primary />
         ) : (
-          <Skeleton label="Waiting for the answer…" />
+          <Skeleton label={waiting(stage)} />
         )}
       </div>
     </div>

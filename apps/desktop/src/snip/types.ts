@@ -1,9 +1,9 @@
 import type { Point, Rect } from "./geometry";
 
 /** The Snip function the overlay runs (Rust `SnipFn`). */
-export type SnipKind = "text" | "shot" | "colour" | "record" | "ai_text" | "ai_shot";
+export type SnipKind = "text" | "shot" | "colour" | "record" | "ai_text" | "ai_shot" | "ai_video";
 
-/** The functions that send to an AI provider and show the answer in a card. */
+/** The functions that show their answer card while they work (Recording to AI records first). */
 export const isAi = (k: SnipKind) => k === "ai_text" || k === "ai_shot";
 
 /** Which part of the screen a snip takes. */
@@ -19,7 +19,29 @@ export const KIND_LABEL: Record<SnipKind, string> = {
   record: "Record",
   ai_text: "Text to AI",
   ai_shot: "Screenshot to AI",
+  ai_video: "Recording to AI",
 };
+
+/** A finished recording sent by Recording to AI. */
+export interface VideoFile {
+  name: string;
+  path: string;
+  bytes: number;
+  durationMs: number;
+}
+
+/** `snip://ai-progress`: the recording is being read, then sent. */
+export interface VideoProgress {
+  stage: "reading" | "sending";
+  file: VideoFile;
+}
+
+/** `snip://ai-result`: the answer or the error for a recording; one of the two is null. */
+export interface VideoResult {
+  file: VideoFile;
+  result: AiResult | null;
+  error: SnipError | null;
+}
 
 /** `snip://start` and `snip_session()`. The theme comes from `get_appearance`. */
 export interface SnipSession {

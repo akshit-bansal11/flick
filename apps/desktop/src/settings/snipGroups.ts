@@ -49,4 +49,11 @@ export const SNIP_GROUPS: readonly SnipGroup[] = [
       "Sends the image of an area, as captured, with your prompt to your model. Off until you turn it on.",
     keys: ["ai_shot_enabled", "ai_shot_hotkey", "ai_shot_prompt", "ai_shot_area"],
   },
+  {
+    id: "ai_video",
+    title: "Recording to AI",
+    description:
+      "Records like Record, then sends the whole recording to your model when you stop. The whole recording goes to the provider: video cannot be checked for secrets. Off until you turn it on.",
+    keys: ["ai_video_enabled", "ai_video_hotkey", "ai_video_prompt", "ai_video_area"],
+  },
 ];

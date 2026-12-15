@@ -24,6 +24,9 @@ import {
   type SnipResult,
   type SnipSession,
   type Target,
+  type VideoFile,
+  type VideoProgress,
+  type VideoResult,
 } from "./types";
 
 /** How long a toast card stays up unless hovered or focused. */
@@ -52,6 +55,9 @@ export interface State {
   job: Job | null;
   result: SnipResult | null;
   error: SnipError | null;
+  /** Recording to AI: the recording its card is about, and what happens to it now. */
+  video: VideoFile | null;
+  stage: VideoProgress["stage"] | null;
   /** Esc was pressed: the component calls snip_close once. */
   closing: boolean;
 }
@@ -71,6 +77,8 @@ export const initialState: State = {
   job: null,
   result: null,
   error: null,
+  video: null,
+  stage: null,
   closing: false,
 };
 
@@ -91,6 +99,8 @@ export type Event =
   | { type: "again" }
   /** Runs the failed job again; `force` sends past a protected or unchecked warning. */
   | { type: "rerun"; force: boolean }
+  | { type: "video"; progress: VideoProgress; screen: Size }
+  | { type: "videoDone"; done: VideoResult; screen: Size }
   | { type: "close" };
 
 const ARROWS: Record<string, readonly [number, number]> = {
@@ -126,7 +136,15 @@ const picking = (s: State) => s.phase === "idle" || s.phase === "selecting";
 
 /** Whether a card is on screen: a toast, an error, or an AI card (shown while it works too). */
 export const showsCard = (s: State) =>
-  s.phase === "error" || s.phase === "result" || (s.phase === "working" && isAi(s.kind));
+  s.phase === "error" ||
+  s.phase === "result" ||
+  (s.phase === "working" && (isAi(s.kind) || s.video !== null));
+
+/** The Recording to AI card for `file`: the current one, or a fresh card for a new recording. */
+function videoCard(s: State, file: VideoFile, screen: Size): State {
+  if (s.video?.path === file.path) return s;
+  return { ...initialState, epoch: s.epoch + 1, kind: "ai_video", screen, video: file };
+}
 
 const close = (s: State): State => (s.closing ? s : { ...s, closing: true });
 
@@ -237,6 +255,18 @@ export function reduce(s: State, e: Event): State {
         result: null,
         job: { ...s.job, id: s.job.id + 1, force: e.force || s.job.force },
       };
+    case "video": {
+      const card = videoCard(s, e.progress.file, e.screen);
+      return { ...card, phase: "working", stage: e.progress.stage };
+    }
+    case "videoDone": {
+      const { file, result, error } = e.done;
+      // A card closed by the user stays closed.
+      if (s.closing && s.video?.path === file.path) return s;
+      const card = { ...videoCard(s, file, e.screen), stage: null };
+      if (result) return { ...card, phase: "result", result: { kind: "ai", ai: result } };
+      return { ...card, phase: "error", error: error ?? { code: "unknown", message: "" } };
+    }
     case "close":
       return close(s);
   }

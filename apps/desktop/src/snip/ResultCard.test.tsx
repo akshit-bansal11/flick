@@ -123,4 +123,20 @@ describe("ResultCard", () => {
     fireEvent.click(screen.getByRole("button", { name: /Open Models/ }));
     expect(launcher.openSettings).toHaveBeenCalledWith("models");
   });
+
+  it("shows the recording next to the answer, with Cancel while it is sent", () => {
+    const file = { name: "rec.mp4", path: "D:\\rec.mp4", bytes: 2_400_000, durationMs: 65_400 };
+    const base = { ...initialState, kind: "ai_video", screen: SCREEN, video: file } as const;
+    const dispatch = show({ ...base, phase: "working", stage: "sending" });
+    const card = screen.getByRole("dialog");
+    expect(card.textContent).toContain("rec.mp4");
+    expect(card.textContent).toContain("2.4 MB · 1:05");
+    expect(card.textContent).toContain("Sending the recording to your model");
+    fireEvent.click(screen.getByRole("button", { name: /Cancel/ }));
+    expect(dispatch).toHaveBeenCalledWith({ type: "close" });
+    cleanup();
+    const message = "HTTP 413: request too large";
+    show({ ...base, phase: "error", error: { code: "offline_or_other", message } });
+    expect(screen.getByRole("dialog").textContent).toContain(message);
+  });
 });

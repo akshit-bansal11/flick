@@ -63,6 +63,10 @@ const snip: FeatureView = {
       hotkey("ai_shot_hotkey", "Alt+Shift+A"),
       field("ai_shot_prompt", "Prompt", { type: "longText", placeholder: "Translate" }, ""),
       select("ai_shot_area", "Area", ["rectangle", "window", "screen"]),
+      field("ai_video_enabled", "Recording to AI", { type: "bool" }, false),
+      hotkey("ai_video_hotkey", ""),
+      field("ai_video_prompt", "Prompt", { type: "longText", placeholder: "Describe" }, ""),
+      select("ai_video_area", "Area", ["rectangle", "window", "screen"]),
       field("folder", "Capture folder", { type: "path" }, ""),
       select("target_language", "Translate into", ["English", "French"]),
     ],
@@ -99,6 +103,10 @@ const DEFAULTS = {
   ai_shot_hotkey: "Alt+Shift+A",
   ai_shot_prompt: "",
   ai_shot_area: "rectangle",
+  ai_video_enabled: false,
+  ai_video_hotkey: "",
+  ai_video_prompt: "",
+  ai_video_area: "rectangle",
   folder: "",
   target_language: "English",
 };
@@ -148,6 +156,7 @@ describe("Snip settings", () => {
       "Record",
       "Text to AI",
       "Screenshot to AI",
+      "Recording to AI",
       "Translate",
     ]);
   });
@@ -185,6 +194,14 @@ describe("Snip settings", () => {
       ...DEFAULTS,
       ai_text_prompt: "Summarise in {language}.",
     });
+  });
+
+  it("warns that Recording to AI sends the whole recording", async () => {
+    await mount();
+    const group = screen.getByRole("region", { name: "Recording to AI" });
+    expect(group.textContent).toContain("The whole recording goes to the provider");
+    const toggle = within(group).getByRole("switch", { name: "Recording to AI" });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
   });
 
   it("sends the whole options object when a switch is turned off", async () => {
