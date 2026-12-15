@@ -1,0 +1,13 @@
+[models]
+translate = "openai/gpt-4o-mini"
+snip_text = "openrouter/openai/gpt-oss-20b:free"
+snip_image = "anthropic/claude-sonnet-5-5"
+snip_video = "gemini/gemini-4-neon"
+
+[modes.query]
+thinking_mode = "ollama/qwen3"
+
+[keys]
+model = "Ctrl+M"
+effort = "Ctrl+E"
+tabPrev = "Ctrl+Shift+Tab"

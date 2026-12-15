@@ -1,0 +1,42 @@
+# Recording vectors. Hand-written; the Rust test record_vectors of crates/snip/tests/vectors.rs asserts every row against
+# crates/snip/src/record/{mixer,mp4}.rs. Audio is interleaved stereo f32 at 48 kHz; a timestamp is in 100-ns units (hns), 48000 frames = 10000000 hns.
+# T | pushes separated by ; each ts_hns:frames | one result per push separated by ; | position_hns after the last push
+#     AudioTimeline::push. The frames of a chunk hold 1, 2, 3 ... (both channels). A result is <silence frames>+<kept frames>, then @<first kept value>
+#     when frames were kept: a gap of more than 480 frames (10 ms) is padded with silence, an overlap of more than 480 frames drops the overlapped
+#     head of the chunk, anything within 480 frames either way is jitter and ignored. Timestamps and frames convert by integer division
+#     (toward zero) of x * 48000 / 10000000 and x * 10000000 / 48000.
+# X | first buffer | second buffer | mixed : mix sums two buffers, the shorter one counts as silence past its end, and clamps to [-1, 1].
+#     Floats are separated by ; and - is an empty buffer. Compare mixed values with a tolerance of 1e-6.
+# B | hex of a byte buffer, - for none | top-level boxes as type:size separated by ; (- for none) | fragmented (true when a moov and a moof are both present)
+#     mp4::boxes stops at the first box that is cut off or malformed, so a file cut mid-write lists every whole box before the cut.
+T | 0:480;500000:480 | 0+480@1;1920+480@1 | 600000
+T | 0:960;0:960;0:1440 | 0+960@1;0+0;0+480@961 | 300000
+T | 0:480;130000:480;150000:480 | 0+480@1;0+480@1;0+480@1 | 300000
+T | 1000000:0;1000000:0 | 4800+0;0+0 | 1000000
+T | 0:480;200000:480 | 0+480@1;0+480@1 | 200000
+T | 0:480;200209:480 | 0+480@1;481+480@1 | 300208
+T | 0:960;100000:480 | 0+960@1;0+480@1 | 300000
+T | 0:960;99792:600 | 0+960@1;0+119@482 | 224791
+T | 300000:480 | 1440+480@1 | 400000
+T | -110000:480 | 0+0 | 0
+X | 0.25;0.9;-0.9 | 0.25;0.5;-0.5 | 0.5;1;-1
+X | 0.1 | 0.2;0.3 | 0.3;0.3
+X | - | 0.4 | 0.4
+X | 0.5;0.5 | - | 0.5;0.5
+X | - | - | -
+X | 0.6 | 0.6 | 1
+X | -0.6 | -0.6 | -1
+X | 0;0 | 0;0 | 0;0
+B | 000000186674797000000000000000000000000000000000000000186d6f6f7600000000000000000000000000000000000000186d6f6f6600000000000000000000000000000000000000186d64617400000000000000000000000000000000000000186d6f6f6600000000000000000000000000000000000000186d64617400000000000000000000000000000000 | ftyp:24;moov:24;moof:24;mdat:24;moof:24;mdat:24 | true
+B | 000000186674797000000000000000000000000000000000000000186d6f6f7600000000000000000000000000000000000000186d64617400000000000000000000000000000000 | ftyp:24;moov:24;mdat:24 | false
+B | 000000186674797000000000000000000000000000000000000000186d64617400000000000000000000000000000000000000186d6f6f7600000000000000000000000000000000 | ftyp:24;mdat:24;moov:24 | false
+B | 000000186674797000000000000000000000000000000000000000186d6f6f7600000000000000000000000000000000000000186d6f6f6600000000000000000000000000000000000000186d6461740000000000000000000000 | ftyp:24;moov:24;moof:24 | true
+B | 000000186674797000000000000000000000000000000000000000186d6f6f7600000000000000000000000000000000000000646d6f6f6600000000000000000000000000000000 | ftyp:24;moov:24 | false
+B | 000000186674797000000000000000000000000000000000000000186d6f6f6600000000000000000000000000000000000000186d64617400000000000000000000000000000000 | ftyp:24;moof:24;mdat:24 | false
+B | 000000 | - | false
+B | - | - | false
+B | 000000016d646174000000000000001400000000 | mdat:20 | false
+B | 000000016d646174000000000000000c | - | false
+B | 000000016d646174 | - | false
+B | 0000000466726565 | - | false
+B | 000000006d6461740000000000000000 | mdat:16 | false

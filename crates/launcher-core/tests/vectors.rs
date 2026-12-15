@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use launcher_core::config::{Config, validate_skip};
 use launcher_core::hotkeys::{conflicts, normalize};
 use launcher_core::matcher::{FuzzyMatcher, MatchIndex, keyword_score, one_edit};
+use launcher_core::models::{ModelCaps, ModelIndex, ModelRecord, Role, resolve};
 use launcher_core::ranking::{RankHook, rank};
 use launcher_core::store::Store;
 use launcher_core::theme::Registry;
@@ -811,4 +812,72 @@ fn redact_text() -> String {
 #[test]
 fn redact_vectors() {
     write_or_check("redact.txt", &redact_text());
+}
+
+/// A price field of models.txt: a number, or `-` for unknown.
+fn price(field: &str) -> Option<f64> {
+    (field != "-").then(|| field.parse().expect("price is a number"))
+}
+
+/// vectors/models.txt is hand-written: every row is asserted against `models.rs` here.
+#[test]
+fn models_vectors() {
+    let mut index = ModelIndex::default();
+    let rows = rows("models.txt");
+    assert!(!rows.is_empty());
+    for row in rows {
+        let text = row.join(" | ");
+        match row[0].as_str() {
+            "N" => index = ModelIndex::default(),
+            "I" => {
+                let caps = ModelCaps {
+                    efforts: if row[7] == "-" {
+                        Vec::new()
+                    } else {
+                        row[7].split(';').map(str::to_owned).collect()
+                    },
+                    image: row[3] == "true",
+                    video: row[4] == "true",
+                    price_in: price(&row[5]),
+                    price_out: price(&row[6]),
+                };
+                let mut records = index.providers.get(&row[1]).cloned().unwrap_or_default();
+                records.push(ModelRecord {
+                    id: row[2].clone(),
+                    caps,
+                });
+                index.replace(&row[1], records, "t");
+            }
+            "Q" => {
+                let enabled: Vec<&str> = if row[1] == "-" {
+                    Vec::new()
+                } else {
+                    row[1].split(';').collect()
+                };
+                let role = Role::parse(&row[2]).expect("a role name");
+                let pick = (row[3] != "-").then_some(row[3].as_str());
+                let got = resolve(&index, &enabled, role, pick).map_or_else(
+                    || "none".to_owned(),
+                    |r| {
+                        let how = if r.auto { "auto" } else { "pinned" };
+                        format!("{}/{}/{how}", r.provider, r.model)
+                    },
+                );
+                assert_eq!(got, row[4], "{text}");
+            }
+            "R" => {
+                let got = Role::parse(&row[1]).map_or("-", Role::as_str);
+                assert_eq!(got, row[2], "{text}");
+            }
+            "J" => {
+                let want: usize = row[2].parse().expect("a count");
+                assert_eq!(
+                    ModelIndex::from_json(&row[1]).providers.len(),
+                    want,
+                    "{text}"
+                );
+            }
+            other => panic!("vectors/models.txt: unknown row kind {other} in `{text}`"),
+        }
+    }
 }

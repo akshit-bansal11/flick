@@ -1,0 +1,51 @@
+# Model catalog vectors. Hand-written; the Rust test catalog_vectors of crates/providers/tests/vectors.rs asserts every row
+# against providers catalog.rs and crates/providers/src/catalog.json (copied byte for byte into each app).
+# L | model id | pattern of the entry that matches, or none
+#     lookup: a vendor prefix (everything up to the last /) and a suffix from the first : are dropped, the rest is lower-cased;
+#     a prefix entry matches the id itself or the id plus a dated snapshot (- then a digit); the longest pattern wins.
+# M | model id | API fields, or - | local (true/false) | merged capabilities
+#     API fields are k=v pairs separated by , from efforts (values separated by ;, empty = the API said none), image, video,
+#     price_in, price_out; a field not listed is unknown. Merge order per field: API, catalog entry, default (no effort, text
+#     only, price unknown); local fills a price of 0 only when neither API nor catalog gives that side.
+#     Merged capabilities use the same pairs, every one present, price - for unknown; compare prices as numbers.
+L | gpt-4o-mini | gpt-4o-mini
+L | openai/gpt-4o | gpt-4o
+L | gpt-4o-2024-08-06 | gpt-4o
+L | gpt-4o-mini-2024-07-18 | gpt-4o-mini
+L | openai/gpt-oss-20b:free | gpt-oss-20b
+L | a/b/gpt-4o | gpt-4o
+L | gpt-4o:free:extra | gpt-4o
+L | GPT-4O | gpt-4o
+L | gpt-5.5 | gpt-5.5
+L | gpt-5.5-pro | gpt-5.5-pro
+L | gpt-5.5-2026-01-01 | gpt-5.5
+L | gpt-5.5-pro-2026-01-01 | gpt-5.5-pro
+L | gpt-4.1-2025-04-14 | gpt-4.1
+L | gpt-4.1-mini-2025-04-14 | gpt-4.1-mini
+L | claude-opus-5-5 | claude-opus-5-5
+L | claude-opus-5-5-20261201 | claude-opus-5-5
+L | anthropic/claude-sonnet-5-5 | claude-sonnet-5-5
+L | gemini-4-neon | gemini-4-neon
+L | gpt-4.1-nano | none
+L | gemini-3.1-flash-lite-image | none
+L | gemini-4-neon-preview | none
+L | gpt-4 | none
+L | gpt-4ox | none
+L | gpt-4o- | none
+L | mystery-1 | none
+L | | none
+M | claude-opus-5-5 | - | false | efforts=,image=true,video=false,price_in=4,price_out=20
+M | claude-opus-5-5 | price_in=1.0,image=false | false | efforts=,image=false,video=false,price_in=1,price_out=20
+M | mystery-1 | - | false | efforts=,image=false,video=false,price_in=-,price_out=-
+M | mystery-1 | - | true | efforts=,image=false,video=false,price_in=0,price_out=0
+M | mystery-1 | price_in=3.0 | true | efforts=,image=false,video=false,price_in=3,price_out=0
+M | mystery-1 | price_in=3.0 | false | efforts=,image=false,video=false,price_in=3,price_out=-
+M | mystery-1 | price_out=0.0 | false | efforts=,image=false,video=false,price_in=-,price_out=0
+M | mystery-1 | video=true,image=true | false | efforts=,image=true,video=true,price_in=-,price_out=-
+M | gpt-4o | - | true | efforts=,image=false,video=false,price_in=2.5,price_out=10
+M | openai/gpt-4o-mini | - | false | efforts=,image=false,video=false,price_in=0.15,price_out=0.6
+M | openai/gpt-oss-20b:free | - | true | efforts=low;medium;high,image=false,video=false,price_in=0.17,price_out=0.36
+M | gemini-4-neon | - | false | efforts=low;medium;high;xhigh,image=false,video=false,price_in=3,price_out=15
+M | gemini-4-neon | efforts= | false | efforts=,image=false,video=false,price_in=3,price_out=15
+M | gemini-4-neon | efforts=low | false | efforts=low,image=false,video=false,price_in=3,price_out=15
+M | gemini-4-neon | price_out=1.0,image=true | false | efforts=low;medium;high;xhigh,image=true,video=false,price_in=3,price_out=1

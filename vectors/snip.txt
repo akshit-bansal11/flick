@@ -1,0 +1,196 @@
+# Snip vectors (Windows Snip 2). Hand-written; the Rust tests snip_vectors of crates/features/tests/snip_vectors.rs (D, L, O, K, P, A area)
+# and of crates/snip/tests/vectors.rs (F, U, A other kinds, S, E) assert them, and apps/desktop/src/snip/colour.vectors.test.ts asserts C.
+# `-` stands for an empty value everywhere in this file (an empty hotkey, prompt or folder).
+# D | key of [features.snip] | default when the key is absent (the Settings schema lists the same keys in this order)
+# L | key | options of its select in Settings, separated by ; (a stored value outside the list reads as the first option, except target_language, which keeps any text)
+# O | inline TOML table | key | value read from that table (bad or mistyped values fall back; old keys are ignored)
+# K | inline TOML table | hotkeys bound, in row order, as function=hotkey separated by ; (- for none): a function that is off or has no hotkey binds nothing
+# P | function | prompt | language | prompt sent: an empty or blank prompt is the function's default, every {language} is replaced.
+#     \n inside a prompt is a newline. Default prompts: ai_text and ai_shot translate into {language}, ai_video describes the video.
+# C | colour format | r g b | text Copy colour writes (hex is #RRGGBB in capitals; rgb is rgb(r, g, b); oklch is Ottosson OKLab as oklch(L C H) with L and C
+#     to 3 decimals and H to 1, trailing zeros dropped, H 0 below chroma 0.0004).
+# F | prefix | year month day hour minute second | extension | taken | file name, or err
+#     name = <prefix>-<YYYYMMDD-HHMMSS>[-N].<ext>; taken lists indices already on disk (0 is the bare name, N is -N), written as a;b or a..b, - for none.
+#     The first free index in 0..=99 is used; all 100 taken is err (AlreadyExists).
+# U | folder | other | true/false : the folder is `other` or inside it. Windows paths, case-insensitive; the POSIX spelling is pinned by each app's tests.
+#     The Rust test asserts these rows on Windows only. No path here holds the letters \n after a backslash.
+# A | kind | text | ok or err : the text is a valid area, shot_format, sound or record_format value (exact, lower case).
+# E | kind | text | extension of that shot_format or record_format value
+# S | sound | mic captured | system captured
+D | text_enabled | true
+D | text_hotkey | Alt+Shift+T
+D | shot_enabled | true
+D | shot_hotkey | Alt+Shift+S
+D | shot_area | rectangle
+D | shot_format | png
+D | shot_quality | 90
+D | colour_enabled | true
+D | colour_hotkey | Alt+Shift+C
+D | colour_format | hex
+D | record_enabled | true
+D | record_hotkey | Alt+Shift+R
+D | record_area | rectangle
+D | record_sound | none
+D | record_format | mp4
+D | ai_text_enabled | false
+D | ai_text_hotkey | -
+D | ai_text_prompt | -
+D | ai_shot_enabled | false
+D | ai_shot_hotkey | Alt+Shift+A
+D | ai_shot_prompt | -
+D | ai_shot_area | rectangle
+D | ai_video_enabled | false
+D | ai_video_hotkey | -
+D | ai_video_prompt | -
+D | ai_video_area | rectangle
+D | folder | -
+D | target_language | English
+L | shot_area | rectangle;window;screen
+L | shot_format | png;jpg;webp;bmp
+L | colour_format | hex;rgb;oklch
+L | record_area | rectangle;window;screen
+L | record_sound | none;mic;system;both
+L | record_format | mp4;mp4-hevc;wmv
+L | ai_shot_area | rectangle;window;screen
+L | ai_video_area | rectangle;window;screen
+L | target_language | Arabic;Bengali;Bulgarian;Catalan;Chinese (Simplified);Chinese (Traditional);Croatian;Czech;Danish;Dutch;English;Filipino;Finnish;French;German;Greek;Gujarati;Hebrew;Hindi;Hungarian;Indonesian;Italian;Japanese;Kannada;Korean;Malay;Malayalam;Marathi;Norwegian;Persian;Polish;Portuguese (Brazil);Portuguese (Portugal);Punjabi;Romanian;Russian;Serbian;Slovak;Spanish;Swahili;Swedish;Tamil;Telugu;Thai;Turkish;Ukrainian;Urdu;Vietnamese
+O | {} | shot_quality | 90
+O | {shot_quality = 0} | shot_quality | 1
+O | {shot_quality = -5} | shot_quality | 1
+O | {shot_quality = 0.4} | shot_quality | 1
+O | {shot_quality = 55} | shot_quality | 55
+O | {shot_quality = 72.6} | shot_quality | 73
+O | {shot_quality = 150} | shot_quality | 100
+O | {shot_quality = 400} | shot_quality | 100
+O | {shot_quality = "80"} | shot_quality | 90
+O | {shot_format = "webp"} | shot_format | webp
+O | {shot_format = "gif"} | shot_format | png
+O | {shot_format = "PNG"} | shot_format | png
+O | {colour_format = "oklch"} | colour_format | oklch
+O | {colour_format = "cmyk"} | colour_format | hex
+O | {record_sound = "both"} | record_sound | both
+O | {record_sound = "loud"} | record_sound | none
+O | {record_format = "wmv"} | record_format | wmv
+O | {record_format = "mp4-hevc"} | record_format | mp4-hevc
+O | {record_format = "webm"} | record_format | mp4
+O | {shot_area = "window"} | shot_area | window
+O | {shot_area = "screen"} | shot_area | screen
+O | {shot_area = "Window"} | shot_area | rectangle
+O | {shot_area = "moon"} | shot_area | rectangle
+O | {shot_area = 3} | shot_area | rectangle
+O | {record_area = "window"} | record_area | window
+O | {record_area = "tab"} | record_area | rectangle
+O | {ai_shot_area = "screen"} | ai_shot_area | screen
+O | {ai_video_area = "window"} | ai_video_area | window
+O | {text_enabled = false} | text_enabled | false
+O | {text_enabled = "no"} | text_enabled | true
+O | {ai_text_enabled = true} | ai_text_enabled | true
+O | {ai_shot_enabled = 1} | ai_shot_enabled | false
+O | {text_hotkey = ""} | text_hotkey | -
+O | {text_hotkey = 5} | text_hotkey | Alt+Shift+T
+O | {ai_text_hotkey = "Ctrl+Alt+A"} | ai_text_hotkey | Ctrl+Alt+A
+O | {ai_shot_hotkey = ""} | ai_shot_hotkey | -
+O | {ai_text_prompt = "Hi {language}"} | ai_text_prompt | Hi {language}
+O | {ai_text_prompt = 3} | ai_text_prompt | -
+O | {target_language = "French"} | target_language | French
+O | {target_language = "Klingon"} | target_language | Klingon
+O | {target_language = 5} | target_language | English
+O | {folder = "D:/Captures"} | folder | D:/Captures
+O | {folder = 7} | folder | -
+O | {copy_hotkey = "Ctrl+Alt+C", translate_hotkey = "Ctrl+Alt+T", ask_hotkey = "Ctrl+Alt+A", text_only = true} | text_hotkey | Alt+Shift+T
+O | {copy_hotkey = "Ctrl+Alt+C", translate_hotkey = "Ctrl+Alt+T", ask_hotkey = "Ctrl+Alt+A", text_only = true} | ai_text_hotkey | -
+O | {copy_hotkey = "Ctrl+Alt+C", translate_hotkey = "Ctrl+Alt+T", ask_hotkey = "Ctrl+Alt+A", text_only = true} | ai_shot_hotkey | Alt+Shift+A
+O | {copy_hotkey = "Ctrl+Alt+C", translate_hotkey = "Ctrl+Alt+T", ask_hotkey = "Ctrl+Alt+A", text_only = true} | ai_text_enabled | false
+O | {unknown_key = 1} | text_hotkey | Alt+Shift+T
+K | {} | text=Alt+Shift+T;shot=Alt+Shift+S;colour=Alt+Shift+C;record=Alt+Shift+R
+K | {shot_enabled = false, colour_hotkey = "", record_enabled = false} | text=Alt+Shift+T
+K | {text_enabled = false, shot_enabled = false, colour_enabled = false, record_enabled = false} | -
+K | {ai_shot_enabled = true} | text=Alt+Shift+T;shot=Alt+Shift+S;colour=Alt+Shift+C;record=Alt+Shift+R;ai_shot=Alt+Shift+A
+K | {ai_text_enabled = true} | text=Alt+Shift+T;shot=Alt+Shift+S;colour=Alt+Shift+C;record=Alt+Shift+R
+K | {ai_text_enabled = true, ai_text_hotkey = "Alt+Shift+X", ai_video_enabled = true, ai_video_hotkey = "Alt+Shift+V"} | text=Alt+Shift+T;shot=Alt+Shift+S;colour=Alt+Shift+C;record=Alt+Shift+R;ai_text=Alt+Shift+X;ai_video=Alt+Shift+V
+K | {text_hotkey = "Ctrl+Alt+T"} | text=Ctrl+Alt+T;shot=Alt+Shift+S;colour=Alt+Shift+C;record=Alt+Shift+R
+P | ai_text | - | French | Translate the following text into French. Reply with only the translation.
+P | ai_text | \n | English | Translate the following text into English. Reply with only the translation.
+P | ai_shot | - | Spanish | Translate the text in this image into Spanish. Reply with only the translation.
+P | ai_video | - | German | Describe this video.
+P | ai_text | Say it in {language}, only {language}. | Dutch | Say it in Dutch, only Dutch.
+P | ai_text | \nTranslate to {language}\n | Dutch | Translate to Dutch
+P | ai_shot | Describe the colours | Dutch | Describe the colours
+P | ai_video | Summarise in {language} | Chinese (Simplified) | Summarise in Chinese (Simplified)
+P | ai_text | {language} | Italian | Italian
+P | shot | - | English | -
+P | shot | Hi {language} | English | Hi English
+C | hex | 255 0 0 | #FF0000
+C | hex | 255 8 171 | #FF08AB
+C | hex | 0 0 0 | #000000
+C | hex | 1 2 3 | #010203
+C | rgb | 12 34 56 | rgb(12, 34, 56)
+C | rgb | 255 255 255 | rgb(255, 255, 255)
+C | rgb | 0 0 0 | rgb(0, 0, 0)
+C | oklch | 0 0 0 | oklch(0 0 0)
+C | oklch | 255 255 255 | oklch(1 0 0)
+C | oklch | 128 128 128 | oklch(0.6 0 0)
+C | oklch | 1 1 1 | oklch(0.067 0 0)
+C | oklch | 255 0 0 | oklch(0.628 0.258 29.2)
+C | oklch | 0 255 0 | oklch(0.866 0.295 142.5)
+C | oklch | 0 0 255 | oklch(0.452 0.313 264.1)
+C | oklch | 255 255 0 | oklch(0.968 0.211 109.8)
+C | oklch | 30 144 255 | oklch(0.652 0.19 253.2)
+C | oklch | 12 34 56 | oklch(0.247 0.051 250.6)
+C | oklch | 18 52 86 | oklch(0.319 0.072 251.2)
+C | oklch | 255 8 171 | oklch(0.661 0.274 349.5)
+F | shot | 2026 12 15 9 30 0 | png | - | shot-20261215-093000.png
+F | shot | 2026 1 5 9 3 7 | jpg | - | shot-20260105-090307.jpg
+F | shot | 2026 12 15 9 30 0 | png | 0 | shot-20261215-093000-1.png
+F | shot | 2026 12 15 9 30 0 | png | 0;1;2 | shot-20261215-093000-3.png
+F | shot | 2026 12 15 9 30 0 | png | 1;2 | shot-20261215-093000.png
+F | shot | 2026 12 15 9 30 0 | png | 0;2 | shot-20261215-093000-1.png
+F | rec | 2026 12 15 9 30 0 | mp4 | 0 | rec-20261215-093000-1.mp4
+F | rec | 2026 12 15 23 59 59 | wmv | - | rec-20261215-235959.wmv
+F | rec | 2026 12 15 9 30 0 | mp4 | 0..98 | rec-20261215-093000-99.mp4
+F | rec | 2026 12 15 9 30 0 | mp4 | 0..99 | err
+F | shot | 2026 12 15 9 30 0 | bmp | 0..98 | shot-20261215-093000-99.bmp
+F | shot | 2026 12 15 9 30 0 | bmp | 0..99 | err
+U | C:\Flick | C:\Flick | true
+U | C:\Flick\shots | C:\Flick | true
+U | C:\FLICK\Shots | c:\flick | true
+U | C:\Flick\a\..\b | C:\Flick | true
+U | C:\Flick2 | C:\Flick | false
+U | C:\Other | C:\Flick | false
+U | C:\Flick | C:\Flick\shots | false
+U | C:\Flick | - | false
+A | area | rectangle | ok
+A | area | window | ok
+A | area | screen | ok
+A | area | Window | err
+A | area | moon | err
+A | area | - | err
+A | shot_format | png | ok
+A | shot_format | jpg | ok
+A | shot_format | webp | ok
+A | shot_format | bmp | ok
+A | shot_format | jpeg | err
+A | shot_format | PNG | err
+A | shot_format | gif | err
+A | sound | none | ok
+A | sound | mic | ok
+A | sound | system | ok
+A | sound | both | ok
+A | sound | loud | err
+A | sound | Mic | err
+A | record_format | mp4 | ok
+A | record_format | mp4-hevc | ok
+A | record_format | wmv | ok
+A | record_format | webm | err
+A | record_format | MP4 | err
+E | shot_format | png | png
+E | shot_format | jpg | jpg
+E | shot_format | webp | webp
+E | shot_format | bmp | bmp
+E | record_format | mp4 | mp4
+E | record_format | mp4-hevc | mp4
+E | record_format | wmv | wmv
+S | none | false | false
+S | mic | true | false
+S | system | false | true
+S | both | true | true
