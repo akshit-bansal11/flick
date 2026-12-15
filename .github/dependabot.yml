@@ -6,20 +6,50 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build(deps)
+    groups:
+      github-actions:
+        update-types: [minor, patch]
   - package-ecosystem: cargo
     directory: /
     schedule:
       interval: monthly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build(deps)
+    groups:
+      cargo:
+        update-types: [minor, patch]
   # The pnpm workspace: the desktop UI, the site and the shared tokens, one lockfile.
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: monthly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build(deps)
+    groups:
+      npm:
+        update-types: [minor, patch]
   - package-ecosystem: nuget
     directory: /apps/linux
     schedule:
       interval: monthly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build(deps)
+    groups:
+      nuget:
+        update-types: [minor, patch]
   - package-ecosystem: swift
     directory: /apps/macos
     schedule:
       interval: monthly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build(deps)
+    groups:
+      swift:
+        update-types: [minor, patch]

@@ -1,7 +1,11 @@
 # cargo-deny configuration (v2 schema). Run: cargo deny check
 
 [graph]
-targets = ["x86_64-pc-windows-msvc"]
+targets = [
+  "x86_64-pc-windows-msvc",
+  "x86_64-unknown-linux-gnu",
+  "aarch64-apple-darwin",
+]
 
 [advisories]
 version = 2
@@ -9,8 +13,8 @@ version = 2
 # chrono also arrives through Tauri's serde_with, so dropping it from our code would not clear them.
 # Any vulnerability advisory, in these crates or any other, still fails CI.
 ignore = [
-  { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; no safe upgrade; also pulled in by tauri via serde_with" },
-  { id = "RUSTSEC-2026-0555", reason = "chrono-tz unmaintained; no safe upgrade; used for calc time zones only" },
+  { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; no safe upgrade; also pulled in by tauri via serde_with. Review by 2027-03-15." },
+  { id = "RUSTSEC-2026-0555", reason = "chrono-tz unmaintained; no safe upgrade; used for calc time zones only. Review by 2027-03-15." },
 ]
 
 [licenses]
