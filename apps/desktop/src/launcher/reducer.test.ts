@@ -433,6 +433,26 @@ describe("reducer", () => {
     );
   });
 
+  it("without a provider ? and ?= stay text and Ctrl+4, Ctrl+5 and Ctrl+Tab skip Ask", () => {
+    const off = initialState(["apps", "math", "syscmd"]);
+    const q = reduce(off, { type: "text", text: "?" }).state;
+    expect(q).toMatchObject({ mode: "none", input: "?" });
+    const eq = reduce(q, { type: "text", text: "?=" });
+    expect(eq.state).toMatchObject({ mode: "none", input: "?=" });
+    expect(reduce(off, k("4", { ctrl: true })).state).toBe(off);
+    expect(reduce(off, k("5", { ctrl: true })).state).toBe(off);
+    let s = off;
+    const seen: LaunchMode[] = [];
+    for (let i = 0; i < 5; i++) {
+      s = reduce(s, k("Tab", { ctrl: true })).state;
+      seen.push(s.mode);
+    }
+    expect(seen).toEqual(["find", "commands", "calc", "none", "find"]);
+    const on = initialState(["apps", "ask", "translate"]);
+    expect(reduce(on, { type: "text", text: "?=" }).state.mode).toBe("translate");
+    expect(reduce(on, k("5", { ctrl: true })).state.mode).toBe("translate");
+  });
+
   it("the enabledSources event updates the hint list and survives shown and hidden", () => {
     const ev: Event = { type: "enabledSources", sources: ["apps", "math"], webTitle: null };
     const s = reduce(initialState(), ev).state;

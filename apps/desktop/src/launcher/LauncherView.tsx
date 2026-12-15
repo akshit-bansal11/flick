@@ -126,7 +126,7 @@ export function LauncherView({
         )}
         {state.mode === "query" && state.notice && <p className="attach-notice">{state.notice}</p>}
         {state.sheet ? (
-          <ShortcutSheet />
+          <ShortcutSheet modes={hints} />
         ) : state.mode === "query" ? (
           <QueryView
             question={q.status === "idle" ? "" : state.input || DEFAULT_QUESTION}
