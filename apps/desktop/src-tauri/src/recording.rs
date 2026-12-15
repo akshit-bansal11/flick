@@ -270,9 +270,11 @@ pub fn stop_with(app: &AppHandle, cause: Stop) {
         .await;
         release(&app);
         match done {
-            Ok((saved, cause)) => {
-                if let Some(file) = report(&app, saved, cause)
-                    && uploads(cause, ai)
+            Ok((saved, error)) => {
+                // A recorder error means it ended by itself, whatever stopped it.
+                let stopped = if error.is_some() { Stop::Ended } else { cause };
+                if let Some(file) = report(&app, saved, error)
+                    && uploads(stopped, ai)
                 {
                     crate::snip_ai::send_video(app, file, origin).await;
                 }
