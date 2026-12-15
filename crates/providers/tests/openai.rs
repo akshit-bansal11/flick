@@ -285,7 +285,7 @@ async fn fetch_models_uses_bearer_key() {
         .unwrap();
     let ids: Vec<_> = got.iter().map(|m| m.id.as_str()).collect();
     assert_eq!(ids, ["a", "b"]);
-    assert_eq!(got[0].efforts, ["low", "medium", "high"]);
+    assert_eq!(got[0].efforts, None);
     let r = last_request(&s).await;
     assert_eq!(
         r.headers.get("authorization").unwrap().to_str().unwrap(),

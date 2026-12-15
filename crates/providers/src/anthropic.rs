@@ -72,9 +72,9 @@ impl Anthropic {
 }
 
 /// Models from a `GET /v1/models` body: active (or lifecycle-less) entries in API order,
-/// each with the effort levels its `capabilities.effort` marks supported. Missing or null
+/// each with the effort levels its `capabilities.effort` marks supported and `capabilities.image_input` when reported. Missing or null
 /// `capabilities`, `effort` or level objects mean "not supported".
-// ponytail: first page only (limit=1000), cap 20; add paging/picker if users need more
+// ponytail: first page only (limit=1000); add paging if users need more
 pub(crate) fn parse_models(v: &Value) -> Vec<ModelInfo> {
     let Some(data) = v["data"].as_array() else {
         return Vec::new();
@@ -90,7 +90,12 @@ pub(crate) fn parse_models(v: &Value) -> Vec<ModelInfo> {
                 .filter(|l| on(l))
                 .map(|l| (*l).to_owned())
                 .collect();
-            Some(ModelInfo { id, efforts })
+            Some(ModelInfo {
+                id,
+                efforts: Some(efforts),
+                image: m["capabilities"]["image_input"]["supported"].as_bool(),
+                ..ModelInfo::default()
+            })
         })
         .take(MAX_FETCHED_MODELS)
         .collect()
@@ -291,6 +296,20 @@ mod tests {
         json!({ "supported": on })
     }
 
+    fn eff(m: &crate::ModelInfo) -> &[String] {
+        m.efforts.as_deref().unwrap_or_default()
+    }
+
+    #[test]
+    fn reads_image_input_when_reported() {
+        let v = json!({ "data": [
+            { "id": "a", "capabilities": { "image_input": { "supported": true } } },
+            { "id": "b", "capabilities": { "image_input": { "supported": false } } }
+        ]});
+        let got = parse_models(&v);
+        assert_eq!((got[0].image, got[1].image), (Some(true), Some(false)));
+    }
+
     #[test]
     fn keeps_active_and_reads_efforts() {
         let v = json!({
@@ -311,8 +330,9 @@ mod tests {
         });
         let got = parse_models(&v);
         assert_eq!(ids(&v), ["a", "b"]);
-        assert_eq!(got[0].efforts, ["low", "high", "xhigh", "max"]);
-        assert!(got[1].efforts.is_empty());
+        assert_eq!(eff(&got[0]), ["low", "high", "xhigh", "max"]);
+        assert_eq!(got[0].image, None);
+        assert!(eff(&got[1]).is_empty());
     }
 
     #[test]
@@ -326,9 +346,9 @@ mod tests {
             { "id": "e", "capabilities": { "effort": null } }
         ]});
         let got = parse_models(&v);
-        assert!(got[0].efforts.is_empty());
-        assert_eq!(got[1].efforts, ["low", "medium", "high", "max"]);
-        assert!(got[2].efforts.is_empty());
+        assert!(eff(&got[0]).is_empty());
+        assert_eq!(eff(&got[1]), ["low", "medium", "high", "max"]);
+        assert!(eff(&got[2]).is_empty());
     }
 
     #[test]
@@ -336,12 +356,14 @@ mod tests {
         let v = json!({ "data": [{ "id": "a", "capabilities": { "effort": {
             "supported": false, "low": level(true), "high": level(true)
         }}}]});
-        assert!(parse_models(&v)[0].efforts.is_empty());
+        assert!(eff(&parse_models(&v)[0]).is_empty());
     }
 
     #[test]
-    fn caps_at_twenty_and_tolerates_missing_data() {
-        let data: Vec<_> = (0..25).map(|i| json!({ "id": format!("m{i}") })).collect();
+    fn caps_and_tolerates_missing_data() {
+        let data: Vec<_> = (0..2500)
+            .map(|i| json!({ "id": format!("m{i}") }))
+            .collect();
         let got = ids(&json!({ "data": data }));
         assert_eq!(got.len(), crate::MAX_FETCHED_MODELS);
         assert_eq!(got[0], "m0");

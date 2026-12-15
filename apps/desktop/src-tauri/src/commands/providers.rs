@@ -325,7 +325,7 @@ pub(crate) fn apply_models(
         .into_iter()
         .map(|m| ModelInfo {
             id: clean(&m.id),
-            efforts: m.efforts,
+            ..m
         })
         .filter(|m| !m.id.is_empty())
         .collect();
@@ -348,7 +348,10 @@ pub(crate) fn apply_models(
     }
     models.truncate(MAX_MODELS);
     e.models = models;
-    e.efforts = fetched.into_iter().map(|m| (m.id, m.efforts)).collect();
+    e.efforts = fetched
+        .into_iter()
+        .map(|m| (m.id, m.efforts.unwrap_or_default()))
+        .collect();
     cfg.providers.entries.insert(id.to_owned(), e);
     if !cfg.providers.order.iter().any(|i| i == id) {
         cfg.providers.order.push(id.to_owned());
@@ -786,7 +789,8 @@ mod tests {
     fn info(id: &str, efforts: &[&str]) -> ModelInfo {
         ModelInfo {
             id: id.into(),
-            efforts: strs(efforts),
+            efforts: Some(strs(efforts)),
+            ..ModelInfo::default()
         }
     }
 

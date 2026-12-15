@@ -6,6 +6,7 @@ pub mod detect;
 pub mod error;
 pub mod http;
 pub mod hub;
+pub mod lists;
 pub mod openai_compat;
 pub mod presets;
 pub mod secret;
