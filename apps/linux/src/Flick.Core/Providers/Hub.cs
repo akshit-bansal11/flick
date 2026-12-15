@@ -87,6 +87,23 @@ internal sealed class ProviderHub
     /// <summary>The enabled provider <paramref name="id"/> rebuilt with <paramref name="model"/>; null when it is off or cannot be built.</summary>
     public IChatProvider? WithModel(string id, string model) => rebuild?.Invoke(id, model);
 
+    /// <summary>
+    /// A client for provider <paramref name="id"/> as the config has it, on or off (a model list can be read before the provider is
+    /// switched on); null when it has no valid base URL. A keyed provider's key host defaults to the preset's, as Windows does.
+    /// </summary>
+    public static HttpChatProvider? Create(AppConfig config, string id, ISecretStore keys, HttpClient http)
+    {
+        if (ProviderSettings.Entry(config, id) is not { } entry || (ProviderPresets.Find(id) ?? ProviderPresets.Find("custom")) is not { } preset)
+        {
+            return null;
+        }
+
+        var keyHost = entry.KeyHost ?? (preset.KeyRequired ? ProviderSettings.ExpectedHost(config, id) : null);
+        return Uri.TryCreate(entry.BaseUrl, UriKind.Absolute, out var baseUrl)
+            ? new HttpChatProvider(new ProviderSpec(id, preset.Wire, baseUrl, entry.Model, keyHost, preset.SupportsEffort), keys, http)
+            : null;
+    }
+
     /// <summary>Asks with fallback, reporting through <paramref name="emit"/>. <paramref name="first"/>, when not null, is tried before the rest (a hub provider with its id is dropped).</summary>
     public async Task Ask(ChatRequest request, IChatProvider? first, Action<HubEvent> emit, CancellationToken cancellationToken)
     {

@@ -132,14 +132,20 @@ internal static class ProvidersPage
         return form;
     }
 
-    // Saves the patch; a key bound to the old host is deleted once the config is saved.
+    // Saves the patch; a key bound to the old host is deleted once the config is saved. A provider switched on that needs no key has its
+    // models read at once; a keyed one waits for its key. Switching one on or off changes whether Ask is offered.
     private static void Apply(PageContext context, string id, ProviderPatch patch) => context.Run(() =>
     {
         SecretName? doomed = null;
         context.Host.Settings.Edit(c => doomed = ProviderSettings.Apply(patch, id, c));
         Drop(context, doomed);
+        if (patch.Enabled == true && ProviderPresets.Find(id) is { KeyRequired: false })
+        {
+            context.Host.Bar.RefreshModels(id);
+        }
+
         return Task.CompletedTask;
-    });
+    }, SettingsChange.Sources);
 
     private static void Drop(PageContext context, SecretName? doomed)
     {
