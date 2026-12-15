@@ -99,7 +99,6 @@ export function useLauncher(
               {
                 text: e.text,
                 attachment: e.attachment,
-                snip: e.snip,
                 effort: e.effort,
                 thinkingMode: e.thinkingMode,
               },
@@ -129,9 +128,6 @@ export function useLauncher(
           break;
         case "cancelTranslate":
           ipc.translateCancel().catch(warn);
-          break;
-        case "clearSnip":
-          ipc.askClearAttachment().catch(warn);
           break;
         case "loadThinkingModes":
           ipc
@@ -234,20 +230,6 @@ export function useLauncher(
       ipc.onHidden(() => {
         dispatch({ type: "hidden" });
       }),
-      ipc.onAskAttachment((a) =>
-        dispatch({
-          type: "captured",
-          attachment: {
-            preview: a.preview,
-            length: a.preview.length,
-            sourceApp: "",
-            blocked: a.blocked,
-            reason: a.reason ?? null,
-            image: { width: a.width, height: a.height, lines: a.lines },
-            unchecked: a.unchecked,
-          },
-        }),
-      ),
       ipc.onExplainCaptured((c) =>
         dispatch({
           type: "captured",

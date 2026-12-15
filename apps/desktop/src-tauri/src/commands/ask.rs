@@ -1,7 +1,6 @@
 //! The `ask_stream` and `cancel_ask` commands (Query mode).
 use super::models::Route;
 use crate::error::CommandError;
-use crate::snip::Attachment;
 use crate::state::AppState;
 use futures::StreamExt;
 use launcher_core::detect::looks_secret;
@@ -99,7 +98,7 @@ fn refusal(text: &str, attachment: Option<&str>, no_provider: bool) -> Option<As
 }
 
 /// Query mode gate: errors with `mode_disabled` when the mode is off.
-pub(crate) fn check_enabled(enabled: bool) -> Result<(), CommandError> {
+fn check_enabled(enabled: bool) -> Result<(), CommandError> {
     if enabled {
         Ok(())
     } else {
@@ -110,31 +109,20 @@ pub(crate) fn check_enabled(enabled: bool) -> Result<(), CommandError> {
     }
 }
 
-fn request(
-    text: &str,
-    attachment: Option<&str>,
-    snip: Option<Attachment>,
-    effort: Option<String>,
-) -> Request {
+fn request(text: &str, attachment: Option<&str>, effort: Option<String>) -> Request {
     let content = match attachment {
         Some(a) if !a.is_empty() => format!("{text}\n\n{a}"),
         _ => text.to_owned(),
     };
-    let mut msg = Message::user(content);
-    if let Some(s) = snip {
-        crate::snip::attach(&mut msg, s);
-    }
-    Request::new(vec![msg], effort)
+    Request::new(vec![Message::user(content)], effort)
 }
 
-/// Streams an answer over `on_event`; returns the ask id for `cancel_ask`. `snip` is true when
-/// the bar shows a snip attachment; only then is the stored snip sent.
+/// Streams an answer over `on_event`; returns the ask id for `cancel_ask`.
 #[tauri::command]
 pub async fn ask_stream(
     state: State<'_, Arc<AppState>>,
     text: String,
     attachment: Option<String>,
-    snip: bool,
     effort: String,
     thinking_mode: Option<String>,
     on_event: Channel<AskEvent>,
@@ -142,12 +130,7 @@ pub async fn ask_stream(
     check_enabled(state.config.load().modes.query.enabled)?;
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed).to_string();
     let hub = state.ctx.providers.load_full();
-    // A stored snip is consumed by this ask, sent or refused. Its OCR text is checked again here.
-    let snip = crate::snip::take_attachment(snip);
-    let snip_text = snip.as_ref().map_or("", Attachment::text);
-    if let Some(e) = refusal(&text, attachment.as_deref(), false)
-        .or_else(|| refusal(snip_text, None, hub.is_empty()))
-    {
+    if let Some(e) = refusal(&text, attachment.as_deref(), hub.is_empty()) {
         if let Err(err) = on_event.send(e) {
             tracing::warn!(%err, "ask event send failed");
         }
@@ -168,7 +151,7 @@ pub async fn ask_stream(
             .and_then(|(p, m)| hub.with_model(&p, &m));
         (route, effort, legacy)
     };
-    let req = request(&text, attachment.as_deref(), snip, effort);
+    let req = request(&text, attachment.as_deref(), effort);
     let mut events = match legacy {
         Some(first) => hub.ask_with(req, cancel.clone(), Some(first)),
         None => super::models::ask_along(&hub, &route, req, cancel.clone()),

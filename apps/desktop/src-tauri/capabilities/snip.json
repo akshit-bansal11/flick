@@ -10,8 +10,6 @@
     "allow-snip-session",
     "allow-get-appearance",
     "allow-snip-ocr",
-    "allow-snip-translate",
-    "allow-snip-ask",
     "allow-snip-colour",
     "allow-snip-loupe",
     "allow-snip-copy-text",

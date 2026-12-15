@@ -6,7 +6,6 @@ import { groupLabel, isPinnable, PINNED_GROUP, themeRow } from "./kinds";
 import {
   type Attachment,
   availableModes,
-  CONFIRM_UNCHECKED,
   COPIED_MS,
   type Event,
   initialState,
@@ -1011,73 +1010,14 @@ describe("explain attachment", () => {
   });
 });
 
-describe("snip attachment", () => {
-  const snip = (o: Partial<Attachment> = {}): Attachment => ({
-    preview: "Invoice INV-1042",
-    length: 16,
-    sourceApp: "",
-    blocked: false,
-    reason: null,
-    image: { width: 1240, height: 380, lines: 6 },
-    ...o,
-  });
-  const attached = (a: Attachment) => reduce(initialState(), { type: "captured", attachment: a });
-  const clear = { type: "clearSnip" };
-
-  it("arrives in Ask with the image details and sends nothing", () => {
-    const r = attached(snip());
-    expect(r.state.mode).toBe("query");
-    expect(r.state.attachment?.image).toEqual({ width: 1240, height: 380, lines: 6 });
-    expect(r.effects).toEqual([{ type: "loadThinkingModes" }]);
+describe("ask without an attachment", () => {
+  it("Enter with no text does nothing", () => {
+    expect(reduce(inMode("query"), k("Enter")).effects).toEqual([]);
   });
 
-  it("Enter sends the question without the OCR text, then the attachment is cleared", () => {
-    const r = reduce({ ...attached(snip()).state, input: "total?" }, k("Enter"));
-    expect(r.effects).toEqual([
-      { type: "ask", token: 1, text: "total?", attachment: undefined, snip: true, effort: "auto" },
-    ]);
-    expect(r.state.attachment).toBeNull();
-  });
-
-  it("an ask without a shown snip does not flag one, so Rust drops any it holds", () => {
+  it("the ask effect carries no snip flag", () => {
     const r = reduce({ ...inMode("query"), input: "hi" }, k("Enter"));
     expect(r.effects).toEqual([{ type: "ask", token: 1, text: "hi", effort: "auto" }]);
-  });
-
-  it("an unchecked snip says so and needs a second Enter", () => {
-    const s = { ...attached(snip({ unchecked: true, preview: "" })).state, input: "what?" };
-    const first = reduce(s, k("Enter"));
-    expect(first.effects).toEqual([]);
-    expect(first.state.notice).toBe(CONFIRM_UNCHECKED);
-    const second = reduce(first.state, k("Enter"));
-    expect(second.effects).toMatchObject([{ type: "ask", text: "what?", snip: true }]);
-    // Typing in between asks again.
-    const typed = reduce(first.state, { type: "text", text: "what now?" }).state;
-    expect(reduce(typed, k("Enter")).effects).toEqual([]);
-  });
-
-  it("a blocked snip cannot be sent", () => {
-    const s = attached(snip({ blocked: true, preview: "", reason: "secret" })).state;
-    const r = reduce({ ...s, input: "x" }, k("Enter"));
-    expect(r.effects).toEqual([]);
-    expect(r.state.query.status).toBe("idle");
-    expect(r.state.attachment?.blocked).toBe(true);
-  });
-
-  it("Remove, switching mode and hiding tell Rust to drop it", () => {
-    const s = attached(snip()).state;
-    expect(reduce(s, { type: "removeAttachment" }).effects).toContainEqual(clear);
-    expect(reduce(s, k("x", { ctrl: true, shift: true })).effects).toContainEqual(clear);
-    expect(reduce(s, { type: "tab", mode: "find" }).effects).toContainEqual(clear);
-    expect(reduce(s, { type: "hidden" }).effects).toContainEqual(clear);
-  });
-
-  it("an Explain text attachment never emits clearSnip", () => {
-    const s = reduce(initialState(), {
-      type: "captured",
-      attachment: snip({ image: undefined }),
-    }).state;
-    expect(reduce(s, { type: "removeAttachment" }).effects).not.toContainEqual(clear);
   });
 
   it("textonly shows a quiet note naming the provider", () => {

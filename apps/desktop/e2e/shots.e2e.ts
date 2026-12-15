@@ -232,16 +232,16 @@ test.describe("launcher", () => {
   test("ask-snip", async ({ page }) => {
     await open(page, "/index.html");
     await page.waitForFunction(() =>
-      (window as unknown as { __flick: Flick }).__flick.has("ask://attachment"),
+      (window as unknown as { __flick: Flick }).__flick.has("explain://captured"),
     );
-    await emit(page, "ask://attachment", {
-      width: 360,
-      height: 160,
-      lines: 2,
-      preview: "Où est la gare la plus proche ?\nTournez à gauche après le pont.",
+    const preview = "Où est la gare la plus proche ?\nTournez à gauche après le pont.";
+    await emit(page, "explain://captured", {
+      preview,
+      length: preview.length,
+      source_app: "notepad.exe",
       blocked: false,
     });
-    await expect(page.getByLabel("Attached snip")).toBeVisible();
+    await expect(page.getByLabel("Attached text")).toBeVisible();
     await shoot(page, "ask-snip");
   });
 });
