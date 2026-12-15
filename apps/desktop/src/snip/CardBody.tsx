@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { Keycaps } from "../Keycaps";
-import { oklchText, type Rgb, rgbText } from "./colour";
 import type { Translation } from "./types";
 
 const SKELETON_LINES = ["a", "b", "c", "d", "e", "f"];
@@ -129,28 +128,6 @@ export function Disclosure({ t }: { t: Translation }) {
       {t.textOnly && (
         <p className="snip-card-note">Sent as text: this model does not read images.</p>
       )}
-    </div>
-  );
-}
-
-/** The picked colour in the three notations designers paste. */
-export function ColourRows({ hex, rgb }: { hex: string; rgb: Rgb }) {
-  const rows: [string, string][] = [
-    ["Hex", hex],
-    ["RGB", rgbText(rgb)],
-    ["OKLCH", oklchText(rgb)],
-  ];
-  return (
-    <div className="snip-colour">
-      <span className="snip-swatch" aria-hidden="true" style={{ background: hex }} />
-      <dl className="snip-colour-rows">
-        {rows.map(([name, value]) => (
-          <div key={name}>
-            <dt>{name}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
     </div>
   );
 }

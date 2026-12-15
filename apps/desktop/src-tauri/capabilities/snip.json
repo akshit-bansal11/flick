@@ -9,12 +9,11 @@
     "allow-open-settings",
     "allow-snip-session",
     "allow-get-appearance",
-    "allow-snip-ocr",
+    "allow-snip-text",
+    "allow-snip-shot",
     "allow-snip-colour",
     "allow-snip-loupe",
     "allow-snip-copy-text",
-    "allow-snip-copy-image",
-    "allow-snip-save-png",
     "allow-snip-close"
   ]
 }

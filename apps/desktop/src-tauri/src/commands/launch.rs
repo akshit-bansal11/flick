@@ -221,14 +221,14 @@ pub async fn launch(
             Outcome::HideLauncher
         }
         IdRef::Other if it.source == "snip" => {
-            let mode = it
+            let kind = it
                 .actions
                 .first()
-                .and_then(features::snip::SnipMode::from_action)
+                .and_then(features::snip::SnipFn::from_action)
                 .ok_or_else(not_found)?;
             // Hidden before the capture so the bar is not in the snip.
             crate::window::hide_now(&app);
-            crate::snip::start(&app, mode);
+            crate::snip::start(&app, kind);
             Outcome::HideLauncher
         }
         IdRef::Other if it.payload.get("open_settings").is_some() => {

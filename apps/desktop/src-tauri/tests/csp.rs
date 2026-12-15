@@ -62,6 +62,9 @@ fn launcher_lacks_settings_commands() {
         "preview-vscode-theme",
         "save-imported-theme",
         "delete-imported-theme",
+        "capture-folder-info",
+        "pick-capture-folder",
+        "open-capture-folder",
         "snippets-get",
         "snippets-save",
         "snippets-reveal",
@@ -110,5 +113,15 @@ fn launcher_and_settings_both_set_appearance() {
             perms(name).contains(&"allow-set-appearance".to_owned()),
             "{name} lacks set-appearance"
         );
+    }
+}
+
+#[test]
+fn snip_shot_and_text_are_overlay_only() {
+    for c in ["allow-snip-text", "allow-snip-shot"] {
+        assert!(perms("snip").contains(&c.to_owned()), "overlay lacks {c}");
+        for name in ["default", "settings"] {
+            assert!(!perms(name).contains(&c.to_owned()), "{name} has {c}");
+        }
     }
 }

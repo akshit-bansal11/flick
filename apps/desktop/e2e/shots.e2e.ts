@@ -99,43 +99,63 @@ const hotkey = (key: string, label: string, def: string) =>
     key,
     label,
     "Empty means no hotkey; the Commands row still works.",
-    { type: "text", placeholder: "Ctrl+Alt+Key" },
+    { type: "text", placeholder: "Alt+Shift+Key" },
     def,
   );
+
+const toggle = (key: string, label: string, help: string) =>
+  field(key, label, help, { type: "bool" }, true);
+const select = (key: string, label: string, help: string, options: string[]) =>
+  field(key, label, help, { type: "select", options }, options[0]);
 
 const FEATURE_SNIP = {
   id: "snip",
   title: "Snip",
   versionTag: "",
   description:
-    "Hotkeys that copy text from the screen, translate it, ask about it or pick a colour. Copy text works offline.",
+    "Hotkeys that copy text from the screen, take a screenshot or copy a colour. Everything works offline.",
   enabled: true,
   status: "running",
   error: null,
   options: {},
   schema: {
     fields: [
-      hotkey("copy_hotkey", "Copy text", "Ctrl+Alt+C"),
-      hotkey("translate_hotkey", "Translate", "Ctrl+Alt+T"),
-      hotkey("ask_hotkey", "Ask about this", "Ctrl+Alt+A"),
-      hotkey("colour_hotkey", "Pick colour", ""),
-      field(
-        "target_language",
-        "Translate into",
-        "",
-        { type: "select", options: ["English", "French", "German", "Hindi", "Spanish"] },
+      toggle("text_enabled", "Copy text", "Reads the text in the area and copies it."),
+      hotkey("text_hotkey", "Hotkey", "Alt+Shift+T"),
+      toggle(
+        "shot_enabled",
+        "Screenshot",
+        "Copies the area as an image and saves it to the capture folder.",
+      ),
+      hotkey("shot_hotkey", "Hotkey", "Alt+Shift+S"),
+      select("shot_area", "Area", "Rectangle, window or the whole screen.", [
+        "rectangle",
+        "window",
+        "screen",
+      ]),
+      select("shot_format", "Image format", "WebP is saved lossless.", [
+        "png",
+        "jpg",
+        "webp",
+        "bmp",
+      ]),
+      field("shot_quality", "JPEG quality", "", { type: "number", min: 1, max: 100, step: 1 }, 90),
+      toggle("colour_enabled", "Copy colour", "Copies the colour of the pixel you click."),
+      hotkey("colour_hotkey", "Hotkey", "Alt+Shift+C"),
+      select("colour_format", "Colour format", "", ["hex", "rgb", "oklch"]),
+      field("folder", "Capture folder", "", { type: "path" }, ""),
+      select("target_language", "Translate into", "Used by Translate (?=).", [
         "English",
-      ),
-      field(
-        "text_only",
-        "Send as text only",
-        "OCR text is sent instead of the image. Faster, cheaper, loses layout.",
-        { type: "bool" },
-        false,
-      ),
+        "French",
+        "German",
+        "Hindi",
+        "Spanish",
+      ]),
     ],
   },
 };
+
+const SHOT_PATH = "C:\\Users\\you\\Pictures\\Captures\\shot-20261215-093000.png";
 
 const BASE: Fixture = {
   values: {
@@ -158,15 +178,12 @@ const BASE: Fixture = {
     get_appearance: { scheme: "system", darkTheme: "", lightTheme: "", active: null },
     list_features: { features: [FEATURE_SNIP], onCount: 1 },
     get_about: { version: "1.0.0" },
-    snip_translate: {
-      source: "最寄りの駅はどこですか？",
-      sourceLanguage: "Japanese",
-      target: "English",
-      strict: "Where is the nearest train station?",
-      conversational: "Where's the closest train station?",
-      provider: "Sample",
-      model: "sample",
-      textOnly: false,
+    snip_shot: { path: SHOT_PATH, width: 360, height: 160 },
+    capture_folder_info: {
+      path: "C:\\Users\\you\\Pictures\\Captures",
+      exists: true,
+      writable: true,
+      insideInstall: false,
     },
   },
   errors: { snip_session: { code: "no_capture", message: "" } },
@@ -201,13 +218,21 @@ const shoot = async (page: Page, name: string) => {
   await page.screenshot({ path: `../web/public/shots/${name}.png` });
 };
 
-async function startSnip(page: Page, mode: string) {
+async function startSnip(page: Page, kind: string) {
   await open(page, "/snip.html");
   await standInDesktop(page);
   await page.waitForFunction(() =>
     (window as unknown as { __flick: Flick }).__flick.has("snip://start"),
   );
-  await emit(page, "snip://start", { mode, width: 800, height: 500, scale: 1 });
+  await emit(page, "snip://start", {
+    kind,
+    area: "rectangle",
+    width: 800,
+    height: 500,
+    scale: 1,
+    colourFormat: "hex",
+    windows: [],
+  });
 }
 
 async function drag(page: Page, release: boolean) {
@@ -250,17 +275,20 @@ test.describe("snip overlay", () => {
   test.use({ viewport: { width: 800, height: 500 }, deviceScaleFactor: 2 });
 
   test("snip-select", async ({ page }) => {
-    await startSnip(page, "copy");
+    await startSnip(page, "text");
     await drag(page, false);
     await expect(page.locator(".snip-frame")).toBeVisible();
     await shoot(page, "snip-select");
   });
 
-  test("snip-translate", async ({ page }) => {
-    await startSnip(page, "translate");
+  test("snip-shot", async ({ page }) => {
+    await startSnip(page, "shot");
     await drag(page, true);
-    await expect(page.getByText("Where's the closest train station?").first()).toBeVisible();
-    await shoot(page, "snip-translate");
+    const toast = page.locator(".snip-card--toast");
+    await expect(toast).toHaveText("Screenshot copied and saved: shot-20261215-093000.png");
+    // A toast closes itself after a moment unless the pointer is on it.
+    await toast.hover();
+    await shoot(page, "snip-shot");
   });
 });
 
@@ -270,6 +298,8 @@ test.describe("settings", () => {
   test("settings-snip", async ({ page }) => {
     await open(page, "/settings.html#snip");
     await expect(page.getByRole("heading", { name: "Snip", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Capture folder", level: 2 })).toBeVisible();
+    await expect(page.getByRole("switch", { name: "Screenshot" })).toBeVisible();
     await shoot(page, "settings-snip");
   });
 });

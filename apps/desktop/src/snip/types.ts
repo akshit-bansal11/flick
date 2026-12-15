@@ -1,25 +1,30 @@
-import type { Rgb } from "./colour";
 import type { Point, Rect } from "./geometry";
 
-export type SnipMode = "copy" | "translate" | "ask" | "colour" | "image";
+/** The Snip function the overlay runs (Rust `SnipFn`). */
+export type SnipKind = "text" | "shot" | "colour";
 
-/** Tab order. */
-export const MODES: readonly SnipMode[] = ["copy", "translate", "ask", "colour", "image"];
+/** Which part of the screen a snip takes. */
+export type Area = "rectangle" | "window" | "screen";
 
-export const MODE_LABEL: Record<SnipMode, string> = {
-  copy: "Copy text",
-  translate: "Translate",
-  ask: "Ask about this",
-  colour: "Pick colour",
-  image: "Copy image",
+/** The text Copy colour writes. */
+export type ColourFormat = "hex" | "rgb" | "oklch";
+
+export const KIND_LABEL: Record<SnipKind, string> = {
+  text: "Copy text",
+  shot: "Screenshot",
+  colour: "Copy colour",
 };
 
 /** `snip://start` and `snip_session()`. The theme comes from `get_appearance`. */
 export interface SnipSession {
-  mode: SnipMode;
+  kind: SnipKind;
+  area: Area;
   width: number;
   height: number;
   scale: number;
+  colourFormat: ColourFormat;
+  /** Capturable windows, front first, clipped to the monitor; empty for colour. */
+  windows: Rect[];
 }
 
 /** What every command rejects with; `message` is the copy to show. */
@@ -28,6 +33,7 @@ export interface SnipError {
   message: string;
 }
 
+/** A translation, shown by Translate (`?=`) with the cards in CardBody.tsx. */
 export interface Translation {
   /** The text read from the image, else the language model's transcription. */
   source: string;
@@ -41,17 +47,22 @@ export interface Translation {
 }
 
 export type SnipResult =
-  | { kind: "copy"; lines: number }
-  | { kind: "image" }
-  | { kind: "asked" }
-  | ({ kind: "translate" } & Translation)
-  | { kind: "colour"; hex: string; rgb: Rgb };
+  | { kind: "text"; lines: number }
+  | { kind: "shot"; path: string }
+  | { kind: "colour"; hex: string; text: string };
+
+/** What `snip_shot` takes: a selection, an index into `windows`, or the whole screen. */
+export type Target = { rect: Rect } | { window: number } | "screen";
 
 /** One piece of work for the shell; the reducer makes it, the app runs it. */
 export interface Job {
   id: number;
-  mode: SnipMode;
+  kind: SnipKind;
+  /** Text and screenshot: what to take. */
+  target: Target | null;
+  /** The area on screen (a selection, a window's frame or the screen); text reads it. */
   rect: Rect | null;
+  /** Colour: the pixel. */
   point: Point | null;
-  force: boolean;
+  colourFormat: ColourFormat;
 }
