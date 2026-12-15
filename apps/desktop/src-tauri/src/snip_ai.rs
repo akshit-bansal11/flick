@@ -1,4 +1,4 @@
-//! Snip AI functions: Text to AI and Screenshot to AI, run from the overlay.
+//! Snip AI functions: Text to AI and Screenshot to AI from the overlay, and Recording to AI.
 //!
 //! Text to AI reads the area on this PC and sends that text with the prompt. Screenshot to AI
 //! sends the area's full-resolution PNG, as captured, with the prompt; a local text read only
@@ -13,6 +13,13 @@
 //! - `snip_ai_shot(target, force) -> AiResult`: `force` sends after `protected` or `unchecked`.
 //!   Errors: `protected`, `unchecked`, `secret_blocked`, `no_model`, `encode`, `no_provider`,
 //!   `offline`, `provider`, `cancelled`, `no_selection`, `no_capture`.
+//!
+//! Recording to AI has no command: when its recording stops, `send_video` shows the overlay on the
+//! recorded monitor and emits `snip://ai-progress { stage, file }` (`"reading" | "sending"`), then
+//! `snip://ai-result { file, result, error }` (one of the two is null). `file` is `{ name, path,
+//! bytes, durationMs }`. The whole file goes as is (no secret check is possible on video), within
+//! the inline size cap; over it is `too_large`, naming the cap and the path. Errors: `too_large`,
+//! `read`, `no_model`, `no_provider`, `offline`, `provider`.
 use crate::commands::models::{self, Route};
 use crate::commands::{blocking, translate};
 use crate::error::CommandError;
@@ -28,10 +35,11 @@ use image::RgbaImage;
 use launcher_core::models::{Needs, Role};
 use parking_lot::Mutex;
 use providers::hub::HubEvent;
-use providers::{Message, PngImage, Request};
+use providers::{Message, PngImage, Request, VideoClip};
 use serde::Serialize;
+use std::path::Path;
 use std::sync::Arc;
-use tauri::State;
+use tauri::{AppHandle, Emitter, Manager, State};
 use tokio_util::sync::CancellationToken;
 
 /// System line of every Snip AI request.
@@ -162,12 +170,13 @@ async fn collect(
     }
 }
 
-/// Sends `req` on `role`'s model. `out` carries the original for the card.
+/// Sends `req` on `role`'s model until `cancel` fires. `out` carries the original for the card.
 pub(crate) async fn send(
     state: &AppState,
     role: Role,
     req: Request,
     out: AiResult,
+    cancel: CancellationToken,
 ) -> Result<AiResult, CommandError> {
     let hub = state.ctx.providers.load_full();
     if hub.is_empty() {
@@ -178,7 +187,7 @@ pub(crate) async fn send(
         usable(models::role_route(&cfg, &index, role, None), role)?
     };
     let auto = !matches!(route, Route::Pinned(..));
-    let events = models::ask_along(&hub, &route, req, fresh_token());
+    let events = models::ask_along(&hub, &route, req, cancel);
     let result = collect(events, AiResult { auto, ..out }).await;
     if let Err(e) = &result {
         tracing::info!(code = %e.code, role = role.as_str(), "snip ai failed");
@@ -255,7 +264,7 @@ pub async fn snip_ai_text(
         original: text,
         ..AiResult::default()
     };
-    send(&state, Role::SnipText, req, out).await
+    send(&state, Role::SnipText, req, out, fresh_token()).await
 }
 
 /// Sends the pixels of `target`, as captured, with the Screenshot to AI prompt.
@@ -281,12 +290,187 @@ pub async fn snip_ai_shot(
         thumbnail,
         ..AiResult::default()
     };
-    send(&state, Role::SnipImage, req, out).await
+    send(&state, Role::SnipImage, req, out, fresh_token()).await
+}
+
+/// Largest request the OpenAI-compatible video input takes inline, in bytes. Gemini's video guide
+/// (https://ai.google.dev/gemini-api/docs/video-understanding, read 2026-12-15) keeps inline video
+/// "under 20MB total request size"; OpenRouter's video guide names no number. Anthropic takes no
+/// video at all.
+const MAX_VIDEO_REQUEST: u64 = 20_000_000;
+/// Room in the request for the prompt and the JSON around the video.
+const REQUEST_HEADROOM: u64 = 64 * 1024;
+
+/// The largest recording that fits a request once base64-encoded.
+fn max_video_bytes() -> u64 {
+    (MAX_VIDEO_REQUEST - REQUEST_HEADROOM) / 4 * 3
+}
+
+fn too_large(path: &str) -> CommandError {
+    CommandError::new(
+        "too_large",
+        format!(
+            "The recording is larger than the {} MB a video request can carry, so it was not sent. It is saved at {path}.",
+            max_video_bytes() / 1_000_000
+        ),
+    )
+}
+
+/// A finished recording, as the Recording to AI card shows it.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VideoFile {
+    /// File name.
+    pub name: String,
+    /// Full path.
+    pub path: String,
+    /// Size in bytes.
+    pub bytes: u64,
+    /// Length in milliseconds.
+    pub duration_ms: u64,
+}
+
+/// Payload of `snip://ai-progress`: `stage` is `"reading"` or `"sending"`.
+#[derive(Debug, Clone, Serialize)]
+struct VideoProgress<'a> {
+    stage: &'static str,
+    file: &'a VideoFile,
+}
+
+/// Payload of `snip://ai-result`: the answer or the error, with the file.
+#[derive(Debug, Clone, Serialize)]
+struct VideoResult {
+    file: VideoFile,
+    result: Option<AiResult>,
+    error: Option<CommandError>,
+}
+
+fn emit_card<T: Serialize + Clone>(app: &AppHandle, event: &str, payload: T) {
+    if let Err(err) = app.emit_to(snip::LABEL, event, payload) {
+        tracing::warn!(%err, "emit failed");
+    }
+}
+
+/// The recording as base64, or why it cannot be sent. Blocking.
+fn read_video(path: &Path, shown: &str) -> Result<String, CommandError> {
+    let read =
+        |e: std::io::Error| CommandError::new("read", format!("Could not read the recording: {e}"));
+    if std::fs::metadata(path).map_err(read)?.len() > max_video_bytes() {
+        return Err(too_large(shown));
+    }
+    Ok(STANDARD.encode(std::fs::read(path).map_err(read)?))
+}
+
+async fn run_video(
+    app: &AppHandle,
+    file: &VideoFile,
+    cancel: CancellationToken,
+) -> Result<AiResult, CommandError> {
+    let (path, shown) = (file.path.clone(), file.path.clone());
+    let data = blocking(move || read_video(Path::new(&path), &shown)).await?;
+    if cancel.is_cancelled() {
+        return Err(CommandError::new("cancelled", "The request was stopped."));
+    }
+    emit_card(
+        app,
+        "snip://ai-progress",
+        VideoProgress {
+            stage: "sending",
+            file,
+        },
+    );
+    let state = app.state::<Arc<AppState>>();
+    let prompt = SnipOptions::from_config(&state.config.load()).prompt(SnipFn::AiVideo);
+    let req = request(&prompt, None, |m| m.videos.push(VideoClip(data)));
+    send(&state, Role::SnipVideo, req, AiResult::default(), cancel).await
+}
+
+/// Recording to AI: shows the overlay's card on the recorded monitor and sends the saved file, as
+/// recorded, with the prompt to the video model. Closing the card cancels; the file stays.
+pub(crate) async fn send_video(app: AppHandle, file: VideoFile, origin: (i32, i32)) {
+    let cancel = fresh_token();
+    snip::show_card(&app, origin);
+    emit_card(
+        &app,
+        "snip://ai-progress",
+        VideoProgress {
+            stage: "reading",
+            file: &file,
+        },
+    );
+    let (result, error) = match run_video(&app, &file, cancel).await {
+        Ok(r) => (Some(r), None),
+        Err(e) if e.code == "cancelled" => return,
+        Err(e) => (None, Some(e)),
+    };
+    emit_card(
+        &app,
+        "snip://ai-result",
+        VideoResult {
+            file,
+            result,
+            error,
+        },
+    );
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn video_size_cap_leaves_room_for_base64() {
+        let max = max_video_bytes();
+        assert!(max.div_ceil(3) * 4 + REQUEST_HEADROOM <= MAX_VIDEO_REQUEST);
+        assert!(max > 14_000_000);
+        let e = too_large(r"D:\Captures\rec-1.mp4");
+        assert_eq!(e.code, "too_large");
+        assert!(e.message.contains("14 MB") && e.message.contains(r"D:\Captures\rec-1.mp4"));
+    }
+
+    #[test]
+    fn a_missing_recording_is_a_read_error() {
+        let e = read_video(Path::new("no-such-recording.mp4"), "x").unwrap_err();
+        assert_eq!(e.code, "read");
+    }
+
+    #[test]
+    fn video_request_carries_one_clip_and_the_prompt() {
+        let r = request("Describe this video.", None, |m| {
+            m.videos.push(VideoClip("AAAA".into()));
+        });
+        let m = &r.messages[0];
+        assert_eq!(m.content, "Describe this video.");
+        assert_eq!(m.videos.len(), 1);
+        assert!(m.images.is_empty());
+    }
+
+    #[test]
+    fn video_result_payload_shape() {
+        let file = VideoFile {
+            name: "rec-1.mp4".into(),
+            path: r"D:\rec-1.mp4".into(),
+            bytes: 2048,
+            duration_ms: 1500,
+        };
+        let v = serde_json::to_value(VideoResult {
+            file: file.clone(),
+            result: None,
+            error: Some(no_model(Role::SnipVideo)),
+        })
+        .unwrap();
+        assert_eq!(v["file"]["durationMs"], 1500);
+        assert_eq!(v["file"]["name"], "rec-1.mp4");
+        assert!(v["result"].is_null());
+        assert_eq!(v["error"]["code"], "no_model");
+        let p = serde_json::to_value(VideoProgress {
+            stage: "sending",
+            file: &file,
+        })
+        .unwrap();
+        assert_eq!(p["stage"], "sending");
+        assert_eq!(p["file"]["bytes"], 2048);
+    }
 
     #[test]
     fn text_request_wraps_the_read_text() {
