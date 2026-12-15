@@ -3,13 +3,15 @@ use super::blocking;
 use crate::error::CommandError;
 use crate::state::AppState;
 use launcher_core::config::{Config, ProviderEntry};
+use launcher_core::models::ModelRecord;
+use providers::catalog;
 use providers::presets::{Group, PRESETS, Preset, build_provider, preset};
 use providers::secret::{SecretInfo, SecretName, SecretVault};
 use providers::{ModelInfo, ProbeResult, ProviderConfig, ProviderError, Wire, http};
 use serde::Serialize;
 use std::sync::Arc;
 use std::time::Instant;
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 use url::Url;
 
 /// One provider as the settings UI sees it. Carries no secret value.
@@ -312,24 +314,32 @@ pub async fn set_provider(
     .await
 }
 
-/// Writes a fetched model list to provider `id`: the first id becomes `model` when none is
-/// set, the rest replace `models` (capped), and `efforts` is replaced by the fetched map.
+/// Model records for provider `id` from a fetched list: ids trimmed and capped, empty and
+/// repeated ids dropped, API data merged over the catalog (`local` fills price 0.0).
+pub(crate) fn records_from(fetched: Vec<ModelInfo>, local: bool) -> Vec<ModelRecord> {
+    let mut out: Vec<ModelRecord> = Vec::new();
+    for m in fetched {
+        let id: String = m.id.trim().chars().take(MAX_MODEL_LEN).collect();
+        if id.is_empty() || out.iter().any(|r| r.id == id) {
+            continue;
+        }
+        out.push(ModelRecord {
+            caps: catalog::merge(&m, local),
+            id,
+        });
+    }
+    out
+}
+
+/// Writes the Ctrl+T shortlist of provider `id`: the first listed id becomes `model` when none
+/// is set, `models` holds the cheapest others (unknown prices last, at most [`MAX_MODELS`]).
 /// `enabled` is unchanged. An empty list is an error and leaves `cfg` untouched.
 pub(crate) fn apply_models(
     cfg: &mut Config,
     id: &str,
-    fetched: Vec<ModelInfo>,
+    records: &[ModelRecord],
 ) -> Result<(), CommandError> {
-    let clean = |m: &str| m.trim().chars().take(MAX_MODEL_LEN).collect::<String>();
-    let fetched: Vec<ModelInfo> = fetched
-        .into_iter()
-        .map(|m| ModelInfo {
-            id: clean(&m.id),
-            ..m
-        })
-        .filter(|m| !m.id.is_empty())
-        .collect();
-    let Some(first) = fetched.first() else {
+    let Some(first) = records.first() else {
         return Err(CommandError::new(
             "no_models",
             "the server listed no models",
@@ -340,17 +350,16 @@ pub(crate) fn apply_models(
     if e.model.trim().is_empty() {
         e.model = first.id.clone();
     }
-    let mut models: Vec<String> = Vec::new();
-    for m in &fetched {
-        if m.id != e.model.trim() && !models.contains(&m.id) {
-            models.push(m.id.clone());
-        }
-    }
-    models.truncate(MAX_MODELS);
-    e.models = models;
-    e.efforts = fetched
+    let chosen = e.model.trim().to_owned();
+    let mut cheapest: Vec<&ModelRecord> = records.iter().filter(|r| r.id != chosen).collect();
+    cheapest.sort_by(|a, b| {
+        let key = |r: &ModelRecord| r.caps.rank().unwrap_or(f64::INFINITY);
+        key(a).total_cmp(&key(b)).then_with(|| a.id.cmp(&b.id))
+    });
+    e.models = cheapest
         .into_iter()
-        .map(|m| (m.id, m.efforts.unwrap_or_default()))
+        .take(MAX_MODELS)
+        .map(|r| r.id.clone())
         .collect();
     cfg.providers.entries.insert(id.to_owned(), e);
     if !cfg.providers.order.iter().any(|i| i == id) {
@@ -369,29 +378,54 @@ fn fetch_err(e: ProviderError) -> CommandError {
     CommandError::new(code, e.to_string())
 }
 
-/// Reads provider `id`'s model list and effort levels from its server, then saves them.
-/// A failed fetch leaves the config untouched.
-#[tauri::command]
-pub async fn refresh_provider_models(
-    state: State<'_, Arc<AppState>>,
+/// Reads provider `id`'s model list from its server, merges it with the built-in catalog into
+/// the model index (saved to `models.json`), then rewrites the Ctrl+T shortlist.
+/// A failed fetch leaves the index and the config untouched.
+pub(crate) async fn refresh_models(
+    app: &AppHandle,
+    state: &Arc<AppState>,
     id: String,
 ) -> Result<ProviderView, CommandError> {
     let cfg = state.config.load_full();
     let mut entry = entry_of(&cfg, &id)
         .ok_or_else(|| CommandError::new("unknown_provider", "no such provider"))?;
     entry.key_host = entry.key_host.or_else(|| expected_host(&cfg, &id));
-    let p = build_provider(&id, &entry, preset_of(&id), state.keys.clone())
+    let pr = preset_of(&id);
+    let p = build_provider(&id, &entry, pr, state.keys.clone())
         .map_err(|e| CommandError::new("network", e.to_string()))?;
     let fetched = p.fetch_models().await.map_err(fetch_err)?;
-    let s = Arc::clone(&state);
-    blocking(move || {
-        s.update_config(|cfg| apply_models(cfg, &id, fetched))?;
+    let records = records_from(fetched, pr.group == Group::Local);
+    let s = Arc::clone(state);
+    let view = blocking(move || {
+        let mut index = (*s.models.load_full()).clone();
+        index.replace(&id, records.clone(), &chrono::Utc::now().to_rfc3339());
+        s.set_models(index);
+        s.update_config(|cfg| apply_models(cfg, &id, &records))?;
         let cfg = s.config.load();
         let e = entry_of(&cfg, &id)
             .ok_or_else(|| CommandError::new("unknown_provider", "no such provider"))?;
         Ok(view(&s.vault, &cfg, &id, &e))
     })
-    .await
+    .await?;
+    for section in ["providers", "models"] {
+        if let Err(err) = app.emit(
+            "settings://changed",
+            serde_json::json!({ "section": section }),
+        ) {
+            tracing::warn!(%err, "emit failed");
+        }
+    }
+    Ok(view)
+}
+
+/// Settings command over [`refresh_models`].
+#[tauri::command]
+pub async fn refresh_provider_models(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+    id: String,
+) -> Result<ProviderView, CommandError> {
+    refresh_models(&app, &state, id).await
 }
 
 fn apply_order(cfg: &mut Config, ids: Vec<String>) -> Result<(), CommandError> {
@@ -786,34 +820,54 @@ mod tests {
         assert_eq!(effective_effort(&cfg, None, "low").as_deref(), Some("low"));
     }
 
-    fn info(id: &str, efforts: &[&str]) -> ModelInfo {
+    fn rec(id: &str, price: Option<f64>) -> ModelRecord {
+        ModelRecord {
+            id: id.into(),
+            caps: launcher_core::models::ModelCaps {
+                price_in: price,
+                price_out: price,
+                ..Default::default()
+            },
+        }
+    }
+
+    fn info(id: &str) -> ModelInfo {
         ModelInfo {
             id: id.into(),
-            efforts: Some(strs(efforts)),
             ..ModelInfo::default()
         }
     }
 
     #[test]
-    fn apply_models_fills_empty_model_and_writes_efforts() {
+    fn records_from_cleans_dedupes_and_merges_catalog() {
+        let got = records_from(
+            vec![info(" gpt-4o "), info(""), info("gpt-4o"), info("x")],
+            false,
+        );
+        let ids: Vec<_> = got.iter().map(|r| r.id.as_str()).collect();
+        assert_eq!(ids, ["gpt-4o", "x"]);
+        assert_eq!(got[0].caps.price_in, Some(2.5));
+        assert_eq!(got[1].caps.price_in, None);
+        assert_eq!(
+            records_from(vec![info("x")], true)[0].caps.price_in,
+            Some(0.0)
+        );
+    }
+
+    #[test]
+    fn apply_models_fills_empty_model_and_lists_cheapest_first() {
         let mut cfg = Config::default();
         cfg.providers.order.clear();
         assert!(cfg.providers.entries["openai"].model.is_empty());
         apply_models(
             &mut cfg,
             "openai",
-            vec![
-                info("a", &["low", "max"]),
-                info("b", &[]),
-                info("a", &["low"]),
-            ],
+            &[rec("a", Some(9.0)), rec("c", None), rec("b", Some(1.0))],
         )
         .unwrap();
         let e = &cfg.providers.entries["openai"];
         assert_eq!(e.model, "a");
-        assert_eq!(e.models, ["b"]);
-        assert_eq!(e.efforts["a"], strs(&["low"]));
-        assert!(e.efforts["b"].is_empty());
+        assert_eq!(e.models, ["b", "c"]);
         assert!(!e.enabled);
         assert_eq!(cfg.providers.order, ["openai"]);
     }
@@ -821,28 +875,18 @@ mod tests {
     #[test]
     fn apply_models_keeps_set_model_and_enabled() {
         let mut cfg = effort_cfg();
-        apply_models(
-            &mut cfg,
-            "openai",
-            vec![info("x", &["low"]), info("a", &["high"])],
-        )
-        .unwrap();
+        apply_models(&mut cfg, "openai", &[rec("x", None), rec("a", None)]).unwrap();
         let e = &cfg.providers.entries["openai"];
         assert_eq!(e.model, "a");
         assert_eq!(e.models, ["x"]);
         assert!(e.enabled);
-        assert_eq!(e.efforts.len(), 2);
-        let modes = thinking_modes(&cfg);
-        assert_eq!(modes[0].id, "openai/a");
-        assert_eq!(modes[0].efforts, strs(&["high"]));
-        assert_eq!(modes[1].efforts, strs(&["low"]));
     }
 
     #[test]
-    fn apply_models_caps_extra_models() {
+    fn apply_models_caps_extra_models_and_keeps_the_chosen_one() {
         let mut cfg = Config::default();
-        let many: Vec<_> = (0..30).map(|i| info(&format!("m{i}"), &[])).collect();
-        apply_models(&mut cfg, "openai", many).unwrap();
+        let many: Vec<_> = (0..30).map(|i| rec(&format!("m{i}"), None)).collect();
+        apply_models(&mut cfg, "openai", &many).unwrap();
         let e = &cfg.providers.entries["openai"];
         assert_eq!(e.model, "m0");
         assert_eq!(e.models.len(), MAX_MODELS);
@@ -853,10 +897,10 @@ mod tests {
     fn apply_models_empty_is_error_and_leaves_cfg() {
         let mut cfg = effort_cfg();
         let before = cfg.clone();
-        let e = apply_models(&mut cfg, "openai", vec![info(" ", &["low"])]).unwrap_err();
+        let e = apply_models(&mut cfg, "openai", &[]).unwrap_err();
         assert_eq!(e.code, "no_models");
         assert_eq!(cfg, before);
-        let e = apply_models(&mut cfg, "nope", vec![info("a", &[])]).unwrap_err();
+        let e = apply_models(&mut cfg, "nope", &[rec("a", None)]).unwrap_err();
         assert_eq!(e.code, "unknown_provider");
         assert_eq!(cfg, before);
     }

@@ -24,7 +24,7 @@ pub struct ModelCaps {
 
 impl ModelCaps {
     /// Rank key: input plus output price, `None` when either is unknown.
-    fn rank(&self) -> Option<f64> {
+    pub fn rank(&self) -> Option<f64> {
         Some(self.price_in? + self.price_out?)
     }
 }

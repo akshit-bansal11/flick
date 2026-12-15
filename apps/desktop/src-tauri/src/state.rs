@@ -15,6 +15,7 @@ use index_files::{
 };
 use launcher_core::config::{Config, config_path, local_data_dir};
 use launcher_core::matcher::{FuzzyMatcher, MatchIndex};
+use launcher_core::models::ModelIndex;
 use launcher_core::store::Store;
 use launcher_core::{Input, Item};
 use parking_lot::Mutex;
@@ -36,6 +37,8 @@ const APPS_MAX_AGE: u64 = 600;
 const PROGRAMS_MAX_AGE: u64 = 24 * 3600;
 /// The first open of the process reconciles Find when the snapshot is older than this (seconds).
 const FIND_MAX_AGE: u64 = 600;
+/// Model index cache file in the cache dir.
+const MODELS_FILE: &str = "models.json";
 /// Programs cache file in the cache dir.
 const PROGRAMS_FILE: &str = "programs.idx";
 /// Find snapshot file in the cache dir.
@@ -476,6 +479,8 @@ pub struct AppState {
     pub find_run: FindRun,
     /// Optional Spotify connection (also feeds the media feature).
     pub spotify: Arc<Spotify>,
+    /// Models of every provider (cached in `models.json`); empty until loaded.
+    pub models: ArcSwap<ModelIndex>,
     /// Known themes with their derived roles.
     pub themes: ArcSwap<launcher_core::theme::Registry>,
     /// The one VS Code theme import waiting for the user to confirm it.
@@ -765,6 +770,18 @@ impl AppState {
         Ok(out)
     }
 
+    /// Publishes `index` and saves it to `models.json` (temp file, then rename). Blocking disk
+    /// write: call from `blocking`. A failed save is logged; the live index still changes.
+    pub fn set_models(&self, index: ModelIndex) {
+        let json = index.to_json();
+        self.models.store(Arc::new(index));
+        let path = self.cache_dir.join(MODELS_FILE);
+        let tmp = path.with_extension("json.tmp");
+        if let Err(err) = std::fs::write(&tmp, json).and_then(|()| std::fs::rename(&tmp, &path)) {
+            tracing::warn!(%err, "model index not saved");
+        }
+    }
+
     /// Rebuilds the provider hub from the live config.
     pub fn rebuild_hub(&self) {
         let hub = ProviderHub::from_config(&self.config.load().providers, &self.keys);
@@ -924,6 +941,7 @@ pub fn init(app: &tauri::App) -> anyhow::Result<()> {
         vault,
         spotify,
         find_run: FindRun::default(),
+        models: ArcSwap::from_pointee(ModelIndex::default()),
         themes: ArcSwap::from_pointee(build_themes()),
         pending_import: Mutex::new(None),
         registry: Arc::new(Registry::new()),
@@ -947,6 +965,16 @@ pub fn init(app: &tauri::App) -> anyhow::Result<()> {
 pub fn start(app: &AppHandle) {
     let handle = app.clone();
     let state: Arc<AppState> = Arc::clone(&*app.state::<Arc<AppState>>());
+    let models_state = state.clone();
+    tauri::async_runtime::spawn(async move {
+        let path = models_state.cache_dir.join(MODELS_FILE);
+        let read = tauri::async_runtime::spawn_blocking(move || std::fs::read_to_string(path));
+        if let Ok(Ok(text)) = read.await {
+            models_state
+                .models
+                .store(Arc::new(ModelIndex::from_json(&text)));
+        }
+    });
     let (themes_app, themes_state) = (app.clone(), state.clone());
     tauri::async_runtime::spawn(async move {
         crate::commands::themes::load_imported(&themes_app, themes_state).await;
