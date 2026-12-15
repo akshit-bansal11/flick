@@ -42,13 +42,18 @@ public final class AskService: @unchecked Sendable {
 
     private let config: @Sendable () -> Config
     private let hub: @Sendable (Providers) -> ProviderHub
+    private let models: @Sendable () -> ModelIndex
     private let asks = Locked<[Int: Task<Void, Never>]>([:])
 
-    /// A service reading the live `config`, building the hub from its providers with `hub` once per ask, so a
-    /// changed provider list applies at once.
-    public init(config: @escaping @Sendable () -> Config, hub: @escaping @Sendable (Providers) -> ProviderHub) {
+    /// A service reading the live `config` and model index, building the hub from its providers with `hub` once per
+    /// ask, so a changed provider list applies at once.
+    public init(
+        config: @escaping @Sendable () -> Config, hub: @escaping @Sendable (Providers) -> ProviderHub,
+        models: @escaping @Sendable () -> ModelIndex = { ModelIndex() }
+    ) {
         self.config = config
         self.hub = hub
+        self.models = models
     }
 
     /// The error that refuses an ask before any provider is contacted, if any.
@@ -119,14 +124,22 @@ public final class AskService: @unchecked Sendable {
             emit(refused)
             return
         }
-        let modes = Thinking.modes(current.providers)
-        let chosen = modes.first { $0.id == question.thinkingMode }
-        let first = chosen.flatMap { pool.withModel($0.providerId, $0.model) }
-        let effort = AskService.effortToSend(modes, thinkingMode: question.thinkingMode, effort: question.effort)
+        let index = models()
+        let modes = Thinking.modes(current, index)
+        let route = ModelRoute.forRole(current, index, .ask, bar: question.thinkingMode)
+        let effort = AskService.effortToSend(
+            modes, thinkingMode: route.id ?? question.thinkingMode, effort: question.effort)
         let maxTokens = Int(current.modes.query.maxTokens)
         let request = AskService.request(
             question.text, attachment: question.attachment, effort: effort, maxTokens: maxTokens,
             images: question.images)
-        await pool.ask(request, first: first, emit: emit)
+        if case .unrouted = route {
+            // No index yet: the bar's mode leads, as before models were indexed.
+            let chosen = modes.first { $0.id == question.thinkingMode }
+            let first = chosen.flatMap { pool.withModel($0.providerId, $0.model) }
+            await pool.ask(request, first: first, emit: emit)
+        } else {
+            await route.ask(pool, request, emit: emit)
+        }
     }
 }

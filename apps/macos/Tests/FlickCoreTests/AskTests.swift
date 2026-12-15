@@ -116,13 +116,17 @@ final class AskTests: XCTestCase {
     func testThinkingModesFollowTheProviderOrderAndPresets() {
         var config = self.config(enabled: ["ollama", "anthropic"])
         config.providers.entries["anthropic"]?.models = ["m-anthropic", " second ", ""]
-        let found = Thinking.modes(config.providers)
+        var index = ModelIndex()
+        index.replace("anthropic", [ModelRecord(id: "second", caps: ModelCaps(efforts: ["low", "high"]))], fetched: "t")
+        let found = Thinking.modes(config, index)
         XCTAssertEqual(found.map(\.id), ["ollama/m-ollama", "anthropic/m-anthropic", "anthropic/second"])
         XCTAssertEqual(found.first?.efforts, [])
         XCTAssertEqual(found.first?.local, true)
-        XCTAssertEqual(found.last?.efforts, ["low", "medium", "high"])
-        XCTAssertEqual(Thinking.selected("gone", found), "ollama/m-ollama")
-        XCTAssertNil(Thinking.selected(nil, []))
+        XCTAssertEqual(found[1].efforts, [])
+        XCTAssertEqual(found.last?.efforts, ["low", "high"])
+        config.setPick(.ask, "gone/x")
+        XCTAssertEqual(Thinking.selected(config, index, found), "anthropic/second")
+        XCTAssertNil(Thinking.selected(Config(), ModelIndex(), []))
     }
 
     func testEffortCyclesThroughAutoAndTheModelsLevels() {
@@ -296,5 +300,77 @@ final class AskTests: XCTestCase {
         let p95 = percentile95(times)
         print("bench: explain query() p95 \(p95) ms (budget \(budget) ms, \(debug ? "debug" : "release"))")
         XCTAssertLessThan(p95, budget)
+    }
+}
+
+final class RouteTests: XCTestCase {
+    private func config(_ ids: [String]) -> Config {
+        var config = Config()
+        for id in ids {
+            var entry = ProviderEntry()
+            entry.enabled = true
+            entry.baseUrl = "https://\(id).example.com/v1"
+            config.providers.entries[id] = entry
+            config.providers.order.append(id)
+        }
+        return config
+    }
+
+    private func index() -> ModelIndex {
+        var index = ModelIndex()
+        index.replace("a", [ModelRecord(id: "dear", caps: ModelCaps(priceIn: 9, priceOut: 9))], fetched: "t")
+        index.replace("b", [ModelRecord(id: "cheap", caps: ModelCaps(priceIn: 1, priceOut: 1))], fetched: "t")
+        return index
+    }
+
+    func testTheFourRoutes() {
+        var settings = config(["a", "b"])
+        XCTAssertEqual(ModelRoute.forRole(settings, index(), .ask), .auto(provider: "b", model: "cheap"))
+        XCTAssertEqual(ModelRoute.forRole(settings, ModelIndex(), .ask), .unrouted)
+        settings.setPick(.ask, "a/dear")
+        XCTAssertEqual(ModelRoute.forRole(settings, index(), .ask), .pinned(provider: "a", model: "dear"))
+        settings.setPick(.ask, "a/gone")
+        XCTAssertEqual(ModelRoute.forRole(settings, index(), .ask), .auto(provider: "b", model: "cheap"))
+    }
+
+    func testTheBarsDefaultModeIsNotAChoice() {
+        let settings = config(["a", "b"])
+        let cheapest = ModelRoute.forRole(settings, index(), .ask, bar: "b/cheap")
+        XCTAssertEqual(cheapest, .auto(provider: "b", model: "cheap"))
+        XCTAssertEqual(
+            ModelRoute.forRole(settings, index(), .ask, bar: "a/dear"), .pinned(provider: "a", model: "dear"))
+    }
+
+    func testAPinnedProviderFailureIsAProviderErrorWithoutFallback() async {
+        var down = FakeProvider("a")
+        down.deltas = []
+        down.failure = .status(500)
+        let spare = FakeProvider("b")
+        let hub = ProviderHub([down, spare])
+        let events = Locked<[HubEvent]>([])
+        await hub.askPinned(ChatRequest(messages: [ChatMessage(role: .user, content: "q")]), down) { event in
+            events.withLock { $0.append(event) }
+        }
+        XCTAssertEqual(events.withLock { $0.last }, .error(code: "provider_error", message: "server returned HTTP 500"))
+        XCTAssertTrue(spare.seen.withLock { $0.isEmpty })
+    }
+
+    func testAPinnedFailureAfterTextIsStillAProviderError() async {
+        var broken = FakeProvider("a")
+        broken.deltas = [.text("half")]
+        broken.failure = .network("request failed")
+        let events = Locked<[HubEvent]>([])
+        await ProviderHub([broken]).askPinned(
+            ChatRequest(messages: [ChatMessage(role: .user, content: "q")]), broken
+        ) { event in events.withLock { $0.append(event) } }
+        XCTAssertEqual(
+            events.withLock { $0.last }, .error(code: "provider_error", message: "network error: request failed"))
+    }
+
+    func testAPinnedAskSendsImagesAsGiven() async {
+        let provider = FakeProvider("a", wire: .openAi, model: "text-only-model")
+        let image = ChatMessage(role: .user, content: "q", images: [PngImage(base64: "AAAA")])
+        await ProviderHub([provider]).askPinned(ChatRequest(messages: [image]), provider) { _ in }
+        XCTAssertEqual(provider.seen.withLock { $0.first?.messages.first?.images.count }, 1)
     }
 }

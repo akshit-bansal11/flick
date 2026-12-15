@@ -78,6 +78,20 @@ public final class ProviderHub: @unchecked Sendable {
         _ request: ChatRequest, first: ChatProvider? = nil, emit: @escaping @Sendable (HubEvent) -> Void
     ) async {
         let order = first.map { lead in [lead] + providers.filter { $0.spec.id != lead.spec.id } } ?? providers
+        await drive(order, request, pinned: false, emit: emit)
+    }
+
+    /// Asks exactly `provider` with the request's effort: no fallback, images sent as given. Every failure, before or
+    /// after text, ends with `provider_error` carrying the provider's own message, never `all_failed`.
+    public func askPinned(
+        _ request: ChatRequest, _ provider: ChatProvider, emit: @escaping @Sendable (HubEvent) -> Void
+    ) async {
+        await drive([provider], request, pinned: true, emit: emit)
+    }
+
+    private func drive(
+        _ order: [ChatProvider], _ request: ChatRequest, pinned: Bool, emit: @escaping @Sendable (HubEvent) -> Void
+    ) async {
         guard let lead = order.first else {
             emit(.error(code: "no_provider", message: "no provider is enabled"))
             return
@@ -89,7 +103,7 @@ public final class ProviderHub: @unchecked Sendable {
             if index > 0 {
                 attempt.effort = nil
             }
-            if attempt.messages.contains(where: { !$0.images.isEmpty })
+            if !pinned, attempt.messages.contains(where: { !$0.images.isEmpty })
                 && !ProviderRules.supportsVision(provider.spec.wire, provider.spec.model)
             {
                 attempt.messages = attempt.messages.map { ChatMessage(role: $0.role, content: $0.content) }
@@ -109,6 +123,10 @@ public final class ProviderHub: @unchecked Sendable {
                 failure = .network("request failed")
             }
             if Task.isCancelled {
+                return
+            }
+            if pinned {
+                emit(.error(code: "provider_error", message: failure.description))
                 return
             }
             if progress.withLock({ $0.text }) {

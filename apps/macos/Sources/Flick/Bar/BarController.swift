@@ -44,7 +44,8 @@ final class BarController {
         self.opener = opener
         self.paths = paths
         self.providers = providers
-        asks = AskService(config: { config.current }, hub: { providers.hub($0) })
+        asks = AskService(
+            config: { config.current }, hub: { providers.hub($0) }, models: { providers.models.index })
     }
 
     // MARK: events in
@@ -237,8 +238,9 @@ final class BarController {
         let running = registry.get("translate") != nil
         let target = SnipOptions(current.features["snip"] ?? TomlTable()).targetLanguage
         let hub = providers.hub(current.providers)
+        let route = ModelRoute.forRole(current, providers.models.index, .translate)
         translation = Task { [weak self] in
-            let result = await TranslateText.run(text, running: running, target: target, hub: hub)
+            let result = await TranslateText.run(text, running: running, target: target, hub: hub, route: route)
             guard !Task.isCancelled else { return }
             switch result {
             case .success(let translated): self?.dispatch(.translated(token: token, translated))
@@ -251,8 +253,9 @@ final class BarController {
     /// The thinking modes of the enabled providers, the remembered one and the remembered effort.
     private func loadThinkingModes() {
         let current = config.current
-        let modes = Thinking.modes(current.providers)
-        let selected = Thinking.selected(current.modes.query.thinkingMode, modes)
+        let index = providers.models.index
+        let modes = Thinking.modes(current, index)
+        let selected = Thinking.selected(current, index, modes)
         let effort = ProviderRules.parseEffort(current.modes.query.effort) ?? Thinking.auto
         dispatch(.thinkingModesLoaded(modes: modes, selected: selected, effort: effort))
     }
