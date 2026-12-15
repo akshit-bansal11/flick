@@ -18,8 +18,6 @@ public struct ProviderEntry: Equatable, Sendable {
     public var keyHost: String?
     /// Optional per-provider effort override.
     public var effort: String?
-    /// Supported effort levels per model id, low to max; filled by the model refresh.
-    public var efforts: [String: [String]] = [:]
 
     /// The entry a provider table starts from before its own keys are read.
     public init() {}
@@ -40,7 +38,6 @@ public struct ProviderEntry: Equatable, Sendable {
         models = try r.strings("models", models)
         keyHost = try r.optionalString("key_host")
         effort = try r.optionalString("effort")
-        efforts = try r.stringLists("efforts")
     }
 
     func apply(to t: inout TomlTable) {
@@ -51,16 +48,7 @@ public struct ProviderEntry: Equatable, Sendable {
         t["models"] = models.isEmpty ? nil : .array(models.map { .string($0) })
         t.put("key_host", optional: keyHost)
         t.put("effort", optional: effort)
-        if efforts.isEmpty {
-            t["efforts"] = nil
-        } else {
-            t.edit("efforts") { inner in
-                inner = TomlTable()
-                for (id, levels) in efforts {
-                    inner.put(id, strings: levels)
-                }
-            }
-        }
+        t["efforts"] = nil  // a leftover per-model list is ignored and dropped on save, as in Rust
     }
 }
 

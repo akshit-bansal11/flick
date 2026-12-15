@@ -125,14 +125,4 @@ struct TableReader {
             return TableReader(inner, path: "\(name(key))[\(index)]")
         }
     }
-
-    /// Text lists by id (`efforts`): each value must be a list of text.
-    func stringLists(_ key: String) throws -> [String: [String]] {
-        let inner = try section(key)
-        var out: [String: [String]] = [:]
-        for id in inner.table.keys {
-            out[id] = try inner.strings(id, [])
-        }
-        return out
-    }
 }
