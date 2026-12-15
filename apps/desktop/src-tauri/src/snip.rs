@@ -622,7 +622,7 @@ pub fn close(app: &AppHandle) {
 /// Feature off: no capture, no overlay, and a running recording is stopped and saved.
 pub fn stop(app: &AppHandle) {
     close(app);
-    recording::stop(app);
+    recording::stop_with(app, recording::Stop::Off);
 }
 
 /// The current capture's start payload.

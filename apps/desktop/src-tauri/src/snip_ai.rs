@@ -351,6 +351,11 @@ fn emit_card<T: Serialize + Clone>(app: &AppHandle, event: &str, payload: T) {
     }
 }
 
+/// Whether a recording may go to the video model now: Snip runs and Recording to AI is on.
+fn video_allowed(running: bool, opts: &SnipOptions) -> bool {
+    running && opts.enabled(SnipFn::AiVideo)
+}
+
 /// The recording as base64, or why it cannot be sent. Blocking.
 fn read_video(path: &Path, shown: &str) -> Result<String, CommandError> {
     let read =
@@ -380,7 +385,12 @@ async fn run_video(
         },
     );
     let state = app.state::<Arc<AppState>>();
-    let prompt = SnipOptions::from_config(&state.config.load()).prompt(SnipFn::AiVideo);
+    let opts = SnipOptions::from_config(&state.config.load());
+    // Switched off while the file was read: nothing is sent; the file stays saved.
+    if !video_allowed(features::snip::is_running(), &opts) {
+        return Err(CommandError::new("cancelled", "Recording to AI is off."));
+    }
+    let prompt = opts.prompt(SnipFn::AiVideo);
     let req = request(&prompt, None, |m| m.videos.push(VideoClip(data)));
     send(&state, Role::SnipVideo, req, AiResult::default(), cancel).await
 }
@@ -388,6 +398,11 @@ async fn run_video(
 /// Recording to AI: shows the overlay's card on the recorded monitor and sends the saved file, as
 /// recorded, with the prompt to the video model. Closing the card cancels; the file stays.
 pub(crate) async fn send_video(app: AppHandle, file: VideoFile, origin: (i32, i32)) {
+    let opts = SnipOptions::from_config(&app.state::<Arc<AppState>>().config.load());
+    if !video_allowed(features::snip::is_running(), &opts) {
+        tracing::info!("recording to ai skipped: the function is off");
+        return;
+    }
     let cancel = fresh_token();
     snip::show_card(&app, origin);
     emit_card(
@@ -400,7 +415,8 @@ pub(crate) async fn send_video(app: AppHandle, file: VideoFile, origin: (i32, i3
     );
     let (result, error) = match run_video(&app, &file, cancel).await {
         Ok(r) => (Some(r), None),
-        Err(e) if e.code == "cancelled" => return,
+        // Closed by the user or switched off: the card goes, nothing more is sent.
+        Err(e) if e.code == "cancelled" => return snip::close(&app),
         Err(e) => (None, Some(e)),
     };
     emit_card(
@@ -426,6 +442,17 @@ mod tests {
         let e = too_large(r"D:\Captures\rec-1.mp4");
         assert_eq!(e.code, "too_large");
         assert!(e.message.contains("14 MB") && e.message.contains(r"D:\Captures\rec-1.mp4"));
+    }
+
+    #[test]
+    fn nothing_is_sent_once_recording_to_ai_or_snip_is_off() {
+        let on = SnipOptions {
+            ai_video_enabled: true,
+            ..SnipOptions::default()
+        };
+        assert!(video_allowed(true, &on));
+        assert!(!video_allowed(false, &on));
+        assert!(!video_allowed(true, &SnipOptions::default()));
     }
 
     #[test]

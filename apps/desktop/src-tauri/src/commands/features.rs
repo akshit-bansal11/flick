@@ -176,7 +176,7 @@ fn sync_snip(app: &AppHandle, state: &AppState) {
         tracing::warn!(%err, "snip hotkey sync failed");
     }
     if crate::recording::recording_kind().is_some_and(|k| !opts.enabled(k)) {
-        crate::recording::stop(app);
+        crate::recording::stop_with(app, crate::recording::Stop::Off);
     }
 }
 

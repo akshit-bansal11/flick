@@ -221,16 +221,38 @@ fn watch(app: AppHandle) {
                 None => return,
             };
             if ended {
-                stop(&app);
+                stop_with(&app, Stop::Ended);
                 return;
             }
         }
     });
 }
 
-/// Stops the recording, if any, and finalizes it off the calling thread; the result is a
-/// notification and `snip://recorded`. Also the Esc stop hook.
+/// Why a recording stopped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stop {
+    /// The user stopped it: the hotkey, Esc or the tray.
+    User,
+    /// Snip or the recording's function was switched off, or the app is closing it.
+    Off,
+    /// It ended by itself: a write error or a closed window.
+    Ended,
+}
+
+/// Whether a stopped recording goes to the video model: only a Recording to AI that the user
+/// stopped. A recording stopped by an off switch or an error is saved and never sent.
+fn uploads(cause: Stop, ai: bool) -> bool {
+    ai && cause == Stop::User
+}
+
+/// The user stops the recording (hotkey, Esc, tray); also the Esc stop hook.
 pub fn stop(app: &AppHandle) {
+    stop_with(app, Stop::User);
+}
+
+/// Stops the recording, if any, and finalizes it off the calling thread; the result is a
+/// notification and `snip://recorded`, then, per [`uploads`], Recording to AI sends the file.
+pub fn stop_with(app: &AppHandle, cause: Stop) {
     let Some(Active {
         mut recorder,
         ai,
@@ -250,7 +272,7 @@ pub fn stop(app: &AppHandle) {
         match done {
             Ok((saved, cause)) => {
                 if let Some(file) = report(&app, saved, cause)
-                    && ai
+                    && uploads(cause, ai)
                 {
                     crate::snip_ai::send_video(app, file, origin).await;
                 }
@@ -359,6 +381,14 @@ mod tests {
         // Recording: the press stops it, even if an overlay is open for another function.
         assert_eq!(press(true, false), Press::Stop);
         assert_eq!(press(true, true), Press::Stop);
+    }
+
+    #[test]
+    fn only_a_user_stop_sends_a_recording_to_ai() {
+        assert!(uploads(Stop::User, true));
+        assert!(!uploads(Stop::Off, true));
+        assert!(!uploads(Stop::Ended, true));
+        assert!(!uploads(Stop::User, false));
     }
 
     #[test]
