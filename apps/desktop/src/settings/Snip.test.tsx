@@ -56,6 +56,13 @@ const snip: FeatureView = {
       select("record_area", "Area", ["rectangle", "window", "screen"]),
       select("record_sound", "Sound", ["none", "mic", "system", "both"]),
       select("record_format", "Video format", ["mp4", "mp4-hevc", "wmv"]),
+      field("ai_text_enabled", "Text to AI", { type: "bool" }, false),
+      hotkey("ai_text_hotkey", ""),
+      field("ai_text_prompt", "Prompt", { type: "longText", placeholder: "Translate" }, ""),
+      field("ai_shot_enabled", "Screenshot to AI", { type: "bool" }, false),
+      hotkey("ai_shot_hotkey", "Alt+Shift+A"),
+      field("ai_shot_prompt", "Prompt", { type: "longText", placeholder: "Translate" }, ""),
+      select("ai_shot_area", "Area", ["rectangle", "window", "screen"]),
       field("folder", "Capture folder", { type: "path" }, ""),
       select("target_language", "Translate into", ["English", "French"]),
     ],
@@ -85,6 +92,13 @@ const DEFAULTS = {
   record_area: "rectangle",
   record_sound: "none",
   record_format: "mp4",
+  ai_text_enabled: false,
+  ai_text_hotkey: "",
+  ai_text_prompt: "",
+  ai_shot_enabled: false,
+  ai_shot_hotkey: "Alt+Shift+A",
+  ai_shot_prompt: "",
+  ai_shot_area: "rectangle",
   folder: "",
   target_language: "English",
 };
@@ -132,6 +146,8 @@ describe("Snip settings", () => {
       "Screenshot",
       "Copy colour",
       "Record",
+      "Text to AI",
+      "Screenshot to AI",
       "Translate",
     ]);
   });
@@ -148,6 +164,27 @@ describe("Snip settings", () => {
     const colour = screen.getByRole("region", { name: "Copy colour" });
     expect(within(colour).getByText("Not set")).toBeTruthy();
     expect(screen.queryByText(/text only/i)).toBeNull();
+  });
+
+  it("shows the AI functions off, Text to AI unbound, and saves a prompt on blur", async () => {
+    await mount();
+    for (const name of ["Text to AI", "Screenshot to AI"]) {
+      const group = screen.getByRole("region", { name });
+      const toggle = within(group).getByRole("switch", { name });
+      expect(toggle.getAttribute("aria-checked")).toBe("false");
+    }
+    const text = screen.getByRole("region", { name: "Text to AI" });
+    expect(within(text).getByText("Not set")).toBeTruthy();
+    const shot = screen.getByRole("region", { name: "Screenshot to AI" });
+    expect(within(shot).getByText("alt+shift+a")).toBeTruthy();
+    const prompt = screen.getByRole("textbox", { name: "Text to AI prompt" });
+    await act(async () => {
+      fireEvent.blur(prompt, { target: { value: "Summarise in {language}." } });
+    });
+    expect(api.setFeatureOptions).toHaveBeenCalledWith("snip", {
+      ...DEFAULTS,
+      ai_text_prompt: "Summarise in {language}.",
+    });
   });
 
   it("sends the whole options object when a switch is turned off", async () => {

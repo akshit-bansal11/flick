@@ -400,7 +400,8 @@ pub fn start(app: &AppHandle, kind: SnipFn) {
     let area = match kind {
         SnipFn::Shot => opts.shot_area,
         SnipFn::Record => opts.record_area,
-        SnipFn::Text | SnipFn::Colour => Area::Rectangle,
+        SnipFn::AiShot => opts.ai_shot_area,
+        SnipFn::Text | SnipFn::Colour | SnipFn::AiText => Area::Rectangle,
     };
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -430,7 +431,8 @@ pub fn start(app: &AppHandle, kind: SnipFn) {
                 format!("capture task failed: {e}"),
             ))
         });
-        if area == Area::Screen {
+        // An AI function shows its result in the overlay, so its screen area opens it too.
+        if area == Area::Screen && !kind.is_ai() {
             let shot = captured.map(|(shot, _)| shot);
             if kind == SnipFn::Record {
                 record_screen(&app, shot).await;
