@@ -98,4 +98,68 @@ final class AskKeyRulesTests: XCTestCase {
         let again = try Config(TomlParser.parse(config.text()))
         XCTAssertEqual(again.keys, ["model": "Cmd+M", "tabPrev": "Ctrl+Shift+Left"])
     }
+
+    // MARK: recording and saving
+
+    func testARecordedKeyPressIsSpelledInTheTablesWords() {
+        // kVK_ANSI_T is 17, kVK_Tab 48, kVK_LeftArrow 123, kVK_F5 96, kVK_ForwardDelete 117.
+        let spell = { (code: UInt16, text: String?, cmd: Bool, ctrl: Bool, opt: Bool, shift: Bool) in
+            AskKeyRules.recorded(
+                keyCode: code, characters: text, command: cmd, control: ctrl, option: opt, shift: shift)
+        }
+        XCTAssertEqual(spell(17, "t", true, false, false, false), "Cmd+T")
+        XCTAssertEqual(spell(17, "t", true, true, true, true), "Cmd+Ctrl+Alt+Shift+T")
+        XCTAssertEqual(spell(48, nil, false, false, false, true), "Shift+Tab")
+        XCTAssertEqual(spell(123, nil, false, false, true, false), "Alt+Left")
+        XCTAssertEqual(spell(96, nil, false, false, false, false), "F5")
+        XCTAssertEqual(spell(117, nil, false, false, false, false), "Delete")
+        XCTAssertNil(spell(200, nil, true, false, false, false))
+        for chord in ["Cmd+T", "Cmd+Ctrl+Alt+Shift+T", "Shift+Tab", "Alt+Left", "F5", "Delete"] {
+            XCTAssertEqual(AskKeyRules.normalize(chord), chord, chord)
+        }
+    }
+
+    func testKeycapsShowOptionForAlt() {
+        XCTAssertEqual(AskKeyRules.caps("Cmd+T"), ["Cmd", "T"])
+        XCTAssertEqual(AskKeyRules.caps("Ctrl+Alt+Left"), ["Ctrl", "Option", "Left"])
+        XCTAssertEqual(AskKeyRules.caps("F5"), ["F5"])
+    }
+
+    func testAChordWithNoModifierIsAllowedButATypingKeyIsNot() {
+        XCTAssertNil(AskKeyRules.validate("effort", "F5"))
+        XCTAssertNil(AskKeyRules.validate("effort", "Tab"))
+        XCTAssertEqual(AskKeyRules.validate("model", "K"), AskKeyRules.typing)
+        XCTAssertEqual(AskKeyRules.validate("model", "Shift+K"), AskKeyRules.typing)
+        XCTAssertNil(AskKeyRules.validate("model", "Alt+K"))
+    }
+
+    func testSetSavesTheChordAndEmptyResets() throws {
+        var config = Config()
+        try AskKeyRules.set("model", "Cmd+M", in: &config)
+        XCTAssertEqual(config.keys, ["model": "Cmd+M"])
+        try AskKeyRules.set("effort", "Ctrl+E", in: &config)
+        XCTAssertEqual(config.keys.count, 2)
+        try AskKeyRules.set("model", "", in: &config)
+        XCTAssertEqual(config.keys, ["effort": "Ctrl+E"])
+    }
+
+    func testSetRefusesWithTheReasonAndChangesNothing() throws {
+        var config = Config()
+        try AskKeyRules.set("model", "Cmd+M", in: &config)
+        let refused = { (id: String, chord: String) -> String? in
+            var copy = config
+            do {
+                try AskKeyRules.set(id, chord, in: &copy)
+                return nil
+            } catch {
+                return (error as? SettingsError)?.message
+            }
+        }
+        XCTAssertEqual(refused("effort", "Cmd+Q"), "macOS or the text box already use that combination.")
+        XCTAssertEqual(refused("effort", "Cmd+M"), "That combination already does \u{201C}Next model\u{201D}.")
+        XCTAssertEqual(refused("open", "Cmd+K"), "That key cannot be changed.")
+        XCTAssertEqual(refused("open", ""), "That key cannot be changed.")
+        XCTAssertEqual(refused("effort", "Cmd+"), "That is not a valid key combination.")
+        XCTAssertEqual(config.keys, ["model": "Cmd+M"])
+    }
 }

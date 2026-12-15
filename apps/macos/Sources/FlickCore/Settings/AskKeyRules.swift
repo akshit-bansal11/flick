@@ -76,9 +76,10 @@ public enum AskKeyRules {
         a.contains { b.contains($0) } || a.contains("launcher") || b.contains("launcher")
     }
 
-    /// The plain-words reason `chord` cannot be bound to `id`, or `nil` when it can.
-    public static func validate(_ id: String, _ chord: String) -> String? {
-        let table = Shortcuts.table
+    /// The plain-words reason `chord` cannot be bound to `id`, or `nil` when it can. `keys` are the overrides in
+    /// force, which the other shortcuts are read with; it defaults to the live bindings.
+    public static func validate(_ id: String, _ chord: String, keys: [String: String]? = nil) -> String? {
+        let table = keys.map(Shortcuts.resolved) ?? Shortcuts.table
         guard Shortcuts.rebindable.contains(id), let own = table.first(where: { $0.id == id }) else {
             return "That key cannot be changed."
         }
@@ -87,12 +88,54 @@ public enum AskKeyRules {
         if reserved.contains(chord) || isGoTo(chord) {
             return "macOS or the text box already use that combination."
         }
+        if isTyping(chord) {
+            return typing
+        }
         let clash = table.first { $0.id != id && $0.keys == chord && overlap(own.scopes, $0.scopes) }
         return clash.map { "That combination already does \u{201C}\($0.label)\u{201D}." }
+    }
+
+    /// A single character, alone or with Shift: it types into the bar.
+    private static func isTyping(_ chord: String) -> Bool {
+        let parts = chord.split(separator: "+").map(String.init)
+        return parts.last?.count == 1 && parts.dropLast().allSatisfy { $0 == "Shift" }
     }
 
     /// `Cmd+1` to `Cmd+9`, which go to the mode tabs.
     private static func isGoTo(_ chord: String) -> Bool {
         chord.hasPrefix("Cmd+") && chord.count == 5 && chord.last.map { ("1"..."9").contains($0) } == true
+    }
+}
+
+extension AskKeyRules {
+    /// Why a lone key or Shift plus a key cannot be bound: the text box needs it for typing.
+    static let typing = "The text box needs that key for typing."
+
+    /// The chord a key press spells in the table's own words (Cmd, Ctrl, Alt, Shift, then the key),
+    /// or `nil` for a key the reducer has no name for. Unlike a global hotkey it may have no modifier.
+    public static func recorded(
+        keyCode: UInt16, characters: String?, command: Bool, control: Bool, option: Bool, shift: Bool
+    ) -> String? {
+        KeyMap.input(
+            keyCode: keyCode, characters: characters, command: command, control: control, option: option,
+            shift: shift)?.chord
+    }
+
+    /// The key caps of a chord as a Mac shows them: `Alt` is Option.
+    public static func caps(_ chord: String) -> [String] {
+        chord.split(separator: "+").map { $0 == "Alt" ? "Option" : String($0) }
+    }
+
+    /// Stores `chord` as the override of `id`; an empty chord resets it. Throws the refusal in plain words.
+    public static func set(_ id: String, _ chord: String, in config: inout Config) throws {
+        guard chord.isEmpty else {
+            if let why = validate(id, chord, keys: config.keys) {
+                throw SettingsError(why)
+            }
+            config.keys[id] = chord
+            return
+        }
+        guard Shortcuts.rebindable.contains(id) else { throw SettingsError("That key cannot be changed.") }
+        config.keys[id] = nil
     }
 }

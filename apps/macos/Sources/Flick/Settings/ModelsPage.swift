@@ -27,7 +27,11 @@ enum ModelsPage {
             return views
         }
         for section in sections {
-            views.append(kit.section(section.title, rows: section.rows.map { row($0, context) }))
+            var rows = section.rows.map { row($0, context) }
+            if section.title == "Ask (?)" {
+                rows += AskKeysRows.build(context)
+            }
+            views.append(kit.section(section.title, rows: rows))
         }
         views.append(detected(context, index))
         return views
@@ -62,5 +66,38 @@ enum ModelsPage {
                 ])
         }
         return kit.section("Detected models", rows: rows)
+    }
+}
+
+/// The three rebindable Ask keys (`AskKeys.tsx`): the current chord, a recorder and Reset.
+@MainActor
+enum AskKeysRows {
+    private static let rows = [
+        (id: "model", label: "Next model"), (id: "effort", label: "Next effort"),
+        (id: "tabPrev", label: "Previous mode tab"),
+    ]
+
+    static func build(_ context: PageContext) -> [NSView] {
+        let kit = context.kit
+        let model = context.model
+        let keys = context.data.config.keys
+        return rows.map { item in
+            let id = item.id
+            let override = keys[id].flatMap(AskKeyRules.normalize)
+            let current = override ?? Shortcuts.defaultKeys(id) ?? ""
+            let field = HotkeyField(label: item.label, palette: kit.palette, encode: HotkeyField.askKey) { chord in
+                model.edit("askkey.\(id)") { config in try AskKeyRules.set(id, chord, in: &config) }
+            }
+            var controls: [NSView] = [field]
+            if override != nil {
+                controls.append(
+                    kit.button("Reset", label: "Reset \(item.label)") {
+                        model.edit("askkey.\(id)") { config in try AskKeyRules.set(id, "", in: &config) }
+                    })
+            }
+            return kit.row(
+                item.label, value: kit.mono(AskKeyRules.caps(current).joined(separator: " + ")), controls: controls,
+                body: context.failure("askkey.\(id)"))
+        }
     }
 }
