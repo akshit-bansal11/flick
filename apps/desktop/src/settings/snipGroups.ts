@@ -1,5 +1,5 @@
 // The Snip page's sections: one per function, in order, with the option keys each owns. Later
-// functions (record, ai_text, ai_shot, ai_video) add one entry each.
+// functions (ai_text, ai_shot, ai_video) add one entry each.
 
 export interface SnipGroup {
   /** The function's id, also the prefix of its keys. */
@@ -28,5 +28,12 @@ export const SNIP_GROUPS: readonly SnipGroup[] = [
     title: "Copy colour",
     description: "Copies the colour of the pixel you click.",
     keys: ["colour_enabled", "colour_hotkey", "colour_format"],
+  },
+  {
+    id: "record",
+    title: "Record",
+    description:
+      "Records an area, a window or the screen to the capture folder. The same hotkey or Esc stops it.",
+    keys: ["record_enabled", "record_hotkey", "record_area", "record_sound", "record_format"],
   },
 ];

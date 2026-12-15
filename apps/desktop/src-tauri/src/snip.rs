@@ -379,6 +379,7 @@ pub fn start(app: &AppHandle, kind: SnipFn) {
     }
     let area = match kind {
         SnipFn::Shot => opts.shot_area,
+        SnipFn::Record => opts.record_area,
         SnipFn::Text | SnipFn::Colour => Area::Rectangle,
     };
     let app = app.clone();
