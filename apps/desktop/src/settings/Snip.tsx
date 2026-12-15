@@ -116,7 +116,10 @@ export function Snip() {
   };
 
   const openFolder = () =>
-    api.openCaptureFolder().then(() => err("folder", null), (e) => err("folder", e));
+    api.openCaptureFolder().then(
+      () => err("folder", null),
+      (e) => err("folder", e),
+    );
 
   const shown = (combo: string) =>
     combo ? (
@@ -148,12 +151,7 @@ export function Snip() {
       const combo = text(f.key);
       return (
         <SettingRow key={f.key} label="Hotkey" value={shown(combo)} body={fail(f.key)}>
-          <HotkeyField
-            label={title}
-            value={combo}
-            clearable
-            onCombo={(c) => setHotkey(f.key, c)}
-          />
+          <HotkeyField label={title} value={combo} clearable onCombo={(c) => setHotkey(f.key, c)} />
         </SettingRow>
       );
     }
@@ -241,11 +239,13 @@ export function Snip() {
 
       {SNIP_GROUPS.map((g) => (
         <Section key={g.id} title={g.title} description={g.description}>
-          {g.keys.flatMap((k) => field(k) ?? []).map((f) => {
-            // JPEG quality only matters for JPEG.
-            if (f.key === "shot_quality" && text("shot_format") !== "jpg") return null;
-            return row(f, g.title);
-          })}
+          {g.keys
+            .flatMap((k) => field(k) ?? [])
+            .map((f) => {
+              // JPEG quality only matters for JPEG.
+              if (f.key === "shot_quality" && text("shot_format") !== "jpg") return null;
+              return row(f, g.title);
+            })}
         </Section>
       ))}
 
