@@ -52,6 +52,7 @@ final class BarController {
 
     /// The bar was shown. A launch notice waiting (the config could not be used) shows in the foot the first time.
     func shown() {
+        Shortcuts.setBindings(config.current.keys)
         dispatch(.shown)
         if let message = launchNotice {
             launchNotice = nil

@@ -110,8 +110,41 @@ public enum Shortcuts {
         row("sheetAlt", "Cmd+/", "Shortcut list", launcher),
     ]
 
-    /// Every entry, in sheet order.
-    public static let table: [Shortcut] = first + goTo + last
+    private static let defaults: [Shortcut] = first + goTo + last
+
+    /// Ids the user may rebind in Settings > Models; every other entry is fixed.
+    public static let rebindable = ["model", "effort", "tabPrev"]
+
+    private static let overrides = Locked<[String: String]>([:])
+
+    /// Replaces the user's key overrides (id to chord, in the `Cmd` spelling of this table). Ids that cannot be
+    /// rebound, empty chords and chords that are not a key combination are ignored, so a bad `[keys]` entry leaves the
+    /// default in place.
+    public static func setBindings(_ map: [String: String]) {
+        var next: [String: String] = [:]
+        for id in rebindable {
+            if let chord = map[id].flatMap(AskKeyRules.normalize) {
+                next[id] = chord
+            }
+        }
+        overrides.withLock { $0 = next }
+    }
+
+    /// The built-in chord of `id`.
+    public static func defaultKeys(_ id: String) -> String? {
+        defaults.first { $0.id == id }?.keys
+    }
+
+    /// Every entry, in sheet order, with the user's overrides applied. Reducer, footer and sheet read this.
+    public static var table: [Shortcut] {
+        let map = overrides.withLock { $0 }
+        guard !map.isEmpty else { return defaults }
+        return defaults.map { entry in
+            guard let keys = map[entry.id] else { return entry }
+            return Shortcut(
+                id: entry.id, keys: keys, label: entry.label, scopes: entry.scopes, when: entry.when, foot: entry.foot)
+        }
+    }
 
     /// Entries declared for exactly this scope.
     public static func inScope(_ scope: String) -> [Shortcut] {
