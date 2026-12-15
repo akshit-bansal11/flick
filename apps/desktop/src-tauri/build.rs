@@ -69,6 +69,7 @@ fn main() {
         "snip_loupe",
         "snip_copy_text",
         "snip_close",
+        "snip_record_start",
         "take_migration_notice",
         "capture_folder_info",
         "pick_capture_folder",
