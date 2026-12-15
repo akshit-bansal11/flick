@@ -7,7 +7,8 @@ namespace Flick;
 /// </summary>
 /// <param name="config">The live config: the Ask switch, providers, the token cap and the thinking modes.</param>
 /// <param name="hub">Builds the hub from the current providers; called once per ask, so a changed provider list applies at once.</param>
-internal sealed class AskService(Func<AppConfig> config, Func<ProvidersConfig, ProviderHub> hub) : IDisposable
+/// <param name="index">The model index; none (the default) is an empty one, so the thinking modes alone decide.</param>
+internal sealed class AskService(Func<AppConfig> config, Func<ProvidersConfig, ProviderHub> hub, Func<ModelIndex>? index = null) : IDisposable
 {
     /// <summary>The question sent when the user sends attached text without typing one.</summary>
     public const string DefaultQuestion = "Explain this";
@@ -59,9 +60,13 @@ internal sealed class AskService(Func<AppConfig> config, Func<ProvidersConfig, P
             return;
         }
 
-        var modes = Thinking.Modes(current.Providers);
-        var first = thinkingMode is not null && modes.FirstOrDefault(m => m.Id == thinkingMode) is { } mode ? providers.WithModel(mode.ProviderId, mode.Model) : null;
-        var request = Request(text, attachment, EffortToSend(modes, thinkingMode, effort), (int)Math.Min(current.Modes.Query.MaxTokens, int.MaxValue), image);
+        var models = index?.Invoke() ?? ModelIndex.Empty;
+        var modes = Thinking.Modes(current, models);
+        var route = ModelRoute.For(current, models, ModelRole.Ask, thinkingMode);
+
+        // Without an indexed model the bar's own choice still goes first (the plain order behind it), as before models were indexed.
+        var legacy = route is ModelRoute.None && thinkingMode is not null && modes.FirstOrDefault(m => m.Id == thinkingMode) is { } mode ? providers.WithModel(mode.ProviderId, mode.Model) : null;
+        var request = Request(text, attachment, EffortToSend(modes, route.Id ?? thinkingMode, effort), (int)Math.Min(current.Modes.Query.MaxTokens, int.MaxValue), image);
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(stop);
         lock (gate)
         {
@@ -75,13 +80,17 @@ internal sealed class AskService(Func<AppConfig> config, Func<ProvidersConfig, P
 
         try
         {
-            await providers.Ask(request, first, ev =>
+            void Emit(HubEvent ev)
             {
                 if (!cancel.IsCancellationRequested)
                 {
                     emit(ev);
                 }
-            }, cancel.Token).ConfigureAwait(false);
+            }
+
+            await (legacy is null
+                ? providers.AskAlong(route, request, Emit, cancel.Token)
+                : providers.Ask(request, legacy, Emit, cancel.Token)).ConfigureAwait(false);
         }
         finally
         {

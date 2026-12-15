@@ -174,24 +174,29 @@ public class AskTests
     [Fact]
     public void ThinkingModesFollowTheEnabledProvidersInOrder()
     {
-        var config = ProvidersConfig.Defaults();
-        config.Entries["openai"].Enabled = true;
-        config.Entries["openai"].Model = "gpt-a";
-        config.Entries["openai"].Models = ["gpt-b", "gpt-a", " "];
-        config.Entries["ollama"].Enabled = true;
-        config.Entries["ollama"].Models = ["llama"];
+        var config = new AppConfig();
+        config.Providers.Entries["openai"].Enabled = true;
+        config.Providers.Entries["openai"].Model = "gpt-a";
+        config.Providers.Entries["openai"].Models = ["gpt-b", "gpt-a", " "];
+        config.Providers.Entries["ollama"].Enabled = true;
+        config.Providers.Entries["ollama"].Models = ["llama"];
+        var index = ModelIndex.Empty.With("openai", [new ModelRecord("gpt-a", new ModelCaps(["low", "high"], false, false, null, null))], "t");
 
-        var modes = Thinking.Modes(config);
+        var modes = Thinking.Modes(config, index);
 
         Assert.Equal(["ollama/llama", "openai/gpt-a", "openai/gpt-b"], modes.Select(m => m.Id));
         Assert.Empty(modes[0].Efforts);
         Assert.True(modes[0].Local);
-        Assert.Equal(["low", "medium", "high"], modes[1].Efforts);
-        Assert.Equal(["low", "medium", "high"], modes[2].Efforts);
-        Assert.Equal("ollama/llama", Thinking.Selected("gone/x", modes));
-        Assert.Equal("openai/gpt-b", Thinking.Selected("openai/gpt-b", modes));
-        Assert.Empty(Thinking.Modes(ProvidersConfig.Defaults()));
+        Assert.Equal(["low", "high"], modes[1].Efforts);
+        Assert.Empty(modes[2].Efforts);
+        Assert.Equal("ollama/llama", Thinking.Selected(config, ModelIndex.Empty, modes));
+        config.SetPick(ModelRole.Ask, "gone/x");
+        Assert.Equal("ollama/llama", Thinking.Selected(config, ModelIndex.Empty, modes));
+        config.SetPick(ModelRole.Ask, "openai/gpt-b");
+        Assert.Equal("openai/gpt-b", Thinking.Selected(config, ModelIndex.Empty, modes));
+        Assert.Empty(Thinking.Modes(new AppConfig(), ModelIndex.Empty));
     }
+
 
     [Fact]
     public void EffortsCycleThroughAutoAndTheModelsLevels()

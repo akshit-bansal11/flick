@@ -119,7 +119,7 @@ internal sealed class BarController : IDisposable
         barWindow = bar.TryGetPlatformHandle() is { } handle ? (nuint)handle.Handle : 0;
         context = new FeatureCtx(config, null, new DiscardEvents(), tasks);
         refresher = new ModelRefresher(models, settings, FetchModels, Log.Write);
-        ask = new AskService(() => config.Current, Hub);
+        ask = new AskService(() => config.Current, Hub, () => models.Current);
         bar.Bind(new BarHandlers(OnText, OnKey, OnClick, OnShown, () => Dispatch(new LauncherEvent.Hidden())));
     }
 
@@ -233,7 +233,7 @@ internal sealed class BarController : IDisposable
         }
 
         using var both = CancellationTokenSource.CreateLinkedTokenSource(stop.Token, cancellationToken);
-        await hub.Ask(request, null, emit, both.Token).ConfigureAwait(false);
+        await hub.AskAlong(ModelRoute.For(config.Current, models.Current, ModelRole.Translate, null), request, emit, both.Token).ConfigureAwait(false);
     }
 
     /// <summary>Stops every feature and what they started.</summary>
@@ -380,8 +380,9 @@ internal sealed class BarController : IDisposable
                 break;
             case LauncherEffect.LoadThinkingModes:
                 var current = config.Current;
-                var modes = Thinking.Modes(current.Providers);
-                Post(new LauncherEvent.ThinkingModesLoaded(modes, Thinking.Selected(current.Modes.Query.ThinkingMode, modes), ProviderRules.ParseEffort(current.Modes.Query.Effort) ?? Thinking.Auto));
+                var index = models.Current;
+                var modes = Thinking.Modes(current, index);
+                Post(new LauncherEvent.ThinkingModesLoaded(modes, Thinking.Selected(current, index, modes), ProviderRules.ParseEffort(current.Modes.Query.Effort) ?? Thinking.Auto));
                 break;
             case LauncherEffect.SetThinkingMode mode:
                 // Kept for this run; the Settings window (M8) owns writing config.toml.
