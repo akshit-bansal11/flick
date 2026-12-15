@@ -7,7 +7,7 @@ export const SHOTS = {
   "launcher-light": "The Flick bar in the light theme, showing app results and a detail pane.",
   "snip-select": "The Snip overlay with a rectangle selected on a dimmed screen.",
   "snip-translate": "The Snip result card showing a translation of the selected text.",
-  "ask-snip": "The Flick bar in Ask with a snip attached and its text previewed before sending.",
+  "ask-snip": "The Flick bar in Ask with text from Explain this, previewed before sending.",
   "settings-snip": "The Snip page in Flick Settings, with hotkeys and the translation language.",
 } as const;
 
