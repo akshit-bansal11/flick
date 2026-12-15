@@ -330,7 +330,13 @@ pub(crate) fn records_from(fetched: Vec<ModelInfo>, local: bool) -> Vec<ModelRec
             continue;
         }
         out.push(ModelRecord {
-            caps: catalog::merge(&m, local),
+            caps: catalog::merge(
+                &ModelInfo {
+                    id: id.clone(),
+                    ..m
+                },
+                local,
+            ),
             id,
         });
     }
