@@ -51,6 +51,11 @@ const snip: FeatureView = {
       on("colour_enabled", "Copy colour"),
       hotkey("colour_hotkey", "Alt+Shift+C"),
       select("colour_format", "Colour format", ["hex", "rgb", "oklch"]),
+      on("record_enabled", "Record"),
+      hotkey("record_hotkey", "Alt+Shift+R"),
+      select("record_area", "Area", ["rectangle", "window", "screen"]),
+      select("record_sound", "Sound", ["none", "mic", "system", "both"]),
+      select("record_format", "Video format", ["mp4", "mp4-hevc", "wmv"]),
       field("folder", "Capture folder", { type: "path" }, ""),
       select("target_language", "Translate into", ["English", "French"]),
     ],
@@ -75,6 +80,11 @@ const DEFAULTS = {
   colour_enabled: true,
   colour_hotkey: "",
   colour_format: "hex",
+  record_enabled: true,
+  record_hotkey: "Alt+Shift+R",
+  record_area: "rectangle",
+  record_sound: "none",
+  record_format: "mp4",
   folder: "",
   target_language: "English",
 };
@@ -121,13 +131,14 @@ describe("Snip settings", () => {
       "Copy text",
       "Screenshot",
       "Copy colour",
+      "Record",
       "Translate",
     ]);
   });
 
   it("gives each function a switch and a hotkey, unbound ones as not set", async () => {
     await mount();
-    for (const name of ["Copy text", "Screenshot", "Copy colour"]) {
+    for (const name of ["Copy text", "Screenshot", "Copy colour", "Record"]) {
       const group = screen.getByRole("region", { name });
       expect(within(group).getByRole("switch", { name })).toBeTruthy();
       expect(within(group).getByRole("button", { name: `Change ${name}` })).toBeTruthy();

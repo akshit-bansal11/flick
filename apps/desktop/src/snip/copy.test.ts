@@ -44,6 +44,13 @@ describe("hintFor", () => {
     expect(hintFor("shot", "screen")).toBe("Enter snips the whole screen · Esc cancels");
     expect(hintFor("colour", "window")).toContain("copies its colour");
   });
+
+  it("says a recording starts once the area is chosen", () => {
+    expect(hintFor("record", "rectangle")).toBe(
+      "Recording starts when you choose the area · Drag to select · Enter records · Tab: window · Esc cancels",
+    );
+    expect(hintFor("record", "window")).toContain("Click or Enter records it · Tab: rectangle");
+  });
 });
 
 describe("toastText", () => {

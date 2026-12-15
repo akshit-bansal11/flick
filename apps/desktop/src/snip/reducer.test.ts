@@ -207,4 +207,33 @@ describe("snip reducer", () => {
     const retried = run(again, over, key("Enter"));
     expect(retried.job).toMatchObject({ id: 2, target: { window: 0 } });
   });
+
+  it("records a rectangle, a window or the screen with the same targets as a screenshot", () => {
+    const rect = reduce(dragged("record"), { type: "up" });
+    expect(rect.job).toMatchObject({ kind: "record", target: { rect: rect.rect } });
+    const over = { type: "move", point: { x: 150, y: 150 } } as const;
+    const win = run(started("record", "window"), over, key("Enter"));
+    expect(win.job).toMatchObject({ kind: "record", target: { window: 0 } });
+    const screen = reduce(started("record", "screen"), key("Enter"));
+    expect(screen.job).toMatchObject({ kind: "record", target: "screen" });
+  });
+
+  it("closes at once when the recording starts, with no card", () => {
+    const working = run(started("record"), key("Enter"));
+    const done = reduce(working, { type: "done", id: 1, result: { kind: "record" } });
+    expect(done.closing).toBe(true);
+    expect(reduce(done, { type: "close" })).toBe(done);
+  });
+
+  it("shows the shell's message when the recording cannot start", () => {
+    const working = run(started("record"), key("Enter"));
+    const message = "No microphone found. Connect one or choose another sound option.";
+    const failed = reduce(working, {
+      type: "fail",
+      id: 1,
+      error: { code: "no_audio_device", message },
+    });
+    expect(showsCard(failed)).toBe(true);
+    expect(failed).toMatchObject({ phase: "error", closing: false, error: { message } });
+  });
 });

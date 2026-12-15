@@ -56,6 +56,13 @@ export function hintFor(kind: SnipKind, area: Area): string {
   if (kind === "colour") {
     return "Move to a pixel · Click or Enter copies its colour · Arrows nudge · Esc cancels";
   }
+  if (kind === "record") {
+    const how =
+      area === "window"
+        ? "Point at a window · Click or Enter records it · Tab: rectangle"
+        : "Drag to select · Enter records · Tab: window";
+    return `Recording starts when you choose the area · ${how} · Esc cancels`;
+  }
   if (area === "window") {
     return "Point at a window · Click or Enter snips it · Tab: rectangle · Esc cancels";
   }
@@ -75,5 +82,7 @@ export function toastText(result: SnipResult): string {
       return `Screenshot copied and saved: ${fileName(result.path)}`;
     case "colour":
       return `Copied ${result.text}`;
+    case "record":
+      return "Recording started.";
   }
 }
