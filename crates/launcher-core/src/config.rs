@@ -37,6 +37,26 @@ pub struct Config {
     pub apps: AppsConfig,
     /// Home list: pinned items.
     pub home: HomeConfig,
+    /// Explicit model picks per role.
+    pub models: ModelPicks,
+}
+
+/// `[models]`: explicit `<provider>/<model>` picks. Absent means the cheapest capable model.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ModelPicks {
+    /// Translate prefix.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub translate: Option<String>,
+    /// Snip text to AI.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub snip_text: Option<String>,
+    /// Snip screenshot to AI.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub snip_image: Option<String>,
+    /// Snip recording to AI.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub snip_video: Option<String>,
 }
 
 /// Most ids `[home] pins` may hold.
@@ -828,11 +848,24 @@ impl Default for Config {
             features: default_features(),
             integrations: Integrations::default(),
             home: HomeConfig::default(),
+            models: ModelPicks::default(),
         }
     }
 }
 
 impl Config {
+    /// Explicit pick for a role; Ask reads the Ctrl+T choice in `modes.query.thinking_mode`.
+    pub fn pick(&self, role: crate::models::Role) -> Option<&str> {
+        use crate::models::Role;
+        match role {
+            Role::Ask => self.modes.query.thinking_mode.as_deref(),
+            Role::Translate => self.models.translate.as_deref(),
+            Role::SnipText => self.models.snip_text.as_deref(),
+            Role::SnipImage => self.models.snip_image.as_deref(),
+            Role::SnipVideo => self.models.snip_video.as_deref(),
+        }
+    }
+
     /// Load the config at `path`. A missing file yields the default config.
     pub fn load(path: &Path) -> Result<Config, CoreError> {
         let text = match fs::read_to_string(path) {
@@ -912,6 +945,19 @@ pub fn local_data_dir() -> Result<PathBuf, CoreError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn model_picks_round_trip_and_omit_none() {
+        let text = toml::to_string(&Config::default()).unwrap();
+        assert!(!text.contains("snip_text"));
+        let mut c = Config::default();
+        c.models.snip_image = Some("a/m".into());
+        let back: Config = toml::from_str(&toml::to_string(&c).unwrap()).unwrap();
+        assert_eq!(back.pick(crate::models::Role::SnipImage), Some("a/m"));
+        assert_eq!(back.pick(crate::models::Role::Translate), None);
+        let old: Config = toml::from_str("[general]\nfirst_run_done = true\n").unwrap();
+        assert_eq!(old.models, ModelPicks::default());
+    }
 
     #[test]
     fn tutorial_done_defaults_false_for_old_configs() {
