@@ -10,7 +10,9 @@ use launcher_core::models::ModelCaps;
 use providers::catalog;
 use providers::presets::PRESETS;
 use providers::sse::{SseEvent, SseParser};
-use providers::{Message, ModelInfo, PngImage, ProviderConfig, Request, Role, Wire, parse_effort};
+use providers::{
+    Message, ModelInfo, PngImage, ProviderConfig, Request, Role, VideoClip, Wire, parse_effort,
+};
 use url::Url;
 
 fn vectors_dir() -> PathBuf {
@@ -156,7 +158,17 @@ fn msg(role: Role, content: &str, images: &[&str]) -> Message {
     }
 }
 
+/// A user turn with images and video clips (base64 as given).
+fn clip_msg(content: &str, images: &[&str], clips: &[&str]) -> Message {
+    Message {
+        videos: clips.iter().map(|c| VideoClip((*c).to_owned())).collect(),
+        ..msg(Role::User, content, images)
+    }
+}
+
 fn wire_cases() -> Vec<WireCase> {
+    // The first twelve bytes of an MP4 (`ftypisom`), base64.
+    let clip = "AAAAIGZ0eXBpc29t";
     let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==";
     let case = |wire, supports_effort, effort, messages| WireCase {
         wire,
@@ -209,6 +221,19 @@ fn wire_cases() -> Vec<WireCase> {
             true,
             Some("max"),
             vec![msg(Role::User, "quotes \" and \\ and é", &[])],
+        ));
+        // Video: the OpenAI wire sends a `video_url` part after the text and the images; the Anthropic wire refuses.
+        cases.push(case(
+            wire,
+            true,
+            None,
+            vec![clip_msg("Describe this video.", &[], &[clip])],
+        ));
+        cases.push(case(
+            wire,
+            true,
+            Some("low"),
+            vec![clip_msg("Image and two clips", &[png], &[clip, clip])],
         ));
     }
     cases
