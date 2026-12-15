@@ -1,9 +1,11 @@
 //! The `ask_stream` and `cancel_ask` commands (Query mode).
+use super::models::Route;
 use crate::error::CommandError;
 use crate::snip::Attachment;
 use crate::state::AppState;
 use futures::StreamExt;
 use launcher_core::detect::looks_secret;
+use launcher_core::models::Role;
 use parking_lot::Mutex;
 use providers::hub::HubEvent;
 use providers::{Message, Request};
@@ -153,19 +155,24 @@ pub async fn ask_stream(
     }
     let cancel = CancellationToken::new();
     ASKS.lock().insert(id.clone(), cancel.clone());
-    let (first, effort) = {
+    let (route, effort, legacy) = {
         let cfg = state.config.load();
-        let effort = super::providers::effective_effort(&cfg, thinking_mode.as_deref(), &effort);
-        let first = thinking_mode
-            .and_then(|m| super::providers::resolve_mode(&cfg, &m))
+        let index = state.models.load();
+        let route = super::models::role_route(&cfg, &index, Role::Ask, thinking_mode.as_deref());
+        let mode = route.id().or_else(|| thinking_mode.clone());
+        let effort = super::providers::effective_effort(&cfg, &index, mode.as_deref(), &effort);
+        // No index yet: keep the bar's mode as the first provider, as before models were indexed.
+        let legacy = thinking_mode
+            .filter(|_| route == Route::None)
+            .and_then(|m| super::providers::resolve_mode(&cfg, &index, &m))
             .and_then(|(p, m)| hub.with_model(&p, &m));
-        (first, effort)
+        (route, effort, legacy)
     };
-    let mut events = hub.ask_with(
-        request(&text, attachment.as_deref(), snip, effort),
-        cancel.clone(),
-        first,
-    );
+    let req = request(&text, attachment.as_deref(), snip, effort);
+    let mut events = match legacy {
+        Some(first) => hub.ask_with(req, cancel.clone(), Some(first)),
+        None => super::models::ask_along(&hub, &route, req, cancel.clone()),
+    };
     let task_id = id.clone();
     tauri::async_runtime::spawn(async move {
         while let Some(ev) = events.next().await {

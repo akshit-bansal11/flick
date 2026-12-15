@@ -6,6 +6,7 @@ use crate::snip::{TranslateResult, hub_error, run_translate, translate_request};
 use crate::state::AppState;
 use features::snip::SnipOptions;
 use launcher_core::detect::looks_secret;
+use launcher_core::models::Role;
 use parking_lot::Mutex;
 use std::sync::Arc;
 use tauri::State;
@@ -78,7 +79,12 @@ pub async fn translate_text(
     if let Some(old) = CURRENT.lock().replace(cancel.clone()) {
         old.cancel();
     }
-    let events = hub.ask(translate_request(&text, None, &target), cancel);
+    let route = {
+        let (cfg, index) = (state.config.load(), state.models.load());
+        super::models::role_route(&cfg, &index, Role::Translate, None)
+    };
+    let req = translate_request(&text, None, &target);
+    let events = super::models::ask_along(&hub, &route, req, cancel);
     run_translate(events, text, target, false)
         .await
         .map_err(typed_wording)

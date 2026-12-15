@@ -83,15 +83,7 @@ internal static class Thinking
                     continue;
                 }
 
-                IReadOnlyList<string> efforts = DefaultEfforts;
-                if (!preset.SupportsEffort)
-                {
-                    efforts = [];
-                }
-                else if (entry.Efforts.TryGetValue(model, out var listed))
-                {
-                    efforts = listed;
-                }
+                IReadOnlyList<string> efforts = preset.SupportsEffort ? DefaultEfforts : [];
 
                 modes.Add(new ThinkingMode($"{id}/{model}", id, preset.Title, model, preset.Group == ProviderGroup.Local, efforts));
             }

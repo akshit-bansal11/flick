@@ -142,16 +142,38 @@ impl ProviderHub {
         cancel: CancellationToken,
         first: Option<Arc<dyn Provider>>,
     ) -> BoxStream<'static, HubEvent> {
-        let (tx, rx) = unbounded();
         let providers = order_with(&self.providers, first);
+        self.spawn_run(providers, req, cancel, false)
+    }
+
+    fn spawn_run(
+        &self,
+        providers: Vec<Arc<dyn Provider>>,
+        req: Request,
+        cancel: CancellationToken,
+        pinned: bool,
+    ) -> BoxStream<'static, HubEvent> {
+        let (tx, rx) = unbounded();
         let first_token = self.first_token;
         tokio::spawn(async move {
             tokio::select! {
                 () = cancel.cancelled() => {}
-                () = run(providers, req, cancel.clone(), first_token, &tx) => {}
+                () = run(providers, req, cancel.clone(), first_token, pinned, &tx) => {}
             }
         });
         rx.boxed()
+    }
+
+    /// Ask exactly `provider`, with the request's effort: no fallback, images sent as given.
+    /// Every failure, before or after text, ends the stream with `provider_error` carrying the
+    /// provider's own message (status or timeout phase); never `all_failed`.
+    pub fn ask_pinned(
+        &self,
+        req: Request,
+        cancel: CancellationToken,
+        provider: Arc<dyn Provider>,
+    ) -> BoxStream<'static, HubEvent> {
+        self.spawn_run(vec![provider], req, cancel, true)
     }
 }
 
@@ -182,6 +204,7 @@ async fn run(
     req: Request,
     cancel: CancellationToken,
     first_token: Duration,
+    pinned: bool,
     tx: &UnboundedSender<HubEvent>,
 ) {
     let send = |e: HubEvent| {
@@ -199,7 +222,7 @@ async fn run(
         let id = p.config().id.clone();
         let mut r = request_for(&req, i);
         let has_images = r.messages.iter().any(|m| !m.images.is_empty());
-        if has_images && !supports_vision(p.config().wire, &p.config().model) {
+        if !pinned && has_images && !supports_vision(p.config().wire, &p.config().model) {
             r.messages.iter_mut().for_each(|m| m.images.clear());
             send(HubEvent::TextOnly {
                 provider: id.clone(),
@@ -237,6 +260,10 @@ async fn run(
                 Some(Err(e)) => break e,
             }
         };
+        if pinned {
+            send(err("provider_error", failure.to_string()));
+            return;
+        }
         if started {
             send(err("stream_failed", failure.to_string()));
             return;

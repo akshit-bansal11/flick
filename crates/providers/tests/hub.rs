@@ -304,3 +304,77 @@ async fn override_goes_first_with_its_model_and_replaces_same_id() {
         1
     );
 }
+
+#[tokio::test]
+async fn pinned_failure_is_the_providers_own_error_even_with_a_fallback() {
+    let a = server(ResponseTemplate::new(500)).await;
+    let b = server(ok_body()).await;
+    let (pa, pb) = (http("a", &a), http("b", &b));
+    let hub = ProviderHub::new(vec![pa.clone(), pb]);
+    let ev: Vec<_> = hub
+        .ask_pinned(req(), CancellationToken::new(), pa)
+        .collect()
+        .await;
+    assert_eq!(ev.len(), 2);
+    assert!(matches!(&ev[1], HubEvent::Error { code, message }
+        if code == "provider_error" && message.contains("500")));
+    assert!(b.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn pinned_names_the_timeout_phase_and_reports_mid_stream_failures() {
+    let hang = fake("a", vec![], true);
+    let hub = ProviderHub::new(vec![]).with_first_token_timeout(Duration::from_millis(30));
+    let ev: Vec<_> = hub
+        .ask_pinned(req(), CancellationToken::new(), hang)
+        .collect()
+        .await;
+    assert!(matches!(&ev[1], HubEvent::Error { code, message }
+        if code == "provider_error" && message.contains("first token")));
+    let broken = fake(
+        "a",
+        vec![
+            Ok(Delta::Text("x".into())),
+            Err(ProviderError::Status { code: 503 }),
+        ],
+        false,
+    );
+    let ev: Vec<_> = ProviderHub::new(vec![])
+        .ask_pinned(req(), CancellationToken::new(), broken)
+        .collect()
+        .await;
+    assert_eq!(code(ev.last().unwrap()), "provider_error");
+}
+
+#[tokio::test]
+async fn pinned_sends_images_as_given_and_cancel_emits_nothing_more() {
+    let (a, seen) = spy("a", "llama3.1", false);
+    let ev: Vec<_> = ProviderHub::new(vec![])
+        .ask_pinned(image_req(), CancellationToken::new(), a)
+        .collect()
+        .await;
+    assert!(!ev.iter().any(|e| matches!(e, HubEvent::TextOnly { .. })));
+    assert_eq!(image_count(&seen), 1);
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+    let ev: Vec<_> = ProviderHub::new(vec![])
+        .ask_pinned(req(), cancel, fake("a", vec![], true))
+        .collect()
+        .await;
+    assert!(ev.iter().all(|e| !matches!(e, HubEvent::Error { .. })));
+}
+
+#[tokio::test]
+async fn pinned_passes_the_effort_through() {
+    let (a, seen) = spy("a", "m", false);
+    let mut r = req();
+    r.effort = Some("high".into());
+    let _: Vec<_> = ProviderHub::new(vec![])
+        .ask_pinned(r, CancellationToken::new(), a)
+        .collect()
+        .await;
+    assert_eq!(
+        seen.lock().unwrap().as_ref().unwrap().effort.as_deref(),
+        Some("high")
+    );
+}

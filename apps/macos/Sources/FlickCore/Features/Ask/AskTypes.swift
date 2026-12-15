@@ -82,7 +82,7 @@ public enum Thinking {
             for raw in [entry.model] + entry.models {
                 let model = raw.trimmingCharacters(in: .whitespaces)
                 guard !model.isEmpty, seen.insert(model).inserted else { continue }
-                let efforts = preset.supportsEffort ? entry.efforts[model] ?? defaultEfforts : []
+                let efforts = preset.supportsEffort ? defaultEfforts : []
                 modes.append(
                     ThinkingMode(
                         providerId: id, providerLabel: preset.title, model: model, local: preset.group == .local,

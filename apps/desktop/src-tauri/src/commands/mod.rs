@@ -9,6 +9,7 @@ pub mod firstrun;
 pub mod home;
 pub mod integrations;
 pub mod launch;
+pub mod models;
 pub mod providers;
 pub mod search;
 pub mod secrets;

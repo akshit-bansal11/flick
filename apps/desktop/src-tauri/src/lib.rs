@@ -111,6 +111,8 @@ pub fn run() {
             commands::providers::set_provider,
             commands::providers::set_provider_order,
             commands::providers::refresh_provider_models,
+            commands::models::list_models,
+            commands::models::set_model_pick,
             commands::providers::list_thinking_modes,
             commands::providers::set_thinking_mode,
             commands::providers::set_effort,

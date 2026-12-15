@@ -178,7 +178,6 @@ public class AskTests
         config.Entries["openai"].Enabled = true;
         config.Entries["openai"].Model = "gpt-a";
         config.Entries["openai"].Models = ["gpt-b", "gpt-a", " "];
-        config.Entries["openai"].Efforts["gpt-b"] = ["medium"];
         config.Entries["ollama"].Enabled = true;
         config.Entries["ollama"].Models = ["llama"];
 
@@ -188,7 +187,7 @@ public class AskTests
         Assert.Empty(modes[0].Efforts);
         Assert.True(modes[0].Local);
         Assert.Equal(["low", "medium", "high"], modes[1].Efforts);
-        Assert.Equal(["medium"], modes[2].Efforts);
+        Assert.Equal(["low", "medium", "high"], modes[2].Efforts);
         Assert.Equal("ollama/llama", Thinking.Selected("gone/x", modes));
         Assert.Equal("openai/gpt-b", Thinking.Selected("openai/gpt-b", modes));
         Assert.Empty(Thinking.Modes(ProvidersConfig.Defaults()));

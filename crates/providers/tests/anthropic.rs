@@ -275,7 +275,10 @@ async fn fetch_models_sends_key_and_version_and_parses() {
     let got = client(&s, Arc::new(FakeKey)).fetch_models().await.unwrap();
     assert_eq!(got.len(), 1);
     assert_eq!(got[0].id, "a");
-    assert_eq!(got[0].efforts, ["low", "medium", "high"]);
+    assert_eq!(
+        got[0].efforts,
+        Some(vec!["low".to_owned(), "medium".into(), "high".into()])
+    );
     let r = last_request(&s).await;
     assert!(r.headers.get("x-api-key").is_some());
     assert_eq!(

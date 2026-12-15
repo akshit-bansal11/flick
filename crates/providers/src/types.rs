@@ -63,15 +63,23 @@ pub fn parse_effort(raw: &str) -> Option<&'static str> {
 }
 
 /// Most models kept from one model-list fetch.
-pub const MAX_FETCHED_MODELS: usize = 20;
+pub const MAX_FETCHED_MODELS: usize = 2000;
 
-/// One model read from a provider's model list.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// One model read from a provider's model list. `None` means the API said nothing.
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct ModelInfo {
     /// Model id as the API names it.
     pub id: String,
-    /// Effort levels the model accepts, low to max; empty when none.
-    pub efforts: Vec<String>,
+    /// Effort levels the model accepts, low to max; `Some(empty)` = none.
+    pub efforts: Option<Vec<String>>,
+    /// Accepts image input.
+    pub image: Option<bool>,
+    /// Accepts video input.
+    pub video: Option<bool>,
+    /// USD per 1M input tokens.
+    pub price_in: Option<f64>,
+    /// USD per 1M output tokens.
+    pub price_out: Option<f64>,
 }
 
 /// A completion request.
