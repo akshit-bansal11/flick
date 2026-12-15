@@ -2,7 +2,6 @@ import type { RefObject } from "react";
 import { Attachment } from "../query/Attachment";
 import type { LaunchMode } from "../types";
 import "../query/attachment.css";
-import { selectedMode } from "../query/effort";
 import { QueryView } from "../query/QueryView";
 import { TranslateView } from "../translate/TranslateView";
 import { DetailPane } from "./DetailPane";
@@ -18,7 +17,6 @@ import {
   MODES,
   type State,
   type TranslatePart,
-  UNCHECKED,
 } from "./reducer";
 import { ShortcutSheet } from "./ShortcutSheet";
 import { StatusLine } from "./StatusLine";
@@ -56,8 +54,6 @@ export function LauncherView({
   openLink,
 }: LauncherViewProps) {
   const q = state.query;
-  const { modes, selected: chosen } = state.thinkingModes;
-  const provider = selectedMode(modes, chosen)?.providerLabel;
   const noProvider = q.errorCode === "no_provider";
   const selected = state.items[state.selected];
   const pathItem = selected?.id.startsWith("file:") ?? false;
@@ -115,14 +111,7 @@ export function LauncherView({
       )}
       <div className="launcher-body">
         {state.mode === "query" && state.attachment && (
-          <Attachment
-            attachment={state.attachment}
-            provider={provider}
-            onRemove={removeAttachment}
-          />
-        )}
-        {state.mode === "query" && state.attachment?.unchecked && (
-          <p className="attach-notice">{UNCHECKED}</p>
+          <Attachment attachment={state.attachment} onRemove={removeAttachment} />
         )}
         {state.mode === "query" && state.notice && <p className="attach-notice">{state.notice}</p>}
         {state.sheet ? (

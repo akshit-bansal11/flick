@@ -276,7 +276,6 @@ export function createDemoRunner(host: DemoHost) {
           break;
         case "act":
         case "loadHome":
-        case "clearSnip":
         case "togglePin":
         case "setThinkingMode":
         case "setEffort":

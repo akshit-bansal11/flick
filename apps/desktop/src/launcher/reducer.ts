@@ -23,27 +23,18 @@ export type { KeyInput };
 /** How long the "Copied" confirmation stays up. */
 export const COPIED_MS = 1200;
 
-/** Text captured by Explain this, or a snip held in Rust (`image` set), shown before it is sent. */
+/** Text captured by Explain this, shown before it is sent. */
 export interface Attachment {
   preview: string;
   length: number;
   sourceApp: string;
   blocked: boolean;
   reason: string | null;
-  /** Set for a snip: its size in image px and the OCR line count. */
-  image?: { width: number; height: number; lines: number };
-  /** A snip whose OCR failed, so no secret check ran; Enter must be pressed twice. */
-  unchecked?: boolean;
 }
 
 /** Question used when the user sends an attachment without typing one. */
 export const DEFAULT_QUESTION = "Explain this";
 
-/** Shown under an unchecked snip. */
-export const UNCHECKED = "The text could not be checked for secrets.";
-
-/** Notice after the first Enter on an unchecked snip. */
-export const CONFIRM_UNCHECKED = "Press Enter again to send it anyway.";
 
 export interface QueryState {
   status: "idle" | "streaming" | "done" | "error";
@@ -205,15 +196,12 @@ export type Effect =
       token: number;
       text: string;
       attachment?: string;
-      /** True when the bar shows a snip, the only case Rust sends the one it holds. */
-      snip?: boolean;
       effort: Effort;
       thinkingMode?: string;
     }
   | { type: "cancelAsk"; token: number }
   | { type: "translate"; token: number; text: string }
   | { type: "cancelTranslate" }
-  | { type: "clearSnip" }
   | { type: "loadThinkingModes" }
   | { type: "loadHome" }
   | { type: "togglePin"; itemId: string }
@@ -486,8 +474,6 @@ function applyThemeRow(s: State, t: ThemeView, withScheme: boolean): Result {
   return out({ ...s, theme: { ...s.theme, painted: t.id } }, { type: "applyTheme", patch });
 }
 
-/** Rust holds a snip until the next ask; tell it to drop one whenever the bar stops showing it. */
-const dropSnip = (s: State): Effect[] => (s.attachment?.image ? [{ type: "clearSnip" }] : []);
 
 /** Rust cancels a translation in flight; its late reply is dropped by token or status. */
 const stopTranslate = (s: State): Effect[] =>
@@ -517,7 +503,7 @@ function switchMode(s: State, mode: LaunchMode, input: string): Result {
   const load: Effect[] = mode === "query" ? [{ type: "loadThinkingModes" }] : [];
   return {
     state: r.state,
-    effects: [...cancel, ...stopTranslate(s), ...dropSnip(s), ...r.effects, ...load],
+    effects: [...cancel, ...stopTranslate(s), ...r.effects, ...load],
   };
 }
 
@@ -585,12 +571,10 @@ function enter(s: State): Result {
   if (s.mode === "translate") return enterTranslate(s);
   if (s.mode === "query") {
     const att = s.attachment;
-    // Blocked text or a blocked snip is never sent; the Rust ask path refuses it as well.
+    // Blocked text is never sent; the Rust ask path refuses it as well.
     if (att?.blocked) return out(s);
     const text = s.input.trim() || (att ? DEFAULT_QUESTION : "");
     if (!text) return out(s);
-    // An unchecked snip needs a second Enter; typing in between asks again.
-    if (att?.unchecked && !s.armed) return out({ ...s, armed: true, notice: CONFIRM_UNCHECKED });
     const token = s.askToken + 1;
     const cancel: Effect[] =
       s.query.status === "streaming" ? [{ type: "cancelAsk", token: s.askToken }] : [];
@@ -600,8 +584,6 @@ function enter(s: State): Result {
         askToken: token,
         armed: false,
         notice: null,
-        // Rust consumes a snip with this ask, sent or refused.
-        attachment: att?.image ? null : s.attachment,
         query: {
           ...s.query,
           status: "streaming",
@@ -618,9 +600,7 @@ function enter(s: State): Result {
         type: "ask",
         token,
         text,
-        // A snip travels as the image Rust holds; its OCR text is not sent twice.
-        attachment: att?.image ? undefined : att?.preview,
-        snip: att?.image ? true : undefined,
+        attachment: att?.preview,
         effort: effectiveEffort(
           selectedMode(s.thinkingModes.modes, s.thinkingModes.selected)?.efforts ?? [],
           s.query.effort,
@@ -848,7 +828,7 @@ function key(s: State, k: KeyInput): Result {
     case "copyAnswer":
       return s.query.text === "" ? out(s) : copied(s, { type: "copyText", text: s.query.text });
     case "removeAttachment":
-      return s.attachment ? out({ ...s, attachment: null, notice: null }, ...dropSnip(s)) : out(s);
+      return s.attachment ? out({ ...s, attachment: null, notice: null }) : out(s);
     case "effort": {
       const { modes, selected } = s.thinkingModes;
       const level = nextEffort(selectedMode(modes, selected)?.efforts ?? [], s.query.effort);
@@ -1010,13 +990,11 @@ function step(s: State, ev: Event): Result {
               attachment: ev.attachment,
               notice: ev.attachment ? null : "No text selected",
             },
-            // A new capture replaces a stored snip, so its image must not ride along.
-            ...dropSnip(s),
             { type: "loadThinkingModes" },
           )
         : out(s);
     case "removeAttachment":
-      return out({ ...s, attachment: null, notice: null }, ...dropSnip(s));
+      return out({ ...s, attachment: null, notice: null });
     case "copyDone":
       return ev.ok
         ? out(
@@ -1106,7 +1084,6 @@ function step(s: State, ev: Event): Result {
           : []),
         ...stopTranslate(s),
         ...(s.theme.painted === s.theme.activeId ? [] : [{ type: "revertTheme" } as const]),
-        ...dropSnip(s),
       ];
       return {
         state: {

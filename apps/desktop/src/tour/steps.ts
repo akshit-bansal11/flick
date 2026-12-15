@@ -112,7 +112,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   {
     id: "snip",
     title: "Snip the screen",
-    body: "Drag over any text on screen. Copy text (Ctrl+Alt+C) copies it, offline. Translate (Ctrl+Alt+T) and Ask about this snip (Ctrl+Alt+A) use your own provider. Change the keys in Settings > Snip. They are paused during this tour.",
+    body: "Drag over any text on screen. Copy text (Ctrl+Alt+C) copies it, offline. Change the keys in Settings > Snip. They are paused during this tour.",
     keys: [],
   },
   {
