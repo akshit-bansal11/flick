@@ -37,3 +37,29 @@ pub enum SnipError {
     #[error(transparent)]
     Ocr(#[from] OcrError),
 }
+
+/// Screen-recording failures. Messages are plain and say what to do next.
+#[derive(thiserror::Error, Debug, Clone, PartialEq, Eq)]
+pub enum RecordError {
+    /// Recording is not available on this system; the text says why.
+    #[error("Screen recording is not available here: {0}")]
+    Unsupported(String),
+    /// Windows.Graphics.Capture is missing (Windows 10 version 1903 or later is needed).
+    #[error("Screen recording needs Windows 10 version 1903 or later.")]
+    NoCaptureSupport,
+    /// The chosen sound source has no default device; the text names it.
+    #[error("No {0} found. Connect one or choose another sound option.")]
+    NoAudioDevice(&'static str),
+    /// The encoder or capture pipeline failed; the text is the system's message.
+    #[error("The recording failed: {0}")]
+    Encoder(String),
+    /// Reading or writing the file failed.
+    #[error("Could not write the recording: {0}")]
+    Io(String),
+    /// The disk is full; what was recorded so far is kept.
+    #[error("The disk is full. The recording was stopped and saved up to this point.")]
+    DiskFull,
+    /// The captured window or screen went away, or the recording was already stopped.
+    #[error("The recording stopped because the window or screen it was capturing went away.")]
+    Stopped,
+}
