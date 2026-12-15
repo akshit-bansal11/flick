@@ -11,6 +11,7 @@ mod migrate_snipslate;
 mod nlhost;
 mod recording;
 mod snip;
+mod snip_ai;
 mod state;
 mod tray;
 mod update;
@@ -170,6 +171,8 @@ pub fn run() {
             snip::snip_loupe,
             snip::snip_copy_text,
             snip::snip_close,
+            snip_ai::snip_ai_text,
+            snip_ai::snip_ai_shot,
             recording::snip_record_start,
             migrate_snipslate::take_migration_notice
         ])

@@ -1,0 +1,422 @@
+//! Snip AI functions: Text to AI and Screenshot to AI, run from the overlay.
+//!
+//! Text to AI reads the area on this PC and sends that text with the prompt. Screenshot to AI
+//! sends the area's full-resolution PNG, as captured, with the prompt; a local text read only
+//! blocks secret-looking images and is never sent. Each runs on its own Snip model (Settings >
+//! Models): an explicit pick is pinned and its errors are shown as they are, otherwise the
+//! cheapest capable model with the other providers as fallback. Model output is shown as text
+//! and never acts. Nothing captured is logged, only error codes.
+//!
+//! Commands (overlay window only), both cancelled by `snip_close`:
+//! - `snip_ai_text(rect) -> AiResult`. Errors: `no_text`, `secret_blocked`, `no_language`, `ocr`,
+//!   `no_provider`, `offline`, `provider`, `cancelled`, `no_selection`, `no_capture`.
+//! - `snip_ai_shot(target, force) -> AiResult`: `force` sends after `protected` or `unchecked`.
+//!   Errors: `protected`, `unchecked`, `secret_blocked`, `no_model`, `encode`, `no_provider`,
+//!   `offline`, `provider`, `cancelled`, `no_selection`, `no_capture`.
+use crate::commands::models::{self, Route};
+use crate::commands::{blocking, translate};
+use crate::error::CommandError;
+use crate::snip::{self, SelRect, Target};
+use crate::state::AppState;
+use ::snip::encode::{Format, encode};
+use ::snip::imaging;
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use features::snip::{SnipFn, SnipOptions};
+use futures::{Stream, StreamExt};
+use image::RgbaImage;
+use launcher_core::models::{Needs, Role};
+use parking_lot::Mutex;
+use providers::hub::HubEvent;
+use providers::{Message, PngImage, Request};
+use serde::Serialize;
+use std::sync::Arc;
+use tauri::State;
+use tokio_util::sync::CancellationToken;
+
+/// System line of every Snip AI request.
+const SYSTEM: &str = "Follow the instruction. Markdown is allowed.";
+/// Output cap of a Snip AI answer.
+const MAX_TOKENS: u32 = 4096;
+/// Long edge of the thumbnail the result card shows next to the answer.
+pub const THUMB_EDGE: u32 = 480;
+
+/// Cancels the request in flight; a new one or `snip_close` fires it.
+static CURRENT: Mutex<Option<CancellationToken>> = Mutex::new(None);
+
+/// What a Snip AI function returns: the original next to the model's answer.
+#[derive(Debug, Default, Clone, Serialize)]
+pub struct AiResult {
+    /// The text read from the area (Text to AI); empty otherwise.
+    original: String,
+    /// A PNG data URL of the area, at most [`THUMB_EDGE`] px long (Screenshot to AI); empty
+    /// otherwise.
+    thumbnail: String,
+    /// The model's answer, untrusted text.
+    result: String,
+    /// The provider that answered.
+    provider: String,
+    /// The model that answered; empty after a fallback.
+    model: String,
+    /// True when the model was the cheapest capable one, false for the user's pick.
+    auto: bool,
+}
+
+/// Cancels the request in flight, if any.
+pub fn cancel() {
+    if let Some(t) = CURRENT.lock().take() {
+        t.cancel();
+    }
+}
+
+/// A new token for the next request; the previous request is cancelled.
+fn fresh_token() -> CancellationToken {
+    let token = CancellationToken::new();
+    if let Some(old) = CURRENT.lock().replace(token.clone()) {
+        old.cancel();
+    }
+    token
+}
+
+fn secret_blocked() -> CommandError {
+    CommandError::new(
+        "secret_blocked",
+        "The text looks like a secret or API key, so it was not sent.",
+    )
+}
+
+/// No model can take the role's media and none is picked.
+fn no_model(role: Role) -> CommandError {
+    let what = if role == Role::SnipVideo {
+        "video"
+    } else {
+        "images"
+    };
+    CommandError::new(
+        "no_model",
+        format!(
+            "None of your models reads {what}. Add one in Settings > Providers or pick a model in Settings > Models."
+        ),
+    )
+}
+
+/// The route for `role`, or `no_model` when a media role resolved nothing.
+fn usable(route: Route, role: Role) -> Result<Route, CommandError> {
+    if route == Route::None && role.needs() != Needs::None {
+        Err(no_model(role))
+    } else {
+        Ok(route)
+    }
+}
+
+/// One user turn: the rendered prompt, the read text in a `<snip>` block, the media as given.
+pub(crate) fn request(
+    prompt: &str,
+    text: Option<&str>,
+    msg_media: impl FnOnce(&mut Message),
+) -> Request {
+    let content = match text {
+        Some(t) => format!("{prompt}\n\n<snip>\n{t}\n</snip>"),
+        None => prompt.to_owned(),
+    };
+    let mut msg = Message::user(content);
+    msg_media(&mut msg);
+    let mut req = Request::new(vec![msg], None);
+    req.system = Some(SYSTEM.to_owned());
+    req.max_tokens = MAX_TOKENS;
+    req
+}
+
+/// Drives the hub events to the end; the answer and who gave it go into `out`.
+async fn collect(
+    mut events: impl Stream<Item = HubEvent> + Unpin,
+    mut out: AiResult,
+) -> Result<AiResult, CommandError> {
+    let (mut last_reason, mut done) = (None, false);
+    while let Some(ev) = events.next().await {
+        match ev {
+            HubEvent::Started { provider, model } => (out.provider, out.model) = (provider, model),
+            HubEvent::Fallback { to, reason, .. } => {
+                (out.provider, out.model) = (to, String::new());
+                last_reason = Some(reason);
+            }
+            HubEvent::Thinking => {}
+            HubEvent::Delta { text } => out.result.push_str(&text),
+            HubEvent::Done { provider } => {
+                out.provider = provider;
+                done = true;
+            }
+            HubEvent::Error { code, message } => {
+                return Err(translate::hub_error(
+                    &code,
+                    &message,
+                    last_reason.as_deref(),
+                ));
+            }
+        }
+    }
+    if done {
+        Ok(out)
+    } else {
+        Err(CommandError::new("cancelled", "The request was stopped."))
+    }
+}
+
+/// Sends `req` on `role`'s model. `out` carries the original for the card.
+pub(crate) async fn send(
+    state: &AppState,
+    role: Role,
+    req: Request,
+    out: AiResult,
+) -> Result<AiResult, CommandError> {
+    let hub = state.ctx.providers.load_full();
+    if hub.is_empty() {
+        return Err(translate::hub_error("no_provider", "", None));
+    }
+    let route = {
+        let (cfg, index) = (state.config.load(), state.models.load());
+        usable(models::role_route(&cfg, &index, role, None), role)?
+    };
+    let auto = !matches!(route, Route::Pinned(..));
+    let events = models::ask_along(&hub, &route, req, fresh_token());
+    let result = collect(events, AiResult { auto, ..out }).await;
+    if let Err(e) = &result {
+        tracing::info!(code = %e.code, role = role.as_str(), "snip ai failed");
+    }
+    result
+}
+
+/// The trimmed text read from the area, or why it must not be sent.
+fn checked_text(text: &str) -> Result<String, CommandError> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Err(snip::no_text());
+    }
+    if features::explain::analyze(Some(text), "snip").blocked {
+        return Err(secret_blocked());
+    }
+    Ok(text.to_owned())
+}
+
+/// Whether an image may be sent. `black` = it captured as black (protected video); `read` reads
+/// its text, `None` when that failed. A secret is never sent; the other two pass with `force`.
+fn image_gate(
+    black: bool,
+    force: bool,
+    read: impl FnOnce() -> Option<String>,
+) -> Result<(), CommandError> {
+    if black && !force {
+        return Err(CommandError::new(
+            "protected",
+            "This area captured as black, which protected video does.",
+        ));
+    }
+    match read() {
+        Some(text) if features::explain::analyze(Some(&text), "snip").blocked => {
+            Err(secret_blocked())
+        }
+        Some(_) => Ok(()),
+        None if force => Ok(()),
+        None => Err(CommandError::new(
+            "unchecked",
+            "The text in this area could not be read, so it was not checked for secrets.",
+        )),
+    }
+}
+
+fn png(img: &RgbaImage) -> Result<Vec<u8>, CommandError> {
+    encode(img, Format::Png, 100).map_err(|e| CommandError::new("encode", e.to_string()))
+}
+
+/// A PNG data URL of `img`, at most [`THUMB_EDGE`] px on its long edge.
+fn thumbnail(img: &RgbaImage) -> Result<String, CommandError> {
+    let small = imaging::fit_long_edge(img, THUMB_EDGE);
+    Ok(format!(
+        "data:image/png;base64,{}",
+        STANDARD.encode(png(&small)?)
+    ))
+}
+
+/// Reads the text in `rect` and sends it with the Text to AI prompt.
+#[tauri::command]
+pub async fn snip_ai_text(
+    state: State<'_, Arc<AppState>>,
+    rect: SelRect,
+) -> Result<AiResult, CommandError> {
+    let text = blocking(move || {
+        let img = snip::crop(Target::Rect(rect))?;
+        let text = ::snip::ocr::read_text(&img).map_err(snip::ocr_error)?;
+        checked_text(text.as_str())
+    })
+    .await?;
+    let prompt = SnipOptions::from_config(&state.config.load()).prompt(SnipFn::AiText);
+    let req = request(&prompt, Some(&text), |_| {});
+    let out = AiResult {
+        original: text,
+        ..AiResult::default()
+    };
+    send(&state, Role::SnipText, req, out).await
+}
+
+/// Sends the pixels of `target`, as captured, with the Screenshot to AI prompt.
+#[tauri::command]
+pub async fn snip_ai_shot(
+    state: State<'_, Arc<AppState>>,
+    target: Target,
+    force: bool,
+) -> Result<AiResult, CommandError> {
+    let (image, thumbnail) = blocking(move || {
+        let img = snip::crop(target)?;
+        image_gate(imaging::is_mostly_black(&img), force, || {
+            ::snip::ocr::read_text(&img)
+                .ok()
+                .map(|t| t.as_str().to_owned())
+        })?;
+        Ok((STANDARD.encode(png(&img)?), thumbnail(&img)?))
+    })
+    .await?;
+    let prompt = SnipOptions::from_config(&state.config.load()).prompt(SnipFn::AiShot);
+    let req = request(&prompt, None, |m| m.images.push(PngImage(image)));
+    let out = AiResult {
+        thumbnail,
+        ..AiResult::default()
+    };
+    send(&state, Role::SnipImage, req, out).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn text_request_wraps_the_read_text() {
+        let r = request("Translate into French.", Some("hola"), |_| {});
+        let m = &r.messages[0];
+        assert_eq!(m.content, "Translate into French.\n\n<snip>\nhola\n</snip>");
+        assert!(m.images.is_empty() && m.videos.is_empty());
+        assert_eq!(r.system.as_deref(), Some(SYSTEM));
+        assert_eq!(r.max_tokens, MAX_TOKENS);
+    }
+
+    #[test]
+    fn shot_request_carries_the_image_and_no_read_text() {
+        let r = request("Describe.", None, |m| {
+            m.images.push(PngImage("QUJD".into()))
+        });
+        let m = &r.messages[0];
+        assert_eq!(m.content, "Describe.");
+        assert_eq!(m.images, [PngImage("QUJD".into())]);
+    }
+
+    #[test]
+    fn media_roles_need_a_model() {
+        let e = usable(Route::None, Role::SnipImage).unwrap_err();
+        assert_eq!(e.code, "no_model");
+        assert!(e.message.starts_with("None of your models reads images."));
+        assert!(
+            usable(Route::None, Role::SnipVideo)
+                .unwrap_err()
+                .message
+                .contains("video")
+        );
+        assert_eq!(usable(Route::None, Role::SnipText).ok(), Some(Route::None));
+        let pinned = Route::Pinned("p".into(), "m".into());
+        assert_eq!(usable(pinned.clone(), Role::SnipImage).ok(), Some(pinned));
+    }
+
+    #[test]
+    fn secret_text_is_blocked_before_any_provider() {
+        let key = format!("sk-{}", "aB3xK9mQ".repeat(5));
+        let e = checked_text(&format!("my key {key}")).unwrap_err();
+        assert_eq!(e.code, "secret_blocked");
+        assert!(!e.message.contains(&key));
+        assert_eq!(checked_text("  \n").unwrap_err().code, "no_text");
+        assert_eq!(checked_text(" hola ").ok().as_deref(), Some("hola"));
+    }
+
+    #[test]
+    fn image_gate_retries_with_force_but_never_sends_a_secret() {
+        let fine = || Some("hello".to_owned());
+        let failed = || None;
+        let secret = || Some(format!("sk-{}", "aB3xK9mQ".repeat(5)));
+        assert_eq!(image_gate(true, false, fine).unwrap_err().code, "protected");
+        assert!(image_gate(true, true, fine).is_ok());
+        assert_eq!(
+            image_gate(false, false, failed).unwrap_err().code,
+            "unchecked"
+        );
+        assert!(image_gate(false, true, failed).is_ok());
+        assert_eq!(
+            image_gate(false, true, secret).unwrap_err().code,
+            "secret_blocked"
+        );
+        assert!(image_gate(false, false, fine).is_ok());
+    }
+
+    #[test]
+    fn thumbnail_is_a_small_png_data_url() {
+        let img = RgbaImage::from_pixel(1920, 600, image::Rgba([10, 20, 30, 255]));
+        let url = thumbnail(&img).unwrap();
+        let data = url.strip_prefix("data:image/png;base64,").unwrap();
+        let small = image::load_from_memory(&STANDARD.decode(data).unwrap()).unwrap();
+        assert_eq!((small.width(), small.height()), (480, 150));
+        let tiny = RgbaImage::from_pixel(40, 30, image::Rgba([0, 0, 0, 255]));
+        let small = thumbnail(&tiny).unwrap();
+        let data = small.strip_prefix("data:image/png;base64,").unwrap();
+        let img = image::load_from_memory(&STANDARD.decode(data).unwrap()).unwrap();
+        assert_eq!((img.width(), img.height()), (40, 30));
+    }
+
+    #[tokio::test]
+    async fn errors_keep_the_provider_message() {
+        let events = futures::stream::iter(vec![
+            HubEvent::Started {
+                provider: "p".into(),
+                model: "m".into(),
+            },
+            HubEvent::Error {
+                code: "provider_error".into(),
+                message: "HTTP 400: this model does not take images".into(),
+            },
+        ]);
+        let e = collect(events, AiResult::default()).await.unwrap_err();
+        assert_eq!(
+            (e.code.as_str(), e.message.as_str()),
+            ("provider", "HTTP 400: this model does not take images")
+        );
+        let stopped = futures::stream::iter(vec![HubEvent::Delta { text: "x".into() }]);
+        let e = collect(stopped, AiResult::default()).await.unwrap_err();
+        assert_eq!(e.code, "cancelled");
+    }
+
+    #[tokio::test]
+    async fn the_answer_and_its_model_are_kept() {
+        let events = futures::stream::iter(vec![
+            HubEvent::Started {
+                provider: "p".into(),
+                model: "m".into(),
+            },
+            HubEvent::Delta { text: "Bon".into() },
+            HubEvent::Delta {
+                text: "jour".into(),
+            },
+            HubEvent::Done {
+                provider: "p".into(),
+            },
+        ]);
+        let out = AiResult {
+            original: "hello".into(),
+            auto: true,
+            ..AiResult::default()
+        };
+        let r = collect(events, out).await.unwrap();
+        assert_eq!(
+            (r.result.as_str(), r.provider.as_str(), r.model.as_str()),
+            ("Bonjour", "p", "m")
+        );
+        assert!(r.auto);
+        let v = serde_json::to_value(&r).unwrap();
+        assert_eq!(v["original"], "hello");
+        assert_eq!(v["thumbnail"], "");
+    }
+}

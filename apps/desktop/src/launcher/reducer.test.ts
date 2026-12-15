@@ -1568,7 +1568,6 @@ describe("new tool prefixes", () => {
       conversational: "hi",
       provider: "ollama",
       model: "llama3.2",
-      textOnly: false,
     };
     const sent = () => reduce(inMode("translate", { input: " hola " }), k("Enter"));
     const landed = () => reduce(sent().state, { type: "translated", token: 1, result }).state;

@@ -44,7 +44,6 @@ export interface Translation {
   conversational: string;
   provider: string;
   model: string;
-  textOnly: boolean;
 }
 
 export type SnipResult =

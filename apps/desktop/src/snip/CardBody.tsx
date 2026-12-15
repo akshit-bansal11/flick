@@ -112,7 +112,7 @@ export function Translated({ t, natural, literal }: TranslatedProps) {
   );
 }
 
-/** The disclosure (UX-09) and the text-only notice (decision 8). */
+/** The disclosure (UX-09). */
 export function Disclosure({ t }: { t: Translation }) {
   return (
     <div className="snip-card-meta">
@@ -125,9 +125,6 @@ export function Disclosure({ t }: { t: Translation }) {
           </>
         )}
       </p>
-      {t.textOnly && (
-        <p className="snip-card-note">Sent as text: this model does not read images.</p>
-      )}
     </div>
   );
 }

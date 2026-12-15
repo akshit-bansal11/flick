@@ -36,7 +36,9 @@
 //!   recording `target` (as for `snip_shot`) to `rec-YYYYMMDD-HHMMSS[-N].<ext>`; on success the
 //!   capture is dropped, on failure the overlay comes back. Errors: `no_audio_device`, `hevc`,
 //!   `unsupported`, `record`, `save`, `recording`, `invalid_folder`, `no_selection`, `no_capture`.
-//! - `snip_close() -> ()`: drops the capture, hides the overlay.
+//! - `snip_ai_text(rect)` and `snip_ai_shot(target, force)` (in `snip_ai.rs`): Text to AI and
+//!   Screenshot to AI; `kind` is then `"ai_text" | "ai_shot"`.
+//! - `snip_close() -> ()`: drops the capture, cancels an AI request in flight, hides the overlay.
 use crate::commands::{blocking, snip_files};
 use crate::error::CommandError;
 use crate::recording;
@@ -167,7 +169,7 @@ fn capture_error(e: SnipError) -> CommandError {
     }
 }
 
-fn ocr_error(e: OcrError) -> CommandError {
+pub(crate) fn ocr_error(e: OcrError) -> CommandError {
     match e {
         OcrError::NoLanguage => CommandError::new(
             "no_language",
@@ -177,7 +179,7 @@ fn ocr_error(e: OcrError) -> CommandError {
     }
 }
 
-fn no_text() -> CommandError {
+pub(crate) fn no_text() -> CommandError {
     CommandError::new(
         "no_text",
         "No text found in this area. Try a larger area or higher zoom.",
@@ -259,7 +261,7 @@ fn with_shot<T>(
 }
 
 /// The pixels of `target` in the current capture.
-fn crop(target: Target) -> Result<RgbaImage, CommandError> {
+pub(crate) fn crop(target: Target) -> Result<RgbaImage, CommandError> {
     with_shot(|session, s| {
         let px =
             target_pixels(target, s.scale, s.size, &session.frames).ok_or_else(no_selection)?;
@@ -585,8 +587,9 @@ pub(crate) fn hide(app: &AppHandle) {
     }
 }
 
-/// Drops the capture and hides the overlay.
+/// Drops the capture, cancels an AI request in flight and hides the overlay.
 pub fn close(app: &AppHandle) {
+    crate::snip_ai::cancel();
     *SESSION.lock() = None;
     hide(app);
 }
