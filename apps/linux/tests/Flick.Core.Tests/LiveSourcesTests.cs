@@ -10,7 +10,7 @@ public sealed class LiveSourcesTests
         var config = new AppConfig();
 
         Assert.False(LiveSources.HasProvider(config));
-        Assert.Equal(["apps", "math"], LiveSources.Of(config, Running));
+        Assert.Equal<string>(["apps", "math"], LiveSources.Of(config, Running));
     }
 
     [Fact]
@@ -19,7 +19,7 @@ public sealed class LiveSourcesTests
         var config = new AppConfig();
         config.Providers.Entries["ollama"].Enabled = true;
 
-        Assert.Equal(["apps", "translate", "math", "ask"], LiveSources.Of(config, Running));
+        Assert.Equal<string>(["apps", "translate", "math", "ask"], LiveSources.Of(config, Running));
     }
 
     [Fact]
@@ -29,6 +29,6 @@ public sealed class LiveSourcesTests
         config.Providers.Entries["ollama"].Enabled = true;
         config.Modes.Query.Enabled = false;
 
-        Assert.Equal(["apps", "translate", "math"], LiveSources.Of(config, Running));
+        Assert.Equal<string>(["apps", "translate", "math"], LiveSources.Of(config, Running));
     }
 }
