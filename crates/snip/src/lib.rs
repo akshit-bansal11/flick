@@ -15,6 +15,7 @@ pub mod files;
 pub mod geometry;
 pub mod imaging;
 pub mod ocr;
+pub mod record;
 pub mod translate;
 
-pub use error::{OcrError, SnipError};
+pub use error::{OcrError, RecordError, SnipError};
