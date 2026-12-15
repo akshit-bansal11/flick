@@ -75,6 +75,9 @@ enum ProvidersPage {
         let up = kit.button("Up", label: "Move \(provider.title) up") { model.moveProvider(id, by: -1) }
         let down = kit.button("Down", label: "Move \(provider.title) down") { model.moveProvider(id, by: 1) }
         var body: [NSView] = []
+        if provider.enabled, let line = detectedLine(provider.id, context) {
+            body.append(kit.note(line))
+        }
         if model.open.contains(key) {
             body.append(details(provider, context))
         }
@@ -84,6 +87,16 @@ enum ProvidersPage {
         }
         return kit.row(
             provider.title, summary: provider.summary, value: status, controls: [up, down, more, toggle], body: body)
+    }
+
+    /// "N models detected, X read images, Y read video" and the last refresh failure in words.
+    private static func detectedLine(_ id: String, _ context: PageContext) -> String? {
+        let parts = [
+            ModelPickRows.summary(context.model.models.index, id),
+            context.model.modelErrors[id].map(ModelPickRows.errorText),
+        ]
+        let text = parts.compactMap { $0 }.joined(separator: ". ")
+        return text.isEmpty ? nil : text
     }
 
     /// Base URL, model, effort and key, under an open provider.
@@ -114,6 +127,8 @@ enum ProvidersPage {
                 model.setProvider(id, ProviderPatch(model: $0))
             }
             lines.append(kit.hstack([kit.text("Model", weight: .medium), pick]))
+            lines.append(
+                kit.note("Extra models are the shortlist of the cheapest detected models, refreshed automatically."))
         }
         if provider.supportsEffort {
             let efforts = ProviderSettings.efforts.map { ($0.value, $0.label) }

@@ -179,6 +179,7 @@ enum SettingsRoot {
         case .prefixes: return PrefixesPage.build(context)
         case .snip: return SnipPage.build(context)
         case .providers: return ProvidersPage.build(context)
+        case .models: return ModelsPage.build(context)
         case .engine: return DecisionPage.build(context)
         case .integrations: return IntegrationsPage.build(context)
         case .about: return AboutPage.build(context)
