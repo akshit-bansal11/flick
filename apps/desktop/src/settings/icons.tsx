@@ -7,6 +7,7 @@ export type IconName =
   | "prefixes"
   | "snip"
   | "providers"
+  | "models"
   | "engine"
   | "integrations"
   | "about";
@@ -33,6 +34,7 @@ const SHAPES: Record<IconName, ReactNode> = {
   ),
   snip: <path d="M7 3v14h14M3 7h14v14" />,
   providers: <path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z" />,
+  models: <path d="M4 7h16M4 12h16M4 17h10" />,
   engine: (
     <>
       <circle cx="6" cy="5" r="2" />

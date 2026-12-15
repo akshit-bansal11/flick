@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as ipc from "../ipc";
 import * as api from "./api";
 import type { PageId } from "./Nav";
-import { resolveView, SettingsApp } from "./SettingsApp";
+import { resolveView, SettingsApp, stepPage } from "./SettingsApp";
 import type { SettingsView } from "./types";
 
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(() => Promise.resolve(() => {})) }));
@@ -126,8 +126,10 @@ describe("SettingsApp", () => {
     const item = (t: string) => order.findIndex((x) => x.startsWith(t));
     expect(order.at(0)).toBe("Launcher");
     expect(["General", "Appearance", "Prefixes", "Snip"].map(item)).toEqual([1, 2, 3, 4]);
-    expect([group("AI"), item("Providers"), item("Decision engine")]).toEqual([5, 6, 7]);
-    expect([group("Connect"), item("Integrations")]).toEqual([8, 9]);
+    expect([group("AI"), item("Providers"), item("Models"), item("Decision engine")]).toEqual([
+      5, 6, 7, 8,
+    ]);
+    expect([group("Connect"), item("Integrations")]).toEqual([9, 10]);
     expect(item("About")).toBe(order.length - 1);
     expect(order.at(-1)).toBe("Aboutv1.2.3");
   });
@@ -237,5 +239,14 @@ describe("resolveView", () => {
     expect(resolveView("prefixes", "general")).toBe("prefixes");
     expect(resolveView("nope", "about")).toBe("about");
     expect(resolveView(null, null)).toBeNull();
+  });
+});
+
+describe("stepPage", () => {
+  it("puts Models between Providers and Decision engine and wraps", () => {
+    expect(stepPage("providers", 1)).toBe("models");
+    expect(stepPage("models", 1)).toBe("engine");
+    expect(stepPage("engine", -1)).toBe("models");
+    expect(stepPage("about", 1)).toBe("general");
   });
 });
