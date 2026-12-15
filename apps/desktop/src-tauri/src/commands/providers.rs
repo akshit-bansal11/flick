@@ -288,6 +288,7 @@ pub(crate) fn apply_patch(
 /// the old key; the returned view then has status `key_needed`.
 #[tauri::command]
 pub async fn set_provider(
+    app: AppHandle,
     state: State<'_, Arc<AppState>>,
     id: String,
     enabled: Option<bool>,
@@ -297,7 +298,9 @@ pub async fn set_provider(
     effort: Option<String>,
 ) -> Result<ProviderView, CommandError> {
     let s = Arc::clone(&state);
-    blocking(move || {
+    let detect = enabled == Some(true) && !preset_of(&id).key_required;
+    let provider = id.clone();
+    let view = blocking(move || {
         let patch = Patch {
             enabled,
             base_url,
@@ -311,7 +314,11 @@ pub async fn set_provider(
             .ok_or_else(|| CommandError::new("unknown_provider", "no such provider"))?;
         Ok(view(&s.vault, &cfg, &id, &e))
     })
-    .await
+    .await?;
+    if detect {
+        spawn_refresh(&app, &state, provider);
+    }
+    Ok(view)
 }
 
 /// Model records for provider `id` from a fetched list: ids trimmed and capped, empty and
@@ -416,6 +423,61 @@ pub(crate) async fn refresh_models(
         }
     }
     Ok(view)
+}
+
+/// A model list older than this is fetched again at startup.
+const STALE_AFTER_SECS: i64 = 7 * 24 * 60 * 60;
+
+/// Whether a list fetched at `fetched` (RFC 3339) is missing, unreadable or older than a week.
+pub(crate) fn needs_refresh(fetched: Option<&str>, now: chrono::DateTime<chrono::Utc>) -> bool {
+    fetched
+        .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
+        .is_none_or(|t| (now - t.to_utc()).num_seconds() > STALE_AFTER_SECS)
+}
+
+/// Fetches `id`'s model list in the background; never awaited by the caller and never more
+/// than one fetch per provider at a time. A failure is logged by code only (no body, no key)
+/// and reported to Settings as `settings://changed {section: "models", provider, error}`.
+pub(crate) fn spawn_refresh(app: &AppHandle, state: &Arc<AppState>, id: String) {
+    if !state.begin_refresh(&id) {
+        return;
+    }
+    let (app, state) = (app.clone(), Arc::clone(state));
+    tauri::async_runtime::spawn(async move {
+        let result = refresh_models(&app, &state, id.clone()).await;
+        state.end_refresh(&id);
+        if let Err(e) = result {
+            tracing::warn!(provider = %id, code = %e.code, "model detection failed");
+            let payload =
+                serde_json::json!({ "section": "models", "provider": id, "error": e.code });
+            if let Err(err) = app.emit("settings://changed", payload) {
+                tracing::warn!(%err, "emit failed");
+            }
+        }
+    });
+}
+
+/// Startup pass: refreshes every ready provider (enabled, key present when one is needed)
+/// whose list is missing or stale.
+pub(crate) async fn refresh_stale(app: &AppHandle, state: &Arc<AppState>) {
+    let s = Arc::clone(state);
+    let due = blocking(move || {
+        let cfg = s.config.load();
+        let index = s.models.load();
+        let now = chrono::Utc::now();
+        Ok(ordered_ids(&cfg)
+            .into_iter()
+            .filter(|id| {
+                entry_of(&cfg, id).is_some_and(|e| view(&s.vault, &cfg, id, &e).status == "ready")
+                    && needs_refresh(index.fetched.get(id).map(String::as_str), now)
+            })
+            .collect::<Vec<_>>())
+    })
+    .await
+    .unwrap_or_default();
+    for id in due {
+        spawn_refresh(app, state, id);
+    }
 }
 
 /// Settings command over [`refresh_models`].
@@ -903,6 +965,16 @@ mod tests {
         let e = apply_models(&mut cfg, "nope", &[rec("a", None)]).unwrap_err();
         assert_eq!(e.code, "unknown_provider");
         assert_eq!(cfg, before);
+    }
+
+    #[test]
+    fn stale_rule() {
+        use chrono::{TimeZone, Utc};
+        let now = Utc.with_ymd_and_hms(2026, 12, 15, 0, 0, 0).unwrap();
+        assert!(needs_refresh(None, now));
+        assert!(needs_refresh(Some("garbage"), now));
+        assert!(!needs_refresh(Some("2026-12-10T00:00:00Z"), now));
+        assert!(needs_refresh(Some("2026-12-01T00:00:00Z"), now));
     }
 
     #[test]

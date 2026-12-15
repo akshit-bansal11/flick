@@ -1,6 +1,6 @@
 //! Write-only secret commands (ADR-011): no command returns a value.
 use super::blocking;
-use super::providers::{entry_of, expected_host, preset_of};
+use super::providers::{entry_of, expected_host, preset_of, spawn_refresh};
 use crate::error::CommandError;
 use crate::state::AppState;
 use launcher_core::config::Config;
@@ -8,7 +8,7 @@ use providers::presets::build_provider;
 use providers::secret::{SecretInfo, SecretName, VaultError};
 use serde::Serialize;
 use std::sync::Arc;
-use tauri::State;
+use tauri::{AppHandle, State};
 
 fn vault_err(e: &VaultError) -> CommandError {
     let code = match e {
@@ -60,13 +60,14 @@ pub(crate) fn validate_set(
 /// `SecretString` (zeroized on drop); nothing returns it.
 #[tauri::command]
 pub async fn set_secret(
+    app: AppHandle,
     state: State<'_, Arc<AppState>>,
     name: String,
     value: String,
     acknowledged: bool,
 ) -> Result<SecretInfo, CommandError> {
     let s = Arc::clone(&state);
-    blocking(move || {
+    let (info, provider) = blocking(move || {
         let name = validate_set(&s.config.load(), &name, acknowledged)?;
         let trimmed = value.trim().to_owned();
         drop(value);
@@ -74,14 +75,20 @@ pub async fn set_secret(
         s.vault
             .set(&name, trimmed.into())
             .map_err(|e| vault_err(&e))?;
+        let mut provider = None;
         if name.kind() == "provider" {
             bind_provider_host(&s, &name)?;
+            provider = Some(name.id().to_owned());
         } else if name.kind() == "engine" {
             bind_engine_host(&s, &name)?;
         }
-        s.vault.info(&name).map_err(|e| vault_err(&e))
+        Ok((s.vault.info(&name).map_err(|e| vault_err(&e))?, provider))
     })
-    .await
+    .await?;
+    if let Some(id) = provider {
+        spawn_refresh(&app, &state, id);
+    }
+    Ok(info)
 }
 
 /// Persists `key_host` for a provider whose entry has none, so requests can find the key.

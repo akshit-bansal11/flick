@@ -22,7 +22,7 @@ use parking_lot::Mutex;
 use providers::KeySource;
 use providers::hub::ProviderHub;
 use providers::secret::{KeyringBackend, SecretVault, VaultKeys};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::OnceLock;
@@ -433,6 +433,20 @@ fn mtime_secs(path: &std::path::Path) -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
+/// Ids with a job running; a second start for the same id is refused.
+#[derive(Default)]
+struct InFlight(Mutex<HashSet<String>>);
+
+impl InFlight {
+    fn begin(&self, id: &str) -> bool {
+        self.0.lock().insert(id.to_owned())
+    }
+
+    fn end(&self, id: &str) {
+        self.0.lock().remove(id);
+    }
+}
+
 /// Everything commands and tasks share.
 pub struct AppState {
     /// Live config.
@@ -479,6 +493,8 @@ pub struct AppState {
     pub find_run: FindRun,
     /// Optional Spotify connection (also feeds the media feature).
     pub spotify: Arc<Spotify>,
+    /// Provider ids whose model list is being fetched right now.
+    refreshing: InFlight,
     /// Models of every provider (cached in `models.json`); empty until loaded.
     pub models: ArcSwap<ModelIndex>,
     /// Known themes with their derived roles.
@@ -782,6 +798,16 @@ impl AppState {
         }
     }
 
+    /// Marks a model-list fetch of `id` as running; false when one already is.
+    pub fn begin_refresh(&self, id: &str) -> bool {
+        self.refreshing.begin(id)
+    }
+
+    /// Marks the fetch of `id` as finished.
+    pub fn end_refresh(&self, id: &str) {
+        self.refreshing.end(id);
+    }
+
     /// Rebuilds the provider hub from the live config.
     pub fn rebuild_hub(&self) {
         let hub = ProviderHub::from_config(&self.config.load().providers, &self.keys);
@@ -941,6 +967,7 @@ pub fn init(app: &tauri::App) -> anyhow::Result<()> {
         vault,
         spotify,
         find_run: FindRun::default(),
+        refreshing: InFlight::default(),
         models: ArcSwap::from_pointee(ModelIndex::default()),
         themes: ArcSwap::from_pointee(build_themes()),
         pending_import: Mutex::new(None),
@@ -965,7 +992,7 @@ pub fn init(app: &tauri::App) -> anyhow::Result<()> {
 pub fn start(app: &AppHandle) {
     let handle = app.clone();
     let state: Arc<AppState> = Arc::clone(&*app.state::<Arc<AppState>>());
-    let models_state = state.clone();
+    let (models_app, models_state) = (app.clone(), state.clone());
     tauri::async_runtime::spawn(async move {
         let path = models_state.cache_dir.join(MODELS_FILE);
         let read = tauri::async_runtime::spawn_blocking(move || std::fs::read_to_string(path));
@@ -974,6 +1001,7 @@ pub fn start(app: &AppHandle) {
                 .models
                 .store(Arc::new(ModelIndex::from_json(&text)));
         }
+        crate::commands::providers::refresh_stale(&models_app, &models_state).await;
     });
     let (themes_app, themes_state) = (app.clone(), state.clone());
     tauri::async_runtime::spawn(async move {
@@ -1680,6 +1708,16 @@ pub(crate) fn build_themes() -> launcher_core::theme::Registry {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn in_flight_refuses_a_second_start_until_ended() {
+        let f = InFlight::default();
+        assert!(f.begin("a"));
+        assert!(!f.begin("a"));
+        assert!(f.begin("b"));
+        f.end("a");
+        assert!(f.begin("a"));
+    }
     use super::*;
     use std::path::Path;
 
