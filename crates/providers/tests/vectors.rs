@@ -8,9 +8,7 @@ use std::path::PathBuf;
 
 use providers::presets::PRESETS;
 use providers::sse::{SseEvent, SseParser};
-use providers::{
-    Message, PngImage, ProviderConfig, Request, Role, Wire, parse_effort, supports_vision,
-};
+use providers::{Message, PngImage, ProviderConfig, Request, Role, Wire, parse_effort};
 use url::Url;
 
 fn vectors_dir() -> PathBuf {
@@ -152,6 +150,7 @@ fn msg(role: Role, content: &str, images: &[&str]) -> Message {
         role,
         content: content.to_owned(),
         images: images.iter().map(|i| PngImage((*i).to_owned())).collect(),
+        videos: Vec::new(),
     }
 }
 
@@ -278,7 +277,6 @@ fn presets_text() -> String {
         "# Provider preset vectors, written by the Rust test presets_vectors (FLICK_WRITE_VECTORS=1); never edit by hand.\n\
          # P | id | title | group (Local, FreeGateway, OwnKey) | wire (anthropic, openai) | default base URL, or - for none | key_required | supports_effort\n\
          #   in display and default fallback order (providers presets.rs PRESETS)\n\
-         # V | wire | model | supports_vision (types.rs, a model-name heuristic)\n\
          # E | stored effort value | effort level sent, or - when the parameter is omitted (types.rs parse_effort)\n",
     );
     for p in PRESETS {
@@ -296,31 +294,6 @@ fn presets_text() -> String {
             wire_name(p.wire),
             p.key_required,
             p.supports_effort
-        )
-        .expect("write to a string");
-    }
-    let models = [
-        (Wire::Anthropic, "anything"),
-        (Wire::OpenAi, "GPT-4o-mini"),
-        (Wire::OpenAi, "gpt-4.1"),
-        (Wire::OpenAi, "gpt-5-nano"),
-        (Wire::OpenAi, "o4-mini"),
-        (Wire::OpenAi, "llama3.2-vision"),
-        (Wire::OpenAi, "qwen2.5-VL-7b"),
-        (Wire::OpenAi, "llava:13b"),
-        (Wire::OpenAi, "gemma3:4b"),
-        (Wire::OpenAi, "anthropic/claude-haiku"),
-        (Wire::OpenAi, "google/gemini-flash"),
-        (Wire::OpenAi, "llama3.1"),
-        (Wire::OpenAi, "gpt-3.5-turbo"),
-        (Wire::OpenAi, "mistral"),
-    ];
-    for (wire, model) in models {
-        writeln!(
-            out,
-            "V | {} | {model} | {}",
-            wire_name(wire),
-            supports_vision(wire, model)
         )
         .expect("write to a string");
     }

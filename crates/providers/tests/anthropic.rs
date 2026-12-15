@@ -4,7 +4,7 @@ use futures::StreamExt;
 use providers::anthropic::{ANTHROPIC_VERSION, Anthropic};
 use providers::{
     Delta, KeySource, Message, NoKeys, PngImage, Provider, ProviderConfig, ProviderError, Request,
-    Role, Wire,
+    Role, VideoClip, Wire,
 };
 use secrecy::SecretString;
 use std::sync::Arc;
@@ -312,4 +312,18 @@ async fn fetch_models_needs_key_and_hides_key_and_body() {
     assert!(matches!(e, ProviderError::Status { code: 401 }));
     let msg = e.to_string();
     assert!(!msg.contains("sk-ant-fake") && !msg.contains("secret body"));
+}
+
+#[tokio::test]
+async fn video_is_refused_without_request() {
+    let s = MockServer::start().await;
+    mount(&s, sse(include_str!("fixtures/anthropic_basic.sse"))).await;
+    let mut m = Message::user("what happens");
+    m.videos.push(VideoClip("REVG".into()));
+    let out: Vec<_> = client(&s, Arc::new(NoKeys))
+        .stream(Request::new(vec![m], None), CancellationToken::new())
+        .collect()
+        .await;
+    assert!(matches!(out[0], Err(ProviderError::Decode(_))));
+    assert!(s.received_requests().await.unwrap().is_empty());
 }

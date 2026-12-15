@@ -36,12 +36,6 @@ pub enum AskEvent {
         /// Short reason.
         reason: String,
     },
-    /// Images were dropped: this provider's model has no vision.
-    // NOTE: the UI does not handle `textonly` yet; it comes with the Snip UI.
-    TextOnly {
-        /// Provider id.
-        provider: String,
-    },
     /// The model is reasoning.
     Thinking,
     /// Answer text.
@@ -68,7 +62,6 @@ impl From<HubEvent> for AskEvent {
         match e {
             HubEvent::Started { provider, model } => Self::Started { provider, model },
             HubEvent::Fallback { from, to, reason } => Self::Fallback { from, to, reason },
-            HubEvent::TextOnly { provider } => Self::TextOnly { provider },
             HubEvent::Thinking => Self::Thinking,
             HubEvent::Delta { text } => Self::Delta { text },
             HubEvent::Done { provider } => Self::Done { provider },

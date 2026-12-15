@@ -1019,12 +1019,6 @@ describe("ask without an attachment", () => {
     const r = reduce({ ...inMode("query"), input: "hi" }, k("Enter"));
     expect(r.effects).toEqual([{ type: "ask", token: 1, text: "hi", effort: "auto" }]);
   });
-
-  it("textonly shows a quiet note naming the provider", () => {
-    const s = streaming({ thinkingModes: { modes: tm, selected: "a/1" } });
-    const r = reduce(s, { type: "ask", token: 0, event: { type: "textonly", provider: "a" } });
-    expect(r.state.notice).toBe("Sent as text: a/1's model does not read images.");
-  });
 });
 
 describe("thinking modes", () => {

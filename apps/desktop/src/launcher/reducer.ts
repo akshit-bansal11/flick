@@ -859,13 +859,6 @@ function ask(s: State, token: number, e: AskEvent): Result {
       return out({ ...s, query: { ...q, thinking: true } });
     case "delta":
       return out({ ...s, query: { ...q, thinking: false, text: q.text + e.text } });
-    case "textonly": {
-      const label = s.thinkingModes.modes.find((m) => m.providerId === e.provider)?.providerLabel;
-      return out({
-        ...s,
-        notice: `Sent as text: ${label ?? e.provider}'s model does not read images.`,
-      });
-    }
     case "done":
       return out({ ...s, query: { ...q, status: "done", provider: e.provider } });
     case "error": {

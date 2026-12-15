@@ -196,37 +196,16 @@ fn image_req() -> Request {
 }
 
 #[tokio::test]
-async fn non_vision_provider_gets_text_only() {
-    let (a, seen) = spy("a", "llama3.1", false);
-    let ev: Vec<_> = ProviderHub::new(vec![a])
-        .ask(image_req(), CancellationToken::new())
-        .collect()
-        .await;
-    assert_eq!(
-        ev[1],
-        HubEvent::TextOnly {
-            provider: "a".into()
-        }
-    );
-    assert_eq!(image_count(&seen), 0);
-}
-
-#[tokio::test]
-async fn images_survive_fallback_to_a_vision_provider() {
+async fn images_go_to_every_provider_as_given() {
     let (a, seen_a) = spy("a", "llama3.1", true);
-    let (b, seen_b) = spy("b", "gpt-4o", false);
+    let (b, seen_b) = spy("b", "llama3.1", false);
     let ev: Vec<_> = ProviderHub::new(vec![a, b])
         .ask(image_req(), CancellationToken::new())
         .collect()
         .await;
-    let text_only = ev
-        .iter()
-        .filter(|e| matches!(e, HubEvent::TextOnly { .. }))
-        .count();
-    assert_eq!(text_only, 1);
     assert!(ev.iter().any(|e| matches!(e, HubEvent::Fallback { .. })));
     assert!(matches!(ev.last(), Some(HubEvent::Done { provider }) if provider == "b"));
-    assert_eq!(image_count(&seen_a), 0);
+    assert_eq!(image_count(&seen_a), 1);
     assert_eq!(image_count(&seen_b), 1);
 }
 
@@ -353,7 +332,6 @@ async fn pinned_sends_images_as_given_and_cancel_emits_nothing_more() {
         .ask_pinned(image_req(), CancellationToken::new(), a)
         .collect()
         .await;
-    assert!(!ev.iter().any(|e| matches!(e, HubEvent::TextOnly { .. })));
     assert_eq!(image_count(&seen), 1);
     let cancel = CancellationToken::new();
     cancel.cancel();

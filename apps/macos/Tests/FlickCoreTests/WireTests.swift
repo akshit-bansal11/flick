@@ -63,15 +63,8 @@ final class WireTests: XCTestCase {
             XCTAssertEqual(row[6] == "true", preset.keyRequired)
             XCTAssertEqual(row[7] == "true", preset.supportsEffort)
         }
-        let vision = rows.filter { $0[0] == "V" }
         let efforts = rows.filter { $0[0] == "E" }
-        XCTAssertFalse(vision.isEmpty)
         XCTAssertFalse(efforts.isEmpty)
-        for row in vision {
-            let wire: WireKind = row[1] == "anthropic" ? .anthropic : .openAi
-            let found = ProviderRules.supportsVision(wire, row[2])
-            XCTAssertEqual(found, row[3] == "true", "presets.txt vision: \(row[2])")
-        }
         for row in efforts {
             XCTAssertEqual(ProviderRules.parseEffort(row[1]), row[2] == "-" ? nil : row[2], "effort: \(row[1])")
         }
