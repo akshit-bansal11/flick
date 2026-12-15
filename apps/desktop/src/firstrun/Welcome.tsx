@@ -58,7 +58,7 @@ export function Welcome({ note, onTour, onSkip, onContinue }: Props) {
             </span>
           ))}
         </div>
-        <p className="s-muted">Ctrl+Alt+C copies text from anywhere on screen, offline.</p>
+        <p className="s-muted">Alt+Shift+T copies text from anywhere on screen, offline.</p>
         <p>Take a 2-minute interactive tour?</p>
         <div className="fr-actions">
           <button type="button" className="btn" onClick={onSkip}>

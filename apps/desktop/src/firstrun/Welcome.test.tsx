@@ -11,7 +11,7 @@ describe("Welcome", () => {
     const f = fns();
     render(<Welcome note={false} {...f} />);
     expect(screen.getByRole("heading", { name: "Flick to anything." })).toBeTruthy();
-    expect(screen.getByText(/copies text from anywhere on screen, offline/)).toBeTruthy();
+    expect(screen.getByText(/Alt\+Shift\+T copies text from anywhere on screen, offline/)).toBeTruthy();
     expect(screen.getByText("Take a 2-minute interactive tour?")).toBeTruthy();
     const chips = [...document.querySelectorAll(".fr-chip")];
     expect(chips).toHaveLength(Object.values(MODES).length);
