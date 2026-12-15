@@ -6,6 +6,7 @@
       "**",
       "!.agent",
       "!docs/spec/design-lab.html",
+      "!assets/video",
       "!**/target",
       "!**/node_modules",
       "!**/.next",
