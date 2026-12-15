@@ -8,11 +8,11 @@ internal static class ModelResolve
     /// the first <c>/</c>) whose provider is enabled and whose model is indexed wins and is pinned. Otherwise the cheapest enabled model that
     /// meets the role's needs wins; a missing price ranks last, and ties go to provider order, then id. Null when nothing qualifies.
     /// </summary>
-    public static Resolved? Resolve(ModelIndex index, IReadOnlyList<string> enabled, ModelRole role, string? pick)
+    public static ResolvedModel? Resolve(ModelIndex index, IReadOnlyList<string> enabled, ModelRole role, string? pick)
     {
         if (pick?.Split('/', 2) is [var provider, var model] && enabled.Contains(provider) && index.Get(provider, model) is not null)
         {
-            return new Resolved(provider, model, false);
+            return new ResolvedModel(provider, model, false);
         }
 
         (double Rank, int Position, string Provider, string Model)? best = null;
@@ -33,7 +33,7 @@ internal static class ModelResolve
             }
         }
 
-        return best is { } found ? new Resolved(found.Provider, found.Model, true) : null;
+        return best is { } found ? new ResolvedModel(found.Provider, found.Model, true) : null;
     }
 
     private static int Compare(double rank, int position, string id, double otherRank, int otherPosition, string otherId)

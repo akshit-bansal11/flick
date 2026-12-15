@@ -52,7 +52,7 @@ internal enum ModelRole
 /// <param name="Provider">Provider id.</param>
 /// <param name="Model">Model id.</param>
 /// <param name="Auto">True when the cheapest rule chose it, false for the user's own pick (pinned).</param>
-internal sealed record Resolved(string Provider, string Model, bool Auto);
+internal sealed record ResolvedModel(string Provider, string Model, bool Auto);
 
 /// <summary>Names and needs of <see cref="ModelRole"/>.</summary>
 internal static class ModelRoles
