@@ -992,7 +992,7 @@ pub fn init(app: &tauri::App) -> anyhow::Result<()> {
 pub fn start(app: &AppHandle) {
     let handle = app.clone();
     let state: Arc<AppState> = Arc::clone(&*app.state::<Arc<AppState>>());
-    let (models_app, models_state) = (app.clone(), state.clone());
+    let models_state = state.clone();
     tauri::async_runtime::spawn(async move {
         let path = models_state.cache_dir.join(MODELS_FILE);
         let read = tauri::async_runtime::spawn_blocking(move || std::fs::read_to_string(path));
@@ -1001,7 +1001,7 @@ pub fn start(app: &AppHandle) {
                 .models
                 .store(Arc::new(ModelIndex::from_json(&text)));
         }
-        crate::commands::providers::refresh_stale(&models_app, &models_state).await;
+        crate::commands::providers::refresh_stale(&models_state).await;
     });
     let (themes_app, themes_state) = (app.clone(), state.clone());
     tauri::async_runtime::spawn(async move {

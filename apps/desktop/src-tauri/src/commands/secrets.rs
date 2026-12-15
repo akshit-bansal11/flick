@@ -8,7 +8,7 @@ use providers::presets::build_provider;
 use providers::secret::{SecretInfo, SecretName, VaultError};
 use serde::Serialize;
 use std::sync::Arc;
-use tauri::{AppHandle, State};
+use tauri::State;
 
 fn vault_err(e: &VaultError) -> CommandError {
     let code = match e {
@@ -60,7 +60,6 @@ pub(crate) fn validate_set(
 /// `SecretString` (zeroized on drop); nothing returns it.
 #[tauri::command]
 pub async fn set_secret(
-    app: AppHandle,
     state: State<'_, Arc<AppState>>,
     name: String,
     value: String,
@@ -86,7 +85,7 @@ pub async fn set_secret(
     })
     .await?;
     if let Some(id) = provider {
-        spawn_refresh(&app, &state, id);
+        spawn_refresh(&state, id);
     }
     Ok(info)
 }

@@ -10,7 +10,7 @@ use providers::hub::{HubEvent, ProviderHub};
 use providers::presets::{Group, PRESETS};
 use serde::Serialize;
 use std::sync::Arc;
-use tauri::{AppHandle, Emitter, State};
+use tauri::State;
 use tokio_util::sync::CancellationToken;
 
 /// One model and what is known about it.
@@ -236,7 +236,6 @@ pub(crate) fn apply_pick(
 /// Picks (or, with `None`, clears) the model for `role`. Settings only.
 #[tauri::command]
 pub async fn set_model_pick(
-    app: AppHandle,
     state: State<'_, Arc<AppState>>,
     role: String,
     id: Option<String>,
@@ -249,12 +248,10 @@ pub async fn set_model_pick(
         s.update_config(|cfg| apply_pick(cfg, &index, role, id))
     })
     .await?;
-    if let Err(err) = app.emit(
+    state.ctx.events.emit(
         "settings://changed",
         serde_json::json!({ "section": "models" }),
-    ) {
-        tracing::warn!(%err, "emit failed");
-    }
+    );
     Ok(())
 }
 

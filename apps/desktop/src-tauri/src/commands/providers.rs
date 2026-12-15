@@ -11,7 +11,7 @@ use providers::{ModelInfo, ProbeResult, ProviderConfig, ProviderError, Wire, htt
 use serde::Serialize;
 use std::sync::Arc;
 use std::time::Instant;
-use tauri::{AppHandle, Emitter, State};
+use tauri::State;
 use url::Url;
 
 /// One provider as the settings UI sees it. Carries no secret value.
@@ -288,7 +288,6 @@ pub(crate) fn apply_patch(
 /// the old key; the returned view then has status `key_needed`.
 #[tauri::command]
 pub async fn set_provider(
-    app: AppHandle,
     state: State<'_, Arc<AppState>>,
     id: String,
     enabled: Option<bool>,
@@ -316,7 +315,7 @@ pub async fn set_provider(
     })
     .await?;
     if detect {
-        spawn_refresh(&app, &state, provider);
+        spawn_refresh(&state, provider);
     }
     Ok(view)
 }
@@ -389,7 +388,6 @@ fn fetch_err(e: ProviderError) -> CommandError {
 /// the model index (saved to `models.json`), then rewrites the Ctrl+T shortlist.
 /// A failed fetch leaves the index and the config untouched.
 pub(crate) async fn refresh_models(
-    app: &AppHandle,
     state: &Arc<AppState>,
     id: String,
 ) -> Result<ProviderView, CommandError> {
@@ -415,12 +413,10 @@ pub(crate) async fn refresh_models(
     })
     .await?;
     for section in ["providers", "models"] {
-        if let Err(err) = app.emit(
+        state.ctx.events.emit(
             "settings://changed",
             serde_json::json!({ "section": section }),
-        ) {
-            tracing::warn!(%err, "emit failed");
-        }
+        );
     }
     Ok(view)
 }
@@ -438,28 +434,26 @@ pub(crate) fn needs_refresh(fetched: Option<&str>, now: chrono::DateTime<chrono:
 /// Fetches `id`'s model list in the background; never awaited by the caller and never more
 /// than one fetch per provider at a time. A failure is logged by code only (no body, no key)
 /// and reported to Settings as `settings://changed {section: "models", provider, error}`.
-pub(crate) fn spawn_refresh(app: &AppHandle, state: &Arc<AppState>, id: String) {
+pub(crate) fn spawn_refresh(state: &Arc<AppState>, id: String) {
     if !state.begin_refresh(&id) {
         return;
     }
-    let (app, state) = (app.clone(), Arc::clone(state));
+    let state = Arc::clone(state);
     tauri::async_runtime::spawn(async move {
-        let result = refresh_models(&app, &state, id.clone()).await;
+        let result = refresh_models(&state, id.clone()).await;
         state.end_refresh(&id);
         if let Err(e) = result {
             tracing::warn!(provider = %id, code = %e.code, "model detection failed");
             let payload =
                 serde_json::json!({ "section": "models", "provider": id, "error": e.code });
-            if let Err(err) = app.emit("settings://changed", payload) {
-                tracing::warn!(%err, "emit failed");
-            }
+            state.ctx.events.emit("settings://changed", payload);
         }
     });
 }
 
 /// Startup pass: refreshes every ready provider (enabled, key present when one is needed)
 /// whose list is missing or stale.
-pub(crate) async fn refresh_stale(app: &AppHandle, state: &Arc<AppState>) {
+pub(crate) async fn refresh_stale(state: &Arc<AppState>) {
     let s = Arc::clone(state);
     let due = blocking(move || {
         let cfg = s.config.load();
@@ -476,18 +470,17 @@ pub(crate) async fn refresh_stale(app: &AppHandle, state: &Arc<AppState>) {
     .await
     .unwrap_or_default();
     for id in due {
-        spawn_refresh(app, state, id);
+        spawn_refresh(state, id);
     }
 }
 
 /// Settings command over [`refresh_models`].
 #[tauri::command]
 pub async fn refresh_provider_models(
-    app: AppHandle,
     state: State<'_, Arc<AppState>>,
     id: String,
 ) -> Result<ProviderView, CommandError> {
-    refresh_models(&app, &state, id).await
+    refresh_models(&state, id).await
 }
 
 fn apply_order(cfg: &mut Config, ids: Vec<String>) -> Result<(), CommandError> {
