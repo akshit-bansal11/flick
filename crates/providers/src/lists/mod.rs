@@ -1,5 +1,6 @@
 //! Model-list parsers, dispatched by preset id. Pure: they read an already fetched body.
 
+mod gemini;
 mod generic;
 mod openrouter;
 
@@ -11,6 +12,7 @@ use serde_json::Value;
 pub fn parse(preset_id: &str, v: &Value) -> Vec<ModelInfo> {
     match preset_id {
         "openrouter" => openrouter::parse(v),
+        "gemini" => gemini::parse(v),
         _ => generic::parse(v),
     }
 }

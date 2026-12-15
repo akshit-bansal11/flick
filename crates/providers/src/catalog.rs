@@ -40,7 +40,7 @@ pub struct Entry {
     /// USD per 1M output tokens.
     #[serde(default)]
     pub price_out: Option<f64>,
-    /// Docs URL the values came from.
+    /// Docs URLs (space separated) the values came from.
     #[serde(default)]
     pub source: String,
     /// Date the docs were read, `YYYY-MM-DD`.
@@ -132,7 +132,14 @@ mod tests {
                 || e.efforts.is_some()
                 || e.video.is_some();
             if facts {
-                assert!(e.source.starts_with("https://"), "{}", e.pattern);
+                assert!(
+                    e.source
+                        .split_whitespace()
+                        .all(|u| u.starts_with("https://")),
+                    "{}",
+                    e.pattern
+                );
+                assert!(!e.source.is_empty());
                 let d: Vec<&str> = e.checked.split('-').collect();
                 assert!(
                     d.len() == 3
