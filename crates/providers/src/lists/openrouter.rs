@@ -31,7 +31,7 @@ pub(super) fn parse(v: &Value) -> Vec<ModelInfo> {
                     .as_array()
                     .map(|a| a.iter().any(|x| x.as_str() == Some(what)))
             };
-            let modal = |what: &str| has_modality(&m["architecture"]["input_modalities"], what);
+            let modal = |what: &str| super::modality(&m["architecture"]["input_modalities"], what);
             Some(ModelInfo {
                 id,
                 efforts: has("supported_parameters", "reasoning").map(|r| {
@@ -49,11 +49,6 @@ pub(super) fn parse(v: &Value) -> Vec<ModelInfo> {
         })
         .take(MAX_FETCHED_MODELS)
         .collect()
-}
-
-fn has_modality(v: &Value, what: &str) -> Option<bool> {
-    v.as_array()
-        .map(|a| a.iter().any(|x| x.as_str() == Some(what)))
 }
 
 #[cfg(test)]

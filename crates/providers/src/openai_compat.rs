@@ -55,6 +55,11 @@ impl OpenAiCompat {
     }
 
     async fn fetch_model_list(&self) -> Result<Vec<ModelInfo>, ProviderError> {
+        match self.cfg.id.as_str() {
+            "ollama" => return lists::ollama::fetch(&self.http, &self.cfg.base_url).await,
+            "lmstudio" => return lists::lmstudio::fetch(&self.http, &self.cfg.base_url).await,
+            _ => {}
+        }
         let rb = authorize(&self.cfg, &self.keys, self.http.get(self.url("models"))).await?;
         let v = stream::get_json(rb).await?;
         Ok(lists::parse(&self.cfg.id, &v))
