@@ -3,7 +3,8 @@
 //! stops them all. The feature gates the hotkeys and offers the Commands (`>`) rows; capture, the
 //! overlay window, the clipboard, the recorder and the capture folder live in the shell, which acts
 //! while [`is_running`] is true.
-//! Every function works offline.
+//! The plain functions work offline. The AI functions (Text to AI, Screenshot to AI) are off by
+//! default and send what they capture, as captured, only when their hotkey or row runs.
 
 use crate::ctx::FeatureCtx;
 use crate::error::FeatureError;
@@ -27,7 +28,7 @@ pub fn is_running() -> bool {
     RUNNING.load(Ordering::Acquire)
 }
 
-/// Target languages offered for Translate (`?=`) and, later, Text to AI.
+/// Target languages offered for Translate (`?=`) and the AI prompts' `{language}`.
 pub const LANGUAGES: [&str; 48] = [
     "Arabic",
     "Bengali",
@@ -81,7 +82,7 @@ pub const LANGUAGES: [&str; 48] = [
 
 /// A Snip function: what happens once the area is chosen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "snake_case")]
 pub enum SnipFn {
     /// Read the text and copy it.
     Text,
@@ -91,10 +92,16 @@ pub enum SnipFn {
     Colour,
     /// Record the screen to the capture folder until stopped.
     Record,
+    /// Read the text and send it with a prompt to the Snip text model.
+    AiText,
+    /// Send the image with a prompt to the Snip image model.
+    AiShot,
+    /// Record the screen, then send the finished file with a prompt to the Snip video model.
+    AiVideo,
 }
 
 /// Every function with its Commands row title and lowercase keywords, in row order.
-const ROWS: [(SnipFn, &str, &[&str]); 4] = [
+const ROWS: [(SnipFn, &str, &[&str]); 7] = [
     (
         SnipFn::Text,
         "Copy text from the screen",
@@ -115,6 +122,21 @@ const ROWS: [(SnipFn, &str, &[&str]); 4] = [
         "Record the screen",
         &["record", "screen recording", "video"],
     ),
+    (
+        SnipFn::AiText,
+        "Text to AI",
+        &["text to ai", "translate", "ai", "ocr"],
+    ),
+    (
+        SnipFn::AiShot,
+        "Screenshot to AI",
+        &["screenshot to ai", "translate", "ai", "image"],
+    ),
+    (
+        SnipFn::AiVideo,
+        "Recording to AI",
+        &["recording to ai", "record", "ai", "video"],
+    ),
 ];
 
 impl SnipFn {
@@ -125,6 +147,9 @@ impl SnipFn {
             Self::Shot => "shot",
             Self::Colour => "colour",
             Self::Record => "record",
+            Self::AiText => "ai_text",
+            Self::AiShot => "ai_shot",
+            Self::AiVideo => "ai_video",
         }
     }
 
@@ -135,6 +160,29 @@ impl SnipFn {
             Self::Shot => "Screenshot",
             Self::Colour => "Copy colour",
             Self::Record => "Record",
+            Self::AiText => "Text to AI",
+            Self::AiShot => "Screenshot to AI",
+            Self::AiVideo => "Recording to AI",
+        }
+    }
+
+    /// True for the functions that send to an AI provider; they are off until switched on.
+    pub fn is_ai(self) -> bool {
+        matches!(self, Self::AiText | Self::AiShot | Self::AiVideo)
+    }
+
+    /// True for the functions that record the screen (their hotkey also stops a recording).
+    pub fn records(self) -> bool {
+        matches!(self, Self::Record | Self::AiVideo)
+    }
+
+    /// The prompt an AI function sends when its own is empty; `{language}` is the target language.
+    pub fn default_prompt(self) -> &'static str {
+        match self {
+            Self::AiText => DEFAULT_TEXT_PROMPT,
+            Self::AiShot => DEFAULT_SHOT_PROMPT,
+            Self::AiVideo => DEFAULT_VIDEO_PROMPT,
+            _ => "",
         }
     }
 
@@ -170,6 +218,24 @@ pub const COLOUR_FORMATS: [&str; 3] = ["hex", "rgb", "oklch"];
 pub const RECORD_SOUNDS: [&str; 4] = ["none", "mic", "system", "both"];
 /// Recording file formats (option values); the first is the default.
 pub const RECORD_FORMATS: [&str; 3] = ["mp4", "mp4-hevc", "wmv"];
+/// Text to AI's default prompt.
+pub const DEFAULT_TEXT_PROMPT: &str =
+    "Translate the following text into {language}. Reply with only the translation.";
+/// Screenshot to AI's default prompt.
+pub const DEFAULT_SHOT_PROMPT: &str =
+    "Translate the text in this image into {language}. Reply with only the translation.";
+/// Recording to AI's default prompt.
+pub const DEFAULT_VIDEO_PROMPT: &str = "Describe this video.";
+
+/// The prompt `f` sends: `prompt`, or `f`'s default when it is empty, with every `{language}`
+/// replaced by `language`.
+pub fn render_prompt(f: SnipFn, prompt: &str, language: &str) -> String {
+    let prompt = match prompt.trim() {
+        "" => f.default_prompt(),
+        p => p,
+    };
+    prompt.replace("{language}", language)
+}
 
 impl Area {
     /// The area named `s` (one of [`AREAS`]).
@@ -216,6 +282,28 @@ pub struct SnipOptions {
     pub record_sound: String,
     /// One of [`RECORD_FORMATS`].
     pub record_format: String,
+    /// Text to AI is on.
+    pub ai_text_enabled: bool,
+    /// Text to AI hotkey; empty = unbound.
+    pub ai_text_hotkey: String,
+    /// Text to AI prompt; empty = the default.
+    pub ai_text_prompt: String,
+    /// Screenshot to AI is on.
+    pub ai_shot_enabled: bool,
+    /// Screenshot to AI hotkey; empty = unbound.
+    pub ai_shot_hotkey: String,
+    /// Screenshot to AI prompt; empty = the default.
+    pub ai_shot_prompt: String,
+    /// The area Screenshot to AI starts with.
+    pub ai_shot_area: Area,
+    /// Recording to AI is on.
+    pub ai_video_enabled: bool,
+    /// Recording to AI hotkey (it also stops a recording); empty = unbound.
+    pub ai_video_hotkey: String,
+    /// Recording to AI prompt; empty = the default.
+    pub ai_video_prompt: String,
+    /// The area Recording to AI starts with.
+    pub ai_video_area: Area,
     /// Capture folder; empty = `Pictures\<App>`.
     pub folder: String,
     /// One of [`LANGUAGES`].
@@ -223,11 +311,14 @@ pub struct SnipOptions {
 }
 
 /// (function, default hotkey) in row order.
-const HOTKEYS: [(SnipFn, &str); 4] = [
+const HOTKEYS: [(SnipFn, &str); 7] = [
     (SnipFn::Text, "Alt+Shift+T"),
     (SnipFn::Shot, "Alt+Shift+S"),
     (SnipFn::Colour, "Alt+Shift+C"),
     (SnipFn::Record, "Alt+Shift+R"),
+    (SnipFn::AiText, ""),
+    (SnipFn::AiShot, "Alt+Shift+A"),
+    (SnipFn::AiVideo, ""),
 ];
 const DEFAULT_LANGUAGE: &str = "English";
 const DEFAULT_QUALITY: u8 = 90;
@@ -258,10 +349,17 @@ impl SnipOptions {
         let on = |f: SnipFn| {
             t.get(&format!("{}_enabled", f.id()))
                 .and_then(toml::Value::as_bool)
-                .unwrap_or(true)
+                .unwrap_or(!f.is_ai())
         };
-        let [text_hotkey, shot_hotkey, colour_hotkey, record_hotkey] =
-            HOTKEYS.map(|(f, d)| text(&format!("{}_hotkey", f.id()), d));
+        let [
+            text_hotkey,
+            shot_hotkey,
+            colour_hotkey,
+            record_hotkey,
+            ai_text_hotkey,
+            ai_shot_hotkey,
+            ai_video_hotkey,
+        ] = HOTKEYS.map(|(f, d)| text(&format!("{}_hotkey", f.id()), d));
         let area = |key: &str| {
             t.get(key)
                 .and_then(toml::Value::as_str)
@@ -289,6 +387,17 @@ impl SnipOptions {
             record_area: area("record_area"),
             record_sound: pick("record_sound", &RECORD_SOUNDS),
             record_format: pick("record_format", &RECORD_FORMATS),
+            ai_text_enabled: on(SnipFn::AiText),
+            ai_text_hotkey,
+            ai_text_prompt: text("ai_text_prompt", ""),
+            ai_shot_enabled: on(SnipFn::AiShot),
+            ai_shot_hotkey,
+            ai_shot_prompt: text("ai_shot_prompt", ""),
+            ai_shot_area: area("ai_shot_area"),
+            ai_video_enabled: on(SnipFn::AiVideo),
+            ai_video_hotkey,
+            ai_video_prompt: text("ai_video_prompt", ""),
+            ai_video_area: area("ai_video_area"),
             folder: text("folder", ""),
             target_language: text("target_language", DEFAULT_LANGUAGE),
         }
@@ -309,6 +418,9 @@ impl SnipOptions {
             SnipFn::Shot => self.shot_enabled,
             SnipFn::Colour => self.colour_enabled,
             SnipFn::Record => self.record_enabled,
+            SnipFn::AiText => self.ai_text_enabled,
+            SnipFn::AiShot => self.ai_shot_enabled,
+            SnipFn::AiVideo => self.ai_video_enabled,
         }
     }
 
@@ -319,7 +431,21 @@ impl SnipOptions {
             SnipFn::Shot => &self.shot_hotkey,
             SnipFn::Colour => &self.colour_hotkey,
             SnipFn::Record => &self.record_hotkey,
+            SnipFn::AiText => &self.ai_text_hotkey,
+            SnipFn::AiShot => &self.ai_shot_hotkey,
+            SnipFn::AiVideo => &self.ai_video_hotkey,
         }
+    }
+
+    /// The prompt AI function `f` sends, rendered with the target language.
+    pub fn prompt(&self, f: SnipFn) -> String {
+        let raw = match f {
+            SnipFn::AiText => self.ai_text_prompt.as_str(),
+            SnipFn::AiShot => self.ai_shot_prompt.as_str(),
+            SnipFn::AiVideo => self.ai_video_prompt.as_str(),
+            _ => "",
+        };
+        render_prompt(f, raw, &self.target_language)
     }
 
     /// The hotkeys to bind, in row order: each function that is on and has one. A function that
@@ -394,7 +520,7 @@ impl Feature for Snip {
         "v0.0.1"
     }
     fn description(&self) -> &'static str {
-        "Hotkeys that copy text from the screen, take a screenshot, copy a colour or record the screen. Everything works offline."
+        "Hotkeys that copy text from the screen, take a screenshot, copy a colour or record the screen, all offline. Optional AI functions send text or images to your model."
     }
     fn default_enabled(&self) -> bool {
         true
@@ -421,7 +547,18 @@ impl Feature for Snip {
                 f.label(),
                 help,
                 FieldKind::Bool,
-                serde_json::json!(true),
+                serde_json::json!(!f.is_ai()),
+            )
+        };
+        let prompt = |f: SnipFn| {
+            field(
+                &format!("{}_prompt", f.id()),
+                "Prompt",
+                "What the model is asked. {language} becomes the Translate into language. Empty means the default.",
+                FieldKind::LongText {
+                    placeholder: f.default_prompt().into(),
+                },
+                serde_json::json!(""),
             )
         };
         let [
@@ -429,6 +566,9 @@ impl Feature for Snip {
             (_, shot_key),
             (_, colour_key),
             (_, record_key),
+            (_, ai_text_key),
+            (_, ai_shot_key),
+            (_, ai_video_key),
         ] = HOTKEYS;
         let fields = vec![
             switch(SnipFn::Text, "Reads the text in the area and copies it."),
@@ -498,6 +638,38 @@ impl Feature for Snip {
                 select(&RECORD_FORMATS),
                 serde_json::json!(RECORD_FORMATS[0]),
             ),
+            switch(
+                SnipFn::AiText,
+                "Reads the text in the area on this PC, then sends that text and the prompt to the Text to AI model (Settings > Models). Nothing is sent until you run it; text that looks like a secret is never sent.",
+            ),
+            hotkey(SnipFn::AiText, ai_text_key),
+            prompt(SnipFn::AiText),
+            switch(
+                SnipFn::AiShot,
+                "Sends the image of the area, at full size, and the prompt to the Screenshot to AI model (Settings > Models). Nothing is sent until you run it; an image whose text looks like a secret is never sent.",
+            ),
+            hotkey(SnipFn::AiShot, ai_shot_key),
+            prompt(SnipFn::AiShot),
+            field(
+                "ai_shot_area",
+                "Area",
+                "Rectangle and window open the overlay (Tab switches between them). Screen sends the whole monitor at once.",
+                select(&AREAS),
+                serde_json::json!(AREAS[0]),
+            ),
+            switch(
+                SnipFn::AiVideo,
+                "Records like Record, then sends the whole recording, as recorded, and the prompt to the Recording to AI model (Settings > Models). A video cannot be checked for secrets. Always saved as mp4 (H.264), whatever the Record format; sound follows Record. Nothing is sent until you stop the recording.",
+            ),
+            hotkey(SnipFn::AiVideo, ai_video_key),
+            prompt(SnipFn::AiVideo),
+            field(
+                "ai_video_area",
+                "Area",
+                "Rectangle and window open the overlay (Tab switches between them). Screen starts at once.",
+                select(&AREAS),
+                serde_json::json!(AREAS[0]),
+            ),
             field(
                 "folder",
                 "Capture folder",
@@ -508,7 +680,7 @@ impl Feature for Snip {
             field(
                 "target_language",
                 "Translate into",
-                "Used by Translate (?=).",
+                "Used by Translate (?=) and as {language} in the AI prompts.",
                 select(&LANGUAGES),
                 serde_json::json!(DEFAULT_LANGUAGE),
             ),
@@ -559,6 +731,22 @@ mod tests {
             ]
         );
         assert!(o.text_enabled && o.shot_enabled && o.colour_enabled && o.record_enabled);
+        assert!(!o.ai_text_enabled && !o.ai_shot_enabled && !o.ai_video_enabled);
+        assert_eq!(
+            (o.ai_video_hotkey.as_str(), o.ai_video_area),
+            ("", Area::Rectangle)
+        );
+        assert_eq!(o.prompt(SnipFn::AiVideo), "Describe this video.");
+        assert!(SnipFn::AiVideo.records() && SnipFn::Record.records() && !SnipFn::Shot.records());
+        assert_eq!(
+            (o.ai_text_hotkey.as_str(), o.ai_shot_hotkey.as_str()),
+            ("", "Alt+Shift+A")
+        );
+        assert_eq!(o.ai_shot_area, Area::Rectangle);
+        assert_eq!(
+            (o.ai_text_prompt.as_str(), o.ai_shot_prompt.as_str()),
+            ("", "")
+        );
         assert_eq!(o.record_area, Area::Rectangle);
         assert_eq!(
             (o.record_sound.as_str(), o.record_format.as_str()),
@@ -632,6 +820,57 @@ mod tests {
         assert!(bad("record_format = \"webm\""));
         assert!(bad("record_sound = \"loud\""));
         assert!(bad("record_area = \"moon\""));
+        assert!(bad("ai_text_prompt = 3"));
+        let long = |n: usize, c: &str| format!("ai_shot_prompt = \"{}\"", c.repeat(n));
+        assert!(bad(&long(crate::schema::MAX_LONG_TEXT + 1, "a")));
+        assert!(!bad(&long(crate::schema::MAX_LONG_TEXT, "é")));
+        let default = |k: &str| {
+            s.fields
+                .iter()
+                .find(|f| f.key == k)
+                .map(|f| f.default.clone())
+        };
+        assert_eq!(default("ai_text_enabled"), Some(serde_json::json!(false)));
+        assert_eq!(default("ai_shot_enabled"), Some(serde_json::json!(false)));
+        assert_eq!(default("ai_text_hotkey"), Some(serde_json::json!("")));
+        assert_eq!(
+            default("ai_shot_hotkey"),
+            Some(serde_json::json!("Alt+Shift+A"))
+        );
+    }
+
+    #[test]
+    fn ai_functions_bind_only_once_switched_on() {
+        let o = opts("ai_shot_enabled = true\nai_text_enabled = true\nai_video_enabled = true");
+        let ai: Vec<_> = o.hotkeys().into_iter().filter(|(f, _)| f.is_ai()).collect();
+        // Text to AI ships unbound and so does Recording to AI, so only Screenshot to AI holds a key.
+        assert_eq!(ai, [(SnipFn::AiShot, "Alt+Shift+A".to_owned())]);
+        let o = opts("ai_text_enabled = true\nai_text_hotkey = \"Alt+Shift+X\"");
+        assert!(
+            o.hotkeys()
+                .contains(&(SnipFn::AiText, "Alt+Shift+X".to_owned()))
+        );
+    }
+
+    #[test]
+    fn prompts_render_the_language() {
+        assert_eq!(
+            render_prompt(SnipFn::AiText, "Into {language}: {language}", "French"),
+            "Into French: French"
+        );
+        assert_eq!(
+            render_prompt(SnipFn::AiText, "Summarise.", "French"),
+            "Summarise."
+        );
+        assert_eq!(
+            render_prompt(SnipFn::AiShot, "  ", "Hindi"),
+            "Translate the text in this image into Hindi. Reply with only the translation."
+        );
+        let o = opts("target_language = \"German\"\nai_text_prompt = \"\"");
+        assert_eq!(
+            o.prompt(SnipFn::AiText),
+            "Translate the following text into German. Reply with only the translation."
+        );
     }
 
     #[test]
@@ -647,6 +886,11 @@ mod tests {
         assert_eq!(titles(&all, "eyedropper"), ["Copy a colour"]);
         assert_eq!(titles(&all, "color"), ["Copy a colour"]);
         assert_eq!(titles(&all, "record"), ["Record the screen"]);
+        // The AI functions are off by default, so they have no rows until switched on.
+        assert!(titles(&all, "to ai").is_empty());
+        let ai = opts("ai_shot_enabled = true");
+        assert!(titles(&ai, "screenshot to ai").contains(&"Screenshot to AI".to_owned()));
+        assert!(!titles(&ai, "text to ai").contains(&"Text to AI".to_owned()));
         assert!(titles(&all, "").is_empty());
         let off = opts("shot_enabled = false");
         assert_eq!(titles(&off, "snip"), ["Copy text from the screen"]);
@@ -665,7 +909,7 @@ mod tests {
 
     #[test]
     fn kind_serializes_by_id() {
-        for f in [SnipFn::Text, SnipFn::Shot, SnipFn::Colour, SnipFn::Record] {
+        for f in ROWS.map(|r| r.0) {
             assert_eq!(serde_json::to_value(f).unwrap(), f.id());
         }
     }

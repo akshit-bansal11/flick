@@ -38,17 +38,16 @@ pub struct TranslateResult {
     conversational: String,
     provider: String,
     model: String,
-    text_only: bool,
 }
 
 /// Maps a hub failure to `no_provider`, `offline` or `provider`. `all_failed` reports the last
 /// provider's reason instead of the generic "every provider failed".
-fn hub_error(code: &str, message: &str, last_reason: Option<&str>) -> CommandError {
+pub(crate) fn hub_error(code: &str, message: &str, last_reason: Option<&str>) -> CommandError {
     if code == "no_provider" {
         return CommandError::new(
             "no_provider",
             format!(
-                "Translate needs an AI provider. {APP_DISPLAY_NAME} sends nothing until you add one."
+                "This needs an AI provider. {APP_DISPLAY_NAME} sends nothing until you add one."
             ),
         );
     }

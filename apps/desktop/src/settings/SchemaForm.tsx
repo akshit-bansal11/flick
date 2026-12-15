@@ -111,6 +111,17 @@ export function SchemaForm({ fields, options, onSave }: Props) {
             onChange={(e) => set(f.key, e.target.value)}
           />
         );
+      case "longText":
+        return (
+          <textarea
+            className="s-input s-textarea"
+            aria-label={f.label}
+            placeholder={k.placeholder}
+            rows={4}
+            value={typeof v === "string" ? v : ""}
+            onChange={(e) => set(f.key, e.target.value)}
+          />
+        );
       case "select":
         return (
           <select

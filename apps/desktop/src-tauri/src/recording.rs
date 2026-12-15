@@ -5,14 +5,17 @@
 //! the tray tooltip says how to stop. The same hotkey, Esc, a left click on the tray icon,
 //! switching Snip off, quitting or a recorder error stops and finalizes the file; the result is a
 //! notification and `snip://recorded { path, durationMs, bytes }` (to every window).
+//! Recording to AI records the same way, always as mp4, and then hands the saved file to
+//! `snip_ai::send_video`.
 use crate::commands::{blocking, snip_files};
 use crate::error::CommandError;
 use crate::snip::{self, Target};
+use crate::snip_ai::VideoFile;
 use crate::state::AppState;
 use ::snip::RecordError;
 use ::snip::record::{Area, Format, RecordConfig, Recorder, Saved, Sound};
 use chrono::{Datelike, Timelike};
-use features::snip::SnipOptions;
+use features::snip::{SnipFn, SnipOptions};
 use parking_lot::Mutex;
 use serde::Serialize;
 use std::sync::Arc;
@@ -26,12 +29,42 @@ const WATCH: Duration = Duration::from_millis(500);
 /// Time for the hidden overlay to leave the screen before the first frame is taken.
 const HIDE_SETTLE: Duration = Duration::from_millis(120);
 
+/// A recording in progress.
+struct Active {
+    recorder: Recorder,
+    /// Recording to AI: the finished file goes to the video model.
+    ai: bool,
+    /// Origin of the recorded monitor, where the Recording to AI card shows.
+    origin: (i32, i32),
+}
+
 /// The recording in progress.
-static ACTIVE: Mutex<Option<Recorder>> = Mutex::new(None);
+static ACTIVE: Mutex<Option<Active>> = Mutex::new(None);
 
 /// True while a recording runs.
 pub fn is_recording() -> bool {
     ACTIVE.lock().is_some()
+}
+
+/// The function of the recording in progress: Record or Recording to AI.
+pub fn recording_kind() -> Option<SnipFn> {
+    ACTIVE.lock().as_ref().map(|a| {
+        if a.ai {
+            SnipFn::AiVideo
+        } else {
+            SnipFn::Record
+        }
+    })
+}
+
+/// The file format: the Record setting, but always mp4 for Recording to AI (the video input
+/// providers take).
+fn record_format(opts: &SnipOptions, ai: bool) -> Format {
+    if ai {
+        Format::Mp4
+    } else {
+        Format::parse(&opts.record_format).unwrap_or_default()
+    }
 }
 
 /// What a Record press does.
@@ -113,8 +146,14 @@ fn set_tip(app: &AppHandle, tip: &str) {
     }
 }
 
-/// Starts recording `area` of the monitor at `origin` with the saved Record options. Blocking.
-pub fn begin(app: &AppHandle, origin: (i32, i32), area: Area) -> Result<(), CommandError> {
+/// Starts recording `area` of the monitor at `origin` with the saved Record options; `ai` is
+/// Recording to AI. Blocking.
+pub fn begin(
+    app: &AppHandle,
+    origin: (i32, i32),
+    area: Area,
+    ai: bool,
+) -> Result<(), CommandError> {
     if is_recording() {
         return Err(CommandError::new(
             "recording",
@@ -123,7 +162,7 @@ pub fn begin(app: &AppHandle, origin: (i32, i32), area: Area) -> Result<(), Comm
     }
     let state = app.state::<Arc<AppState>>();
     let opts = SnipOptions::from_config(&state.config.load());
-    let format = Format::parse(&opts.record_format).unwrap_or_default();
+    let format = record_format(&opts, ai);
     if format == Format::Mp4Hevc && !::snip::record::sink::probe_hevc() {
         return Err(CommandError::new(
             "hevc",
@@ -153,12 +192,21 @@ pub fn begin(app: &AppHandle, origin: (i32, i32), area: Area) -> Result<(), Comm
             return Err(record_error(e));
         }
     };
-    *ACTIVE.lock() = Some(recorder);
+    *ACTIVE.lock() = Some(Active {
+        recorder,
+        ai,
+        origin,
+    });
     tracing::info!("recording started");
     if let Err(err) = crate::hotkey::sync_record_stop(app, true) {
         tracing::warn!(%err.message, "Esc not held; the Record hotkey still stops");
     }
-    set_tip(app, &recording_tip(&opts.record_hotkey));
+    let hotkey = if ai {
+        &opts.ai_video_hotkey
+    } else {
+        &opts.record_hotkey
+    };
+    set_tip(app, &recording_tip(hotkey));
     watch(app.clone());
     Ok(())
 }
@@ -169,21 +217,48 @@ fn watch(app: AppHandle) {
         loop {
             tokio::time::sleep(WATCH).await;
             let ended = match ACTIVE.lock().as_ref() {
-                Some(r) => !r.is_running(),
+                Some(a) => !a.recorder.is_running(),
                 None => return,
             };
             if ended {
-                stop(&app);
+                stop_with(&app, Stop::Ended);
                 return;
             }
         }
     });
 }
 
-/// Stops the recording, if any, and finalizes it off the calling thread; the result is a
-/// notification and `snip://recorded`. Also the Esc stop hook.
+/// Why a recording stopped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stop {
+    /// The user stopped it: the hotkey, Esc or the tray.
+    User,
+    /// Snip or the recording's function was switched off, or the app is closing it.
+    Off,
+    /// It ended by itself: a write error or a closed window.
+    Ended,
+}
+
+/// Whether a stopped recording goes to the video model: only a Recording to AI that the user
+/// stopped. A recording stopped by an off switch or an error is saved and never sent.
+fn uploads(cause: Stop, ai: bool) -> bool {
+    ai && cause == Stop::User
+}
+
+/// The user stops the recording (hotkey, Esc, tray); also the Esc stop hook.
 pub fn stop(app: &AppHandle) {
-    let Some(mut recorder) = ACTIVE.lock().take() else {
+    stop_with(app, Stop::User);
+}
+
+/// Stops the recording, if any, and finalizes it off the calling thread; the result is a
+/// notification and `snip://recorded`, then, per [`uploads`], Recording to AI sends the file.
+pub fn stop_with(app: &AppHandle, cause: Stop) {
+    let Some(Active {
+        mut recorder,
+        ai,
+        origin,
+    }) = ACTIVE.lock().take()
+    else {
         return;
     };
     let app = app.clone();
@@ -195,7 +270,15 @@ pub fn stop(app: &AppHandle) {
         .await;
         release(&app);
         match done {
-            Ok((saved, cause)) => report(&app, saved, cause),
+            Ok((saved, error)) => {
+                // A recorder error means it ended by itself, whatever stopped it.
+                let stopped = if error.is_some() { Stop::Ended } else { cause };
+                if let Some(file) = report(&app, saved, error)
+                    && uploads(stopped, ai)
+                {
+                    crate::snip_ai::send_video(app, file, origin).await;
+                }
+            }
             Err(err) => {
                 tracing::warn!(%err, "recording stop task failed");
                 snip::notify(&app, "The recording could not be finished.");
@@ -206,8 +289,8 @@ pub fn stop(app: &AppHandle) {
 
 /// Finalizes a running recording on the calling thread; for quitting.
 pub fn stop_on_exit() {
-    if let Some(mut recorder) = ACTIVE.lock().take()
-        && let Err(err) = recorder.stop()
+    if let Some(mut active) = ACTIVE.lock().take()
+        && let Err(err) = active.recorder.stop()
     {
         tracing::warn!(%err, "finalizing the recording on exit failed");
     }
@@ -221,12 +304,18 @@ fn release(app: &AppHandle) {
     set_tip(app, &app.package_info().name);
 }
 
-fn report(app: &AppHandle, saved: Result<Saved, RecordError>, cause: Option<RecordError>) {
+/// Notifies and emits `snip://recorded`; the saved file, if any.
+fn report(
+    app: &AppHandle,
+    saved: Result<Saved, RecordError>,
+    cause: Option<RecordError>,
+) -> Option<VideoFile> {
     let saved = match saved {
         Ok(s) => s,
         Err(e) => {
             tracing::warn!(%e, "recording failed");
-            return snip::notify(app, &e.to_string());
+            snip::notify(app, &e.to_string());
+            return None;
         }
     };
     let name = saved
@@ -245,9 +334,15 @@ fn report(app: &AppHandle, saved: Result<Saved, RecordError>, cause: Option<Reco
         duration_ms: u64::try_from(saved.duration.as_millis()).unwrap_or(u64::MAX),
         bytes: saved.bytes,
     };
-    if let Err(err) = app.emit("snip://recorded", event) {
+    if let Err(err) = app.emit("snip://recorded", &event) {
         tracing::warn!(%err, "emit failed");
     }
+    Some(VideoFile {
+        name,
+        path: event.path,
+        bytes: event.bytes,
+        duration_ms: event.duration_ms,
+    })
 }
 
 /// Starts recording `target` of the overlay's capture: hides the overlay first so it is not
@@ -255,11 +350,12 @@ fn report(app: &AppHandle, saved: Result<Saved, RecordError>, cause: Option<Reco
 #[tauri::command]
 pub async fn snip_record_start(app: AppHandle, target: Target) -> Result<(), CommandError> {
     let (origin, area) = snip::record_area(target)?;
+    let ai = snip::session_kind() == Some(SnipFn::AiVideo);
     snip::hide(&app);
     let handle = app.clone();
     let started = blocking(move || {
         std::thread::sleep(HIDE_SETTLE);
-        begin(&handle, origin, area)
+        begin(&handle, origin, area, ai)
     })
     .await;
     match started {
@@ -287,6 +383,25 @@ mod tests {
         // Recording: the press stops it, even if an overlay is open for another function.
         assert_eq!(press(true, false), Press::Stop);
         assert_eq!(press(true, true), Press::Stop);
+    }
+
+    #[test]
+    fn only_a_user_stop_sends_a_recording_to_ai() {
+        assert!(uploads(Stop::User, true));
+        assert!(!uploads(Stop::Off, true));
+        assert!(!uploads(Stop::Ended, true));
+        assert!(!uploads(Stop::User, false));
+    }
+
+    #[test]
+    fn recording_to_ai_is_always_mp4() {
+        let opts = SnipOptions {
+            record_format: "wmv".into(),
+            ..SnipOptions::default()
+        };
+        assert_eq!(record_format(&opts, true), Format::Mp4);
+        assert_eq!(record_format(&opts, false), Format::Wmv);
+        assert_eq!(recording_kind(), None);
     }
 
     #[test]

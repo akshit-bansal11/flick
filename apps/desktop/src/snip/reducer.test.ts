@@ -236,4 +236,80 @@ describe("snip reducer", () => {
     expect(showsCard(failed)).toBe(true);
     expect(failed).toMatchObject({ phase: "error", closing: false, error: { message } });
   });
+
+  it("shows the AI card while it works, then the answer", () => {
+    const working = reduce(dragged("ai_text"), { type: "up" });
+    expect(working.job).toMatchObject({ kind: "ai_text", force: false });
+    expect(showsCard(working)).toBe(true);
+    const ai = {
+      original: "hola",
+      thumbnail: "",
+      result: "hello",
+      provider: "p",
+      model: "m",
+      auto: true,
+    };
+    const done = reduce(working, { type: "done", id: 1, result: { kind: "ai", ai } });
+    expect(done).toMatchObject({ phase: "result", result: { kind: "ai", ai }, closing: false });
+    // A plain snip shows no card while it works.
+    expect(showsCard(reduce(dragged("text"), { type: "up" }))).toBe(false);
+  });
+
+  it("sends the whole screen at once for Screenshot to AI", () => {
+    const s = started("ai_shot", "screen");
+    expect(s.phase).toBe("working");
+    expect(s.job).toMatchObject({ kind: "ai_shot", target: "screen", force: false });
+    expect(started("shot", "screen").phase).toBe("idle");
+  });
+
+  it("reruns a failed AI job, with force after a warning", () => {
+    const over = { type: "move", point: { x: 150, y: 150 } } as const;
+    const sent = run(started("ai_shot", "window"), over, key("Enter"));
+    const warned = { code: "protected", message: "" };
+    const failed = reduce(sent, { type: "fail", id: 1, error: warned });
+    const forced = reduce(failed, { type: "rerun", force: true });
+    expect(forced).toMatchObject({ phase: "working", error: null });
+    expect(forced.job).toMatchObject({ id: 2, target: { window: 0 }, force: true });
+    const offline = { code: "offline", message: "" };
+    const failedAgain = reduce(forced, { type: "fail", id: 2, error: offline });
+    const retried = reduce(failedAgain, { type: "rerun", force: false });
+    expect(retried.job).toMatchObject({ id: 3, force: true });
+    // Only an error can be rerun.
+    expect(reduce(sent, { type: "rerun", force: true })).toBe(sent);
+  });
+
+  it("opens a card of its own for a recording sent to AI, then shows its answer", () => {
+    const file = { name: "rec.mp4", path: "D:\\rec.mp4", bytes: 9, durationMs: 1500 };
+    const progress = { stage: "reading", file } as const;
+    const reading = reduce(initialState, { type: "video", progress, screen: SCREEN });
+    expect(reading).toMatchObject({ phase: "working", kind: "ai_video", video: file });
+    expect(showsCard(reading)).toBe(true);
+    const next = { stage: "sending", file } as const;
+    const sending = reduce(reading, { type: "video", progress: next, screen: SCREEN });
+    expect(sending).toMatchObject({ stage: "sending", epoch: reading.epoch });
+    const ai = {
+      original: "",
+      thumbnail: "",
+      result: "A cat.",
+      provider: "p",
+      model: "m",
+      auto: true,
+    };
+    const done = { file, result: ai, error: null };
+    const answered = reduce(sending, { type: "videoDone", done, screen: SCREEN });
+    expect(answered).toMatchObject({ phase: "result", result: { kind: "ai", ai }, stage: null });
+    const error = { code: "too_large", message: "The recording is larger than the 14 MB" };
+    const lost = { ...done, result: null, error };
+    const failed = reduce(sending, { type: "videoDone", done: lost, screen: SCREEN });
+    expect(failed).toMatchObject({ phase: "error", error });
+    // Closed by the user (which cancels): a late answer does not reopen the card.
+    const closed = reduce(sending, key("Escape"));
+    expect(reduce(closed, { type: "videoDone", done, screen: SCREEN })).toBe(closed);
+  });
+
+  it("picks the area for Recording to AI like Record", () => {
+    const s = reduce(dragged("ai_video"), { type: "up" });
+    expect(s.job).toMatchObject({ kind: "ai_video", target: { rect: s.rect } });
+    expect(showsCard(s)).toBe(false);
+  });
 });

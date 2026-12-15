@@ -36,7 +36,11 @@
 //!   recording `target` (as for `snip_shot`) to `rec-YYYYMMDD-HHMMSS[-N].<ext>`; on success the
 //!   capture is dropped, on failure the overlay comes back. Errors: `no_audio_device`, `hevc`,
 //!   `unsupported`, `record`, `save`, `recording`, `invalid_folder`, `no_selection`, `no_capture`.
-//! - `snip_close() -> ()`: drops the capture, hides the overlay.
+//! - `snip_ai_text(rect)` and `snip_ai_shot(target, force)` (in `snip_ai.rs`): Text to AI and
+//!   Screenshot to AI; `kind` is then `"ai_text" | "ai_shot"`. Recording to AI (`"ai_video"`)
+//!   picks its area like Record; once stopped, the overlay shows a card of its own driven by
+//!   `snip://ai-progress` and `snip://ai-result` (see `snip_ai.rs`).
+//! - `snip_close() -> ()`: drops the capture, cancels an AI request in flight, hides the overlay.
 use crate::commands::{blocking, snip_files};
 use crate::error::CommandError;
 use crate::recording;
@@ -167,7 +171,7 @@ fn capture_error(e: SnipError) -> CommandError {
     }
 }
 
-fn ocr_error(e: OcrError) -> CommandError {
+pub(crate) fn ocr_error(e: OcrError) -> CommandError {
     match e {
         OcrError::NoLanguage => CommandError::new(
             "no_language",
@@ -177,7 +181,7 @@ fn ocr_error(e: OcrError) -> CommandError {
     }
 }
 
-fn no_text() -> CommandError {
+pub(crate) fn no_text() -> CommandError {
     CommandError::new(
         "no_text",
         "No text found in this area. Try a larger area or higher zoom.",
@@ -259,7 +263,7 @@ fn with_shot<T>(
 }
 
 /// The pixels of `target` in the current capture.
-fn crop(target: Target) -> Result<RgbaImage, CommandError> {
+pub(crate) fn crop(target: Target) -> Result<RgbaImage, CommandError> {
     with_shot(|session, s| {
         let px =
             target_pixels(target, s.scale, s.size, &session.frames).ok_or_else(no_selection)?;
@@ -381,11 +385,8 @@ pub fn start(app: &AppHandle, kind: SnipFn) {
         tracing::info!("snip skipped: the feature is off");
         return;
     }
-    if kind == SnipFn::Record {
-        let choosing = SESSION
-            .lock()
-            .as_ref()
-            .is_some_and(|s| s.kind == SnipFn::Record);
+    if kind.records() {
+        let choosing = SESSION.lock().as_ref().is_some_and(|s| s.kind.records());
         match recording::press(recording::is_recording(), choosing) {
             recording::Press::Stop => return recording::stop(app),
             recording::Press::Ignore => return,
@@ -400,7 +401,9 @@ pub fn start(app: &AppHandle, kind: SnipFn) {
     let area = match kind {
         SnipFn::Shot => opts.shot_area,
         SnipFn::Record => opts.record_area,
-        SnipFn::Text | SnipFn::Colour => Area::Rectangle,
+        SnipFn::AiShot => opts.ai_shot_area,
+        SnipFn::AiVideo => opts.ai_video_area,
+        SnipFn::Text | SnipFn::Colour | SnipFn::AiText => Area::Rectangle,
     };
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -430,10 +433,11 @@ pub fn start(app: &AppHandle, kind: SnipFn) {
                 format!("capture task failed: {e}"),
             ))
         });
-        if area == Area::Screen {
+        // Text and Screenshot to AI show their answer in the overlay, so their screen area opens it.
+        if area == Area::Screen && (kind.records() || !kind.is_ai()) {
             let shot = captured.map(|(shot, _)| shot);
-            if kind == SnipFn::Record {
-                record_screen(&app, shot).await;
+            if kind.records() {
+                record_screen(&app, shot, kind == SnipFn::AiVideo).await;
             } else {
                 screen_shot(&app, shot).await;
             }
@@ -507,10 +511,12 @@ async fn screen_shot(app: &AppHandle, captured: Result<Shot, CommandError>) {
 }
 
 /// Records the whole monitor without the overlay; a failure is a notification.
-async fn record_screen(app: &AppHandle, captured: Result<Shot, CommandError>) {
+async fn record_screen(app: &AppHandle, captured: Result<Shot, CommandError>, ai: bool) {
     let handle = app.clone();
     let result = match captured {
-        Ok(shot) => blocking(move || recording::begin(&handle, shot.origin, RecArea::Screen)).await,
+        Ok(shot) => {
+            blocking(move || recording::begin(&handle, shot.origin, RecArea::Screen, ai)).await
+        }
         Err(e) => Err(e),
     };
     if let Err(e) = result {
@@ -531,6 +537,29 @@ pub(crate) fn record_area(target: Target) -> Result<((i32, i32), RecArea), Comma
         };
         Ok((s.origin, area))
     })
+}
+
+/// The function of the overlay's current capture.
+pub(crate) fn session_kind() -> Option<SnipFn> {
+    SESSION.lock().as_ref().map(|s| s.kind)
+}
+
+/// Shows the overlay, with no capture, over the monitor at `origin` for a card of its own
+/// (Recording to AI).
+pub(crate) fn show_card(app: &AppHandle, origin: (i32, i32)) {
+    *SESSION.lock() = None;
+    let bounds = window::monitor_at(app, f64::from(origin.0), f64::from(origin.1))
+        .ok()
+        .flatten()
+        .map(|m| {
+            (
+                (m.position().x, m.position().y),
+                (m.size().width, m.size().height),
+            )
+        });
+    if let Err(err) = open_window(app, bounds) {
+        tracing::warn!(%err, "snip window failed");
+    }
 }
 
 /// Shows the overlay again (after a recording failed to start), keeping its capture.
@@ -583,8 +612,9 @@ pub(crate) fn hide(app: &AppHandle) {
     }
 }
 
-/// Drops the capture and hides the overlay.
+/// Drops the capture, cancels an AI request in flight and hides the overlay.
 pub fn close(app: &AppHandle) {
+    crate::snip_ai::cancel();
     *SESSION.lock() = None;
     hide(app);
 }
@@ -592,7 +622,7 @@ pub fn close(app: &AppHandle) {
 /// Feature off: no capture, no overlay, and a running recording is stopped and saved.
 pub fn stop(app: &AppHandle) {
     close(app);
-    recording::stop(app);
+    recording::stop_with(app, recording::Stop::Off);
 }
 
 /// The current capture's start payload.

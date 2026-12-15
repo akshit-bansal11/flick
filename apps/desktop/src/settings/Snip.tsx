@@ -134,7 +134,7 @@ export function Snip() {
     else void save(key, combo);
   };
 
-  /** One field's row, by its kind: switch, hotkey, select or number. */
+  /** One field's row, by its kind: switch, hotkey, select, prompt or number. */
   const row = (f: Field, title: string) => {
     if (f.key.endsWith("_enabled")) {
       return (
@@ -170,6 +170,22 @@ export function Snip() {
               </option>
             ))}
           </select>
+        </SettingRow>
+      );
+    }
+    if (f.kind.type === "longText") {
+      return (
+        <SettingRow key={f.key} label={f.label} description={f.help} body={fail(f.key)}>
+          <textarea
+            className="s-input s-textarea"
+            aria-label={`${title} prompt`}
+            placeholder={f.kind.placeholder}
+            rows={3}
+            defaultValue={text(f.key)}
+            onBlur={(e) => {
+              if (e.target.value !== text(f.key)) void save(f.key, e.target.value);
+            }}
+          />
         </SettingRow>
       );
     }
@@ -253,7 +269,7 @@ export function Snip() {
         <Section title="Translate">
           <SettingRow
             label={language.label}
-            description="Used by Translate (?=). It needs a provider; add one in Providers."
+            description="Used by Translate (?=) and as {language} in the AI prompts. They need a provider; add one in Providers."
             body={fail(language.key)}
           >
             <select

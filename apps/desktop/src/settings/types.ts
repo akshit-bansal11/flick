@@ -64,6 +64,7 @@ export type FieldKind =
   | { type: "bool" }
   | { type: "number"; min: number; max: number; step: number }
   | { type: "text"; placeholder: string }
+  | { type: "longText"; placeholder: string }
   | { type: "select"; options: string[] }
   | { type: "stringList" }
   | { type: "keyedList"; columns: Column[] }
