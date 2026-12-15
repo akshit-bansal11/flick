@@ -1,8 +1,9 @@
-//! Win32 and WinRT wrappers used by several crates: power and session, recycle bin, Explorer restart, radios, media session, port tables, UI Automation, window switching, clipboard watching, paste and dark mode. Allowed unsafe code, each block with a SAFETY comment.
+//! Win32 and WinRT wrappers used by several crates: power and session, recycle bin, Explorer restart, radios, media session, port tables, UI Automation, window switching, clipboard watching, paste, dark mode and the folder picker. Allowed unsafe code, each block with a SAFETY comment.
 
 pub mod clipboard;
 pub mod clipboard_watch;
 pub mod com;
+pub mod dialog;
 pub mod drives;
 pub mod dwm;
 pub mod error;
