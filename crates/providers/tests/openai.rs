@@ -205,7 +205,7 @@ async fn probe_body_over_cap_is_decode_error() {
     let s = MockServer::start().await;
     Mock::given(method("GET"))
         .and(path("/v1/models"))
-        .respond_with(ResponseTemplate::new(200).set_body_string("a".repeat((1 << 20) + 1)))
+        .respond_with(ResponseTemplate::new(200).set_body_string("a".repeat((8 << 20) + 1)))
         .mount(&s)
         .await;
     let r = client(&s, false, Arc::new(NoKeys)).probe().await;
@@ -222,7 +222,7 @@ async fn oversize_sse_line_is_decode_error() {
             "data: {}
 
 ",
-            "a".repeat((1 << 20) + 1)
+            "a".repeat((8 << 20) + 1)
         )),
     )
     .await;
