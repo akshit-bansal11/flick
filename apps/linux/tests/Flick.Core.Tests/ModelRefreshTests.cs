@@ -10,7 +10,7 @@ public sealed class ModelRefreshTests
         var overlong = new string('a', 150);
         var records = ModelRefresh.RecordsFrom([new ModelInfo(" m1 "), new ModelInfo("m1"), new ModelInfo("  "), new ModelInfo(overlong)], local: false);
 
-        Assert.Equal(new[] { "m1", new string('a', 100) }, records.Select(r => r.Id));
+        Assert.Equal<string>(["m1", new string('a', 100)], records.Select(r => r.Id));
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public sealed class ModelRefreshTests
 
         entry = config.Providers.Entries["openai"];
         Assert.Equal("first", entry.Model);
-        Assert.Equal(new[] { "cheap", "dear", "unknown" }, entry.Models);
+        Assert.Equal<string>(["cheap", "dear", "unknown"], entry.Models);
     }
 
     [Fact]
@@ -71,8 +71,8 @@ public sealed class ModelRefreshTests
 
         Assert.True(store.Replace("openai", [new ModelRecord("m", ModelCaps.Unknown)], "2026-12-15T00:00:00Z"));
 
-        Assert.Equal(new[] { "m" }, store.Current.Providers["openai"].Select(r => r.Id));
-        Assert.Equal(new[] { "m" }, ModelIndex.FromJson(written!).Providers["openai"].Select(r => r.Id));
+        Assert.Equal<string>(["m"], store.Current.Providers["openai"].Select(r => r.Id));
+        Assert.Equal<string>(["m"], ModelIndex.FromJson(written!).Providers["openai"].Select(r => r.Id));
     }
 
     [Fact]
@@ -102,8 +102,8 @@ public sealed class ModelRefreshTests
         var fresh = ModelIndex.Empty.With("openrouter", [new ModelRecord("m", ModelCaps.Unknown)], Now.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
 
         Assert.Empty(ModelRefresh.Due(config, ModelIndex.Empty, Now, _ => false));
-        Assert.Equal(new[] { "openai", "openrouter" }, ModelRefresh.Due(config, ModelIndex.Empty, Now, _ => true).Order(StringComparer.Ordinal));
-        Assert.Equal(new[] { "openai" }, ModelRefresh.Due(config, fresh, Now, _ => true));
+        Assert.Equal<string>(["openai", "openrouter"], ModelRefresh.Due(config, ModelIndex.Empty, Now, _ => true).Order(StringComparer.Ordinal));
+        Assert.Equal<string>(["openai"], ModelRefresh.Due(config, fresh, Now, _ => true));
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public sealed class ModelRefreshTests
 
             await refresher.Refresh("openai", TestContext.Current.CancellationToken);
 
-            Assert.Equal(new[] { "gpt-x", "gpt-y" }, store.Current.Providers["openai"].Select(r => r.Id));
+            Assert.Equal<string>(["gpt-x", "gpt-y"], store.Current.Providers["openai"].Select(r => r.Id));
             Assert.Contains("openai", store.Current.Fetched.Keys);
             Assert.Contains("gpt-x", settings.Box.Current.Providers.Entries["openai"].Models.Append(settings.Box.Current.Providers.Entries["openai"].Model));
         }
