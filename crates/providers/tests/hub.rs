@@ -332,6 +332,7 @@ async fn pinned_sends_images_as_given_and_cancel_emits_nothing_more() {
         .ask_pinned(image_req(), CancellationToken::new(), a)
         .collect()
         .await;
+    assert!(matches!(ev.last(), Some(HubEvent::Done { .. })));
     assert_eq!(image_count(&seen), 1);
     let cancel = CancellationToken::new();
     cancel.cancel();
