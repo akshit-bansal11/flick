@@ -11,6 +11,7 @@ import * as api from "./api";
 import { Decision } from "./Decision";
 import { General } from "./General";
 import { Integrations } from "./Integrations";
+import { Models } from "./Models";
 import { Nav, PAGES, type PageId } from "./Nav";
 import { Prefixes } from "./Prefixes";
 import { Providers } from "./Providers";
@@ -141,6 +142,7 @@ export function SettingsApp({ page, onPage }: { page: PageId; onPage: (id: PageI
     prefixes: <Prefixes />,
     snip: <Snip />,
     providers: <Providers />,
+    models: <Models onNavigate={onPage} />,
     engine: <Decision />,
     integrations: <Integrations />,
     about: <About />,

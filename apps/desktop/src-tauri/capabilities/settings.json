@@ -27,6 +27,8 @@
     "allow-refresh-provider-models",
     "allow-list-models",
     "allow-set-model-pick",
+    "allow-get-key-bindings",
+    "allow-set-key-bindings",
     "allow-list-engines",
     "allow-probe-decision-engines",
     "allow-set-engine",

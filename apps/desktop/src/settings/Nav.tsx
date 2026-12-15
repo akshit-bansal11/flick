@@ -7,6 +7,7 @@ export const PAGES = [
   { id: "prefixes", label: "Prefixes", group: "Launcher" },
   { id: "snip", label: "Snip", group: "Launcher" },
   { id: "providers", label: "Providers", group: "AI" },
+  { id: "models", label: "Models", group: "AI" },
   { id: "engine", label: "Decision engine", group: "AI" },
   { id: "integrations", label: "Integrations", group: "Connect" },
   { id: "about", label: "About", group: null },

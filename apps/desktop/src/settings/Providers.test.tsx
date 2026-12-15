@@ -3,8 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as api from "./api";
-import { Providers } from "./Providers";
-import type { ProviderView } from "./types";
+import { detectionText, Providers } from "./Providers";
+import type { ModelView, ProviderView, SettingsChanged } from "./types";
 
 vi.mock("./api", () => ({
   listProviders: vi.fn(),
@@ -12,6 +12,8 @@ vi.mock("./api", () => ({
   setProvider: vi.fn(),
   setProviderOrder: vi.fn(),
   refreshProviderModels: vi.fn(),
+  listModels: vi.fn(() => Promise.resolve({ providers: [], picks: [] })),
+  onSettingsChanged: vi.fn(() => Promise.resolve(() => {})),
   setSecret: vi.fn(() => Promise.resolve({})),
   deleteSecret: vi.fn(() => Promise.resolve()),
   testSecret: vi.fn(),
@@ -252,5 +254,54 @@ describe("Providers", () => {
     vi.mocked(api.probeProviders).mockResolvedValueOnce([]);
     await click("Probe local servers");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+const model = (id: string, image = false, video = false): ModelView => ({
+  id,
+  efforts: [],
+  image,
+  video,
+  priceIn: null,
+  priceOut: null,
+});
+
+describe("model detection", () => {
+  it("counts models, image readers and video readers", () => {
+    expect(detectionText([model("a", true), model("b", true, true), model("c")])).toBe(
+      "3 models detected, 2 read images, 1 read video.",
+    );
+    expect(detectionText([])).toBeNull();
+    expect(detectionText(undefined)).toBeNull();
+  });
+
+  it("shows the summary under the provider", async () => {
+    vi.mocked(api.listModels).mockResolvedValue({
+      providers: [
+        { id: "ollama", title: "Ollama", local: true, fetchedAt: null, models: [model("v", true)] },
+      ],
+      picks: [],
+    });
+    await mount([list[0] as ProviderView]);
+    expect(screen.getByText(/1 models detected, 1 read images, 0 read video\./)).toBeTruthy();
+  });
+
+  it("names a failed fetch in plain words and clears on success", async () => {
+    let fire: (p: SettingsChanged) => void = () => {};
+    vi.mocked(api.onSettingsChanged).mockImplementation((cb) => {
+      fire = cb;
+      return Promise.resolve(() => {});
+    });
+    await mount([list[0] as ProviderView]);
+    await act(async () => fire({ section: "models", provider: "ollama", error: "no_key" }));
+    expect(screen.getByRole("status").textContent).toBe(
+      "Models could not be read: add the key first.",
+    );
+    await act(async () => fire({ section: "models", provider: "ollama", error: "network" }));
+    expect(screen.getByRole("status").textContent).toContain("did not answer");
+    await act(async () => fire({ section: "models", provider: "ollama", error: "host_mismatch" }));
+    expect(screen.getByRole("status").textContent).toContain("different host");
+    await act(async () => fire({ section: "models" }));
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });

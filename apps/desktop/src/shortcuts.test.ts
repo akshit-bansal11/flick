@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   capsOf,
   capsText,
@@ -15,7 +15,9 @@ import {
   type Scope,
   SHORTCUTS,
   scopesOf,
+  setBindings,
   shortcut,
+  validateBinding,
 } from "./shortcuts";
 
 const key = (k: string, o: object = {}) => ({
@@ -274,5 +276,45 @@ describe("new tool scopes", () => {
     for (const mode of ["clipboard", "emoji", "snippets", "translate"] as const) {
       expect(idFor(mode, key("C", { ctrl: true, shift: true })), mode).toBe("copyAlt");
     }
+  });
+});
+
+describe("rebinding", () => {
+  afterEach(() => setBindings({}));
+
+  it("an override moves Ctrl+T and idFor follows", () => {
+    setBindings({ model: "Ctrl+M" });
+    expect(shortcut("model").keys).toBe("Ctrl+M");
+    expect(capsText("model")).toBe("ctrl m");
+    expect(idFor("query", key("m", { ctrl: true }))).toBe("model");
+    expect(idFor("query", key("t", { ctrl: true }))).toBeUndefined();
+    expect(inScope("query").find((s) => s.id === "model")?.keys).toBe("Ctrl+M");
+    expect(
+      groups()
+        .flatMap((g) => g.items)
+        .find((s) => s.id === "model")?.keys,
+    ).toBe("Ctrl+M");
+  });
+
+  it("setBindings({}) restores the defaults and ignores ids that are not rebindable", () => {
+    setBindings({ model: "Ctrl+M", kill: "Ctrl+Q" });
+    expect(shortcut("kill").keys).toBe(SHORTCUTS.find((s) => s.id === "kill")?.keys);
+    setBindings({});
+    expect(shortcut("model").keys).toBe("Ctrl+T");
+    expect(idFor("query", key("t", { ctrl: true }))).toBe("model");
+  });
+
+  it("validateBinding refuses reserved chords, clashes and bad shapes", () => {
+    expect(validateBinding("model", "Ctrl+M")).toBeNull();
+    expect(validateBinding("model", "Ctrl+T")).toBeNull();
+    expect(validateBinding("model", "Ctrl+C")).toMatch(/already use/);
+    expect(validateBinding("model", "Alt+F4")).toMatch(/already use/);
+    expect(validateBinding("model", "Ctrl+1")).toMatch(/already does “Go to Open”/);
+    expect(validateBinding("effort", "Ctrl+T")).toMatch(/already does “Next model”/);
+    expect(validateBinding("effort", "")).toMatch(/Press a key/);
+    expect(validateBinding("effort", "shift+tab")).toMatch(/not a valid/);
+    expect(validateBinding("kill", "Ctrl+Q")).toMatch(/cannot be changed/);
+    expect(validateBinding("tabPrev", "Ctrl+Shift+Tab")).toBeNull();
+    expect(validateBinding("tabPrev", "Ctrl+Tab")).toMatch(/already does/);
   });
 });

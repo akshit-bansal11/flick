@@ -13,10 +13,11 @@ interface Props {
 
 /** The blank `all` tab with nothing to recall yet: what the bar does and how to start. */
 export function Welcome({ modes }: Props) {
+  const ask = modes.includes("query") ? " and ask your own AI" : "";
   return (
     <section className="welcome" aria-label="Welcome">
       <h1 className="welcome-title">{APP_DISPLAY_NAME}</h1>
-      <p>Open apps, run commands, do math and ask your own AI from one bar.</p>
+      <p>Open apps, run commands, do math{ask} from one bar.</p>
       <ul className="welcome-list">
         {modes.map((m) => (
           <li key={m}>

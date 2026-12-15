@@ -29,6 +29,13 @@ describe("ShortcutSheet", () => {
     expect(container.querySelectorAll("kbd kbd").length).toBe(0);
   });
 
+  it("leaves out go rows for modes that are not live", () => {
+    render(<ShortcutSheet modes={["find"]} />);
+    expect(screen.queryByText("Go to Ask")).toBeNull();
+    expect(screen.queryByText("Go to Translate")).toBeNull();
+    expect(screen.getByText("Go to Open")).toBeTruthy();
+  });
+
   it("never lists the tour scope", () => {
     render(<ShortcutSheet />);
     expect(screen.queryByText("Tour")).toBeNull();
