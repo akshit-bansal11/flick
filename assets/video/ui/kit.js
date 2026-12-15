@@ -121,7 +121,7 @@
     return true;
   };
 
-  // Headline markup of STORYBOARD.md: `*word*` is the accent keyword, `|` breaks a line.
+  // Headline markup of the storyboard: `*word*` is the accent keyword, `|` breaks a line.
   FL.headline = (text, cls = 'fl-h') => {
     const el = FL.h('h1', { class: cls });
     text.split('|').forEach((line, i, all) => {

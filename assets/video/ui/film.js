@@ -28,7 +28,7 @@
   const world = stage.appendChild(FL.h('div', { class: 'fl-world', style: { left: '0px', top: '0px', width: `${LAYOUT ? W : 1920}px`, height: `${LAYOUT ? H : 1080}px` } }));
   const SW = LAYOUT ? W : 1920, SH = LAYOUT ? H : 1080; // the stage's own pixels (the covers scale it)
 
-  // Three plain windows behind the bar (STORYBOARD.md); the dark mode beat lightens and darkens them.
+  // Three plain windows behind the bar (the storyboard); the dark mode beat lightens and darkens them.
   const wins = [[0.04, 0.2, 0.3, 0.35], [0.64, 0.12, 0.32, 0.4], [0.3, 0.62, 0.36, 0.3]].map(([x, y, w, h]) =>
     world.appendChild(FL.h('div', { class: 'fl-win', style: { left: `${x * SW}px`, top: `${y * SH}px`, width: `${w * SW}px`, height: `${h * SH}px` } })));
   const settings = FL.settings.mount(world);

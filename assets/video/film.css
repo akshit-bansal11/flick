@@ -30,7 +30,7 @@ html, body { margin: 0; background: var(--f-ground); }
 }
 .fl-stage > * { position: absolute; }
 
-/* Three plain windows behind the bar (STORYBOARD.md): flat panels, no content. */
+/* Three plain windows behind the bar (the storyboard): flat panels, no content. */
 .fl-win { background: var(--f-win); border: var(--l-border); border-radius: var(--l-r-card); box-shadow: var(--l-shadow-overlay); }
 
 /* ---------- the bar: apps/desktop/src/launcher/launcher.css ---------- */

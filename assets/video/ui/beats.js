@@ -1,4 +1,4 @@
-// The beats: one entry per script line, for both scripts (STORYBOARD.md). window.BEATS = { demo: [...24], reel: [...9] }.
+// The beats: one entry per script line, for both scripts (the storyboard). window.BEATS = { demo: [...24], reel: [...9] }.
 // A beat is { h, subs, act }.
 //   h     headline: 'text' with one *keyword*, `|` breaks a line; 'keep' leaves the last one up; '' shows none; or a list of {t, at} stages
 //         (each replaces the last, `at` is the spoken word it lands on).
