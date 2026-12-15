@@ -48,6 +48,26 @@ internal static class AskKeyRules
             : null;
     }
 
+    /// <summary>
+    /// Binds <paramref name="chord"/> to <paramref name="id"/> in <paramref name="config"/> (<c>[keys]</c>); an empty chord resets the key to its default.
+    /// A chord <see cref="Validate"/> refuses is a <see cref="FeatureException"/> with its plain-words reason.
+    /// </summary>
+    public static void Set(AppConfig config, string id, string chord)
+    {
+        if (chord.Length == 0)
+        {
+            config.Keys.Remove(id);
+            return;
+        }
+
+        if (Validate(Shortcuts.Resolve(config.Keys), id, chord) is { } reason)
+        {
+            throw FeatureException.Other(reason);
+        }
+
+        config.Keys[id] = chord;
+    }
+
     // A launcher-wide entry fires in every mode, so it meets any scope; otherwise two entries meet when they share one.
     private static bool Overlap(IReadOnlyList<string> a, IReadOnlyList<string> b) =>
         a.Contains("launcher") || b.Contains("launcher") || a.Any(x => b.Contains(x));

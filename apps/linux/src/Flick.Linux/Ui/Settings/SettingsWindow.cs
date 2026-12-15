@@ -45,6 +45,8 @@ internal sealed record SettingsHost(SettingsStore Settings, BarController Bar, R
 /// <param name="Providers">Providers in page order.</param>
 /// <param name="Engines">Decision engines in config order.</param>
 /// <param name="Secrets">Whether each integration secret (by full name) is stored, the Spotify sign-in included.</param>
+/// <param name="Models">The cached model index.</param>
+/// <param name="ModelErrors">The error code of each provider whose last model list could not be read.</param>
 /// <param name="Keyring">What the keyring answered.</param>
 internal sealed record SettingsData(
     AppConfig Config,
@@ -52,7 +54,9 @@ internal sealed record SettingsData(
     IReadOnlyList<ProviderRow> Providers,
     IReadOnlyList<EngineRow> Engines,
     IReadOnlyDictionary<string, bool> Secrets,
-    KeyringState Keyring);
+    KeyringState Keyring,
+    ModelIndex Models,
+    IReadOnlyDictionary<string, string> ModelErrors);
 
 /// <summary>What a page builder gets: the look, the data, and the ways to save a change.</summary>
 internal sealed class PageContext(SettingsWindow window, Look look, SettingsHost host, SettingsData data)
@@ -108,6 +112,9 @@ internal sealed class PageContext(SettingsWindow window, Look look, SettingsHost
 
         window.Render();
     }
+
+    /// <summary>Opens settings page <paramref name="next"/>.</summary>
+    public void Go(SettingsPage next) => window.Go(next);
 
     /// <summary>Shows <paramref name="message"/> as the page's error, or clears it.</summary>
     public void Fail(string? message)
@@ -306,6 +313,7 @@ internal sealed class SettingsWindow : Window
         SettingsPage.Prefixes => PrefixesPage.Build(context),
         SettingsPage.Snip => SnipPage.Build(context),
         SettingsPage.Providers => ProvidersPage.Build(context),
+        SettingsPage.Models => ModelsPage.Build(context),
         SettingsPage.Engine => EnginePage.Build(context),
         SettingsPage.Integrations => IntegrationsPage.Build(context),
         _ => AboutPage.Build(context),
@@ -319,7 +327,7 @@ internal sealed class SettingsWindow : Window
         var features = await bar.Features.Views(config).ConfigureAwait(false);
         if (bar.Vault is not { } vault)
         {
-            return new SettingsData(config, features, [], [], new Dictionary<string, bool>(), KeyringState.NoKeyring);
+            return new SettingsData(config, features, [], [], new Dictionary<string, bool>(), KeyringState.NoKeyring, bar.Models.Current, bar.ModelErrors);
         }
 
         var secrets = new Dictionary<string, bool>(StringComparer.Ordinal);
@@ -328,7 +336,7 @@ internal sealed class SettingsWindow : Window
             secrets[name.Full] = vault.Info(name).Present;
         }
 
-        return new SettingsData(config, features, ProviderSettings.Rows(config, vault), EngineSettings.Rows(config, vault), secrets, vault.State);
+        return new SettingsData(config, features, ProviderSettings.Rows(config, vault), EngineSettings.Rows(config, vault), secrets, vault.State, bar.Models.Current, bar.ModelErrors);
     }
 
     private void Paint()

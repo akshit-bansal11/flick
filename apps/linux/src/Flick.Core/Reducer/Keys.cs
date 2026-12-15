@@ -115,6 +115,9 @@ internal static class Shortcuts
     /// <summary>The chord now bound to <paramref name="id"/>; null for an unknown id.</summary>
     public static string? KeysOf(string id) => Table.FirstOrDefault(s => s.Id == id)?.Keys;
 
+    /// <summary>The built-in chord of <paramref name="id"/>, whatever the user has set; null for an unknown id.</summary>
+    public static string? DefaultKeys(string id) => Defaults.FirstOrDefault(s => s.Id == id)?.Keys;
+
     /// <summary>Every built-in entry, in sheet order.</summary>
     private static readonly Shortcut[] Defaults =
     [
