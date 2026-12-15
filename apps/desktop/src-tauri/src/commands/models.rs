@@ -3,11 +3,15 @@ use super::blocking;
 use super::providers::{enabled_ids, entry_of, parse_mode_id, preset_of};
 use crate::error::CommandError;
 use crate::state::AppState;
-use launcher_core::models::{ModelIndex, Role, resolve};
+use futures::stream::BoxStream;
+use launcher_core::models::{ModelIndex, Resolved, Role, resolve};
+use providers::Request;
+use providers::hub::{HubEvent, ProviderHub};
 use providers::presets::{Group, PRESETS};
 use serde::Serialize;
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, State};
+use tokio_util::sync::CancellationToken;
 
 /// One model and what is known about it.
 #[derive(Debug, Serialize, PartialEq)]
@@ -138,6 +142,69 @@ pub async fn list_models(state: State<'_, Arc<AppState>>) -> Result<ModelList, C
     Ok(build(&state.config.load(), &state.models.load()))
 }
 
+/// How a request is sent for one role.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Route {
+    /// The user's pick: this provider and model only, no fallback, its errors shown as they are.
+    Pinned(String, String),
+    /// The cheapest capable model first; the other providers stay as fallback.
+    Auto(String, String),
+    /// Nothing resolved (empty index): the hub's own order and models.
+    None,
+}
+
+impl Route {
+    /// `<provider>/<model>` of a resolved route.
+    pub(crate) fn id(&self) -> Option<String> {
+        match self {
+            Route::Pinned(p, m) | Route::Auto(p, m) => Some(format!("{p}/{m}")),
+            Route::None => None,
+        }
+    }
+}
+
+/// Route for a [`resolve`] result: an explicit pick is pinned, a cheapest-rule pick is auto
+/// (this includes a stale pick, which `resolve` already replaced by the cheapest model).
+pub(crate) fn route(resolved: Option<Resolved>) -> Route {
+    match resolved {
+        Some(r) if r.auto => Route::Auto(r.provider, r.model),
+        Some(r) => Route::Pinned(r.provider, r.model),
+        None => Route::None,
+    }
+}
+
+/// Route of `role` from the config pick. `bar` is the thinking mode the Ask bar sends: it is a
+/// choice only when it differs from the cheapest model (the bar shows the default too).
+pub(crate) fn role_route(
+    cfg: &launcher_core::Config,
+    index: &ModelIndex,
+    role: Role,
+    bar: Option<&str>,
+) -> Route {
+    let enabled = enabled_ids(cfg);
+    let auto = resolve(index, &enabled, role, None).map(|r| format!("{}/{}", r.provider, r.model));
+    let chosen = bar.filter(|b| Some(*b) != auto.as_deref());
+    route(resolve(index, &enabled, role, chosen.or(cfg.pick(role))))
+}
+
+/// Starts a request along `route`. A route that cannot be built (provider off, bad URL) falls
+/// back to the hub's plain order.
+pub(crate) fn ask_along(
+    hub: &ProviderHub,
+    route: &Route,
+    req: Request,
+    cancel: CancellationToken,
+) -> BoxStream<'static, HubEvent> {
+    match route {
+        Route::Pinned(p, m) => match hub.with_model(p, m) {
+            Some(provider) => hub.ask_pinned(req, cancel, provider),
+            None => hub.ask(req, cancel),
+        },
+        Route::Auto(p, m) => hub.ask_with(req, cancel, hub.with_model(p, m)),
+        Route::None => hub.ask(req, cancel),
+    }
+}
+
 /// Validates and writes one role's pick. `None` clears it. A pick must name an enabled
 /// provider and a model that is in the index.
 pub(crate) fn apply_pick(
@@ -232,6 +299,51 @@ mod tests {
         let list = build(&cfg, &i);
         let ask = list.picks.iter().find(|p| p.role == "ask").unwrap();
         assert_eq!(ask.resolved.as_ref().map(|r| r.auto), Some(false));
+    }
+
+    #[test]
+    fn routes_cover_pinned_auto_stale_and_none() {
+        let mut cfg = launcher_core::Config::default();
+        cfg.providers.entries.get_mut("openai").unwrap().enabled = true;
+        let mut i = ModelIndex::default();
+        let priced = |p| ModelCaps {
+            price_in: Some(p),
+            price_out: Some(p),
+            ..ModelCaps::default()
+        };
+        i.replace(
+            "openai",
+            vec![
+                ModelRecord {
+                    id: "cheap".into(),
+                    caps: priced(1.0),
+                },
+                ModelRecord {
+                    id: "dear".into(),
+                    caps: priced(9.0),
+                },
+            ],
+            "t",
+        );
+        let r = |cfg: &launcher_core::Config, bar| role_route(cfg, &i, Role::Translate, bar);
+        let auto = Route::Auto("openai".into(), "cheap".into());
+        assert_eq!(r(&cfg, None), auto);
+        cfg.models.translate = Some("openai/dear".into());
+        assert_eq!(r(&cfg, None), Route::Pinned("openai".into(), "dear".into()));
+        cfg.models.translate = Some("openai/gone".into());
+        assert_eq!(r(&cfg, None), auto);
+        assert_eq!(route(None), Route::None);
+        // The Ask bar sends the default too: that alone is not a choice.
+        let ask = |cfg: &launcher_core::Config, bar| role_route(cfg, &i, Role::Ask, bar);
+        assert_eq!(ask(&cfg, Some("openai/cheap")), auto);
+        assert_eq!(
+            ask(&cfg, Some("openai/dear")),
+            Route::Pinned("openai".into(), "dear".into())
+        );
+        assert_eq!(
+            role_route(&cfg, &ModelIndex::default(), Role::Ask, None),
+            Route::None
+        );
     }
     #[test]
     fn lists_indexed_providers_without_secrets() {
