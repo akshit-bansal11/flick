@@ -21,6 +21,8 @@
     <!-- The emoji and symbol tables, linked the same way (EmojiFeature reads "data/<file>"); a test checks their SHA-256 against
          the Windows files. -->
     <EmbeddedResource Include="..\..\..\..\crates\features\data\*.tsv" LogicalName="data/%(Filename)%(Extension)" WithCulture="false" />
+    <!-- The model catalog, linked from the providers crate the same way: Rust and Linux read one file, so they cannot drift. -->
+    <EmbeddedResource Include="..\..\..\..\crates\providers\src\catalog.json" LogicalName="catalog/catalog.json" WithCulture="false" />
   </ItemGroup>
 
   <ItemGroup>
