@@ -68,9 +68,9 @@ internal static class Thinking
         List<ThinkingMode> modes = [];
         string? pickedProvider = null;
         string? pickedModel = null;
-        if (config.Pick(ModelRole.Ask)?.Split('/', 2) is [{ Length: > 0 } provider, { Length: > 0 } model])
+        if (config.Pick(ModelRole.Ask)?.Split('/', 2) is [{ Length: > 0 } askProvider, { Length: > 0 } askModel])
         {
-            (pickedProvider, pickedModel) = (provider, model);
+            (pickedProvider, pickedModel) = (askProvider, askModel);
         }
 
         foreach (var id in config.Providers.Order)

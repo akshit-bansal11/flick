@@ -155,7 +155,7 @@ internal sealed class ModelRefresher(ModelStore store, SettingsStore settings, F
             }
 
             Changed?.Invoke();
-        });
+        }, cancellationToken);
     }
 
     /// <summary>Startup pass: fetches every ready provider whose list is missing or stale.</summary>
