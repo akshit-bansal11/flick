@@ -187,7 +187,6 @@ C | providers-partial.toml | providers.mine.key_host | "example.com"
 C | providers-partial.toml | providers.mine.model | ""
 C | providers-partial.toml | providers.mine.wire | "anthropic"
 C | providers-partial.toml | providers.ollama.base_url | ""
-C | providers-partial.toml | providers.ollama.efforts.llama3 | ["low", "high"]
 C | providers-partial.toml | providers.ollama.enabled | true
 C | providers-partial.toml | providers.ollama.model | "llama3"
 C | providers-partial.toml | providers.ollama.models | ["llama3", "qwen"]
