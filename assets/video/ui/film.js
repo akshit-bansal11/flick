@@ -40,13 +40,19 @@
   const identEl = stage.appendChild(FL.h('div'));
 
   // Camera presets per layout, and a camera on the Snip monitor: mon(mx, my, s, fy) puts monitor pixel (mx, my) at the stage's
-  // (centre, fy of the height) at s times the layout's base zoom (portrait zooms 1.7x further, so the same words fit).
+  // (centre, fy of the height) at zoom s (landscape; portrait is below).
   const P = TALL
     ? { bar: { s: 1, x: 0, y: 0 }, wide: { s: 0.8, x: 0, y: 60 }, set: { s: 0.9, x: 0, y: 60 } }
     : { bar: { s: 0.84, x: 0, y: 150 }, wide: { s: 0.6, x: 0, y: 170 }, set: { s: 0.6, x: 0, y: 215 } };
+  // Portrait keeps the whole monitor in the 1080-wide frame and its top edge (the Snip hint and mode strip) below the headline and
+  // sub-lines: a fixed top (MON_TOP), the monitor centred, and zoom 1 (all of it) or 1.2 (the box and card), never more.
+  const MON_TOP = LAYOUT === '916' ? 800 : 580;
   const mon = (mx, my, s, fy = 0.6) => {
-    const z = s * (TALL ? 1.7 : 1);
-    return { s: z, x: SW / 2 - (SW / 2 + (mx - 960) * MK * z), y: SH * fy - (SH / 2 + (my - 540) * MK * z) };
+    if (TALL) {
+      const z = s < 1 ? 1 : 1.2;
+      return { s: z, x: 0, y: MON_TOP - SH / 2 + z * 540 * MK };
+    }
+    return { s, x: SW / 2 - (SW / 2 + (mx - 960) * MK * s), y: SH * fy - (SH / 2 + (my - 540) * MK * s) };
   };
   const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
   const missing = [];
