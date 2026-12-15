@@ -14,15 +14,16 @@ import {
   STEP_FINE,
   windowAt,
 } from "./geometry";
-import type {
-  Area,
-  ColourFormat,
-  Job,
-  SnipError,
-  SnipKind,
-  SnipResult,
-  SnipSession,
-  Target,
+import {
+  type Area,
+  type ColourFormat,
+  isAi,
+  type Job,
+  type SnipError,
+  type SnipKind,
+  type SnipResult,
+  type SnipSession,
+  type Target,
 } from "./types";
 
 /** How long a toast card stays up unless hovered or focused. */
@@ -88,6 +89,8 @@ export type Event =
   | { type: "done"; id: number; result: SnipResult }
   | { type: "fail"; error: SnipError; id?: number }
   | { type: "again" }
+  /** Runs the failed job again; `force` sends past a protected or unchecked warning. */
+  | { type: "rerun"; force: boolean }
   | { type: "close" };
 
 const ARROWS: Record<string, readonly [number, number]> = {
@@ -110,7 +113,7 @@ function work(s: State, rect: Rect | null, target: Target | null): State {
     rect,
     result: null,
     error: null,
-    job: { id, kind, target, rect, point, colourFormat },
+    job: { id, kind, target, rect, point, colourFormat, force: false },
   };
 }
 
@@ -121,8 +124,9 @@ const onPoint = (s: State, point: Point) => work({ ...s, point }, null, null);
 
 const picking = (s: State) => s.phase === "idle" || s.phase === "selecting";
 
-/** Whether a card (toast or error) is on screen. */
-export const showsCard = (s: State) => s.phase === "error" || s.phase === "result";
+/** Whether a card is on screen: a toast, an error, or an AI card (shown while it works too). */
+export const showsCard = (s: State) =>
+  s.phase === "error" || s.phase === "result" || (s.phase === "working" && isAi(s.kind));
 
 const close = (s: State): State => (s.closing ? s : { ...s, closing: true });
 
@@ -181,7 +185,7 @@ export function reduce(s: State, e: Event): State {
     case "start": {
       const { kind, area, colourFormat, windows, width, height } = e.session;
       const screen = { w: width, h: height };
-      return {
+      const next: State = {
         ...initialState,
         epoch: s.epoch + 1,
         phase: "idle",
@@ -192,6 +196,8 @@ export function reduce(s: State, e: Event): State {
         windows,
         point: kind === "colour" ? middle(screen) : null,
       };
+      // Screenshot to AI of the whole screen sends at once; the overlay shows its answer.
+      return kind === "ai_shot" && area === "screen" ? onScreen(next) : next;
     }
     case "down":
       return down(s, e.point);
@@ -221,6 +227,15 @@ export function reduce(s: State, e: Event): State {
         hover: null,
         result: null,
         error: null,
+      };
+    case "rerun":
+      if (s.phase !== "error" || !s.job) return s;
+      return {
+        ...s,
+        phase: "working",
+        error: null,
+        result: null,
+        job: { ...s.job, id: s.job.id + 1, force: e.force || s.job.force },
       };
     case "close":
       return close(s);

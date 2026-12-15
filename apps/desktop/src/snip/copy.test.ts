@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { errorCopy, hintFor, toastText } from "./copy";
 
 const copyFor = (code: string, message = "") => errorCopy({ code, message });
+const AI = { original: "", thumbnail: "", result: "", provider: "p", model: "m", auto: true };
 
 describe("errorCopy", () => {
   it("offers the fix each code needs", () => {
@@ -12,6 +13,11 @@ describe("errorCopy", () => {
     expect(copyFor("secret_blocked").fix?.kind).toBe("again");
     expect(copyFor("unchecked").fix).toEqual({ kind: "force", label: "Send anyway" });
     expect(copyFor("mode_disabled").text).toContain("Turn on Ask in Settings");
+    expect(copyFor("no_model", "None of your models reads images.")).toEqual({
+      text: "None of your models reads images.",
+      fix: { kind: "models", label: "Open Models" },
+    });
+    expect(copyFor("provider", "HTTP 400").fix?.kind).toBe("provider");
   });
 
   it("gives no button for language and permission", () => {
@@ -62,6 +68,7 @@ describe("toastText", () => {
     expect(toastText({ kind: "colour", hex: "#FF0000", text: "rgb(255, 0, 0)" })).toBe(
       "Copied rgb(255, 0, 0)",
     );
+    expect(toastText({ kind: "ai", ai: { ...AI, result: "x" } })).toBe("Answer ready.");
   });
 
   it("names no removed function", () => {

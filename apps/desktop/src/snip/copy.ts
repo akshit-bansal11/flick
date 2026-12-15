@@ -3,15 +3,16 @@
 import { APP_DISPLAY_NAME } from "../brand";
 import type { Area, SnipError, SnipKind, SnipResult } from "./types";
 
-/** What the card's one button does. "provider" opens Settings > Providers. */
-export type FixKind = "force" | "retry" | "again" | "provider";
+/** What the card's one button does. "provider" and "models" open that Settings page. */
+export type FixKind = "force" | "retry" | "again" | "provider" | "models";
 
 export interface ErrorCopy {
   text: string;
   fix?: { kind: FixKind; label: string };
 }
 
-const BY_CODE: Record<string, ErrorCopy> = {
+// An entry without text shows the shell's message (it names the provider's error or the media).
+const BY_CODE: Record<string, { text?: string; fix?: ErrorCopy["fix"] }> = {
   no_text: {
     text: "No text found in this area. Try a larger area or higher zoom.",
     fix: { kind: "again", label: "Snip again" },
@@ -24,7 +25,7 @@ const BY_CODE: Record<string, ErrorCopy> = {
     fix: { kind: "force", label: "Send anyway" },
   },
   no_provider: {
-    text: `Translate needs an AI provider. ${APP_DISPLAY_NAME} sends nothing until you add one.`,
+    text: `This needs an AI provider. ${APP_DISPLAY_NAME} sends nothing until you add one.`,
     fix: { kind: "provider", label: "Set up a provider" },
   },
   offline: {
@@ -45,11 +46,16 @@ const BY_CODE: Record<string, ErrorCopy> = {
   permission: {
     text: `Windows blocked the screen capture. Check Settings > Privacy & security > Screen capture for ${APP_DISPLAY_NAME}.`,
   },
+  no_model: { fix: { kind: "models", label: "Open Models" } },
+  provider: { fix: { kind: "provider", label: "Open Providers" } },
 };
 
 /** The copy for an error; an unknown code falls back to the shell's message. */
-export const errorCopy = ({ code, message }: SnipError): ErrorCopy =>
-  BY_CODE[code] ?? { text: message || "The snip did not finish. Try again." };
+export function errorCopy({ code, message }: SnipError): ErrorCopy {
+  const known = BY_CODE[code];
+  const text = known?.text ?? (message || "The snip did not finish. Try again.");
+  return known?.fix ? { text, fix: known.fix } : { text };
+}
 
 /** The hint line while picking: what the pointer and keys do for this function and area. */
 export function hintFor(kind: SnipKind, area: Area): string {
@@ -84,5 +90,7 @@ export function toastText(result: SnipResult): string {
       return `Copied ${result.text}`;
     case "record":
       return "Recording started.";
+    case "ai":
+      return "Answer ready.";
   }
 }

@@ -5,7 +5,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { Appearance } from "../theme";
 import { colourText, type Rgb } from "./colour";
 import type { Point } from "./geometry";
-import type { Job, SnipError, SnipResult, SnipSession } from "./types";
+import type { AiResult, Job, SnipError, SnipResult, SnipSession } from "./types";
 
 export const session = () => invoke<SnipSession>("snip_session");
 
@@ -62,6 +62,15 @@ export async function run(job: Job): Promise<SnipResult> {
       // Resolves once recording runs; the shell has hidden the overlay by then.
       await invoke<void>("snip_record_start", { target: need(job.target) });
       return { kind: "record" };
+    }
+    case "ai_text": {
+      const ai = await invoke<AiResult>("snip_ai_text", { rect: need(job.rect) });
+      return { kind: "ai", ai };
+    }
+    case "ai_shot": {
+      const target = need(job.target);
+      const ai = await invoke<AiResult>("snip_ai_shot", { target, force: job.force });
+      return { kind: "ai", ai };
     }
   }
 }

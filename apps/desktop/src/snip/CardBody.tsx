@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Keycaps } from "../Keycaps";
-import type { Translation } from "./types";
+import type { AiResult, SnipKind, Translation } from "./types";
 
 const SKELETON_LINES = ["a", "b", "c", "d", "e", "f"];
 
@@ -112,8 +112,8 @@ export function Translated({ t, natural, literal }: TranslatedProps) {
   );
 }
 
-/** The disclosure (UX-09). */
-export function Disclosure({ t }: { t: Translation }) {
+/** The disclosure (UX-09): who answered. */
+export function Disclosure({ t }: { t: { provider: string; model: string } }) {
   return (
     <div className="snip-card-meta">
       <p className="snip-card-note">
@@ -125,6 +125,41 @@ export function Disclosure({ t }: { t: Translation }) {
           </>
         )}
       </p>
+    </div>
+  );
+}
+
+interface AiProps {
+  kind: SnipKind;
+  /** Null while the model works. */
+  ai: AiResult | null;
+  copy: Copyable;
+}
+
+/** An AI function's card body: the original on the left, the model's answer on the right. */
+export function AiBody({ kind, ai, copy }: AiProps) {
+  let original: ReactNode;
+  if (!ai) {
+    const doing = kind === "ai_shot" ? "Sending the image…" : "Reading the text…";
+    original = <Skeleton label={doing} />;
+  } else if (ai.thumbnail) {
+    original = <img className="snip-ai-thumb" src={ai.thumbnail} alt="The area that was sent" />;
+  } else {
+    original = <p className="snip-source">{ai.original}</p>;
+  }
+  return (
+    <div className="snip-ai">
+      <section className="snip-sec snip-ai-col">
+        <h3 className="snip-card-label">Original</h3>
+        {original}
+      </section>
+      <div className="snip-ai-col">
+        {ai ? (
+          <Section title="Result" text={ai.result} copy={copy} primary />
+        ) : (
+          <Skeleton label="Waiting for the answer…" />
+        )}
+      </div>
     </div>
   );
 }

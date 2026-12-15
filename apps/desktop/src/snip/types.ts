@@ -1,7 +1,10 @@
 import type { Point, Rect } from "./geometry";
 
 /** The Snip function the overlay runs (Rust `SnipFn`). */
-export type SnipKind = "text" | "shot" | "colour" | "record";
+export type SnipKind = "text" | "shot" | "colour" | "record" | "ai_text" | "ai_shot";
+
+/** The functions that send to an AI provider and show the answer in a card. */
+export const isAi = (k: SnipKind) => k === "ai_text" || k === "ai_shot";
 
 /** Which part of the screen a snip takes. */
 export type Area = "rectangle" | "window" | "screen";
@@ -14,6 +17,8 @@ export const KIND_LABEL: Record<SnipKind, string> = {
   shot: "Screenshot",
   colour: "Copy colour",
   record: "Record",
+  ai_text: "Text to AI",
+  ai_shot: "Screenshot to AI",
 };
 
 /** `snip://start` and `snip_session()`. The theme comes from `get_appearance`. */
@@ -50,7 +55,23 @@ export type SnipResult =
   | { kind: "text"; lines: number }
   | { kind: "shot"; path: string }
   | { kind: "colour"; hex: string; text: string }
-  | { kind: "record" };
+  | { kind: "record" }
+  | { kind: "ai"; ai: AiResult };
+
+/** What `snip_ai_text` and `snip_ai_shot` return: the original next to the model's answer. */
+export interface AiResult {
+  /** The text read from the area (Text to AI); empty otherwise. */
+  original: string;
+  /** A PNG data URL of the area, at most 480 px long (Screenshot to AI); empty otherwise. */
+  thumbnail: string;
+  /** The answer: untrusted text, shown and copied, never acted on. */
+  result: string;
+  provider: string;
+  /** Empty after a fallback. */
+  model: string;
+  /** True for the cheapest capable model, false for the user's pick. */
+  auto: boolean;
+}
 
 /** What `snip_shot` and `snip_record_start` take: a selection, an index into `windows`, or the
  * whole screen. */
@@ -67,4 +88,6 @@ export interface Job {
   /** Colour: the pixel. */
   point: Point | null;
   colourFormat: ColourFormat;
+  /** AI: send after a protected or unchecked warning. */
+  force: boolean;
 }

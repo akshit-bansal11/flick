@@ -236,4 +236,45 @@ describe("snip reducer", () => {
     expect(showsCard(failed)).toBe(true);
     expect(failed).toMatchObject({ phase: "error", closing: false, error: { message } });
   });
+
+  it("shows the AI card while it works, then the answer", () => {
+    const working = reduce(dragged("ai_text"), { type: "up" });
+    expect(working.job).toMatchObject({ kind: "ai_text", force: false });
+    expect(showsCard(working)).toBe(true);
+    const ai = {
+      original: "hola",
+      thumbnail: "",
+      result: "hello",
+      provider: "p",
+      model: "m",
+      auto: true,
+    };
+    const done = reduce(working, { type: "done", id: 1, result: { kind: "ai", ai } });
+    expect(done).toMatchObject({ phase: "result", result: { kind: "ai", ai }, closing: false });
+    // A plain snip shows no card while it works.
+    expect(showsCard(reduce(dragged("text"), { type: "up" }))).toBe(false);
+  });
+
+  it("sends the whole screen at once for Screenshot to AI", () => {
+    const s = started("ai_shot", "screen");
+    expect(s.phase).toBe("working");
+    expect(s.job).toMatchObject({ kind: "ai_shot", target: "screen", force: false });
+    expect(started("shot", "screen").phase).toBe("idle");
+  });
+
+  it("reruns a failed AI job, with force after a warning", () => {
+    const over = { type: "move", point: { x: 150, y: 150 } } as const;
+    const sent = run(started("ai_shot", "window"), over, key("Enter"));
+    const warned = { code: "protected", message: "" };
+    const failed = reduce(sent, { type: "fail", id: 1, error: warned });
+    const forced = reduce(failed, { type: "rerun", force: true });
+    expect(forced).toMatchObject({ phase: "working", error: null });
+    expect(forced.job).toMatchObject({ id: 2, target: { window: 0 }, force: true });
+    const offline = { code: "offline", message: "" };
+    const failedAgain = reduce(forced, { type: "fail", id: 2, error: offline });
+    const retried = reduce(failedAgain, { type: "rerun", force: false });
+    expect(retried.job).toMatchObject({ id: 3, force: true });
+    // Only an error can be rerun.
+    expect(reduce(sent, { type: "rerun", force: true })).toBe(sent);
+  });
 });
