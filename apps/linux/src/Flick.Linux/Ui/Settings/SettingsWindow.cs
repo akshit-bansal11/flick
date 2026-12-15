@@ -27,6 +27,9 @@ internal enum SettingsChange
 
     /// <summary>Where Find looks: restart the file index, then refresh the sources.</summary>
     Find,
+
+    /// <summary>An Ask key was rebound: the bar's shortcut table follows the config.</summary>
+    Keys,
 }
 
 /// <summary>What the Settings window works with: the config store, the bar's features and keyring, the themes and the shell's apply hook.</summary>
