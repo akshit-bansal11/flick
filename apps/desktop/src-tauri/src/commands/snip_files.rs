@@ -159,9 +159,10 @@ mod tests {
 
     fn cfg(folder: &str) -> Config {
         let mut c = Config::default();
-        let mut t = toml::Table::new();
-        t.insert("folder".into(), folder.into());
-        c.features.insert("snip".into(), t);
+        c.features
+            .entry("snip".into())
+            .or_default()
+            .insert("folder".into(), folder.into());
         c
     }
 

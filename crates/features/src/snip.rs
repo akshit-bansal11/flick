@@ -477,15 +477,6 @@ impl Feature for Snip {
 mod tests {
     use super::*;
 
-    fn input(text: &str) -> Input {
-        Input {
-            raw: format!(">{text}"),
-            text: text.to_owned(),
-            mode: Mode::Command,
-            seq: 1,
-        }
-    }
-
     fn opts(toml: &str) -> SnipOptions {
         SnipOptions::from_table(&toml.parse().unwrap())
     }

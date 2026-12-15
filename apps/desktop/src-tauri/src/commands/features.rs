@@ -143,10 +143,10 @@ pub async fn set_feature_options(
 ) -> Result<FeatureView, CommandError> {
     let mut table = json_to_table(options)?;
     if id == "snip" {
+        let snip = SnipOptions::from_table(&table);
         // Keys of removed functions (copy_hotkey, text_only...) are not written back.
         let schema = features::Feature::settings_schema(&features::snip::Snip);
-        table.retain(|k, _| schema.fields.iter().any(|f| f.key == *k));
-        let snip = SnipOptions::from_table(&table);
+        table.retain(|k, _| schema.fields.iter().any(|f| f.key == k));
         for (_, a) in snip.hotkeys() {
             crate::hotkey::validate(&a)?;
         }
