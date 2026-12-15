@@ -108,6 +108,46 @@ pub(crate) fn check_folder(folder: &str) -> Result<(), CommandError> {
     Ok(())
 }
 
+/// The installer's capture folder to import: `reg` (trimmed) when the config `folder` is empty and
+/// `reg` is an absolute path; otherwise nothing (config wins).
+pub(crate) fn import_folder(config: &str, reg: Option<&str>) -> Option<String> {
+    let reg = reg?.trim();
+    (config.trim().is_empty() && !reg.is_empty() && Path::new(reg).is_absolute())
+        .then(|| reg.to_owned())
+}
+
+/// Copies the folder the installer chose (`HKCU\Software\<identifier>\CaptureFolder`) into
+/// `[features.snip] folder` once: only while that is empty, so after that Settings owns it.
+/// Blocking (registry read, config write).
+pub(crate) fn import_installer_folder(state: &AppState, identifier: &str) {
+    let current = SnipOptions::from_config(&state.config.load()).folder;
+    if !current.trim().is_empty() {
+        return;
+    }
+    let key = format!(r"Software\{identifier}");
+    let reg = match win::registry::read_hkcu_string(&key, "CaptureFolder") {
+        Ok(v) => v,
+        Err(err) => {
+            tracing::warn!(%err, "reading the installer's capture folder failed");
+            return;
+        }
+    };
+    let Some(folder) = import_folder(&current, reg.as_deref()) else {
+        return;
+    };
+    let saved = state.update_config(|c| {
+        c.features
+            .entry("snip".into())
+            .or_default()
+            .insert("folder".into(), folder.as_str().into());
+        Ok(())
+    });
+    match saved {
+        Ok(()) => tracing::info!("capture folder imported from the installer"),
+        Err(err) => tracing::warn!(%err.message, "saving the imported capture folder failed"),
+    }
+}
+
 /// The capture folder and its checks.
 #[tauri::command]
 pub async fn capture_folder_info(app: AppHandle) -> Result<CaptureFolderInfo, CommandError> {
@@ -201,6 +241,17 @@ mod tests {
         let sibling = folder_info(Path::new(r"C:\Program Files\App2"), Some(install));
         assert!(!sibling.inside_install);
         assert!(!folder_info(install, None).inside_install);
+    }
+
+    #[test]
+    fn installer_folder_imports_once() {
+        let reg = Some(r"  D:\Captures  ");
+        assert_eq!(import_folder("", reg).as_deref(), Some(r"D:\Captures"));
+        assert_eq!(import_folder("  ", reg).as_deref(), Some(r"D:\Captures"));
+        assert_eq!(import_folder(r"E:\Mine", reg), None);
+        assert_eq!(import_folder("", Some(r"relative\dir")), None);
+        assert_eq!(import_folder("", Some("   ")), None);
+        assert_eq!(import_folder("", None), None);
     }
 
     #[test]
