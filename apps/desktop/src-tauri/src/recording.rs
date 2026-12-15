@@ -57,7 +57,7 @@ pub fn press(recording: bool, choosing: bool) -> Press {
 }
 
 /// Payload of `snip://recorded`.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Recorded {
     path: String,
