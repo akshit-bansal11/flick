@@ -222,7 +222,7 @@ async fn oversize_sse_line_is_decode_error() {
             "data: {}
 
 ",
-            "a".repeat((8 << 20) + 1)
+            "a".repeat((1 << 20) + 1)
         )),
     )
     .await;
