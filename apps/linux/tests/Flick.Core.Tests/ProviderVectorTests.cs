@@ -96,7 +96,7 @@ public sealed class ProviderVectorTests
     }
 
     [Fact]
-    public void PresetsEffortAndVisionMatchRust()
+    public void PresetsAndEffortMatchRust()
     {
         var rows = Vectors.Rows("presets.txt");
         var presets = rows.Where(r => r[0] == "P").ToList();
@@ -113,18 +113,11 @@ public sealed class ProviderVectorTests
             Assert.Equal(bool.Parse(row[7]), preset.SupportsEffort);
         }
 
-        foreach (var row in rows.Where(r => r[0] == "V"))
-        {
-            var wire = row[1] == "anthropic" ? WireKind.Anthropic : WireKind.OpenAi;
-            Assert.True(bool.Parse(row[3]) == ProviderRules.SupportsVision(wire, row[2]), $"presets.txt vision: {row[2]}");
-        }
-
         foreach (var row in rows.Where(r => r[0] == "E"))
         {
             Assert.Equal(row[2] == "-" ? null : row[2], ProviderRules.ParseEffort(row[1]));
         }
 
-        Assert.Contains(rows, r => r[0] == "V");
         Assert.Contains(rows, r => r[0] == "E");
     }
 

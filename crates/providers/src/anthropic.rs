@@ -146,8 +146,11 @@ fn user_content(m: &Message) -> Value {
 }
 
 /// The JSON body of a streamed `/v1/messages` request. Pure; public so the shared `vectors/wire.txt`
-/// can pin it. Errors with `Decode` when the last message is not the user's (no assistant prefill).
+/// can pin it. Errors with `Decode` when a message carries video or the last message is not the user's (no assistant prefill).
 pub fn build_body(cfg: &ProviderConfig, req: &Request) -> Result<Value, ProviderError> {
+    if req.messages.iter().any(|m| !m.videos.is_empty()) {
+        return Err(ProviderError::Decode("video input is not supported"));
+    }
     let msgs: Vec<Value> = req
         .messages
         .iter()

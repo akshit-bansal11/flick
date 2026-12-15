@@ -94,7 +94,6 @@ async fn run_translate(
                 (out.provider, out.model) = (to, String::new());
                 last_reason = Some(reason);
             }
-            HubEvent::TextOnly { .. } => out.text_only = true,
             HubEvent::Thinking => {}
             HubEvent::Delta { text } => reply.push_str(&text),
             HubEvent::Done { provider } => {
