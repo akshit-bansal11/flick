@@ -19,7 +19,9 @@ export function Attachment({ attachment: a, onRemove }: Props) {
         </button>
       </div>
       {a.blocked && (
-        <p className="attach-blocked" role="alert">{a.reason ?? "This text cannot be sent."}</p>
+        <p className="attach-blocked" role="alert">
+          {a.reason ?? "This text cannot be sent."}
+        </p>
       )}
       {!a.blocked && a.preview !== "" && <pre className="attach-text">{a.preview}</pre>}
     </section>

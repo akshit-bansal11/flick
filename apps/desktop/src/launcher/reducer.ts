@@ -35,7 +35,6 @@ export interface Attachment {
 /** Question used when the user sends an attachment without typing one. */
 export const DEFAULT_QUESTION = "Explain this";
 
-
 export interface QueryState {
   status: "idle" | "streaming" | "done" | "error";
   text: string;
@@ -473,7 +472,6 @@ function applyThemeRow(s: State, t: ThemeView, withScheme: boolean): Result {
     slotOf(t) === "darkTheme" ? { darkTheme: t.id, ...scheme } : { lightTheme: t.id, ...scheme };
   return out({ ...s, theme: { ...s.theme, painted: t.id } }, { type: "applyTheme", patch });
 }
-
 
 /** Rust cancels a translation in flight; its late reply is dropped by token or status. */
 const stopTranslate = (s: State): Effect[] =>
