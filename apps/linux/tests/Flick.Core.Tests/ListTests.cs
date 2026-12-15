@@ -183,6 +183,57 @@ public sealed class ListTests
         Assert.Equal(ProviderErrorKind.Decode, error.Kind);
     }
 
+    [Fact]
+    public async Task AChunkedListPastTheCapIsRefusedWithoutBeingBuffered()
+    {
+        using var http = new HttpClient(new Endless());
+        var provider = new HttpChatProvider(Spec("custom", WireKind.OpenAi, "http://localhost:9/v1", null), new Keys([]), http);
+
+        var error = await Assert.ThrowsAsync<ProviderException>(() => provider.FetchModels(TestContext.Current.CancellationToken));
+
+        Assert.Equal(ProviderErrorKind.Decode, error.Kind);
+    }
+
+    // Answers 200 with a body that has no length and never ends.
+    private sealed class Endless : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new Zeros()) });
+    }
+
+    private sealed class Zeros : Stream
+    {
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            Array.Fill(buffer, (byte)'0', offset, count);
+            return count;
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
     private static ProviderSpec Spec(string id, WireKind wire, string baseUrl, string? keyHost) => new(id, wire, new Uri(baseUrl), "m", keyHost, false);
 
     private sealed class Keys(Dictionary<string, string> values) : ISecretStore

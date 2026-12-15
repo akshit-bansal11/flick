@@ -46,7 +46,7 @@ internal sealed class HttpChatProvider(ProviderSpec spec, ISecretStore keys, Htt
     private const int ShowInFlight = 8;
     private static readonly TimeSpan ShowEach = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan ShowAll = TimeSpan.FromSeconds(6);
-    private const int MaxListBytes = 8 << 20;
+    internal const int MaxListBytes = 8 << 20;
 
     /// <summary>
     /// Reads this provider's model list (<c>fetch_models</c> of the Rust providers): Ollama and LM Studio from their own endpoints at the
@@ -148,13 +148,35 @@ internal sealed class HttpChatProvider(ProviderSpec spec, ISecretStore keys, Htt
             throw ProviderException.Decode("models json");
         }
 
-        var bytes = await Read(() => response.Content.ReadAsByteArrayAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
-        if (bytes.Length > MaxListBytes || WireCommon.Parse(Encoding.UTF8.GetString(bytes)) is not { } json)
+        var stream = await Read(() => response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
+        await using (stream.ConfigureAwait(false))
         {
-            throw ProviderException.Decode("models json");
-        }
+            // Bounded read: a body with no Content-Length (chunked) is never buffered past the cap.
+            using var body = new MemoryStream();
+            var buffer = new byte[8192];
+            while (true)
+            {
+                var read = await Read(() => stream.ReadAsync(buffer, cancellationToken).AsTask(), cancellationToken).ConfigureAwait(false);
+                if (read == 0)
+                {
+                    break;
+                }
 
-        return json;
+                if (body.Length + read > MaxListBytes)
+                {
+                    throw ProviderException.Decode("models json");
+                }
+
+                body.Write(buffer, 0, read);
+            }
+
+            if (WireCommon.Parse(Encoding.UTF8.GetString(body.GetBuffer(), 0, (int)body.Length)) is not { } json)
+            {
+                throw ProviderException.Decode("models json");
+            }
+
+            return json;
+        }
     }
 
     /// <inheritdoc />
