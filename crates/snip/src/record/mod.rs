@@ -8,9 +8,11 @@ pub mod audio;
 pub mod capture;
 pub mod mixer;
 pub mod mp4;
+pub mod recorder;
 pub mod sink;
 pub mod types;
 
+pub use recorder::{Recorder, Saved};
 pub use types::{Area, Format, RecordConfig, Sound};
 
 use crate::error::RecordError;
