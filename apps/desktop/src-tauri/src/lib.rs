@@ -160,15 +160,12 @@ pub fn run() {
             hotkey::set_hotkeys_paused,
             snip::snip_session,
             snip::snip_ocr,
-            snip::snip_translate,
-            snip::snip_ask,
             snip::snip_colour,
             snip::snip_loupe,
             snip::snip_copy_text,
             snip::snip_copy_image,
             snip::snip_save_png,
             snip::snip_close,
-            snip::ask_clear_attachment,
             migrate_snipslate::take_migration_notice
         ])
         .build(context);
