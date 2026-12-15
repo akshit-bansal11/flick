@@ -17,6 +17,7 @@ export function Shot({ name, light, priority }: Props) {
           height={1000}
           loading={priority ? "eager" : "lazy"}
           decoding="async"
+          fetchPriority={priority ? "high" : undefined}
         />
       </picture>
       <figcaption>{SHOT_CAPTION}</figcaption>

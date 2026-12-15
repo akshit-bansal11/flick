@@ -1,15 +1,26 @@
-import { lexer, type Token, type Tokens } from "marked";
+import path from "node:path";
+import { lexer, type Token, type Tokens, walkTokens } from "marked";
 import { createElement as h, type ReactNode } from "react";
+import { REPO_URL } from "@/brand";
 import { DOCS } from "./content";
 
-const byFile = new Map(DOCS.map((d) => [d.file.split("/").pop() ?? "", d.slug]));
+const slugByFile = new Map(DOCS.map((d) => [d.file, d.slug]));
 
-/** Rewrites relative .md links between published docs; blanks script-like schemes. */
-export function resolveHref(href: string): string {
+/**
+ * Maps a link written in the repo file `from` to its site address: published docs and the
+ * changelog stay on the site, doc folders go to /docs, anything else to the file on GitHub.
+ * Absolute and hash-only links pass through; script-like schemes are blanked.
+ */
+export function resolveHref(href: string, from: string): string {
   if (/^\s*(javascript|data|vbscript):/i.test(href)) return "#";
-  const m = /^(?:\.{1,2}\/)*(?:docs\/)?(?:adr\/)?([^/#?]+\.md)(#.*)?$/.exec(href);
-  const slug = m && byFile.get(m[1] ?? "");
-  return m && slug ? `/docs/${slug}${m[2] ?? ""}` : href;
+  if (/^([a-z][a-z0-9+.-]*:|[#/?])/i.test(href)) return href;
+  const [, target = "", rest = ""] = /^([^#?]*)(.*)$/.exec(href) ?? [];
+  const file = path.posix.join(path.posix.dirname(from), target);
+  const slug = slugByFile.get(file);
+  if (slug) return `/docs/${slug}${rest}`;
+  if (file === "CHANGELOG.md") return `/changelog${rest}`;
+  if (/^docs(\/(adr|features))?\/?$/.test(file)) return `/docs${rest}`;
+  return `${REPO_URL}/blob/main/${file}${rest}`;
 }
 
 function inline(tokens: Token[] | undefined): ReactNode[] {
@@ -29,7 +40,6 @@ function node(t: Token, key: number): ReactNode {
       return x.tokens ? h("span", { key }, inline(x.tokens)) : x.text;
     }
     case "escape":
-    case "html":
       return (t as Tokens.Escape).text;
     case "strong":
       return h("strong", { key }, inline((t as Tokens.Strong).tokens));
@@ -43,7 +53,7 @@ function node(t: Token, key: number): ReactNode {
       const x = t as Tokens.Code;
       return h(
         "pre",
-        { key },
+        { key, tabIndex: 0, role: "region", "aria-label": "Code" },
         h("code", { className: x.lang ? `language-${x.lang}` : undefined }, x.text),
       );
     }
@@ -60,7 +70,7 @@ function node(t: Token, key: number): ReactNode {
         h(tag, { key: i, style: c.align ? { textAlign: c.align } : undefined }, inline(c.tokens));
       return h(
         "table",
-        { key },
+        { key, tabIndex: 0, "aria-label": "Table" },
         h("thead", null, h("tr", null, x.header.map(cell("th")))),
         h(
           "tbody",
@@ -79,7 +89,7 @@ function node(t: Token, key: number): ReactNode {
       const x = t as Tokens.Link;
       return h(
         "a",
-        { key, href: resolveHref(x.href), title: x.title ?? undefined },
+        { key, href: x.href, title: x.title ?? undefined },
         inline(x.tokens),
       );
     }
@@ -90,7 +100,11 @@ function node(t: Token, key: number): ReactNode {
   }
 }
 
-/** Renders trusted repo Markdown to React elements; raw HTML becomes plain text. */
-export function renderMarkdown(src: string): ReactNode[] {
-  return inline(lexer(src));
+/** Renders trusted repo Markdown from the file `from`; raw HTML is dropped. */
+export function renderMarkdown(src: string, from: string): ReactNode[] {
+  const tokens = lexer(src);
+  walkTokens(tokens, (t) => {
+    if (t.type === "link") (t as Tokens.Link).href = resolveHref((t as Tokens.Link).href, from);
+  });
+  return inline(tokens);
 }

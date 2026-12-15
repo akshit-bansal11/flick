@@ -133,3 +133,7 @@ The owner asked to delete the repo, recreate it with all code in one commit, pro
 ## 2026-12-10: No Claude workflows for now
 
 The owner chose to run without a Claude token in the new repo (their words: "let's skip claude. remove them for now from ci"). `claude-review.yml`, `claude-audit.yml`, `claude-issue.yml`, `claude-tldr.yml`, `claude.yml` and `.github/claude-review.md` are removed, and the `Protect main` ruleset requires only `ci-ok`. This replaces the `claude-review` requirement in the entry above. Rejected: keeping the workflows without the token (they would skip, and a skipped required check passes, so the review would look present while never running). To bring them back, restore the files from the local branch `archive/pre-recreate`, add the `CLAUDE_CODE_OAUTH_TOKEN` secret, and add `claude-review` to the ruleset's required checks.
+
+## 2026-12-15: AI-training crawlers are blocked on the site
+
+The owner decided the site's content is not offered for model training. `apps/web/src/app/robots.ts` disallows GPTBot, ClaudeBot, CCBot and Google-Extended. Search engines and AI search agents (for example OAI-SearchBot and PerplexityBot) stay allowed, so Flick can still be found and cited. Rejected: allowing every crawler (the owner did not want the docs used as training data), and blocking all AI user agents (it would hide the site from AI search answers).

@@ -42,7 +42,6 @@
   --l-gap-section: clamp(var(--l-sp-13), 10vw, 160px);
   --l-measure: 62ch;
   --l-wrap: 1200px;
-  --l-rise: 16px;
 }
 
 *,
@@ -146,8 +145,10 @@ kbd {
   text-decoration: none;
   transition: color var(--l-dur-press) var(--l-ease-out);
 }
-.nav a:not(.brand):hover {
-  color: var(--l-text);
+@media (hover: hover) {
+  .nav a:not(.brand):hover {
+    color: var(--l-text);
+  }
 }
 
 /* Buttons */
@@ -161,8 +162,10 @@ kbd {
   text-decoration: none;
   transition: transform var(--l-dur-press) var(--l-ease-out);
 }
-.btn:hover {
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .btn:hover {
+    transform: translateY(-1px);
+  }
 }
 .btn:active {
   transform: translateY(1px);
@@ -225,23 +228,6 @@ kbd {
   align-items: center;
   gap: var(--l-sp-8) var(--l-sp-10);
   margin-top: var(--l-sp-11);
-}
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(var(--l-rise));
-  }
-}
-.hero h1,
-.hero .lead,
-.hero .actions {
-  animation: rise var(--l-dur-reveal) var(--l-ease-out) backwards;
-}
-.hero .lead {
-  animation-delay: calc(var(--l-stagger) * 4);
-}
-.hero .actions {
-  animation-delay: calc(var(--l-stagger) * 8);
 }
 
 /* Screenshots */
@@ -309,6 +295,12 @@ kbd {
   margin: 0;
   padding-left: var(--l-sp-10);
   max-width: var(--l-measure);
+}
+.steps {
+  list-style: decimal;
+}
+.plain {
+  list-style: disc;
 }
 .steps li::marker {
   color: var(--l-accent-text);
