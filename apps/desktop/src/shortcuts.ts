@@ -325,12 +325,39 @@ export const fromEvent = (e: {
 export const scopesOf = (s: Shortcut): readonly Scope[] =>
   typeof s.scope === "string" ? [s.scope] : s.scope;
 
+/** Ids the user may rebind (Settings > Models > Ask keys). */
+export const REBINDABLE = ["model", "effort", "tabPrev"] as const;
+
+let overrides: Record<string, string> = {};
+let resolved: readonly Shortcut[] | null = null;
+
+/** Replaces the user's key overrides (id to chord); other ids and empty chords are ignored. */
+export function setBindings(map: Record<string, string>): void {
+  const next: Record<string, string> = {};
+  for (const id of REBINDABLE) {
+    const chord = map[id];
+    if (chord) next[id] = chord;
+  }
+  if (JSON.stringify(next) === JSON.stringify(overrides)) return;
+  overrides = next;
+  resolved = null;
+}
+
+/** The table with overrides applied; every reader goes through it. */
+const table = (): readonly Shortcut[] => {
+  resolved ??= SHORTCUTS.map((s) => {
+    const keys = overrides[s.id];
+    return keys ? { ...s, keys } : s;
+  });
+  return resolved;
+};
+
 /** Entries declared for exactly this scope. */
 export const inScope = (scope: Scope): Shortcut[] =>
-  SHORTCUTS.filter((s) => scopesOf(s).includes(scope));
+  table().filter((s) => scopesOf(s).includes(scope));
 
 export const shortcut = (id: string): Shortcut => {
-  const s = SHORTCUTS.find((x) => x.id === id);
+  const s = table().find((x) => x.id === id);
   if (!s) throw new Error(`unknown shortcut ${id}`);
   return s;
 };
@@ -397,3 +424,28 @@ const SCOPE_ORDER: Scope[] = [
 /** The table grouped by scope, for the sheet. */
 export const groups = (): { scope: Scope; label: string; items: Shortcut[] }[] =>
   SCOPE_ORDER.map((scope) => ({ scope, label: SCOPE_LABEL[scope], items: inScope(scope) }));
+
+/** A launcher-wide entry in `x` fires in every launcher mode: it meets any scope in `y` but Settings. */
+const reaches = (x: readonly Scope[], y: readonly Scope[]): boolean =>
+  x.includes("launcher") && y.some((s) => s !== "settings");
+
+/** True when entries in these scopes can both fire on one key press. */
+const overlap = (a: readonly Scope[], b: readonly Scope[]): boolean =>
+  a.some((s) => b.includes(s)) || reaches(a, b) || reaches(b, a);
+
+/** Plain-words reason `chord` cannot be bound to `id`, or null when it can. */
+export function validateBinding(id: string, chord: string): string | null {
+  const own = table().find((s) => s.id === id);
+  const fixed = !(REBINDABLE as readonly string[]).includes(id);
+  if (!own || fixed) return "That key cannot be changed.";
+  if (!chord) return "Press a key combination.";
+  if (chordOf(parseChord(chord)) !== chord) return "That is not a valid key combination.";
+  const scopes = scopesOf(own);
+  if (scopes.some((scope) => isReserved(chord, scope))) {
+    return "Windows or the text box already use that combination.";
+  }
+  const clash = table().find(
+    (s) => s.id !== id && s.keys === chord && overlap(scopes, scopesOf(s)),
+  );
+  return clash ? `That combination already does “${clash.label}”.` : null;
+}

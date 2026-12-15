@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as ipc from "../ipc";
 import { errorText } from "../settings/types";
-import { fromEvent, idFor, parseChord, shortcut } from "../shortcuts";
+import { fromEvent, idFor, parseChord, setBindings, shortcut } from "../shortcuts";
 import { asError } from "../snip/snipIpc";
 import { type ActiveTheme, applyTheme } from "../theme";
 import type { LaunchMode, Outcome } from "../types";
@@ -215,6 +215,7 @@ export function useLauncher(
     let showSeen = false;
     const onShown = (p: ipc.ShownEvent) => {
       showSeen = true;
+      setBindings(p.keys ?? {});
       saved.current = p.appearance?.active ?? null;
       applyTheme(document.documentElement, saved.current);
       dispatch({ type: "shown" });

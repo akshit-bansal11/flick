@@ -98,6 +98,8 @@ export type ShownEvent = ShownPayload & {
   appearance?: Appearance;
   /** Live source ids (apps, files, ask, running feature ids); absent from older shells. */
   sources?: string[];
+  /** Ask key overrides (id to chord); absent from older shells. */
+  keys?: Record<string, string>;
   /** Title of the first web shortcut when the web feature runs. */
   webTitle?: string | null;
 };
