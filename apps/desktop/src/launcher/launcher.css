@@ -290,6 +290,15 @@ body,
   color: var(--l-muted);
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .empty {
   padding: var(--l-sp-9) var(--l-sp-7);
   color: var(--l-muted);

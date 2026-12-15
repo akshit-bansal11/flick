@@ -24,18 +24,19 @@ describe("StatusLine", () => {
     expect(container.querySelector(".act kbd")).toBeNull();
   });
 
-  it("shows the copy toast with role status", () => {
+  it("shows the copy toast through a status region", () => {
     render(<StatusLine status={status} copied />);
     expect(screen.getByRole("status").textContent).toBe("Copied");
   });
 
   it("shows Copy failed, never Copied, when the copy failed", () => {
-    render(<StatusLine status={status} copied copyFailed />);
-    expect(screen.getByRole("status").textContent).toBe("Copy failed");
+    const { container } = render(<StatusLine status={status} copied copyFailed />);
+    expect(container.querySelector("[aria-live=assertive]")?.textContent).toBe("Copy failed");
+    expect(screen.getByRole("status").textContent).toBe("");
   });
 
-  it("has no toast by default", () => {
+  it("announces nothing by default", () => {
     render(<StatusLine status={status} />);
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("");
   });
 });

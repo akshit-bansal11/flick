@@ -561,13 +561,13 @@ describe("Launcher", () => {
         fireEvent.keyDown(window, { key: "C", ctrlKey: true, shiftKey: true });
       });
       expect(ipc.copyPath).toHaveBeenCalledWith("file:a");
-      expect(screen.queryByRole("status")).toBeNull();
+      expect(screen.getByRole("status").textContent).toBe("");
       await act(async () => {});
       expect(screen.getByRole("status").textContent).toBe("Copied");
       act(() => {
         vi.advanceTimersByTime(1300);
       });
-      expect(screen.queryByRole("status")).toBeNull();
+      expect(screen.getByRole("status").textContent).toBe("");
     } finally {
       vi.useRealTimers();
     }
@@ -606,7 +606,7 @@ describe("Launcher", () => {
     await act(async () => {
       fireEvent.keyDown(window, { key: "C", ctrlKey: true, shiftKey: true });
     });
-    expect(screen.getByRole("status").textContent).toBe("Copy failed");
+    expect(document.querySelector("[aria-live=assertive]")?.textContent).toBe("Copy failed");
     err.mockRestore();
   });
 

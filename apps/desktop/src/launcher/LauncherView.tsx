@@ -1,4 +1,5 @@
 import type { RefObject } from "react";
+import { APP_DISPLAY_NAME } from "../brand";
 import { Attachment } from "../query/Attachment";
 import type { LaunchMode } from "../types";
 import "../query/attachment.css";
@@ -94,6 +95,7 @@ export function LauncherView({
 
   return (
     <div className={state.visible ? "launcher show" : "launcher"}>
+      {!welcome && <h1 className="sr-only">{APP_DISPLAY_NAME}</h1>}
       <InputBar
         mode={state.mode}
         value={state.input}

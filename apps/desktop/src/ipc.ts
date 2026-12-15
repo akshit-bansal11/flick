@@ -1,4 +1,4 @@
-// The only module that talks to Tauri.
+// The launcher-side Tauri wrappers (settings/api.ts holds the Settings ones).
 // Contract: every Rust command takes FLAT parameters named exactly as the camelCase keys sent here
 // (Tauri converts snake_case params), e.g. `search(seq, mode, text)` and
 // `ask_stream(text, attachment, effort, on_event)`. Rust must not wrap them in a struct parameter.
@@ -145,3 +145,13 @@ export const translateText = (text: string) => invoke<Translation>("translate_te
 
 /** Cancels the translation in flight, if any. */
 export const translateCancel = () => invoke<void>("translate_cancel");
+
+export interface FirstRunState {
+  done: boolean;
+  hotkey: string;
+  hotkeyRegistered: boolean;
+}
+
+export const getFirstRun = () => invoke<FirstRunState>("get_first_run");
+
+export const completeFirstRun = () => invoke<void>("complete_first_run");

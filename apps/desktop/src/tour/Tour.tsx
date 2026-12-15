@@ -80,9 +80,9 @@ export function Tour({ onDone }: Props) {
           <div className="tour-done">
             <Logo size={72} animated />
             <p className="tour-prefixes">
-              {(Object.keys(MODES) as (keyof typeof MODES)[]).map((m) => (
-                <span key={m}>
-                  <Keycaps caps={[MODES[m].prefix]} /> {MODES[m].label}
+              {Object.values(MODES).map((m) => (
+                <span key={m.prefix}>
+                  <Keycaps caps={[m.prefix]} /> {m.label}
                 </span>
               ))}
             </p>

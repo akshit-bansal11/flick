@@ -97,10 +97,13 @@ export function QueryView(p: Props) {
         {(p.text !== "" || p.streaming) && <p className="ai-mark">{marker}</p>}
         {p.thinking && !p.text && <div className="query-thinking">thinking…</div>}
         {p.text && (
-          <div data-answer aria-live="polite" aria-busy={p.streaming}>
+          <div data-answer aria-busy={p.streaming}>
             <Markdown text={p.text} onOpenLink={p.onOpenLink} />
           </div>
         )}
+        <div className="sr-only" aria-live="polite">
+          {p.text && !p.streaming ? "Answer ready" : ""}
+        </div>
         {p.error && (
           <div className="query-error" role="alert">
             {p.error}

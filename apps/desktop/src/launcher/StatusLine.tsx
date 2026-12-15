@@ -17,12 +17,17 @@ export function StatusLine({ status, copied = false, copyFailed = false }: Props
     <div className="foot">
       <span className="brand">{APP_DISPLAY_NAME}</span>
       <span className="count">{status.text}</span>
+      <span className="sr-only" role="status">
+        {copied && !copyFailed ? "Copied" : ""}
+      </span>
+      <span className="sr-only" aria-live="assertive">
+        {copyFailed ? "Copy failed" : ""}
+      </span>
       <span className="acts">
         {toast.shown && (
           <span
             className={toast.leaving ? "copied out" : "copied"}
-            role={toast.leaving ? undefined : "status"}
-            aria-hidden={toast.leaving || undefined}
+            aria-hidden="true"
             onAnimationEnd={toast.leaving ? toast.onEnd : undefined}
           >
             {toast.shown}
