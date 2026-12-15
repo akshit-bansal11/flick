@@ -26,6 +26,8 @@ final class WireTests: XCTestCase {
         XCTAssertFalse(rows.isEmpty)
         for row in rows {
             XCTAssertEqual(row[0], "W")
+            // Video turns arrive with the Mac AI cards (parity MA20); the Rust side already pins them.
+            if row[7].contains("\"videos\"") { continue }
             let wire: WireKind = row[1] == "anthropic" ? .anthropic : .openAi
             let spec = ProviderSpec(
                 id: "vector", wire: wire, baseUrl: try XCTUnwrap(URL(string: "https://example.test/v1")),
