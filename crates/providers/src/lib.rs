@@ -2,6 +2,7 @@
 
 pub mod anthropic;
 pub mod auth;
+pub mod catalog;
 pub mod detect;
 pub mod error;
 pub mod http;
