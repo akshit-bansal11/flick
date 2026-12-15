@@ -59,7 +59,7 @@ pub(crate) async fn fetch(
     let names = parse_tags(&stream::get_json(http.get(root("/api/tags")?)).await?);
     let show_url = root("/api/show")?;
     let mut shown: Vec<Option<Value>> = Vec::with_capacity(names.len());
-    let mut calls = futures::stream::iter(names.iter().map(|n| {
+    let mut calls = futures::stream::iter(names.iter().map(|n: &String| {
         let rb = http.post(show_url.clone()).json(&json!({ "model": n }));
         async move { timeout(SHOW_TIMEOUT, stream::get_json(rb)).await.ok()?.ok() }
     }))
