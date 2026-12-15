@@ -84,3 +84,16 @@ export const displayCombo = (c: string) => c.replace(/\bSuper\b/g, "Win");
 
 export const conflictMessage = (combo: string) =>
   `${displayCombo(combo)} is already used by another app. PowerToys Run is a common one. Pick another shortcut.`;
+
+const MODIFIER_ORDER = ["Ctrl", "Alt", "Shift", "Win"];
+
+/**
+ * A captured combo in the shortcut table's spelling: `Super` is `Win`, `Escape` is `Esc`,
+ * modifiers in table order (Ctrl, Alt, Shift, Win).
+ */
+export function chordFromCombo(combo: string): string {
+  const parts = displayCombo(combo).split("+");
+  const key = (parts.pop() ?? "").replace(/^Escape$/, "Esc");
+  const mods = MODIFIER_ORDER.filter((m) => parts.includes(m));
+  return [...mods, key].join("+");
+}

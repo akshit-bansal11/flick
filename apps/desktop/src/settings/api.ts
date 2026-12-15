@@ -138,3 +138,7 @@ export const setIntegration = (target: IntegrationTarget, patch: IntegrationPatc
 export const snippetsGet = () => invoke<SnippetsView>("snippets_get");
 export const snippetsSave = (list: SnippetEntry[]) => invoke<void>("snippets_save", { list });
 export const snippetsReveal = () => invoke<void>("snippets_reveal");
+
+export const getKeyBindings = () => invoke<Record<string, string>>("get_key_bindings");
+export const setKeyBindings = (map: Record<string, string>) =>
+  invoke<Record<string, string>>("set_key_bindings", { map });

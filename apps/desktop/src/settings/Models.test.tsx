@@ -12,6 +12,8 @@ vi.mock("./api", () => ({
   listProviders: vi.fn(),
   setModelPick: vi.fn(() => Promise.resolve()),
   refreshProviderModels: vi.fn(() => Promise.resolve({})),
+  getKeyBindings: vi.fn(() => Promise.resolve({})),
+  setKeyBindings: vi.fn(() => Promise.resolve({})),
   onSettingsChanged: vi.fn(() => Promise.resolve(() => {})),
 }));
 
@@ -155,5 +157,14 @@ describe("Models", () => {
       fireEvent.click(screen.getByRole("button", { name: "Refresh OA models" }));
     });
     expect(api.refreshProviderModels).toHaveBeenCalledWith("oa");
+  });
+});
+
+describe("Models and Ask keys", () => {
+  it("shows the three Ask key rows under the Ask section", async () => {
+    await mount(data());
+    for (const name of ["Change Next model", "Change Next effort", "Change Previous mode tab"]) {
+      expect(screen.getByRole("button", { name })).toBeTruthy();
+    }
   });
 });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import * as api from "./api";
+import { AskKeys } from "./AskKeys";
 import {
   cheapestFirst,
   find,
@@ -168,6 +169,7 @@ export function Models({ onNavigate }: Props) {
                 </SettingRow>
               );
             })}
+            {s.title === "Ask (?)" && <AskKeys />}
           </Section>
         ))}
       {list && providers.length > 0 && (
