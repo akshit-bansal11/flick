@@ -1,7 +1,7 @@
 // Error code to card copy (UX-03): what happened, then what to do. Codes without a line here show
 // the shell's own message, which every command writes as copy.
 import { APP_DISPLAY_NAME } from "../brand";
-import type { SnipError } from "./types";
+import type { Area, SnipError, SnipKind, SnipResult } from "./types";
 
 /** What the card's one button does. "provider" opens Settings > Providers. */
 export type FixKind = "force" | "retry" | "again" | "provider";
@@ -40,7 +40,7 @@ const BY_CODE: Record<string, ErrorCopy> = {
     fix: { kind: "force", label: "Send anyway" },
   },
   mode_disabled: {
-    text: "Ask is off, so the snip was not attached. Turn on Ask in Settings, Prefixes, then snip again.",
+    text: "Ask is off. Turn on Ask in Settings, Prefixes, then try again.",
   },
   permission: {
     text: `Windows blocked the screen capture. Check Settings > Privacy & security > Screen capture for ${APP_DISPLAY_NAME}.`,
@@ -50,3 +50,30 @@ const BY_CODE: Record<string, ErrorCopy> = {
 /** The copy for an error; an unknown code falls back to the shell's message. */
 export const errorCopy = ({ code, message }: SnipError): ErrorCopy =>
   BY_CODE[code] ?? { text: message || "The snip did not finish. Try again." };
+
+/** The hint line while picking: what the pointer and keys do for this function and area. */
+export function hintFor(kind: SnipKind, area: Area): string {
+  if (kind === "colour") {
+    return "Move to a pixel · Click or Enter copies its colour · Arrows nudge · Esc cancels";
+  }
+  if (area === "window") {
+    return "Point at a window · Click or Enter snips it · Tab: rectangle · Esc cancels";
+  }
+  if (area === "screen") return "Enter snips the whole screen · Esc cancels";
+  return "Drag to select · Arrows move · Shift+Arrows resize · Enter snips · Tab: window · Esc cancels";
+}
+
+/** The last part of a path, Windows or POSIX separators. */
+const fileName = (path: string) => path.split(/[\\/]/).pop() || path;
+
+/** What a finished snip's toast says. */
+export function toastText(result: SnipResult): string {
+  switch (result.kind) {
+    case "text":
+      return `Copied ${result.lines} ${result.lines === 1 ? "line" : "lines"}.`;
+    case "shot":
+      return `Screenshot copied and saved: ${fileName(result.path)}`;
+    case "colour":
+      return `Copied ${result.text}`;
+  }
+}

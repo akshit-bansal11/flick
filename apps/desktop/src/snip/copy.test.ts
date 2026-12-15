@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { errorCopy } from "./copy";
+import { errorCopy, hintFor, toastText } from "./copy";
 
 const copyFor = (code: string, message = "") => errorCopy({ code, message });
 
@@ -32,5 +32,37 @@ describe("errorCopy", () => {
     for (const code of [...codes, "secret_blocked", "unchecked", "mode_disabled"]) {
       expect(copyFor(code).text).not.toMatch(/\u2014|\bjust\b|\bsimply\b/i);
     }
+  });
+});
+
+describe("hintFor", () => {
+  it("names the keys for each area", () => {
+    expect(hintFor("text", "rectangle")).toBe(
+      "Drag to select · Arrows move · Shift+Arrows resize · Enter snips · Tab: window · Esc cancels",
+    );
+    expect(hintFor("shot", "window")).toContain("Tab: rectangle");
+    expect(hintFor("shot", "screen")).toBe("Enter snips the whole screen · Esc cancels");
+    expect(hintFor("colour", "window")).toContain("copies its colour");
+  });
+});
+
+describe("toastText", () => {
+  it("says what was copied and saved", () => {
+    expect(toastText({ kind: "text", lines: 1 })).toBe("Copied 1 line.");
+    expect(toastText({ kind: "text", lines: 4 })).toBe("Copied 4 lines.");
+    const shot = { kind: "shot", path: "D:\\Shots\\shot-20261215-093000.png" } as const;
+    expect(toastText(shot)).toBe("Screenshot copied and saved: shot-20261215-093000.png");
+    expect(toastText({ kind: "colour", hex: "#FF0000", text: "rgb(255, 0, 0)" })).toBe(
+      "Copied rgb(255, 0, 0)",
+    );
+  });
+
+  it("names no removed function", () => {
+    const all = [
+      hintFor("text", "rectangle"),
+      hintFor("shot", "window"),
+      hintFor("colour", "rectangle"),
+    ];
+    for (const t of all) expect(t).not.toMatch(/translat|ask about|attach/i);
   });
 });
