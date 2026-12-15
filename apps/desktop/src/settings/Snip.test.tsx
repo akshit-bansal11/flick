@@ -4,64 +4,87 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "./api";
 import { Snip } from "./Snip";
-import type { FeatureView, Field } from "./types";
+import type { CaptureFolderInfo, FeatureView, Field } from "./types";
 
 vi.mock("./api", () => ({
   listFeatures: vi.fn(),
   setFeatureEnabled: vi.fn(),
   setFeatureOptions: vi.fn(),
+  captureFolderInfo: vi.fn(),
+  pickCaptureFolder: vi.fn(),
+  openCaptureFolder: vi.fn(),
   onFeaturesChanged: vi.fn(() => Promise.resolve(() => {})),
 }));
 
-const text = (key: string, label: string, def: string): Field => ({
+const field = (key: string, label: string, kind: Field["kind"], def: unknown): Field => ({
   key,
   label,
-  help: "Empty means no hotkey.",
-  kind: { type: "text", placeholder: "" },
+  help: "",
+  kind,
   default: def,
   restart: false,
 });
+const on = (key: string, label: string) => field(key, label, { type: "bool" }, true);
+const hotkey = (key: string, def: string) =>
+  field(key, "Hotkey", { type: "text", placeholder: "" }, def);
+const select = (key: string, label: string, options: string[]) =>
+  field(key, label, { type: "select", options }, options[0]);
 
 const snip: FeatureView = {
   id: "snip",
   title: "Snip",
   versionTag: "v1",
-  description: "Copy text from the screen.",
+  description: "Copy text, take a screenshot or copy a colour.",
   enabled: true,
   status: "running",
   error: null,
-  options: {},
+  options: { colour_hotkey: "" },
   schema: {
     fields: [
-      text("copy_hotkey", "Copy text", "Ctrl+Alt+C"),
-      text("translate_hotkey", "Translate", "Ctrl+Alt+T"),
-      text("ask_hotkey", "Ask about this snip", "Ctrl+Alt+A"),
-      text("colour_hotkey", "Pick colour", ""),
-      {
-        key: "target_language",
-        label: "Translate into",
-        help: "",
-        kind: { type: "select", options: ["English", "French"] },
-        default: "English",
-        restart: false,
-      },
-      {
-        key: "text_only",
-        label: "Send as text only",
-        help: "OCR text is sent instead of the image.",
-        kind: { type: "bool" },
-        default: false,
-        restart: false,
-      },
+      on("text_enabled", "Copy text"),
+      hotkey("text_hotkey", "Alt+Shift+T"),
+      on("shot_enabled", "Screenshot"),
+      hotkey("shot_hotkey", "Alt+Shift+S"),
+      select("shot_area", "Area", ["rectangle", "window", "screen"]),
+      select("shot_format", "Image format", ["png", "jpg", "webp", "bmp"]),
+      field("shot_quality", "JPEG quality", { type: "number", min: 1, max: 100, step: 1 }, 90),
+      on("colour_enabled", "Copy colour"),
+      hotkey("colour_hotkey", "Alt+Shift+C"),
+      select("colour_format", "Colour format", ["hex", "rgb", "oklch"]),
+      field("folder", "Capture folder", { type: "path" }, ""),
+      select("target_language", "Translate into", ["English", "French"]),
     ],
   },
 };
 
+const FOLDER: CaptureFolderInfo = {
+  path: "C:\\Users\\a\\Pictures\\App",
+  exists: true,
+  writable: true,
+  insideInstall: false,
+};
+
+const DEFAULTS = {
+  text_enabled: true,
+  text_hotkey: "Alt+Shift+T",
+  shot_enabled: true,
+  shot_hotkey: "Alt+Shift+S",
+  shot_area: "rectangle",
+  shot_format: "png",
+  shot_quality: 90,
+  colour_enabled: true,
+  colour_hotkey: "",
+  colour_format: "hex",
+  folder: "",
+  target_language: "English",
+};
+
 let root: Root | undefined;
 
-async function mount() {
+async function mount(folder: CaptureFolderInfo = FOLDER) {
   vi.mocked(api.listFeatures).mockResolvedValue({ features: [snip], onCount: 1 });
   vi.mocked(api.setFeatureOptions).mockResolvedValue(snip);
+  vi.mocked(api.captureFolderInfo).mockResolvedValue(folder);
   const container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
   act(() => root?.render(<Snip />));
@@ -87,48 +110,106 @@ afterEach(() => {
 });
 
 describe("Snip settings", () => {
-  it("lists the four hotkeys in a Hotkeys section, unbound ones as none", async () => {
-    await mount();
-    const group = screen.getByRole("region", { name: "Hotkeys" });
-    for (const n of ["Copy text", "Translate", "Ask about this snip", "Pick colour"]) {
-      expect(within(group).getByRole("button", { name: `Change ${n}` })).toBeTruthy();
-    }
-    expect(within(group).getByText("ctrl+alt+c")).toBeTruthy();
-    expect(within(group).getByText("Not set")).toBeTruthy();
-  });
-
-  it("has one h1 and an h2 per section", async () => {
+  it("has one section per function after the feature and the capture folder", async () => {
     await mount();
     const headings = (level: number) =>
       screen.getAllByRole("heading", { level }).map((h) => h.textContent);
     expect(headings(1)).toEqual(["Snip"]);
-    expect(headings(2)).toEqual(["Feature", "Hotkeys", "Translation"]);
+    expect(headings(2)).toEqual([
+      "Feature",
+      "Capture folder",
+      "Copy text",
+      "Screenshot",
+      "Copy colour",
+      "Translate",
+    ]);
   });
 
-  it("Clear saves an empty hotkey; unbound rows have no Clear", async () => {
+  it("gives each function a switch and a hotkey, unbound ones as not set", async () => {
     await mount();
-    expect(screen.queryByRole("button", { name: "Clear Pick colour hotkey" })).toBeNull();
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Clear Copy text hotkey" }));
-    });
-    expect(api.setFeatureOptions).toHaveBeenCalledWith(
-      "snip",
-      expect.objectContaining({ copy_hotkey: "" }),
-    );
+    for (const name of ["Copy text", "Screenshot", "Copy colour"]) {
+      const group = screen.getByRole("region", { name });
+      expect(within(group).getByRole("switch", { name })).toBeTruthy();
+      expect(within(group).getByRole("button", { name: `Change ${name}` })).toBeTruthy();
+    }
+    const text = screen.getByRole("region", { name: "Copy text" });
+    expect(within(text).getByText("alt+shift+t")).toBeTruthy();
+    const colour = screen.getByRole("region", { name: "Copy colour" });
+    expect(within(colour).getByText("Not set")).toBeTruthy();
+    expect(screen.queryByText(/text only/i)).toBeNull();
   });
 
-  it("shows the clash message from Rust until a save works", async () => {
+  it("sends the whole options object when a switch is turned off", async () => {
+    await mount();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("switch", { name: "Screenshot" }));
+    });
+    expect(api.setFeatureOptions).toHaveBeenCalledWith("snip", {
+      ...DEFAULTS,
+      shot_enabled: false,
+    });
+  });
+
+  it("shows hex, rgb and oklch examples for the colour format", async () => {
+    await mount();
+    const select = screen.getByRole("combobox", { name: "Colour format" });
+    const options = within(select).getAllByRole("option");
+    expect(options.map((o) => o.textContent)).toEqual([
+      "hex: #1E90FF",
+      "rgb: rgb(30, 144, 255)",
+      expect.stringMatching(/^oklch: oklch\(/),
+    ]);
+  });
+
+  it("shows JPEG quality only for JPEG", async () => {
+    await mount();
+    expect(screen.queryByRole("spinbutton", { name: "JPEG quality" })).toBeNull();
+  });
+
+  it("changes the capture folder through the picker, then saves it", async () => {
+    await mount();
+    expect(screen.getByText(FOLDER.path)).toBeTruthy();
+    vi.mocked(api.pickCaptureFolder).mockResolvedValueOnce("D:\\Shots");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    });
+    expect(api.setFeatureOptions).toHaveBeenCalledWith("snip", {
+      ...DEFAULTS,
+      folder: "D:\\Shots",
+    });
+    expect(api.captureFolderInfo).toHaveBeenCalledTimes(2);
+  });
+
+  it("saves nothing when the picker is cancelled, and opens the folder", async () => {
+    await mount();
+    vi.mocked(api.pickCaptureFolder).mockResolvedValueOnce(null);
+    vi.mocked(api.openCaptureFolder).mockResolvedValueOnce(undefined);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Change" }));
+      fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    });
+    expect(api.setFeatureOptions).not.toHaveBeenCalled();
+    expect(api.openCaptureFolder).toHaveBeenCalled();
+  });
+
+  it("warns when the folder is inside the install folder", async () => {
+    await mount({ ...FOLDER, insideInstall: true });
+    expect(screen.getByText(/inside the app's install folder/)).toBeTruthy();
+  });
+
+  it("shows the clash message from Rust under the right row until a save works", async () => {
     await mount();
     const message =
-      "Ctrl+Alt+T is used by Explain this and Translate. Pick another key for one of them.";
+      "Alt+Shift+T is used by Explain this and Copy text. Pick another key for one of them.";
     vi.mocked(api.setFeatureOptions).mockRejectedValueOnce({ code: "hotkey_clash", message });
-    await capture("Change Copy text", { key: "t", code: "KeyT", ctrlKey: true, altKey: true });
+    await capture("Change Screenshot", { key: "t", code: "KeyT", shiftKey: true, altKey: true });
     expect(api.setFeatureOptions).toHaveBeenCalledWith(
       "snip",
-      expect.objectContaining({ copy_hotkey: "Ctrl+Alt+T" }),
+      expect.objectContaining({ shot_hotkey: "Alt+Shift+T" }),
     );
-    expect(screen.getByRole("alert").textContent).toBe(message);
-    await capture("Change Copy text", { key: "k", code: "KeyK", ctrlKey: true, altKey: true });
+    const shot = screen.getByRole("region", { name: "Screenshot" });
+    expect(within(shot).getByRole("alert").textContent).toBe(message);
+    await capture("Change Screenshot", { key: "k", code: "KeyK", shiftKey: true, altKey: true });
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -136,7 +217,20 @@ describe("Snip settings", () => {
     await mount();
     await capture("Change Copy text", { key: "k", code: "KeyK" });
     expect(api.setFeatureOptions).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert").textContent).toContain("Add Ctrl");
+    const text = screen.getByRole("region", { name: "Copy text" });
+    expect(within(text).getByRole("alert").textContent).toContain("Add Ctrl");
+  });
+
+  it("Clear saves an empty hotkey; unbound rows have no Clear", async () => {
+    await mount();
+    expect(screen.queryByRole("button", { name: "Clear Copy colour hotkey" })).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Clear Copy text hotkey" }));
+    });
+    expect(api.setFeatureOptions).toHaveBeenCalledWith(
+      "snip",
+      expect.objectContaining({ text_hotkey: "" }),
+    );
   });
 
   it("saves the language with every other option", async () => {
@@ -147,26 +241,8 @@ describe("Snip settings", () => {
       });
     });
     expect(api.setFeatureOptions).toHaveBeenCalledWith("snip", {
-      copy_hotkey: "Ctrl+Alt+C",
-      translate_hotkey: "Ctrl+Alt+T",
-      ask_hotkey: "Ctrl+Alt+A",
-      colour_hotkey: "",
+      ...DEFAULTS,
       target_language: "French",
-      text_only: false,
     });
-  });
-
-  it("text only is off by default and saves when switched on", async () => {
-    await mount();
-    expect(screen.getByText("OCR text is sent instead of the image.")).toBeTruthy();
-    const toggle = screen.getByRole<HTMLInputElement>("switch", { name: "Send as text only" });
-    expect(toggle.checked).toBe(false);
-    await act(async () => {
-      fireEvent.click(toggle);
-    });
-    expect(api.setFeatureOptions).toHaveBeenCalledWith(
-      "snip",
-      expect.objectContaining({ text_only: true }),
-    );
   });
 });

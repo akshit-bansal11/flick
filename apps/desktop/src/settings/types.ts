@@ -91,6 +91,15 @@ export interface FeatureView {
   options: Record<string, unknown>;
 }
 
+/** The Snip capture folder and its checks (`capture_folder_info`). */
+export interface CaptureFolderInfo {
+  path: string;
+  exists: boolean;
+  writable: boolean;
+  /** Inside the install folder, which the uninstaller deletes. */
+  insideInstall: boolean;
+}
+
 export interface FeatureList {
   features: FeatureView[];
   onCount: number;
