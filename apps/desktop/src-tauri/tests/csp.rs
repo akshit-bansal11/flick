@@ -56,6 +56,7 @@ fn launcher_lacks_settings_commands() {
         "list-secrets",
         "set-provider",
         "list-models",
+        "set-model-pick",
         "preview-vscode-theme",
         "save-imported-theme",
         "delete-imported-theme",

@@ -485,9 +485,6 @@ pub struct ProviderEntry {
     /// Optional per-provider effort override.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub effort: Option<String>,
-    /// Supported effort levels per model id, low to max; filled by the model refresh.
-    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub efforts: BTreeMap<String, Vec<String>>,
 }
 
 /// `[providers]`: an `order` list plus one table per provider id.
@@ -666,7 +663,6 @@ fn provider(wire: &str, base_url: &str, key_host: Option<&str>, model: &str) -> 
         models: Vec::new(),
         key_host: key_host.map(String::from),
         effort: None,
-        efforts: BTreeMap::new(),
     }
 }
 
@@ -874,6 +870,18 @@ impl Config {
         }
     }
 
+    /// Set or clear the explicit pick of a role (see [`Config::pick`]).
+    pub fn set_pick(&mut self, role: crate::models::Role, id: Option<String>) {
+        use crate::models::Role;
+        match role {
+            Role::Ask => self.modes.query.thinking_mode = id,
+            Role::Translate => self.models.translate = id,
+            Role::SnipText => self.models.snip_text = id,
+            Role::SnipImage => self.models.snip_image = id,
+            Role::SnipVideo => self.models.snip_video = id,
+        }
+    }
+
     /// Load the config at `path`. A missing file yields the default config.
     pub fn load(path: &Path) -> Result<Config, CoreError> {
         let text = match fs::read_to_string(path) {
@@ -997,23 +1005,35 @@ first_run_done = true
     }
 
     #[test]
-    fn efforts_default_absent_old_effort_loads_and_round_trips() {
+    fn old_effort_values_load_and_a_stored_efforts_key_is_dropped() {
         let mut pre = Config::default();
         pre.modes.query.effort = "think".into();
-        let text = toml::to_string(&pre).unwrap();
-        assert!(!text.contains("efforts"));
+        let text = toml::to_string(&pre).unwrap().replace(
+            "[providers.ollama]",
+            "[providers.ollama]\nefforts = { m = [\"low\"] }",
+        );
+        assert!(text.contains("efforts"));
         let old: Config = toml::from_str(&text).unwrap();
         assert_eq!(old.modes.query.effort, "think");
-        assert!(old.providers.entries["ollama"].efforts.is_empty());
+        assert!(!toml::to_string(&old).unwrap().contains("efforts"));
+    }
+
+    #[test]
+    fn set_pick_writes_each_role() {
+        use crate::models::Role;
         let mut c = Config::default();
-        c.providers
-            .entries
-            .get_mut("ollama")
-            .unwrap()
-            .efforts
-            .insert("m".into(), vec!["low".into(), "max".into()]);
-        let back: Config = toml::from_str(&toml::to_string(&c).unwrap()).unwrap();
-        assert_eq!(back, c);
+        for r in [
+            Role::Ask,
+            Role::Translate,
+            Role::SnipText,
+            Role::SnipImage,
+            Role::SnipVideo,
+        ] {
+            c.set_pick(r, Some("a/m".into()));
+            assert_eq!(c.pick(r), Some("a/m"));
+            c.set_pick(r, None);
+            assert_eq!(c.pick(r), None);
+        }
     }
 
     #[test]

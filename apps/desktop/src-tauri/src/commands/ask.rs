@@ -155,9 +155,11 @@ pub async fn ask_stream(
     ASKS.lock().insert(id.clone(), cancel.clone());
     let (first, effort) = {
         let cfg = state.config.load();
-        let effort = super::providers::effective_effort(&cfg, thinking_mode.as_deref(), &effort);
+        let index = state.models.load();
+        let effort =
+            super::providers::effective_effort(&cfg, &index, thinking_mode.as_deref(), &effort);
         let first = thinking_mode
-            .and_then(|m| super::providers::resolve_mode(&cfg, &m))
+            .and_then(|m| super::providers::resolve_mode(&cfg, &index, &m))
             .and_then(|(p, m)| hub.with_model(&p, &m));
         (first, effort)
     };

@@ -26,6 +26,7 @@
     "allow-set-provider-order",
     "allow-refresh-provider-models",
     "allow-list-models",
+    "allow-set-model-pick",
     "allow-list-engines",
     "allow-probe-decision-engines",
     "allow-set-engine",

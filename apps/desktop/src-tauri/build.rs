@@ -37,6 +37,7 @@ fn main() {
         "set_provider_order",
         "refresh_provider_models",
         "list_models",
+        "set_model_pick",
         "list_engines",
         "probe_decision_engines",
         "set_engine",

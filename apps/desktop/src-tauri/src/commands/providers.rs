@@ -3,7 +3,7 @@ use super::blocking;
 use crate::error::CommandError;
 use crate::state::AppState;
 use launcher_core::config::{Config, ProviderEntry};
-use launcher_core::models::ModelRecord;
+use launcher_core::models::{self, ModelIndex, ModelRecord, Role};
 use providers::catalog;
 use providers::presets::{Group, PRESETS, Preset, build_provider, preset};
 use providers::secret::{SecretInfo, SecretName, SecretVault};
@@ -545,28 +545,27 @@ pub struct ThinkingModes {
     pub effort: String,
 }
 
-const DEFAULT_EFFORTS: [&str; 3] = ["low", "medium", "high"];
-
-/// Levels `model` supports: none when the preset cannot send effort, the fetched list when
-/// present, else the default three.
-fn efforts_for(e: &ProviderEntry, pr: &Preset, model: &str) -> Vec<String> {
+/// Levels `model` supports: none when the preset cannot send effort, else what the model
+/// index knows (empty when the model is not indexed).
+fn efforts_for(index: &ModelIndex, pid: &str, pr: &Preset, model: &str) -> Vec<String> {
     if !pr.supports_effort {
         return Vec::new();
     }
-    match e.efforts.get(model) {
-        Some(list) => list.clone(),
-        None => DEFAULT_EFFORTS.iter().map(|l| (*l).to_owned()).collect(),
-    }
+    index
+        .get(pid, model)
+        .map(|c| c.efforts.clone())
+        .unwrap_or_default()
 }
 
 /// The effort to send: `effort` as a level, only if the chosen model (else the first) lists it.
 pub(crate) fn effective_effort(
     cfg: &Config,
+    index: &ModelIndex,
     thinking_mode: Option<&str>,
     effort: &str,
 ) -> Option<String> {
     let level = providers::parse_effort(effort)?;
-    let modes = thinking_modes(cfg);
+    let modes = thinking_modes(cfg, index);
     let mode = thinking_mode
         .and_then(|id| modes.iter().find(|m| m.id == id))
         .or_else(|| modes.first())?;
@@ -583,7 +582,7 @@ pub(crate) fn parse_mode_id(id: &str) -> Option<(&str, &str)> {
 }
 
 /// One mode per model of each enabled provider, in fallback order.
-pub(crate) fn thinking_modes(cfg: &Config) -> Vec<ThinkingMode> {
+pub(crate) fn thinking_modes(cfg: &Config, index: &ModelIndex) -> Vec<ThinkingMode> {
     let mut out = Vec::new();
     for pid in &cfg.providers.order {
         let Some(e) = cfg.providers.entries.get(pid).filter(|e| e.enabled) else {
@@ -591,7 +590,12 @@ pub(crate) fn thinking_modes(cfg: &Config) -> Vec<ThinkingMode> {
         };
         let pr = preset_of(pid);
         let mut seen: Vec<&str> = Vec::new();
-        for m in std::iter::once(&e.model).chain(&e.models) {
+        let picked = cfg
+            .pick(Role::Ask)
+            .and_then(parse_mode_id)
+            .filter(|(p, _)| p == pid)
+            .map(|(_, m)| m.to_owned());
+        for m in std::iter::once(&e.model).chain(&e.models).chain(&picked) {
             let m = m.trim();
             if m.is_empty() || seen.contains(&m) {
                 continue;
@@ -603,27 +607,39 @@ pub(crate) fn thinking_modes(cfg: &Config) -> Vec<ThinkingMode> {
                 provider_label: pr.title.to_owned(),
                 model: m.to_owned(),
                 local: pr.group == Group::Local,
-                efforts: efforts_for(e, pr, m),
+                efforts: efforts_for(index, pid, pr, m),
             });
         }
     }
     out
 }
 
-/// The stored id if still valid, else the first mode's id.
-fn selected_mode(cfg: &Config, modes: &[ThinkingMode]) -> Option<String> {
-    let stored = cfg.modes.query.thinking_mode.as_deref();
-    modes
+/// Provider ids that are enabled, in fallback order.
+pub(crate) fn enabled_ids(cfg: &Config) -> Vec<&str> {
+    cfg.providers
+        .order
         .iter()
-        .find(|m| Some(m.id.as_str()) == stored)
-        .or_else(|| modes.first())
-        .map(|m| m.id.clone())
+        .filter(|id| cfg.providers.entries.get(*id).is_some_and(|e| e.enabled))
+        .map(String::as_str)
+        .collect()
+}
+
+/// The stored pick if still a mode; else the cheapest capable model; else the first mode.
+fn selected_mode(cfg: &Config, index: &ModelIndex, modes: &[ThinkingMode]) -> Option<String> {
+    let stored = cfg.pick(Role::Ask);
+    let auto = models::resolve(index, &enabled_ids(cfg), Role::Ask, stored)
+        .map(|r| format!("{}/{}", r.provider, r.model));
+    [stored.map(str::to_owned), auto]
+        .into_iter()
+        .flatten()
+        .find(|id| modes.iter().any(|m| &m.id == id))
+        .or_else(|| modes.first().map(|m| m.id.clone()))
 }
 
 /// The valid (provider id, model) behind a mode id, if any.
-pub(crate) fn resolve_mode(cfg: &Config, id: &str) -> Option<(String, String)> {
+pub(crate) fn resolve_mode(cfg: &Config, index: &ModelIndex, id: &str) -> Option<(String, String)> {
     let (p, m) = parse_mode_id(id)?;
-    thinking_modes(cfg)
+    thinking_modes(cfg, index)
         .into_iter()
         .find(|t| t.provider_id == p && t.model == m)
         .map(|t| (t.provider_id, t.model))
@@ -633,8 +649,9 @@ pub(crate) fn resolve_mode(cfg: &Config, id: &str) -> Option<(String, String)> {
 #[tauri::command]
 pub fn list_thinking_modes(state: State<'_, Arc<AppState>>) -> ThinkingModes {
     let cfg = state.config.load();
-    let modes = thinking_modes(&cfg);
-    let selected = selected_mode(&cfg, &modes);
+    let index = state.models.load();
+    let modes = thinking_modes(&cfg, &index);
+    let selected = selected_mode(&cfg, &index, &modes);
     let effort = providers::parse_effort(&cfg.modes.query.effort)
         .unwrap_or("auto")
         .to_owned();
@@ -677,7 +694,7 @@ pub async fn set_thinking_mode(
     let s = Arc::clone(&state);
     blocking(move || {
         s.update_config(|cfg| {
-            resolve_mode(cfg, &id)
+            resolve_mode(cfg, &s.models.load(), &id)
                 .ok_or_else(|| CommandError::new("unknown_mode", "no such thinking mode"))?;
             cfg.modes.query.thinking_mode = Some(id);
             Ok(())
@@ -795,7 +812,7 @@ mod tests {
     #[test]
     fn thinking_modes_filter_order_dedupe() {
         let mut cfg = Config::default();
-        assert!(thinking_modes(&cfg).is_empty());
+        assert!(thinking_modes(&cfg, &ModelIndex::default()).is_empty());
         apply_order(
             &mut cfg,
             vec!["openai".into(), "ollama".into(), "anthropic".into()],
@@ -810,37 +827,69 @@ mod tests {
             e.model = model.into();
             e.models = extra.into_iter().map(String::from).collect();
         }
-        let ids: Vec<_> = thinking_modes(&cfg).into_iter().map(|m| m.id).collect();
+        let ids: Vec<_> = thinking_modes(&cfg, &ModelIndex::default())
+            .into_iter()
+            .map(|m| m.id)
+            .collect();
         assert_eq!(ids, ["openai/gpt-a", "openai/gpt-b", "ollama/llama"]);
-        assert!(thinking_modes(&cfg)[2].local);
+        assert!(thinking_modes(&cfg, &ModelIndex::default())[2].local);
         assert_eq!(parse_mode_id("a/b/c"), Some(("a", "b/c")));
         assert_eq!(parse_mode_id("nope"), None);
-        assert!(resolve_mode(&cfg, "openai/gpt-b").is_some());
-        assert!(resolve_mode(&cfg, "anthropic/x").is_none());
-        let modes = thinking_modes(&cfg);
-        assert_eq!(selected_mode(&cfg, &modes).as_deref(), Some("openai/gpt-a"));
+        assert!(resolve_mode(&cfg, &ModelIndex::default(), "openai/gpt-b").is_some());
+        assert!(resolve_mode(&cfg, &ModelIndex::default(), "anthropic/x").is_none());
+        let modes = thinking_modes(&cfg, &ModelIndex::default());
+        assert_eq!(
+            selected_mode(&cfg, &ModelIndex::default(), &modes).as_deref(),
+            Some("openai/gpt-a")
+        );
         cfg.modes.query.thinking_mode = Some("ollama/llama".into());
-        assert_eq!(selected_mode(&cfg, &modes).as_deref(), Some("ollama/llama"));
+        assert_eq!(
+            selected_mode(&cfg, &ModelIndex::default(), &modes).as_deref(),
+            Some("ollama/llama")
+        );
         cfg.modes.query.thinking_mode = Some("gone/x".into());
-        assert_eq!(selected_mode(&cfg, &modes).as_deref(), Some("openai/gpt-a"));
+        assert_eq!(
+            selected_mode(&cfg, &ModelIndex::default(), &modes).as_deref(),
+            Some("openai/gpt-a")
+        );
     }
 
     fn strs(v: &[&str]) -> Vec<String> {
         v.iter().map(|s| (*s).to_owned()).collect()
     }
 
+    fn eff_index() -> ModelIndex {
+        let caps = |l: &[&str]| launcher_core::models::ModelCaps {
+            efforts: strs(l),
+            ..Default::default()
+        };
+        let mut i = ModelIndex::default();
+        i.replace(
+            "openai",
+            vec![
+                ModelRecord {
+                    id: "a".into(),
+                    caps: caps(&["low", "high"]),
+                },
+                ModelRecord {
+                    id: "b".into(),
+                    caps: caps(&["medium"]),
+                },
+            ],
+            "t",
+        );
+        i
+    }
+
     #[test]
     fn efforts_for_cases() {
-        let mut e = ProviderEntry::default();
+        let i = eff_index();
         assert!(!preset_of("ollama").supports_effort);
-        assert!(efforts_for(&e, preset_of("ollama"), "m").is_empty());
+        assert!(efforts_for(&i, "openai", preset_of("ollama"), "a").is_empty());
         let pr = preset_of("openai");
         assert!(pr.supports_effort);
-        assert_eq!(efforts_for(&e, pr, "m"), strs(&["low", "medium", "high"]));
-        e.efforts.insert("m".into(), Vec::new());
-        assert!(efforts_for(&e, pr, "m").is_empty());
-        e.efforts.insert("m".into(), strs(&["low", "max"]));
-        assert_eq!(efforts_for(&e, pr, "m"), strs(&["low", "max"]));
+        assert_eq!(efforts_for(&i, "openai", pr, "a"), strs(&["low", "high"]));
+        assert!(efforts_for(&i, "openai", pr, "unknown").is_empty());
     }
 
     fn effort_cfg() -> Config {
@@ -850,8 +899,6 @@ mod tests {
         o.enabled = true;
         o.model = "a".into();
         o.models = vec!["b".into()];
-        o.efforts.insert("a".into(), strs(&["low", "high"]));
-        o.efforts.insert("b".into(), strs(&["medium"]));
         let l = cfg.providers.entries.get_mut("ollama").unwrap();
         l.enabled = true;
         l.model = "l".into();
@@ -860,26 +907,47 @@ mod tests {
 
     #[test]
     fn modes_carry_efforts_and_effective_effort_filters() {
-        let cfg = effort_cfg();
-        let modes = thinking_modes(&cfg);
+        let (cfg, i) = (effort_cfg(), eff_index());
+        let modes = thinking_modes(&cfg, &i);
         assert_eq!(modes[0].efforts, strs(&["low", "high"]));
         assert!(modes[2].efforts.is_empty());
-        assert_eq!(
-            effective_effort(&cfg, Some("openai/a"), "low").as_deref(),
-            Some("low")
+        let eff = |m: Option<&str>, l: &str| effective_effort(&cfg, &i, m, l);
+        assert_eq!(eff(Some("openai/a"), "low").as_deref(), Some("low"));
+        assert_eq!(eff(Some("openai/a"), "max"), None);
+        assert_eq!(eff(Some("openai/a"), "fast"), None);
+        assert_eq!(eff(Some("openai/a"), "think").as_deref(), Some("high"));
+        assert_eq!(eff(Some("ollama/l"), "low"), None);
+        assert_eq!(eff(Some("gone/x"), "high").as_deref(), Some("high"));
+        assert_eq!(eff(None, "low").as_deref(), Some("low"));
+    }
+
+    #[test]
+    fn default_ask_mode_is_the_cheapest_and_a_pick_wins() {
+        let mut cfg = effort_cfg();
+        let mut i = eff_index();
+        let priced = |p: f64| launcher_core::models::ModelCaps {
+            price_in: Some(p),
+            price_out: Some(p),
+            ..Default::default()
+        };
+        i.replace(
+            "openai",
+            vec![
+                ModelRecord {
+                    id: "a".into(),
+                    caps: priced(5.0),
+                },
+                ModelRecord {
+                    id: "b".into(),
+                    caps: priced(1.0),
+                },
+            ],
+            "t",
         );
-        assert_eq!(effective_effort(&cfg, Some("openai/a"), "max"), None);
-        assert_eq!(effective_effort(&cfg, Some("openai/a"), "fast"), None);
-        assert_eq!(
-            effective_effort(&cfg, Some("openai/a"), "think").as_deref(),
-            Some("high")
-        );
-        assert_eq!(effective_effort(&cfg, Some("ollama/l"), "low"), None);
-        assert_eq!(
-            effective_effort(&cfg, Some("gone/x"), "high").as_deref(),
-            Some("high")
-        );
-        assert_eq!(effective_effort(&cfg, None, "low").as_deref(), Some("low"));
+        let modes = thinking_modes(&cfg, &i);
+        assert_eq!(selected_mode(&cfg, &i, &modes).as_deref(), Some("openai/b"));
+        cfg.modes.query.thinking_mode = Some("openai/a".into());
+        assert_eq!(selected_mode(&cfg, &i, &modes).as_deref(), Some("openai/a"));
     }
 
     fn rec(id: &str, price: Option<f64>) -> ModelRecord {
