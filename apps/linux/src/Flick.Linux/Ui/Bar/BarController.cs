@@ -94,18 +94,18 @@ internal sealed class BarController : IDisposable
     /// <summary>Fetches provider <paramref name="id"/>'s model list in the background (a provider just switched on, a key just saved); never twice at once.</summary>
     public void RefreshModels(string id) => refresher.Spawn(id, stop.Token);
 
-    /// <summary>Tells the bar which sources run now; call after a feature or a mode was switched. Ask is a mode, not a feature: it is offered while the config has it on, as on Windows.</summary>
+    /// <summary>Tells the bar which sources run now; call after a feature or a mode was switched. Ask is a mode, not a feature: it is offered while the config has it on and a provider is on, as on Windows.</summary>
     public void RefreshSources()
     {
-        IReadOnlyList<string> sources = config.Current.Modes.Query.Enabled ? [.. registry.RunningIds(), "ask"] : registry.RunningIds();
+        var sources = LiveSources.Of(config.Current, registry.RunningIds());
         Post(new LauncherEvent.EnabledSources(sources, (registry.Get("web") as WebFeature)?.FallbackTitle));
     }
 
     /// <summary>Whether the snip hotkeys act: the Snip feature runs.</summary>
     public bool SnipOn => registry.Get("snip") is not null;
 
-    /// <summary>Whether Ask is on, so a snip can be handed to it.</summary>
-    public bool AskOn => config.Current.Modes.Query.Enabled;
+    /// <summary>Whether Ask is on and has a provider, so a snip can be handed to it.</summary>
+    public bool AskOn => config.Current.Modes.Query.Enabled && LiveSources.HasProvider(config.Current);
 
     /// <summary>The <c>[features.snip]</c> options.</summary>
     public SnipOptions SnipOptions => SnipOptions.From(context.Options("snip"));

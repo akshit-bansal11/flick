@@ -126,7 +126,7 @@ internal static class ProvidersPage
                 context.Host.Settings.Edit(c => doomed = ProviderSettings.Remove(row.Id, c));
                 Drop(context, doomed);
                 return Task.CompletedTask;
-            }), "Remove " + row.Title, ButtonKind.Danger));
+            }, SettingsChange.Sources), "Remove " + row.Title, ButtonKind.Danger));
         }
 
         return form;
