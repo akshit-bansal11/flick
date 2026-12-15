@@ -50,7 +50,7 @@ body,
 .migrate-dismiss {
   margin-top: var(--l-sp-4);
   padding: var(--l-sp-1) var(--l-sp-4);
-  border: 1px solid var(--l-line);
+  border: 1px solid var(--l-control-edge);
   border-radius: var(--l-r-control);
   background: var(--l-surface);
   color: var(--l-text);
@@ -460,6 +460,11 @@ body,
   outline: none;
 }
 
+.inputbar:focus-within {
+  outline: 2px solid var(--l-focus);
+  outline-offset: -2px;
+}
+
 .copied {
   color: var(--l-accent-text);
   animation: copied-in var(--l-dur) var(--l-ease-out);
@@ -484,7 +489,7 @@ body,
 }
 
 .sheet {
-  animation: sheet-in var(--l-dur-slow) var(--l-ease-out);
+  animation: sheet-in var(--l-dur-reveal) var(--l-ease-out);
   max-height: calc(var(--l-row) * 8);
   overflow-y: auto;
   padding: var(--l-sp-3) var(--l-sp-7);

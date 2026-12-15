@@ -112,6 +112,15 @@ describe("QueryView", () => {
   it("shows the error in an alert", () => {
     const c = render({ error: "Provider unreachable" });
     expect(c.querySelector('[role="alert"]')?.textContent).toBe("Provider unreachable");
+    expect(c.textContent).toContain("enter to retry");
+  });
+
+  it("announces thinking as status and hints how to stop while streaming", () => {
+    const c = render({ thinking: true, streaming: true });
+    expect(c.querySelector('[role="status"]')?.textContent).toBe("thinking…");
+    expect(c.textContent).toContain("esc to stop");
+    act(() => root?.render(<QueryView {...base} text="Hi" />));
+    expect(c.textContent).not.toContain("to stop");
   });
 
   it("empty state renders copy and button opens settings", () => {
