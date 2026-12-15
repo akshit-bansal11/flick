@@ -12,11 +12,25 @@ struct ProviderSetup: Sendable {
     /// The vault: values in the Keychain, metadata in the store's `secret_meta`. Every value it saves or reads is
     /// registered with `Redactor.global`, so log lines mask it.
     let secrets: SecretStore
+    /// The model index and its cache file.
+    let models: ModelStore
     private let http = ProviderHttp()
 
-    /// The vault over the Keychain, its metadata in `store` (none when the store did not open).
-    init(store: Store?) {
+    /// The vault over the Keychain, its metadata in `store` (none when the store did not open), and the model index
+    /// over `models` (in memory only unless a cache file is given).
+    init(store: Store?, models: ModelStore = ModelStore()) {
         secrets = SecretStore(backend: KeychainSecretStore(), meta: store)
+        self.models = models
+    }
+
+    /// The background model-list fetcher over this setup's vault, index and transport.
+    func refresher(
+        config: ConfigBox, persist: @escaping @Sendable (Config) -> Void,
+        finished: @escaping @Sendable (String, String?) -> Void
+    ) -> ModelRefresher {
+        ModelRefresher(
+            store: models, config: config, keys: secrets, vault: secrets, http: http, persist: persist,
+            finished: finished)
     }
 
     /// The enabled providers of `providers` in fallback order, reading keys from the vault.
