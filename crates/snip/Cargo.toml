@@ -22,8 +22,12 @@ windows = { workspace = true, features = [
     "Globalization",
     "Graphics_Imaging",
     "Media_Ocr",
+    "Win32_Media_MediaFoundation",
     "Storage_Streams",
     "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_Ole",
+    "Win32_System_Variant",
     "Win32_System_WinRT",
 ] }
 

@@ -5,6 +5,7 @@
 
 pub mod mixer;
 pub mod mp4;
+pub mod sink;
 pub mod types;
 
 pub use types::{Area, Format, RecordConfig, Sound};
