@@ -64,11 +64,12 @@ final class BarController {
         dispatch(.hidden)
     }
 
-    /// The features finished starting: tell the reducer which prefixes to offer. Ask is a mode, not a feature: it
-    /// is offered while the config has it on, as on Windows.
+    /// The features finished starting, or the providers changed: tell the reducer which prefixes to offer. Ask is a
+    /// mode, not a feature: it is offered while the config has it on and a provider is added; Translate also needs a
+    /// provider (`live_sources` on Windows).
     func featuresStarted() {
-        let ask = config.current.modes.query.enabled ? ["ask"] : []
-        dispatch(.enabledSources(sources: registry.runningIds() + ask, webTitle: webTitle()))
+        let sources = Mode.liveSources(config.current, running: registry.runningIds())
+        dispatch(.enabledSources(sources: sources, webTitle: webTitle()))
     }
 
     /// The Explain this hotkey: reads the selected text off the main thread, then opens Ask with it attached, so it
