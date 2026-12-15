@@ -125,3 +125,12 @@ fn snip_shot_and_text_are_overlay_only() {
         }
     }
 }
+
+#[test]
+fn snip_record_start_is_overlay_only() {
+    let c = "allow-snip-record-start";
+    assert!(perms("snip").contains(&c.to_owned()), "overlay lacks {c}");
+    for name in ["default", "settings"] {
+        assert!(!perms(name).contains(&c.to_owned()), "{name} has {c}");
+    }
+}

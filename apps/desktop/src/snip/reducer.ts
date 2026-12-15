@@ -206,6 +206,8 @@ export function reduce(s: State, e: Event): State {
       return key(s, e.key);
     case "done":
       if (s.job?.id !== e.id || s.phase !== "working") return s;
+      // A recording has started: no card, the overlay closes at once.
+      if (e.result.kind === "record") return close({ ...s, phase: "result", result: e.result });
       return { ...s, phase: "result", result: e.result };
     case "fail":
       if (e.error.code === "cancelled" || (e.id !== undefined && e.id !== s.job?.id)) return s;

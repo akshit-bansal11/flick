@@ -58,5 +58,10 @@ export async function run(job: Job): Promise<SnipResult> {
       await copyText(text);
       return { kind: "colour", hex, text };
     }
+    case "record": {
+      // Resolves once recording runs; the shell has hidden the overlay by then.
+      await invoke<void>("snip_record_start", { target: need(job.target) });
+      return { kind: "record" };
+    }
   }
 }

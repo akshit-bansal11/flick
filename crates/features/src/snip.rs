@@ -1,7 +1,8 @@
-//! Snip: capture the monitor under the cursor, then copy its text, take a screenshot or copy a
-//! colour. Each function has its own switch and hotkey; the feature switch stops them all. The
-//! feature gates the hotkeys and offers the Commands (`>`) rows; capture, the overlay window, the
-//! clipboard and the capture folder live in the shell, which acts while [`is_running`] is true.
+//! Snip: capture the monitor under the cursor, then copy its text, take a screenshot, copy a
+//! colour or record the screen. Each function has its own switch and hotkey; the feature switch
+//! stops them all. The feature gates the hotkeys and offers the Commands (`>`) rows; capture, the
+//! overlay window, the clipboard, the recorder and the capture folder live in the shell, which acts
+//! while [`is_running`] is true.
 //! Every function works offline.
 
 use crate::ctx::FeatureCtx;
@@ -88,10 +89,12 @@ pub enum SnipFn {
     Shot,
     /// Copy a pixel's colour.
     Colour,
+    /// Record the screen to the capture folder until stopped.
+    Record,
 }
 
 /// Every function with its Commands row title and lowercase keywords, in row order.
-const ROWS: [(SnipFn, &str, &[&str]); 3] = [
+const ROWS: [(SnipFn, &str, &[&str]); 4] = [
     (
         SnipFn::Text,
         "Copy text from the screen",
@@ -107,6 +110,11 @@ const ROWS: [(SnipFn, &str, &[&str]); 3] = [
         "Copy a colour",
         &["pick a color", "colour", "color", "eyedropper"],
     ),
+    (
+        SnipFn::Record,
+        "Record the screen",
+        &["record", "screen recording", "video"],
+    ),
 ];
 
 impl SnipFn {
@@ -116,6 +124,7 @@ impl SnipFn {
             Self::Text => "text",
             Self::Shot => "shot",
             Self::Colour => "colour",
+            Self::Record => "record",
         }
     }
 
@@ -125,6 +134,7 @@ impl SnipFn {
             Self::Text => "Copy text",
             Self::Shot => "Screenshot",
             Self::Colour => "Copy colour",
+            Self::Record => "Record",
         }
     }
 
@@ -138,7 +148,7 @@ impl SnipFn {
     }
 }
 
-/// Which part of the screen a screenshot starts with.
+/// Which part of the screen a screenshot or a recording starts with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Area {
@@ -156,6 +166,10 @@ pub const AREAS: [&str; 3] = ["rectangle", "window", "screen"];
 pub const SHOT_FORMATS: [&str; 4] = ["png", "jpg", "webp", "bmp"];
 /// Text formats Copy colour writes (option values); the first is the default.
 pub const COLOUR_FORMATS: [&str; 3] = ["hex", "rgb", "oklch"];
+/// Sound a recording can take (option values); the first is the default.
+pub const RECORD_SOUNDS: [&str; 4] = ["none", "mic", "system", "both"];
+/// Recording file formats (option values); the first is the default.
+pub const RECORD_FORMATS: [&str; 3] = ["mp4", "mp4-hevc", "wmv"];
 
 impl Area {
     /// The area named `s` (one of [`AREAS`]).
@@ -192,6 +206,16 @@ pub struct SnipOptions {
     pub colour_hotkey: String,
     /// One of [`COLOUR_FORMATS`].
     pub colour_format: String,
+    /// Record is on.
+    pub record_enabled: bool,
+    /// Record hotkey (it also stops a recording); empty = unbound.
+    pub record_hotkey: String,
+    /// The area a recording starts with.
+    pub record_area: Area,
+    /// One of [`RECORD_SOUNDS`].
+    pub record_sound: String,
+    /// One of [`RECORD_FORMATS`].
+    pub record_format: String,
     /// Capture folder; empty = `Pictures\<App>`.
     pub folder: String,
     /// One of [`LANGUAGES`].
@@ -199,10 +223,11 @@ pub struct SnipOptions {
 }
 
 /// (function, default hotkey) in row order.
-const HOTKEYS: [(SnipFn, &str); 3] = [
+const HOTKEYS: [(SnipFn, &str); 4] = [
     (SnipFn::Text, "Alt+Shift+T"),
     (SnipFn::Shot, "Alt+Shift+S"),
     (SnipFn::Colour, "Alt+Shift+C"),
+    (SnipFn::Record, "Alt+Shift+R"),
 ];
 const DEFAULT_LANGUAGE: &str = "English";
 const DEFAULT_QUALITY: u8 = 90;
@@ -235,8 +260,14 @@ impl SnipOptions {
                 .and_then(toml::Value::as_bool)
                 .unwrap_or(true)
         };
-        let [text_hotkey, shot_hotkey, colour_hotkey] =
+        let [text_hotkey, shot_hotkey, colour_hotkey, record_hotkey] =
             HOTKEYS.map(|(f, d)| text(&format!("{}_hotkey", f.id()), d));
+        let area = |key: &str| {
+            t.get(key)
+                .and_then(toml::Value::as_str)
+                .and_then(Area::parse)
+                .unwrap_or(Area::Rectangle)
+        };
         let quality = match t.get("shot_quality") {
             Some(toml::Value::Integer(i)) => Some(*i as f64),
             Some(toml::Value::Float(x)) if x.is_finite() => Some(*x),
@@ -247,16 +278,17 @@ impl SnipOptions {
             text_hotkey,
             shot_enabled: on(SnipFn::Shot),
             shot_hotkey,
-            shot_area: t
-                .get("shot_area")
-                .and_then(toml::Value::as_str)
-                .and_then(Area::parse)
-                .unwrap_or(Area::Rectangle),
+            shot_area: area("shot_area"),
             shot_format: pick("shot_format", &SHOT_FORMATS),
             shot_quality: quality.map_or(DEFAULT_QUALITY, |q| q.round().clamp(1.0, 100.0) as u8),
             colour_enabled: on(SnipFn::Colour),
             colour_hotkey,
             colour_format: pick("colour_format", &COLOUR_FORMATS),
+            record_enabled: on(SnipFn::Record),
+            record_hotkey,
+            record_area: area("record_area"),
+            record_sound: pick("record_sound", &RECORD_SOUNDS),
+            record_format: pick("record_format", &RECORD_FORMATS),
             folder: text("folder", ""),
             target_language: text("target_language", DEFAULT_LANGUAGE),
         }
@@ -276,6 +308,7 @@ impl SnipOptions {
             SnipFn::Text => self.text_enabled,
             SnipFn::Shot => self.shot_enabled,
             SnipFn::Colour => self.colour_enabled,
+            SnipFn::Record => self.record_enabled,
         }
     }
 
@@ -285,6 +318,7 @@ impl SnipOptions {
             SnipFn::Text => &self.text_hotkey,
             SnipFn::Shot => &self.shot_hotkey,
             SnipFn::Colour => &self.colour_hotkey,
+            SnipFn::Record => &self.record_hotkey,
         }
     }
 
@@ -360,7 +394,7 @@ impl Feature for Snip {
         "v0.0.1"
     }
     fn description(&self) -> &'static str {
-        "Hotkeys that copy text from the screen, take a screenshot or copy a colour. Everything works offline."
+        "Hotkeys that copy text from the screen, take a screenshot, copy a colour or record the screen. Everything works offline."
     }
     fn default_enabled(&self) -> bool {
         true
@@ -390,7 +424,12 @@ impl Feature for Snip {
                 serde_json::json!(true),
             )
         };
-        let [(_, text_key), (_, shot_key), (_, colour_key)] = HOTKEYS;
+        let [
+            (_, text_key),
+            (_, shot_key),
+            (_, colour_key),
+            (_, record_key),
+        ] = HOTKEYS;
         let fields = vec![
             switch(SnipFn::Text, "Reads the text in the area and copies it."),
             hotkey(SnipFn::Text, text_key),
@@ -433,10 +472,36 @@ impl Feature for Snip {
                 select(&COLOUR_FORMATS),
                 serde_json::json!(COLOUR_FORMATS[0]),
             ),
+            switch(
+                SnipFn::Record,
+                "Records the screen to the capture folder, with no length limit. Press the hotkey again or Esc to stop.",
+            ),
+            hotkey(SnipFn::Record, record_key),
+            field(
+                "record_area",
+                "Area",
+                "Rectangle and window open the overlay (Tab switches between them). Screen starts at once. A window recording shows only that window, even when something covers it.",
+                select(&AREAS),
+                serde_json::json!(AREAS[0]),
+            ),
+            field(
+                "record_sound",
+                "Sound",
+                "mic is the default microphone, system is what your speakers play, both mixes them. Without the device the recording does not start.",
+                select(&RECORD_SOUNDS),
+                serde_json::json!(RECORD_SOUNDS[0]),
+            ),
+            field(
+                "record_format",
+                "Video format",
+                "mp4 (H.264) plays everywhere. mp4-hevc is smaller but needs an HEVC encoder on this PC. wmv suits old players. The file is written while recording, so a crash keeps what was recorded.",
+                select(&RECORD_FORMATS),
+                serde_json::json!(RECORD_FORMATS[0]),
+            ),
             field(
                 "folder",
                 "Capture folder",
-                "Where screenshots are saved. Empty means your Pictures folder.",
+                "Where screenshots and recordings are saved. Empty means your Pictures folder.",
                 FieldKind::Path,
                 serde_json::json!(""),
             ),
@@ -482,7 +547,7 @@ mod tests {
     }
 
     #[test]
-    fn defaults_bind_three_hotkeys_all_on() {
+    fn defaults_bind_four_hotkeys_all_on() {
         let o = SnipOptions::default();
         assert_eq!(
             o.hotkeys(),
@@ -490,9 +555,15 @@ mod tests {
                 (SnipFn::Text, "Alt+Shift+T".to_owned()),
                 (SnipFn::Shot, "Alt+Shift+S".to_owned()),
                 (SnipFn::Colour, "Alt+Shift+C".to_owned()),
+                (SnipFn::Record, "Alt+Shift+R".to_owned()),
             ]
         );
-        assert!(o.text_enabled && o.shot_enabled && o.colour_enabled);
+        assert!(o.text_enabled && o.shot_enabled && o.colour_enabled && o.record_enabled);
+        assert_eq!(o.record_area, Area::Rectangle);
+        assert_eq!(
+            (o.record_sound.as_str(), o.record_format.as_str()),
+            ("none", "mp4")
+        );
         assert_eq!(o.shot_area, Area::Rectangle);
         assert_eq!((o.shot_format.as_str(), o.shot_quality), ("png", 90));
         assert_eq!(o.colour_format, "hex");
@@ -513,7 +584,7 @@ mod tests {
 
     #[test]
     fn a_function_that_is_off_binds_nothing() {
-        let o = opts("shot_enabled = false\ncolour_hotkey = \"\"");
+        let o = opts("shot_enabled = false\ncolour_hotkey = \"\"\nrecord_enabled = false");
         assert_eq!(o.hotkeys(), [(SnipFn::Text, "Alt+Shift+T".to_owned())]);
     }
 
@@ -529,6 +600,12 @@ mod tests {
         assert_eq!(o.colour_format, "hex");
         assert_eq!(opts("shot_quality = 0.4").shot_quality, 1);
         assert_eq!(opts("shot_area = \"screen\"").shot_area, Area::Screen);
+        let r = opts("record_area = \"window\"\nrecord_sound = \"loud\"\nrecord_format = \"webm\"");
+        assert_eq!(r.record_area, Area::Window);
+        assert_eq!(
+            (r.record_sound.as_str(), r.record_format.as_str()),
+            ("none", "mp4")
+        );
     }
 
     #[test]
@@ -552,6 +629,9 @@ mod tests {
         assert!(bad("colour_format = \"cmyk\""));
         assert!(bad("target_language = \"Klingon\""));
         assert!(bad("text_enabled = \"yes\""));
+        assert!(bad("record_format = \"webm\""));
+        assert!(bad("record_sound = \"loud\""));
+        assert!(bad("record_area = \"moon\""));
     }
 
     #[test]
@@ -566,6 +646,7 @@ mod tests {
         );
         assert_eq!(titles(&all, "eyedropper"), ["Copy a colour"]);
         assert_eq!(titles(&all, "color"), ["Copy a colour"]);
+        assert_eq!(titles(&all, "record"), ["Record the screen"]);
         assert!(titles(&all, "").is_empty());
         let off = opts("shot_enabled = false");
         assert_eq!(titles(&off, "snip"), ["Copy text from the screen"]);
@@ -584,7 +665,7 @@ mod tests {
 
     #[test]
     fn kind_serializes_by_id() {
-        for f in [SnipFn::Text, SnipFn::Shot, SnipFn::Colour] {
+        for f in [SnipFn::Text, SnipFn::Shot, SnipFn::Colour, SnipFn::Record] {
             assert_eq!(serde_json::to_value(f).unwrap(), f.id());
         }
     }
