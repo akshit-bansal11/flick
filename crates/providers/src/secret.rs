@@ -351,7 +351,8 @@ impl SecretVault {
     /// later, coalesced, on a background thread. Blocking: call via `spawn_blocking`.
     pub(crate) fn take(&self, name: &SecretName) -> Result<Option<SecretString>, VaultError> {
         let v = self.backend.get(name)?;
-        if v.is_some() {
+        if let Some(secret) = &v {
+            launcher_core::redact::global().register(secret.expose_secret().as_bytes());
             lock(&self.pending).insert(name.as_str().to_owned(), now());
             if !self.scheduled.swap(true, Ordering::AcqRel) {
                 let (meta, pending, scheduled) = (

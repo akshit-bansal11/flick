@@ -13,6 +13,7 @@ pub use calc::warm;
 use crate::ctx::{FeatureCtx, TaskScope};
 use crate::error::FeatureError;
 use crate::feature::Feature;
+use crate::media::spotify::read_capped;
 use crate::schema::{Field, FieldKind, SettingsSchema};
 use arc_swap::ArcSwap;
 use async_trait::async_trait;
@@ -106,13 +107,10 @@ async fn fetch(http: &reqwest::Client) -> Result<Rates, String> {
         .await
         .and_then(reqwest::Response::error_for_status)
         .map_err(|e| format!("request failed: {}", e.without_url()))?;
-    let body = resp
-        .text()
+    let bytes = read_capped(resp, MAX_BODY)
         .await
-        .map_err(|e| format!("read failed: {}", e.without_url()))?;
-    if body.len() > MAX_BODY {
-        return Err("response too large".into());
-    }
+        .ok_or("read failed or response too large")?;
+    let body = String::from_utf8(bytes).map_err(|_| "response not utf-8")?;
     rates::parse(&body, now_ms()).map_err(|e| e.to_string())
 }
 

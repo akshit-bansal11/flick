@@ -65,16 +65,16 @@ impl Redactor {
         self.0.literals.read().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Registers a literal secret. Values under 8 bytes are ignored.
+    /// Registers a literal secret. Values under 8 bytes are ignored; a value already
+    /// registered is not added again.
     pub fn register(&self, value: &[u8]) {
         if value.len() < MIN_SECRET_LEN {
             return;
         }
-        self.0
-            .literals
-            .write()
-            .unwrap_or_else(|e| e.into_inner())
-            .push(SecretBytes(Zeroizing::new(value.to_vec())));
+        let mut lits = self.0.literals.write().unwrap_or_else(|e| e.into_inner());
+        if lits.iter().all(|l| l.0.as_slice() != value) {
+            lits.push(SecretBytes(Zeroizing::new(value.to_vec())));
+        }
     }
 
     /// Forgets (and zeroes) every registered literal.
