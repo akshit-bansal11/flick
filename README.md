@@ -40,22 +40,24 @@ The tools: a window switcher, developer utilities, snippets, clipboard history, 
 
 ## Snip
 
-Select an area of the screen. Flick reads it.
+Capture part of the screen. Copy its text, take a screenshot, copy a colour or record. Each function has its own switch and hotkey.
 
-| Mode | Default hotkey | Needs |
+| Function | Default hotkey | Needs |
 | --- | --- | --- |
-| Copy text | `Ctrl+Alt+C` | Nothing. Works offline. |
-| Translate | `Ctrl+Alt+T` | An AI provider |
-| Ask about this snip | `Ctrl+Alt+A` | An AI provider |
-| Pick colour | none (type `>` in the bar) | Nothing |
+| Copy text | `Alt+Shift+T` | Nothing. Works offline. |
+| Screenshot | `Alt+Shift+S` | Nothing. Clipboard and capture folder. |
+| Copy colour | `Alt+Shift+C` | Nothing. Hex, rgb or oklch. |
+| Record | `Alt+Shift+R` | Nothing. Optional sound. Written as it records. |
+| Screenshot to AI | `Alt+Shift+A` | An AI provider. Off by default. |
+| Text to AI, Recording to AI | none | An AI provider. Off by default. |
 
-Every hotkey can be rebound in Settings, Snip. Every result card can also copy the image or save it as a PNG. The screen capture stays inside the Flick process: the overlay draws over your live desktop and sends back only the rectangle you chose. Details: [docs/features/snip.md](docs/features/snip.md).
+Every hotkey can be rebound in Settings, Snip. The installer asks for the capture folder. The screen capture stays inside the Flick process. Details: [docs/features/snip.md](docs/features/snip.md).
 
 ## Privacy
 
 - No telemetry, no sign-in, no network calls on the keystroke path.
 - API keys live in Windows Credential Manager only. The interface can write a key but never read one back.
-- Ask and Snip show what will be sent before it is sent.
+- Ask shows what will be sent before it is sent. The Snip AI functions are off by default and send only when you run them.
 - Clipboard history is off by default and never leaves your PC. Translate sends text only when you press Enter, to the provider you chose. Text that looks like a secret is blocked.
 - The WebView makes no network calls. Rust does.
 

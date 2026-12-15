@@ -133,3 +133,23 @@ The owner asked to delete the repo, recreate it with all code in one commit, pro
 ## 2026-12-10: No Claude workflows for now
 
 The owner chose to run without a Claude token in the new repo (their words: "let's skip claude. remove them for now from ci"). `claude-review.yml`, `claude-audit.yml`, `claude-issue.yml`, `claude-tldr.yml`, `claude.yml` and `.github/claude-review.md` are removed, and the `Protect main` ruleset requires only `ci-ok`. This replaces the `claude-review` requirement in the entry above. Rejected: keeping the workflows without the token (they would skip, and a skipped required check passes, so the review would look present while never running). To bring them back, restore the files from the local branch `archive/pre-recreate`, add the `CLAUDE_CODE_OAUTH_TOKEN` secret, and add `claude-review` to the ruleset's required checks.
+
+## 2026-12-15: Snip functions are separate, and the AI functions are separate from the plain ones
+
+Snip's old modes (Copy text, Translate, Ask about this snip, Pick colour) become functions with their own switch and hotkey inside `[features.snip]`: Copy text, Screenshot, Copy colour and Record, all on, plus Screenshot to AI, Text to AI and Recording to AI, all off. The feature switch stops every function. Old keys (`copy_hotkey`, `translate_hotkey`, `ask_hotkey`, `colour_hotkey`, `text_only`) are ignored on load and not written back. Ask about this snip (`Ctrl+Alt+A`) and the Translate and Ask modes are removed; the AI functions send the capture with an editable prompt to the model picked for that role. Rejected: AI options inside the plain functions (a screenshot would then sometimes leave the PC, and nothing AI-related may be on by default). The new defaults are Alt+Shift+T, S, C, R and A.
+
+## 2026-12-15: Model data is the API list over a built-in catalog; a picked model is pinned
+
+Each provider's model list is fetched and merged with `crates/providers/src/catalog.json` (images, video, effort levels, prices from the vendors' docs, each entry with its source and check date). Where both know a fact, the API wins. A fact neither knows is blank, never estimated, and an unpriced model ranks last. The default for a role is the cheapest model that meets its needs (image input for the image role, video input for the video role). A model picked on the Models page is pinned: one provider, no fallback, and the provider's own error is shown. Local servers are priced 0.0, so a running local model counts as the cheapest. Rejected: the old `supports_vision` name heuristic (a name is not a capability) and a catalog that overrides the API (a vendor's list is the fresher source).
+
+## 2026-12-15: Recording is fragmented MP4 through the Media Foundation sink writer
+
+Record writes through an `IMFSinkWriter` with the fragmented MP4 container, so a crash or power cut keeps everything up to the last fragment (about 1 to 2 seconds). Formats are what Media Foundation can write incrementally: MP4 with H.264, MP4 with HEVC and WMV. Rejected: writing a plain MP4 and finalising at the end (a crash loses the whole file), and WebM, MKV and GIF (Media Foundation has no muxer or encoder for them).
+
+## 2026-12-15: Recordings go to AI as inline video, with no upload step
+
+Recording to AI sends the recording as an OpenAI-compatible `video_url` data URL. Anthropic's wire refuses video. Rejected for now: a file-upload step such as Gemini's File API, which needs a native Gemini wire. Revisit if long recordings need it.
+
+## 2026-12-15: The installer hands the capture folder to the app through the registry
+
+The NSIS installer has a Capture folder page and writes the choice to `HKCU\Software\<bundle identifier>\CaptureFolder`. The app imports it once at startup while `[features.snip] folder` is empty, then config wins. The page and Settings both warn when the folder is inside the Flick folder, because the uninstaller deletes it.

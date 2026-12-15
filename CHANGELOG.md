@@ -24,15 +24,16 @@ Flick 1.0.0 is the first release of the remake, for Windows, Mac and Linux, and 
 - Emoji and symbols after `:`: search by name, paste with Enter, look up Alt codes.
 - Developer utilities after `=`: UUID v4 and v7, ULID, passwords, base64, URL encoding, SHA-256 and SHA-512, timestamps and JSON formatting.
 
-- Snip, a feature module in the new `crates/snip` crate. The hotkey captures the monitor under the cursor, and an overlay lets you select an area with the mouse or the keyboard.
-  - Copy text (`Ctrl+Alt+C`) reads the text with the OCR built into Windows, offline, and copies it.
-  - Translate (`Ctrl+Alt+T`) translates the text into your target language (48 languages, English by default) through your own provider.
-  - Ask about this snip (`Ctrl+Alt+A`) opens the bar in Ask with the snip attached. You see its size and recognised text before anything is sent.
-  - Pick colour (no default hotkey, `>` in the bar) shows a pixel loupe, copies the hex, and shows hex, rgb and oklch on the card.
-  - Copy image and Save PNG on every result card. PNGs are saved to `Pictures\Flick`.
-  - A result card with clear messages for no text, no OCR language, protected video, no provider, offline, provider errors and blocked capture.
-- Images in provider requests: Anthropic image blocks and OpenAI-compatible data URLs. A model without vision gets the recognised text instead, and the card says so.
-- Settings page for Snip: on or off, four hotkey fields, target language, and Send as text only.
+- Snip, a feature module in the new `crates/snip` crate. Each function has its own on/off switch and rebindable hotkey. Area is Rectangle, Window or Screen.
+  - Copy text (`Alt+Shift+T`) reads the text with the OCR built into Windows, offline, and copies it.
+  - Screenshot (`Alt+Shift+S`) copies the area to the clipboard and saves it to the capture folder as PNG (default), JPEG, WebP (lossless) or BMP.
+  - Copy colour (`Alt+Shift+C`) copies the colour of a pixel as hex (default), rgb or oklch.
+  - Record (`Alt+Shift+R`) records the area to the capture folder as MP4 (H.264, default), MP4 (HEVC) or WMV, with no sound, the microphone, system sound or both. Stop with the hotkey, `Esc` or a click on the tray icon. The file is written while recording, so a crash keeps the recording.
+  - AI functions, separate from the plain ones and all off by default: Screenshot to AI (`Alt+Shift+A`), Text to AI and Recording to AI (no default hotkey). Each has an editable prompt. Text and screenshot translate by default and show the result next to the original. Media is sent as captured to the model picked for that role. A recording is sent only after you stop it.
+- Capture folder: the installer asks for it, with a warning that the uninstaller can delete a folder inside the Flick folder. Change it in Settings > Snip.
+- Models: Flick detects each provider's models and merges a built-in catalog (images, video, effort levels, prices) with the API's data, the API winning. Defaults are the cheapest model that can do each role. The Models page has a picker per role. `?` and `?=` appear only once a provider is added. Gemini and Groq presets.
+- Images and video in provider requests: Anthropic image blocks, and OpenAI-compatible image and video data URLs, sent as given.
+- Settings page for Snip: each function's switch, hotkey, area, formats, prompt, the capture folder and target language.
 - Hotkey clash check across the launcher, Explain this and every Snip hotkey. Settings shows the clash and refuses to save it.
 - One-time migration from Snipslate on first run: settings and provider keys are copied, Snipslate's own keys are never deleted, and a notice lists what moved.
 - Flick Dusk and Flick Day themes, authored in OKLCH. The theme engine parses `oklch(L C H)` seeds and lifts any role that misses its contrast target.
@@ -46,14 +47,13 @@ Flick 1.0.0 is the first release of the remake, for Windows, Mac and Linux, and 
 
 ### Changed
 
-- Flick is now one public repository with full source. The private split and `scripts/publish.ps1` are gone.
+- Ask keys can be rebound in Settings > Models: `Ctrl+T` next model, `Shift+Tab` next effort, `Ctrl+Shift+Tab` previous mode tab.
+- Providers: Translate and the Snip AI functions go through the same provider hub, order, fallback and Credential Manager vault as Ask. A model you pick for a role is pinned and has no fallback.
 - Commits follow Conventional Commits. The changelog is written by hand.
 - Providers: Translate and Ask about this snip go through the same provider hub, order, fallback and Credential Manager vault as Ask.
 - Ask in the bar and Settings use one button system and the shared tokens. The first-run welcome and the tour include Snip.
 - The tagline is "Flick to anything."
 - Dependency security updates: next 16.5.0, url 2.5.9, rusqlite 0.43, cookie 0.18.3.
-- The Snip translation card shows the original text, the target language, and Natural and Literal sections with a Copy button each; the other actions sit in one row.
-- Snip translation: the Original section shows the text in its own language even when Windows OCR cannot read the script (the model transcribes it and names the language), and a Copy button shows a check and "Copied" for a moment after it copies, including when Enter runs it.
 - Settings is redesigned: a sidebar with an icon for each page, a header on every page, titled sections with one card of rows each, a description under every setting, real on/off switches and sentence-case buttons, in the sans face. Hotkeys show as keycaps. Appearance picks themes from a tile grid, and Light, Dark and System are one segmented control. First run and the tour match.
 - The default theme is now Dark Modern when your system is dark and Light Modern when it is light, the VS Code themes with their blue accent, on Windows, Mac, Linux and the website. If you never picked a theme, Flick switches to them. Flick Dusk and Flick Day remain in Settings > Appearance, and a theme you picked stays picked.
 
@@ -62,6 +62,8 @@ Flick 1.0.0 is the first release of the remake, for Windows, Mac and Linux, and 
 - The Projects prefix (`@`) and its feature. The bar has four prefixes: `/`, `>`, `=` and `?`.
 - git-cliff and the `feat/`, `fix/`, `up/` commit prefix scheme.
 - Snipslate's own client, provider list and keyring service. Its prompt and reply parser moved into `crates/snip`.
+- Ask about this snip (`Ctrl+Alt+A`), Snip Translate and the Snip modes (Tab switches the function, not a mode). Screenshot to AI (`Alt+Shift+A`) and Text to AI replace them; Translate is the default prompt of the text and screenshot AI functions.
+- Save PNG on the result card, and the Send as text only setting. Screenshots are saved to the capture folder as they are taken.
 - Unused dependencies, including `motion` on the site.
 
 ### Fixed
@@ -112,7 +114,7 @@ Flick 1.0.0 is the first release of the remake, for Windows, Mac and Linux, and 
 - A config.toml that is not valid UTF-8 is set aside as config.toml.bad instead of being overwritten with defaults, on the Mac. The bar says so the first time it opens.
 - Changes made quickly one after another in Settings are saved in order, on the Mac, so an older setting can no longer win.
 - The bar takes accented letters typed with dead keys (Option+E, then E gives é), Japanese and Chinese input methods, and Cmd+V paste, on the Mac.
-- Snip no longer flashes the previous snip's frame or card when a new snip starts. The overlay paints empty before it hides, including after Ask about this snip.
+- Snip no longer flashes the previous snip's frame or card when a new snip starts. The overlay paints empty before it hides.
 
 ### Security
 

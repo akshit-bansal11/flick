@@ -76,7 +76,7 @@ The empty bar lists recent picks. Pin up to 24 apps, files and folders with `Ctr
 - **Media:** `play`, `pause`, `next`, `previous`, `now playing` work on any Windows player.
 - **Quick capture:** `log 250 lunch #food`, `note ...`, `todo ...` go to an Obsidian daily note, a Markdown file, Notion or a webhook, once you set one up in Settings, Integrations.
 - **Themes:** `theme` previews themes as you move through the list.
-- **Snip:** Copy text from the screen, Translate the screen, Ask about the screen, Pick a colour, Snip an image. Each row shows its hotkey.
+- **Snip:** Copy text, Screenshot, Copy colour, Record and the AI functions (Screenshot to AI, Text to AI, Recording to AI) that are switched on. Each row shows its hotkey.
 
 ## Calc (`=`)
 
@@ -86,7 +86,7 @@ Developer utilities work here too: `uuid`, `uuid v7`, `ulid`, `password 24`, `b6
 
 ## Ask (`?`)
 
-Streams an answer from the provider and model you pick. Every enabled provider and model is a mode: `Ctrl+T` switches the model and `Shift+Tab` switches the effort. If a provider fails, Flick falls back to the next one in your order. Ask needs a provider. Add one in Settings, Providers.
+Streams an answer from the provider and model you pick. Every enabled provider and model is a mode: `Ctrl+T` switches the model and `Shift+Tab` switches the effort. If a provider fails, Flick falls back to the next one in your order, unless you pinned a model for Ask in Settings, Models. Ask needs a provider. Add one in Settings, Providers.
 
 ### Explain this
 
@@ -114,68 +114,58 @@ Type `:` and a name (`:smile`, `:arrow`, `:alt 169`) to find an emoji, a symbol 
 
 ## Snip
 
-Select an area of the screen. Flick reads it. Full details: [features/snip.md](features/snip.md).
+Capture part of the screen and copy its text, take a screenshot, copy a colour or record. Each function has its own switch and hotkey. Full details: [features/snip.md](features/snip.md).
 
-| Mode | Default hotkey | Needs |
+| Function | Default hotkey | Needs |
 | --- | --- | --- |
-| Copy text | `Ctrl+Alt+C` | Nothing. Works offline. |
-| Translate | `Ctrl+Alt+T` | An AI provider |
-| Ask about this snip | `Ctrl+Alt+A` | An AI provider |
-| Pick colour | none | Nothing |
+| Copy text | `Alt+Shift+T` | Nothing. Works offline. |
+| Screenshot | `Alt+Shift+S` | Nothing. Copies to the clipboard and saves to the capture folder. |
+| Copy colour | `Alt+Shift+C` | Nothing. Hex, rgb or oklch. |
+| Record | `Alt+Shift+R` | Nothing. Sound: none, mic, system or both. |
+| Screenshot to AI | `Alt+Shift+A` | An AI provider. Off by default. |
+| Text to AI | none | An AI provider. Off by default. |
+| Recording to AI | none | An AI provider. Off by default. |
 
 ### Selecting
 
-1. Press a Snip hotkey. Flick captures the monitor under the cursor and dims it.
-2. Drag to select. Or use the keyboard: arrows move the selection 8 px (`Ctrl` for 1 px), `Shift+Arrows` resize it, `Tab` changes mode, `Enter` snips, `Esc` cancels. `Enter` with no selection snips a centred rectangle that covers half the screen.
-3. A result card appears next to the selection. `Esc` closes it.
+1. Press a Snip hotkey. For Rectangle or Window, Flick captures the monitor under the cursor and dims it. Screen takes the whole monitor at once.
+2. Drag to select. Or use the keyboard: arrows move the selection 8 px (`Ctrl` for 1 px), `Shift+Arrows` resize it, `Tab` switches between Rectangle and Window, `Enter` captures, `Esc` cancels. `Enter` with no selection captures a centred rectangle that covers half the screen.
 
-### The result card
+### Recording
 
-- **Copy text:** the text is copied and the card says how many lines.
-- **Translate:** the card shows the translation. Copy is on when it is done. `Esc` stops a running request.
-- **Ask about this snip:** the bar opens in Ask with the snip attached. You see its size and the text read from it. Enter sends it.
-- **Pick colour:** a loupe shows the pixels under the cursor. Enter copies the hex. The card shows hex, rgb and oklch.
-- Every card has Copy image and Save PNG. PNGs go to `Pictures\Flick`, named `snip-YYYYMMDD-HHMMSS.png`.
+Press the Record hotkey again, press `Esc`, or click the tray icon to stop. The file is written while you record, so a crash keeps what was recorded.
 
-A model that cannot read images gets the recognised text instead, and the card says "Sent as text". Setting Send as text only does this for every model.
+### Capture folder
 
-### Snip messages
+Screenshots and recordings are saved in one folder. The installer asks for it. The default is `Pictures\Flick`. Change it in Settings > Snip. A folder inside the Flick install folder can be deleted by the uninstaller.
 
-These are the messages the card shows, with the button each one offers.
+### AI functions
 
-| Situation | Message | Button |
-| --- | --- | --- |
-| No text found | No text found in this area. Try a larger area or higher zoom. | Snip again |
-| No OCR language | Windows has no text-recognition language. Add one in Settings > Time & language > Language & region. | none |
-| Protected video | This area captured as black, which protected video does. Pause it or use a screenshot. | Send anyway |
-| No provider | Translate needs an AI provider. Flick sends nothing until you add one. | Set up a provider |
-| Offline | You're offline. The snip was not sent. Copy text still works offline. | Try again |
-| Secret in the text | This text looks like a secret, so it was not sent. Snip a different area. | Snip again |
-| Capture blocked | Windows blocked the screen capture. Check Settings > Privacy & security > Screen capture for Flick. | none |
-| Any other error | The message from Flick, or "The snip did not finish. Try again." | none |
-
-Provider errors show the provider's own reason, for example a rejected key or a rate limit.
+They are off by default. Turn each on in Settings > Snip and edit its prompt. Text and screenshot default to translating, and the result shows next to the original. The image, text or recording is sent as captured to the model picked for that role in Settings > Models, only when you run the function. A recording is sent only after you stop it. Text that looks like a secret is never sent.
 
 ### Hotkey clashes
 
-Settings shows a clash between two bindings when you record a hotkey, and refuses to save it. Flick checks the launcher hotkey, the Explain this hotkey and every Snip hotkey against each other. A hotkey can also fail because another app already holds it. If a hotkey does nothing, pick another one. Pick colour is unbound by default. Clear a Snip hotkey to leave it unbound.
+Settings shows a clash between two bindings when you record a hotkey, and refuses to save it. Flick checks the launcher hotkey, the Explain this hotkey and every Snip hotkey against each other. A hotkey can also fail because another app already holds it. If a hotkey does nothing, pick another one. Clear a Snip hotkey to leave it unbound.
 
 ## Settings
 
 Open with `Ctrl+,` or from the tray menu. Pages:
 
 - **General:** launcher hotkey, launch at startup, check for updates, index all drives, find programs on all drives, drives, excluded folders, indexed folders, history (clear history), indexes (reindex), tour.
-- **Appearance:** colour scheme (system, dark or light), and one theme each for dark and light. Flick ships Flick Dusk (dark, default) and Flick Day (light), more Flick themes, and ported editor themes with MIT, ISC, BSD or CC0 licences. You can import a VS Code colour theme file. Every theme is checked for 4.5:1 text contrast, and Flick raises a colour that misses. Details: [features/appearance.md](features/appearance.md).
+- **Appearance:** colour scheme (system, dark or light), and one theme each for dark and light. Flick ships Dark Modern (dark, default) and Light Modern (light), plus Flick Dusk and Flick Day, more Flick themes, and ported editor themes with MIT, ISC, BSD or CC0 licences. You can import a VS Code colour theme file. Every theme is checked for 4.5:1 text contrast, and Flick raises a colour that misses. Details: [features/appearance.md](features/appearance.md).
 - **Prefixes:** a switch for each feature and mode. Off means stopped.
-- **Snip:** Snip on or off, four hotkey fields (Copy text, Translate, Ask about this snip, Pick colour), Translate into (48 languages, English by default), and Send as text only.
+- **Snip:** each function's on/off switch and hotkey, its area, formats and prompt, the capture folder, and Translate into (48 languages, English by default). The AI functions are off by default.
 - **Providers:** add a provider and its key, set the order, refresh its model list. Keys are write-only. Flick shows only whether a key is present and its last four characters.
+- **Models:** one picker per role (Ask, Translate, Snip text, Snip image, Snip video). Auto uses the cheapest model that can do the job; a model you pick stays pinned. The Ask keys are here too: `Ctrl+T` next model, `Shift+Tab` next effort, `Ctrl+Shift+Tab` previous mode tab, all rebindable.
 - **Decision engine:** optional engines for the natural-language finder. Off by default.
 - **Integrations:** Spotify, YouTube, Obsidian, a Markdown file, Notion and webhooks, for media and quick capture.
 - **About:** version and update status.
 
 ## Providers
 
-Settings, Providers lists presets for Anthropic, OpenAI, OpenRouter, Ollama, LM Studio and other local servers, plus a Custom OpenAI-compatible endpoint. You choose, and nothing is on by default. A key is bound to the host you entered it for and is sent only over HTTPS to that host (plain HTTP only to `localhost` and `127.0.0.1`). Adding a key shows a warning and asks you to confirm.
+Settings, Providers lists presets for Anthropic, OpenAI, Gemini, Groq, OpenRouter, Ollama, LM Studio and other local servers, plus a Custom OpenAI-compatible endpoint. You choose, and nothing is on by default. A key is bound to the host you entered it for and is sent only over HTTPS to that host (plain HTTP only to `localhost` and `127.0.0.1`). Adding a key shows a warning and asks you to confirm.
+
+Flick asks each provider for its model list and fills in images, video, effort levels and prices from a built-in catalog where the list does not say. Where both know a fact, the provider wins. `?` and `?=` appear in the bar only once a provider is added.
 
 ## Moving from Snipslate
 
