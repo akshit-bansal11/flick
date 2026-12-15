@@ -1,6 +1,8 @@
 //! Snip: a hotkey (or a Commands row) captures the monitor under the cursor, keeps the pixels here,
 //! and shows the transparent `snip` overlay window. The WebView never receives screen pixels: it
-//! sends back a rectangle and Rust crops, reads, copies or sends it.
+//! sends back a rectangle (or a window index) and Rust crops, reads, copies and saves it.
+//! Screenshot with the area `screen` skips the overlay: it saves at once and reports through a
+//! notification.
 //!
 //! # Front-end contract (`snip.html`, window label `snip`)
 //!
@@ -9,36 +11,45 @@
 //! `{ code, message }`; `message` is the copy to show.
 //!
 //! Events (emitted to the `snip` window only):
-//! - `snip://start` `{ kind, width, height, scale }`: a capture is ready. `kind` is
-//!   `"text" | "shot" | "colour"`; `width`/`height` in CSS px.
+//! - `snip://start` `Start`: a capture is ready. `Start = { kind, area, width, height, scale,
+//!   colourFormat, windows }`: `kind` is `"text" | "shot" | "colour"`; `area` is
+//!   `"rectangle" | "window" | "screen"`, the area to start with; `width`/`height` in CSS px;
+//!   `colourFormat` is `"hex" | "rgb" | "oklch"`; `windows` is `Rect[]`, the capturable windows
+//!   front first, clipped to the monitor (empty for `colour`).
 //! - `snip://error` `{ code, message }`: the capture failed (`"permission" | "capture" |
 //!   "no_monitor"`). The window is shown anyway so the message can be toasted.
 //!
 //! Commands (allowed for the `snip` window only):
-//! - `snip_session() -> { kind, width, height, scale }`: the current capture, for a freshly loaded
-//!   page that missed `snip://start`. Errors: the capture error, `no_capture`.
-//! - `snip_ocr(rect) -> { text, lines, words }`: Copy text also writes `text` to the clipboard.
+//! - `snip_session() -> Start`: the current capture, for a freshly loaded page that missed
+//!   `snip://start`. Errors: the capture error, `no_capture`.
+//! - `snip_text(rect) -> { text, lines, words }`: reads the text and copies it.
 //!   Errors: `no_text`, `no_language`, `ocr`, `clipboard`, `no_selection`, `no_capture`.
+//! - `snip_shot(target) -> { path, width, height }`: copies the image and saves it to the capture
+//!   folder (`shot-YYYYMMDD-HHMMSS[-N].<ext>`, the format from Settings). `target` is
+//!   `{ rect: Rect }`, `{ window: number }` (an index into `windows`) or `"screen"`.
+//!   Errors: `save`, `encode`, `clipboard`, `invalid_folder`, `no_selection`, `no_capture`.
 //! - `snip_colour(x, y) -> { hex: "#RRGGBB", rgb: [r, g, b] }`. Errors: `out_of_bounds`, `no_capture`.
 //! - `snip_loupe(x, y) -> string[]`: 81 hex colours, the 9x9 pixels around the point, row by row;
 //!   `""` outside the image. Errors: `no_capture`.
-//! - `snip_copy_text(text) -> ()`: for the card's Copy and the colour hex. Errors: `clipboard`.
-//! - `snip_copy_image(rect) -> ()`. Errors: `clipboard`, `no_selection`, `no_capture`.
-//! - `snip_save_png(rect) -> string` (the saved path, `Pictures\<App>\snip-YYYYMMDD-HHMMSS[-N].png`).
-//!   Errors: `save`, `no_selection`, `no_capture`.
+//! - `snip_copy_text(text) -> ()`: for the colour value and the card's Copy. Errors: `clipboard`.
 //! - `snip_close() -> ()`: drops the capture, hides the overlay.
-use crate::commands::blocking;
+use crate::commands::{blocking, snip_files};
 use crate::error::CommandError;
 use crate::state::AppState;
 use crate::window;
 use ::snip::capture::Shot;
-use ::snip::geometry::{Rect, selection_to_pixels};
+use ::snip::encode::{Format, encode};
+use ::snip::geometry::{PixelRect, Rect, selection_to_pixels};
 use ::snip::{OcrError, SnipError, imaging};
-use features::snip::{SnipFn, SnipOptions};
+use chrono::{Datelike, Timelike};
+use features::snip::{Area, SnipFn, SnipOptions};
 use image::RgbaImage;
 use launcher_core::brand::APP_DISPLAY_NAME;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
+use std::fs::File;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::{
@@ -46,6 +57,7 @@ use tauri::{
     WindowEvent,
 };
 use tauri_plugin_clipboard_manager::ClipboardExt;
+use tauri_plugin_notification::NotificationExt;
 
 /// Label of the overlay window.
 pub const LABEL: &str = "snip";
@@ -55,7 +67,11 @@ const CLIPBOARD_RETRIES: u32 = 5;
 /// One capture, from the hotkey until `snip_close` (or the next capture).
 struct Session {
     kind: SnipFn,
+    area: Area,
+    colour_format: String,
     shot: Result<Shot, CommandError>,
+    /// Window frames in image pixels, front first, clipped to the monitor.
+    frames: Vec<PixelRect>,
 }
 
 static SESSION: Mutex<Option<Session>> = Mutex::new(None);
@@ -65,13 +81,16 @@ static SESSION: Mutex<Option<Session>> = Mutex::new(None);
 #[serde(rename_all = "camelCase")]
 pub struct Start {
     kind: SnipFn,
+    area: Area,
     width: f64,
     height: f64,
     scale: f64,
+    colour_format: String,
+    windows: Vec<SelRect>,
 }
 
-/// A selection in CSS px.
-#[derive(Debug, Deserialize)]
+/// A rectangle in CSS px.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct SelRect {
     x: f64,
     y: f64,
@@ -79,12 +98,32 @@ pub struct SelRect {
     h: f64,
 }
 
-/// Result of `snip_ocr`.
+/// What `snip_shot` takes.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Target {
+    /// A selection in CSS px.
+    Rect(SelRect),
+    /// An index into `Start.windows`.
+    Window(usize),
+    /// The whole monitor.
+    Screen,
+}
+
+/// Result of `snip_text`.
 #[derive(Debug, Serialize)]
-pub struct OcrResult {
+pub struct TextResult {
     text: String,
     lines: usize,
     words: usize,
+}
+
+/// Result of `snip_shot`.
+#[derive(Debug, Serialize)]
+pub struct ShotResult {
+    path: String,
+    width: u32,
+    height: u32,
 }
 
 /// Result of `snip_colour`.
@@ -96,6 +135,14 @@ pub struct Colour {
 
 fn no_capture() -> CommandError {
     CommandError::new("no_capture", "The snip was closed. Snip again.")
+}
+
+fn no_selection() -> CommandError {
+    CommandError::new("no_selection", "Select a larger area, then try again.")
+}
+
+fn save_error(e: impl std::fmt::Display) -> CommandError {
+    CommandError::new("save", format!("Could not save the screenshot: {e}"))
 }
 
 fn capture_error(e: SnipError) -> CommandError {
@@ -129,34 +176,85 @@ fn no_text() -> CommandError {
     )
 }
 
-fn start_payload(kind: SnipFn, shot: &Shot) -> Start {
-    Start {
-        kind,
-        width: f64::from(shot.size.0) / shot.scale,
-        height: f64::from(shot.size.1) / shot.scale,
-        scale: shot.scale,
+/// A window frame (physical screen px) as image pixels of a monitor at `origin` with `size`,
+/// clipped to the monitor; `None` when nothing of it is on the monitor.
+fn clip(frame: (i32, i32, u32, u32), origin: (i32, i32), size: (u32, u32)) -> Option<PixelRect> {
+    let (fx, fy, fw, fh) = frame;
+    let x0 = (i64::from(fx) - i64::from(origin.0)).max(0);
+    let y0 = (i64::from(fy) - i64::from(origin.1)).max(0);
+    let x1 = (i64::from(fx) + i64::from(fw) - i64::from(origin.0)).min(i64::from(size.0));
+    let y1 = (i64::from(fy) + i64::from(fh) - i64::from(origin.1)).min(i64::from(size.1));
+    (x1 > x0 && y1 > y0).then(|| PixelRect {
+        x: x0 as u32,
+        y: y0 as u32,
+        w: (x1 - x0) as u32,
+        h: (y1 - y0) as u32,
+    })
+}
+
+/// The image pixels a target covers on a shot of `size` at `scale`.
+fn target_pixels(
+    target: Target,
+    scale: f64,
+    size: (u32, u32),
+    frames: &[PixelRect],
+) -> Option<PixelRect> {
+    match target {
+        Target::Rect(r) => selection_to_pixels(
+            Rect {
+                x: r.x,
+                y: r.y,
+                w: r.w,
+                h: r.h,
+            },
+            scale,
+            size,
+        ),
+        Target::Window(i) => frames.get(i).copied(),
+        Target::Screen => (size.0 > 0 && size.1 > 0).then_some(PixelRect {
+            x: 0,
+            y: 0,
+            w: size.0,
+            h: size.1,
+        }),
     }
 }
 
-/// Runs `f` on the current capture.
-fn with_shot<T>(f: impl FnOnce(&Shot) -> Result<T, CommandError>) -> Result<T, CommandError> {
-    let guard = SESSION.lock();
-    let session = guard.as_ref().ok_or_else(no_capture)?;
-    f(session.shot.as_ref().map_err(Clone::clone)?)
+fn css(p: PixelRect, scale: f64) -> SelRect {
+    SelRect {
+        x: f64::from(p.x) / scale,
+        y: f64::from(p.y) / scale,
+        w: f64::from(p.w) / scale,
+        h: f64::from(p.h) / scale,
+    }
 }
 
-/// The selected pixels of the current capture.
-fn crop(rect: &SelRect) -> Result<RgbaImage, CommandError> {
-    let sel = Rect {
-        x: rect.x,
-        y: rect.y,
-        w: rect.w,
-        h: rect.h,
-    };
-    with_shot(|s| {
-        let px = selection_to_pixels(sel, s.scale, s.size).ok_or_else(|| {
-            CommandError::new("no_selection", "Select a larger area, then try again.")
-        })?;
+fn start_payload(s: &Session, shot: &Shot) -> Start {
+    Start {
+        kind: s.kind,
+        area: s.area,
+        width: f64::from(shot.size.0) / shot.scale,
+        height: f64::from(shot.size.1) / shot.scale,
+        scale: shot.scale,
+        colour_format: s.colour_format.clone(),
+        windows: s.frames.iter().map(|f| css(*f, shot.scale)).collect(),
+    }
+}
+
+/// Runs `f` on the current session and its capture.
+fn with_shot<T>(
+    f: impl FnOnce(&Session, &Shot) -> Result<T, CommandError>,
+) -> Result<T, CommandError> {
+    let guard = SESSION.lock();
+    let session = guard.as_ref().ok_or_else(no_capture)?;
+    f(session, session.shot.as_ref().map_err(Clone::clone)?)
+}
+
+/// The pixels of `target` in the current capture.
+fn crop(target: Target) -> Result<RgbaImage, CommandError> {
+    with_shot(|session, s| {
+        let px =
+            target_pixels(target, s.scale, s.size, &session.frames).ok_or_else(no_selection)?;
         Ok(imaging::crop(&s.image, px))
     })
 }
@@ -188,24 +286,121 @@ fn options(app: &AppHandle) -> SnipOptions {
     SnipOptions::from_config(&app.state::<Arc<AppState>>().config.load())
 }
 
-/// Captures the monitor under the cursor and opens the overlay for `kind`. A no-op while the Snip
-/// feature or the function is off.
+/// `shot-YYYYMMDD-HHMMSS` for now, local time.
+fn shot_stem() -> String {
+    let n = chrono::Local::now();
+    let stamp = ::snip::files::stamp([
+        n.year().unsigned_abs(),
+        n.month(),
+        n.day(),
+        n.hour(),
+        n.minute(),
+        n.second(),
+    ]);
+    format!("shot-{stamp}")
+}
+
+/// Creates a new file `dir/stem[-N].ext` and fills it with `write`; a file left half written is
+/// removed. Blocking.
+fn write_new(
+    dir: &Path,
+    stem: &str,
+    ext: &str,
+    write: impl FnOnce(&mut File) -> std::io::Result<()>,
+) -> Result<PathBuf, CommandError> {
+    std::fs::create_dir_all(dir).map_err(save_error)?;
+    let (path, mut file) = ::snip::files::unique_file(dir, stem, ext).map_err(save_error)?;
+    let done = write(&mut file).and_then(|()| file.sync_all());
+    drop(file);
+    if let Err(e) = done {
+        if let Err(rm) = std::fs::remove_file(&path) {
+            tracing::warn!(%rm, "removing a partial screenshot failed");
+        }
+        return Err(save_error(e));
+    }
+    Ok(path)
+}
+
+/// Copies `img` and saves it to the capture folder in the chosen format. Blocking.
+fn copy_and_save(app: &AppHandle, img: &RgbaImage) -> Result<ShotResult, CommandError> {
+    let opts = options(app);
+    let format = Format::parse(&opts.shot_format).unwrap_or(Format::Png);
+    let bytes = encode(img, format, opts.shot_quality).map_err(capture_error)?;
+    let dir = snip_files::current_folder(app)?;
+    let (w, h) = img.dimensions();
+    let image = tauri::image::Image::new(img.as_raw(), w, h);
+    retry_clipboard(|| app.clipboard().write_image(&image))?;
+    let path = write_new(&dir, &shot_stem(), format.ext(), |f| f.write_all(&bytes))?;
+    Ok(ShotResult {
+        path: path.to_string_lossy().into_owned(),
+        width: w,
+        height: h,
+    })
+}
+
+/// A desktop notification; failures are only logged.
+fn notify(app: &AppHandle, body: &str) {
+    let shown = app
+        .notification()
+        .builder()
+        .title(APP_DISPLAY_NAME)
+        .body(body)
+        .show();
+    if let Err(err) = shown {
+        tracing::warn!(%err, "snip notification failed");
+    }
+}
+
+/// Window frames on the shot's monitor, front first. Blocking.
+fn frames_on(shot: &Shot, exclude: &[isize]) -> Vec<PixelRect> {
+    match win::windows::visible_frames(exclude) {
+        Ok(frames) => frames
+            .iter()
+            .filter_map(|f| clip((f.x, f.y, f.w, f.h), shot.origin, shot.size))
+            .collect(),
+        Err(err) => {
+            tracing::warn!(%err, "window list failed");
+            Vec::new()
+        }
+    }
+}
+
+/// Captures the monitor under the cursor and opens the overlay for `kind`; a screenshot of the
+/// whole screen is saved at once instead. A no-op while the Snip feature or the function is off.
 pub fn start(app: &AppHandle, kind: SnipFn) {
     if !features::snip::is_running() {
         tracing::info!("snip skipped: the feature is off");
         return;
     }
-    if !options(app).enabled(kind) {
+    let opts = options(app);
+    if !opts.enabled(kind) {
         tracing::info!(kind = kind.id(), "snip skipped: the function is off");
         return;
     }
+    let area = match kind {
+        SnipFn::Shot => opts.shot_area,
+        SnipFn::Text | SnipFn::Colour => Area::Rectangle,
+    };
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let (x, y) = app
             .cursor_position()
             .map_or((0, 0), |p| (p.x.round() as i32, p.y.round() as i32));
-        let shot = tauri::async_runtime::spawn_blocking(move || {
-            ::snip::capture::capture_at(x, y).map_err(capture_error)
+        let exclude: Vec<isize> = app
+            .get_webview_window(LABEL)
+            .and_then(|w| w.hwnd().ok())
+            .map(|h| h.0 as isize)
+            .into_iter()
+            .collect();
+        let want_frames = kind != SnipFn::Colour && area != Area::Screen;
+        let captured = tauri::async_runtime::spawn_blocking(move || {
+            let shot = ::snip::capture::capture_at(x, y).map_err(capture_error)?;
+            let frames = if want_frames {
+                frames_on(&shot, &exclude)
+            } else {
+                Vec::new()
+            };
+            Ok::<_, CommandError>((shot, frames))
         })
         .await
         .unwrap_or_else(|e| {
@@ -214,6 +409,14 @@ pub fn start(app: &AppHandle, kind: SnipFn) {
                 format!("capture task failed: {e}"),
             ))
         });
+        if area == Area::Screen {
+            screen_shot(&app, captured).await;
+            return;
+        }
+        let (shot, frames) = match captured {
+            Ok((shot, frames)) => (Ok(shot), frames),
+            Err(e) => (Err(e), Vec::new()),
+        };
         let bounds = match &shot {
             Ok(s) => Some((s.origin, s.size)),
             Err(_) => window::monitor_at(&app, f64::from(x), f64::from(y))
@@ -226,11 +429,19 @@ pub fn start(app: &AppHandle, kind: SnipFn) {
                     )
                 }),
         };
-        let event = shot
+        let session = Session {
+            kind,
+            area,
+            colour_format: opts.colour_format,
+            shot,
+            frames,
+        };
+        let event = session
+            .shot
             .as_ref()
-            .map(|s| start_payload(kind, s))
+            .map(|s| start_payload(&session, s))
             .map_err(Clone::clone);
-        *SESSION.lock() = Some(Session { kind, shot });
+        *SESSION.lock() = Some(session);
         if let Err(err) = open_window(&app, bounds) {
             tracing::warn!(%err, "snip window failed");
         }
@@ -245,6 +456,27 @@ pub fn start(app: &AppHandle, kind: SnipFn) {
             tracing::warn!(%err, "emit failed");
         }
     });
+}
+
+/// Screenshot of the whole monitor without the overlay; the result is a notification.
+async fn screen_shot(app: &AppHandle, captured: Result<(Shot, Vec<PixelRect>), CommandError>) {
+    let handle = app.clone();
+    let result = match captured {
+        Ok((shot, _)) => blocking(move || copy_and_save(&handle, &shot.image)).await,
+        Err(e) => Err(e),
+    };
+    match result {
+        Ok(r) => {
+            let name = Path::new(&r.path)
+                .file_name()
+                .map_or_else(|| r.path.clone(), |n| n.to_string_lossy().into_owned());
+            notify(app, &format!("Screenshot copied and saved: {name}"));
+        }
+        Err(e) => {
+            tracing::warn!(code = %e.code, "screen shot failed");
+            notify(app, &e.message);
+        }
+    }
 }
 
 /// Creates or reuses the overlay, covers `bounds` (physical origin and size), shows and focuses it.
@@ -304,30 +536,34 @@ pub fn stop(app: &AppHandle) {
 /// The current capture's start payload.
 #[tauri::command]
 pub async fn snip_session() -> Result<Start, CommandError> {
-    let guard = SESSION.lock();
-    let s = guard.as_ref().ok_or_else(no_capture)?;
-    let shot = s.shot.as_ref().map_err(Clone::clone)?;
-    Ok(start_payload(s.kind, shot))
+    with_shot(|session, shot| Ok(start_payload(session, shot)))
 }
 
-/// Reads the text in `rect`; Copy text also copies it.
+/// Reads the text in `rect` and copies it.
 #[tauri::command]
-pub async fn snip_ocr(app: AppHandle, rect: SelRect) -> Result<OcrResult, CommandError> {
-    let copy = SESSION.lock().as_ref().map(|s| s.kind) == Some(SnipFn::Text);
+pub async fn snip_text(app: AppHandle, rect: SelRect) -> Result<TextResult, CommandError> {
     blocking(move || {
-        let img = crop(&rect)?;
+        let img = crop(Target::Rect(rect))?;
         let text = ::snip::ocr::read_text(&img).map_err(ocr_error)?;
         if text.is_empty() {
             return Err(no_text());
         }
-        if copy {
-            retry_clipboard(|| app.clipboard().write_text(text.as_str()))?;
-        }
-        Ok(OcrResult {
+        retry_clipboard(|| app.clipboard().write_text(text.as_str()))?;
+        Ok(TextResult {
             text: text.as_str().to_owned(),
             lines: text.line_count(),
             words: text.word_count(),
         })
+    })
+    .await
+}
+
+/// Copies the pixels of `target` and saves them to the capture folder.
+#[tauri::command]
+pub async fn snip_shot(app: AppHandle, target: Target) -> Result<ShotResult, CommandError> {
+    blocking(move || {
+        let img = crop(target)?;
+        copy_and_save(&app, &img)
     })
     .await
 }
@@ -346,7 +582,7 @@ fn pixel_at(shot: &Shot, x: f64, y: f64) -> Option<(u32, u32)> {
 /// The colour under the CSS point `(x, y)`.
 #[tauri::command]
 pub async fn snip_colour(x: f64, y: f64) -> Result<Colour, CommandError> {
-    with_shot(|s| {
+    with_shot(|_, s| {
         pixel_at(s, x, y)
             .and_then(|(px, py)| imaging::pixel(&s.image, px, py))
             .map(|rgb| Colour { hex: hex(rgb), rgb })
@@ -357,7 +593,7 @@ pub async fn snip_colour(x: f64, y: f64) -> Result<Colour, CommandError> {
 /// The 9x9 pixels around the CSS point `(x, y)`, row by row; `""` outside the image.
 #[tauri::command]
 pub async fn snip_loupe(x: f64, y: f64) -> Result<Vec<String>, CommandError> {
-    with_shot(|s| {
+    with_shot(|_, s| {
         let centre = pixel_at(s, x, y);
         let mut out = Vec::with_capacity(81);
         for dy in -4i32..=4 {
@@ -376,67 +612,10 @@ pub async fn snip_loupe(x: f64, y: f64) -> Result<Vec<String>, CommandError> {
     })
 }
 
-/// Copies text the user sees on the card (a result, a colour hex).
+/// Copies text the user sees (a colour value, a result).
 #[tauri::command]
 pub async fn snip_copy_text(app: AppHandle, text: String) -> Result<(), CommandError> {
     blocking(move || retry_clipboard(|| app.clipboard().write_text(text.as_str()))).await
-}
-
-/// Copies the selected pixels as an image.
-#[tauri::command]
-pub async fn snip_copy_image(app: AppHandle, rect: SelRect) -> Result<(), CommandError> {
-    blocking(move || {
-        let img = crop(&rect)?;
-        let (w, h) = img.dimensions();
-        let image = tauri::image::Image::new(img.as_raw(), w, h);
-        retry_clipboard(|| app.clipboard().write_image(&image))
-    })
-    .await
-}
-
-/// Saves the selected pixels at full resolution to `Pictures\<App>\snip-YYYYMMDD-HHMMSS[-N].png`.
-#[tauri::command]
-pub async fn snip_save_png(app: AppHandle, rect: SelRect) -> Result<String, CommandError> {
-    blocking(move || {
-        fn save(e: impl std::fmt::Display) -> CommandError {
-            CommandError::new("save", format!("Could not save the PNG: {e}"))
-        }
-        let img = crop(&rect)?;
-        let dir = app
-            .path()
-            .picture_dir()
-            .map_err(save)?
-            .join(APP_DISPLAY_NAME);
-        std::fs::create_dir_all(&dir).map_err(save)?;
-        let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
-        // create_new never overwrites: a second save in the same second gets -1, -2...
-        let (path, file) = (0..100)
-            .find_map(|i| {
-                let name = match i {
-                    0 => format!("snip-{stamp}.png"),
-                    _ => format!("snip-{stamp}-{i}.png"),
-                };
-                let path = dir.join(name);
-                match std::fs::OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .open(&path)
-                {
-                    Ok(f) => Some(Ok((path, f))),
-                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => None,
-                    Err(e) => Some(Err(save(e))),
-                }
-            })
-            .ok_or_else(|| save("too many snips saved this second"))??;
-        if let Err(e) = img.write_to(&mut std::io::BufWriter::new(file), image::ImageFormat::Png) {
-            if let Err(rm) = std::fs::remove_file(&path) {
-                tracing::warn!(%rm, "removing a partial PNG failed");
-            }
-            return Err(save(e));
-        }
-        Ok(path.to_string_lossy().into_owned())
-    })
-    .await
 }
 
 /// Drops the capture and hides the overlay.
@@ -450,8 +629,128 @@ pub fn snip_close(app: AppHandle) -> Result<(), CommandError> {
 mod tests {
     use super::*;
 
+    fn px(x: u32, y: u32, w: u32, h: u32) -> PixelRect {
+        PixelRect { x, y, w, h }
+    }
+
     #[test]
     fn hex_is_upper_case() {
         assert_eq!(hex([255, 8, 171]), "#FF08AB");
+    }
+
+    #[test]
+    fn start_is_camel_case_with_kind() {
+        let s = Start {
+            kind: SnipFn::Shot,
+            area: Area::Window,
+            width: 960.0,
+            height: 540.0,
+            scale: 2.0,
+            colour_format: "hex".into(),
+            windows: vec![css(px(20, 40, 200, 100), 2.0)],
+        };
+        let v = serde_json::to_value(s).unwrap();
+        assert_eq!(v["kind"], "shot");
+        assert_eq!(v["area"], "window");
+        assert_eq!(v["colourFormat"], "hex");
+        assert_eq!(
+            v["windows"][0],
+            serde_json::json!({ "x": 10.0, "y": 20.0, "w": 100.0, "h": 50.0 })
+        );
+        assert!(v.get("mode").is_none());
+    }
+
+    #[test]
+    fn window_frames_are_clipped_to_the_monitor() {
+        // Monitor 2 at x = 1920, 1920 x 1080.
+        let (origin, size) = ((1920, 0), (1920, 1080));
+        assert_eq!(
+            clip((2000, 100, 400, 300), origin, size),
+            Some(px(80, 100, 400, 300))
+        );
+        // Partly off the left and bottom edges.
+        assert_eq!(
+            clip((1800, 1000, 400, 300), origin, size),
+            Some(px(0, 1000, 280, 80))
+        );
+        // Wholly on the other monitor.
+        assert_eq!(clip((0, 0, 800, 600), origin, size), None);
+        assert_eq!(
+            clip((-50, -50, 100, 100), (0, 0), size),
+            Some(px(0, 0, 50, 50))
+        );
+    }
+
+    #[test]
+    fn targets_map_to_pixels() {
+        let size = (1000, 800);
+        let frames = [px(10, 20, 300, 200)];
+        let rect = Target::Rect(SelRect {
+            x: 10.0,
+            y: 10.0,
+            w: 50.0,
+            h: 40.0,
+        });
+        assert_eq!(
+            target_pixels(rect, 2.0, size, &frames),
+            Some(px(20, 20, 100, 80))
+        );
+        assert_eq!(
+            target_pixels(Target::Window(0), 2.0, size, &frames),
+            Some(frames[0])
+        );
+        assert_eq!(target_pixels(Target::Window(1), 2.0, size, &frames), None);
+        assert_eq!(
+            target_pixels(Target::Screen, 2.0, size, &frames),
+            Some(px(0, 0, 1000, 800))
+        );
+    }
+
+    #[test]
+    fn target_json_shapes() {
+        let t: Target = serde_json::from_str(r#"{"rect":{"x":1,"y":2,"w":3,"h":4}}"#).unwrap();
+        let r = SelRect {
+            x: 1.0,
+            y: 2.0,
+            w: 3.0,
+            h: 4.0,
+        };
+        assert_eq!(t, Target::Rect(r));
+        let t: Target = serde_json::from_str(r#"{"window":2}"#).unwrap();
+        assert_eq!(t, Target::Window(2));
+        let t: Target = serde_json::from_str(r#""screen""#).unwrap();
+        assert_eq!(t, Target::Screen);
+    }
+
+    fn temp_dir(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("snip-test-{tag}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn save_error_removes_the_partial_file() {
+        let dir = temp_dir("partial");
+        let err = write_new(&dir, "shot-20261215-093000", "png", |f| {
+            f.write_all(b"half")?;
+            Err(std::io::Error::other("disk full"))
+        })
+        .unwrap_err();
+        assert_eq!(err.code, "save");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn file_names_follow_the_pattern() {
+        let dir = temp_dir("names");
+        let write = |f: &mut File| f.write_all(b"x");
+        let a = write_new(&dir, "shot-20261215-093000", "jpg", write).unwrap();
+        let b = write_new(&dir, "shot-20261215-093000", "jpg", write).unwrap();
+        assert_eq!(a.file_name().unwrap(), "shot-20261215-093000.jpg");
+        assert_eq!(b.file_name().unwrap(), "shot-20261215-093000-1.jpg");
+        let stem = shot_stem();
+        assert!(stem.starts_with("shot-") && stem.len() == "shot-YYYYMMDD-HHMMSS".len());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

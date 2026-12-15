@@ -162,12 +162,11 @@ pub fn run() {
             commands::translate::translate_cancel,
             hotkey::set_hotkeys_paused,
             snip::snip_session,
-            snip::snip_ocr,
+            snip::snip_text,
+            snip::snip_shot,
             snip::snip_colour,
             snip::snip_loupe,
             snip::snip_copy_text,
-            snip::snip_copy_image,
-            snip::snip_save_png,
             snip::snip_close,
             migrate_snipslate::take_migration_notice
         ])

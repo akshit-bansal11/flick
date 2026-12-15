@@ -115,3 +115,13 @@ fn launcher_and_settings_both_set_appearance() {
         );
     }
 }
+
+#[test]
+fn snip_shot_and_text_are_overlay_only() {
+    for c in ["allow-snip-text", "allow-snip-shot"] {
+        assert!(perms("snip").contains(&c.to_owned()), "overlay lacks {c}");
+        for name in ["default", "settings"] {
+            assert!(!perms(name).contains(&c.to_owned()), "{name} has {c}");
+        }
+    }
+}
