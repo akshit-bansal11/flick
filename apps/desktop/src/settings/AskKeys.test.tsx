@@ -4,8 +4,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chordFromCombo } from "../firstrun/hotkeyRules";
 import { setBindings } from "../shortcuts";
-import * as api from "./api";
 import { AskKeys } from "./AskKeys";
+import * as api from "./api";
 
 vi.mock("./api", () => ({
   getKeyBindings: vi.fn(),

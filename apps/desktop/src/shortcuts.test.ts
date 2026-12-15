@@ -289,7 +289,11 @@ describe("rebinding", () => {
     expect(idFor("query", key("m", { ctrl: true }))).toBe("model");
     expect(idFor("query", key("t", { ctrl: true }))).toBeUndefined();
     expect(inScope("query").find((s) => s.id === "model")?.keys).toBe("Ctrl+M");
-    expect(groups().flatMap((g) => g.items).find((s) => s.id === "model")?.keys).toBe("Ctrl+M");
+    expect(
+      groups()
+        .flatMap((g) => g.items)
+        .find((s) => s.id === "model")?.keys,
+    ).toBe("Ctrl+M");
   });
 
   it("setBindings({}) restores the defaults and ignores ids that are not rebindable", () => {

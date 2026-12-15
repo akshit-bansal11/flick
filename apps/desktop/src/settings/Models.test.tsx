@@ -3,8 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "./api";
-import { cheapestFirst, priceText } from "./modelOptions";
 import { Models } from "./Models";
+import { cheapestFirst, priceText } from "./modelOptions";
 import type { ModelList, ModelView, ProviderView } from "./types";
 
 vi.mock("./api", () => ({
@@ -94,9 +94,7 @@ describe("Models", () => {
       ]),
     );
     const ask = select("Ask model");
-    expect(ask.options[0]?.textContent).toBe(
-      "Auto: OA · cheap ($0.1 in, $0.2 out per 1M tokens)",
-    );
+    expect(ask.options[0]?.textContent).toBe("Auto: OA · cheap ($0.1 in, $0.2 out per 1M tokens)");
     expect(select("Image").options[0]?.textContent).toBe(
       "Auto: none. No image-capable model among your providers.",
     );

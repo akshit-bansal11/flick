@@ -89,40 +89,6 @@ function Row({ p, indexed, fetchError, probe, canUp, canDown, onMove, reload }: 
   useEffect(() => setExtra(savedExtra), [savedExtra]);
   const [dialog, setDialog] = useState<"add" | "replace" | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [index, setIndex] = useState<ProviderModels[]>([]);
-  const [fetchErrors, setFetchErrors] = useState<Record<string, string>>({});
-
-  const reload = useCallback(() => {
-    api.listProviders().then(
-      (l) => {
-        setList(l);
-        setErr(null);
-      },
-      (e) => setErr(errorText(e)),
-    );
-    api
-      .listModels()
-      .then((m) => setIndex(m.providers))
-      .catch((e: unknown) => console.warn("list_models failed", e));
-  }, []);
-  useEffect(reload, [reload]);
-  // Detection runs in the background: a changed index reloads, a failed fetch names its code.
-  useEffect(() => {
-    const un = api.onSettingsChanged((p) => {
-      if (p.section !== "models" && p.section !== "providers") return;
-      if (p.section === "models") {
-        setFetchErrors((prev) => {
-          if (p.provider && p.error) return { ...prev, [p.provider]: p.error };
-          return p.provider ? prev : {};
-        });
-      }
-      reload();
-    });
-    return () => {
-      un.then((f) => f());
-    };
-  }, [reload]);
-| null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const hostChanged = hostOf(url) !== hostOf(p.base_url);
@@ -329,6 +295,8 @@ export function Providers() {
   const [list, setList] = useState<ProviderView[]>([]);
   const [probes, setProbes] = useState<Record<string, ProbeResult>>({});
   const [err, setErr] = useState<string | null>(null);
+  const [index, setIndex] = useState<ProviderModels[]>([]);
+  const [fetchErrors, setFetchErrors] = useState<Record<string, string>>({});
 
   const reload = useCallback(() => {
     api.listProviders().then(
@@ -338,8 +306,28 @@ export function Providers() {
       },
       (e) => setErr(errorText(e)),
     );
+    api
+      .listModels()
+      .then((m) => setIndex(m.providers))
+      .catch((e: unknown) => console.warn("list_models failed", e));
   }, []);
   useEffect(reload, [reload]);
+  // Detection runs in the background: a changed index reloads, a failed fetch names its code.
+  useEffect(() => {
+    const un = api.onSettingsChanged((p) => {
+      if (p.section !== "models" && p.section !== "providers") return;
+      if (p.section === "models") {
+        setFetchErrors((prev) => {
+          if (p.provider && p.error) return { ...prev, [p.provider]: p.error };
+          return p.provider ? prev : {};
+        });
+      }
+      reload();
+    });
+    return () => {
+      un.then((f) => f());
+    };
+  }, [reload]);
 
   const probe = async () => {
     try {
