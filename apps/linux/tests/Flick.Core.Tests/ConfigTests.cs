@@ -311,7 +311,7 @@ public class ConfigTests
 
         var back = RoundTrip(config);
 
-        var old = AppConfig.Parse("[providers.ollama.efforts]\nm = [\"low\"]\n");
+        var old = AppConfig.Parse("[providers]\norder = [\"ollama\"]\n[providers.ollama.efforts]\nm = [\"low\"]\n");
         Assert.DoesNotContain("efforts", old.ToToml(), StringComparison.Ordinal);
         Assert.Equal("think", back.Modes.Query.Effort);
     }
