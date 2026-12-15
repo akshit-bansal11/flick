@@ -10,6 +10,8 @@ P | omniroute | OmniRoute | FreeGateway | openai | http://localhost:20128/v1 | f
 P | openrouter | OpenRouter | FreeGateway | openai | https://openrouter.ai/api/v1 | true | false
 P | anthropic | Anthropic | OwnKey | anthropic | https://api.anthropic.com | true | true
 P | openai | OpenAI | OwnKey | openai | https://api.openai.com/v1 | true | true
+P | gemini | Gemini | OwnKey | openai | https://generativelanguage.googleapis.com/v1beta/openai | true | true
+P | groq | Groq | OwnKey | openai | https://api.groq.com/openai/v1 | true | true
 P | custom | Custom | OwnKey | openai | - | false | false
 V | anthropic | anything | true
 V | openai | GPT-4o-mini | true
