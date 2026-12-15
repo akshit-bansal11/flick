@@ -104,6 +104,10 @@ export interface FeatureChanged {
 
 export interface SettingsChanged {
   section: string;
+  /** Provider id of a background model fetch (section "models"). */
+  provider?: string;
+  /** Error code of that fetch when it failed. */
+  error?: string;
 }
 
 export type ProviderGroup = "local" | "free" | "own_key";
