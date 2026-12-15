@@ -83,7 +83,7 @@ public sealed class KeysTests
     [Fact]
     public void TheRowsAreTheRebindableIds()
     {
-        Assert.Equal(Shortcuts.Rebindable, AskKeyRules.Rows.Select(r => r.Id));
+        Assert.Equal(Shortcuts.Rebindable.ToArray(), AskKeyRules.Rows.Select(r => r.Id).ToArray());
     }
 
     [Fact]
