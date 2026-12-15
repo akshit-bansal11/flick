@@ -37,7 +37,8 @@ pub struct Config {
     pub apps: AppsConfig,
     /// Home list: pinned items.
     pub home: HomeConfig,
-    /// Explicit model picks per role.
+    /// Explicit model picks per role; the table is omitted while empty.
+    #[serde(skip_serializing_if = "ModelPicks::is_empty")]
     pub models: ModelPicks,
 }
 
@@ -57,6 +58,13 @@ pub struct ModelPicks {
     /// Snip recording to AI.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub snip_video: Option<String>,
+}
+
+impl ModelPicks {
+    /// True when no role has an explicit pick.
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 /// Most ids `[home] pins` may hold.
