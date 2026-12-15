@@ -15,6 +15,7 @@ pub mod providers;
 pub mod search;
 pub mod secrets;
 pub mod settings;
+pub mod snip_files;
 pub mod snippets;
 pub mod themes;
 pub mod translate;

@@ -152,6 +152,7 @@ pub async fn set_feature_options(
         }
         let g = state.config.load().general.clone();
         crate::hotkey::check_clashes(&g.hotkey, &g.explain_hotkey, &snip)?;
+        blocking(move || super::snip_files::check_folder(&snip.folder)).await?;
     }
     let cfg = state
         .registry
