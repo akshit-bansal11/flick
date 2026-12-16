@@ -29,12 +29,19 @@ internal sealed class ResultCard : Border
         BorderThickness = new Thickness(1);
         CornerRadius = new CornerRadius(Tokens.RWindow);
         Padding = new Thickness(Tokens.Sp8);
+        AutomationProperties.SetLiveSetting(this, AutomationLiveSetting.Polite);
+        DetachedFromVisualTree += (_, _) =>
+        {
+            thumbnail?.Image.Dispose();
+            thumbnail = null;
+        };
     }
 
     /// <summary>Shows the card for <paramref name="s"/>.</summary>
     public void Update(SnipState s)
     {
         var ai = SnipCard.IsAi(s);
+        AutomationProperties.SetLiveSetting(this, s.Error is not null ? AutomationLiveSetting.Assertive : AutomationLiveSetting.Polite);
         Width = ai ? SnipLook.AiCardWidth : SnipLook.CardWidth;
         var rows = new StackPanel { Spacing = Tokens.Sp6 };
         if (SnipCard.Title(s) is { } title)

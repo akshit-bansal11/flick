@@ -76,6 +76,10 @@ internal static partial class X11
     /// </summary>
     public static nuint ResourceMask(nint display) => (nuint)Marshal.ReadIntPtr(display, ResourceMaskOffset);
 
+    /// <summary>Where the pointer is on the root window (<c>XQueryPointer</c>), or null when it is on another screen of the display.</summary>
+    public static (int X, int Y)? Pointer(nint display) =>
+        XQueryPointer(display, XDefaultRootWindow(display), out _, out _, out var x, out var y, out _, out _, out _) != 0 ? (x, y) : null;
+
     /// <summary>The root window of <paramref name="display"/>.</summary>
     public static nuint Root(nint display) => XDefaultRootWindow(display);
 
@@ -234,6 +238,9 @@ internal static partial class X11
 
         return 0;
     }
+
+    [LibraryImport(Xlib)]
+    private static partial int XQueryPointer(nint display, nuint window, out nuint root, out nuint child, out int rootX, out int rootY, out int windowX, out int windowY, out uint mask);
 
     [LibraryImport(Xlib)]
     private static partial int XGetGeometry(nint display, nuint drawable, out nuint root, out int x, out int y, out uint width, out uint height, out uint border, out uint depth);

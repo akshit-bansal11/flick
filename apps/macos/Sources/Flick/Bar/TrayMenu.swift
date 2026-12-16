@@ -39,6 +39,21 @@ final class TrayMenuView: ThemedView {
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
+    // The card is drawn by hand, so VoiceOver gets the menu and one press-able item per row from here.
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .menu }
+    override func accessibilityLabel() -> String? { Brand.displayName }
+    override func accessibilityChildren() -> [Any]? {
+        items.enumerated().map { index, item in
+            let row = TrayRowElement { [weak self] in self?.onAction(item.action) }
+            row.setAccessibilityRole(.menuItem)
+            row.setAccessibilityLabel(item.label)
+            row.setAccessibilityParent(self)
+            row.setAccessibilityFrameInParentSpace(rect(of: index))
+            return row
+        }
+    }
+
     /// Row rectangles: 38 pt status, 6 pt list padding, 32 pt items, a 9 pt separator before the last item.
     private func rect(of index: Int) -> NSRect {
         let separator = Tokens.Space.sp2 * 2 + Tokens.Size.hairline
@@ -111,11 +126,26 @@ final class TrayMenuView: ThemedView {
     }
 }
 
+/// One tray row as VoiceOver sees it; a press runs the row's action.
+private final class TrayRowElement: NSAccessibilityElement {
+    private let press: () -> Void
+
+    init(press: @escaping () -> Void) {
+        self.press = press
+        super.init()
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        press()
+        return true
+    }
+}
+
 /// The tray menu window, shown under the menu bar item.
 final class TrayPanel {
     private let panel: PopupPanel
     private let menu: TrayMenuView
-    private let hotkey: String
+    private var hotkey: String
     private var updateVersion: String?
     private var recording = false
 
@@ -153,6 +183,12 @@ final class TrayPanel {
     private func refresh() {
         menu.items = TrayMenuModel.items(hotkey: hotkey, update: updateVersion, recording: recording)
         panel.setContentSize(menu.frame.size)
+    }
+
+    /// Shows the launcher hotkey that is bound now.
+    func setHotkey(_ accelerator: String) {
+        hotkey = accelerator
+        refresh()
     }
 
     /// Repaints the menu in `palette`.

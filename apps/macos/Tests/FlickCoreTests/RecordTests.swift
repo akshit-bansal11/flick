@@ -32,6 +32,15 @@ final class RecordTests: XCTestCase {
             "No microphone found. Connect one or choose another sound option.")
     }
 
+    func testNotStartedAndMediaRefusalReadAsPlainWords() {
+        XCTAssertEqual(
+            RecordError.notStarted("that window is gone. Pick it again.").message,
+            "Could not start recording: that window is gone. Pick it again.")
+        let refusal = ProviderError.mediaUnsupported(media: "video", provider: "a")
+        XCTAssertTrue(refusal.isFallbackWorthy)
+        XCTAssertEqual(refusal.description, "a cannot take video. Remove it or pick another provider.")
+    }
+
     /// `T` rows: each push gets chunk frames holding 1, 2, 3 ... on both channels.
     func testTimelineVectors() throws {
         let rows = try Vectors.rows("record.txt").filter { $0[0] == "T" }

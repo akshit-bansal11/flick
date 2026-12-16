@@ -110,7 +110,8 @@ internal sealed class Shell : IDisposable
         controller.Start(catalog);
         window.Prewarm();
         tray = new Tray(app, look, window.Present, () => OpenSettings(SettingsPage.General.Id()), OnUpdateRow, () => snip?.StopRecording(), () => lifetime?.Shutdown());
-        StartHotkey(config.Current.General.Hotkey, showWithout: true);
+        // After the prewarm's own hide is queued, so a show-once with no hotkey is not hidden again at once.
+        Dispatcher.UIThread.Post(() => StartHotkey(config.Current.General.Hotkey, showWithout: true), DispatcherPriority.Background);
         StartExplainHotkey(config.Current.General.ExplainHotkey);
         StartSnip(controller);
 
@@ -119,7 +120,7 @@ internal sealed class Shell : IDisposable
 
         updateTransport = new HttpUpdateTransport(Program.Version);
         updates = new UpdateCheck(() => config.Current, updateTransport, Path.Combine(Xdg.DataFolder, "update.json"), Program.Version);
-        updateTimer = new Timer(_ => CheckUpdates(false), null, UpdateDelay, UpdateEvery);
+        SyncUpdateTimer();
 
         // First run: the welcome, the tour question, the hotkey and the Ask step; Finish shows the bar.
         if (!config.Current.General.FirstRunDone)
@@ -154,25 +155,51 @@ internal sealed class Shell : IDisposable
 
         _ = Task.Run(async () =>
         {
-            var result = await check.Run(manual, CancellationToken.None).ConfigureAwait(false);
-            (string Title, string Body)? message = result switch
+            try
             {
-                UpdateResult.Available { Notify: true } found => ($"{Brand.DisplayName} {found.NewVersion} is available", "Open the tray menu and choose Download to see the release."),
-                UpdateResult.Latest when manual => (Brand.DisplayName, "You're on the latest version"),
-                UpdateResult.Failed when manual => (Brand.DisplayName, "Couldn't check for updates"),
-                _ => null,
-            };
-            if (result is UpdateResult.Available available)
-            {
-                Dispatcher.UIThread.Post(() => tray?.OfferUpdate(available.NewVersion));
+                await Announce(check, manual).ConfigureAwait(false);
             }
-
-            // Without a notification server, an answer the user asked for from the tray shows in the bar instead.
-            if (message is { } shown && !Notifier.Show(bus, shown.Title, shown.Body) && manual)
+            catch (Exception e)
             {
-                Dispatcher.UIThread.Post(() => controller?.Notify(shown.Body));
+                // A background task: an unlogged fault here would be unobserved.
+                Log.Write("The update check failed: " + e.Message);
             }
         });
+    }
+
+    private async Task Announce(UpdateCheck check, bool manual)
+    {
+        var result = await check.Run(manual, CancellationToken.None).ConfigureAwait(false);
+        (string Title, string Body)? message = result switch
+        {
+            UpdateResult.Available { Notify: true } found => ($"{Brand.DisplayName} {found.NewVersion} is available", "Open the tray menu and choose Download to see the release."),
+            UpdateResult.Latest when manual => (Brand.DisplayName, "You're on the latest version"),
+            UpdateResult.Failed when manual => (Brand.DisplayName, "Couldn't check for updates"),
+            _ => null,
+        };
+        if (result is UpdateResult.Available available)
+        {
+            Dispatcher.UIThread.Post(() => tray?.OfferUpdate(available.NewVersion));
+        }
+
+        // Without a notification server, an answer the user asked for from the tray shows in the bar instead.
+        if (message is { } shown && !Notifier.Show(bus, shown.Title, shown.Body) && manual)
+        {
+            Dispatcher.UIThread.Post(() => controller?.Notify(shown.Body));
+        }
+    }
+
+    // The hourly update timer exists only while check_updates is on: off means no timer left running.
+    private void SyncUpdateTimer()
+    {
+        if (settings?.Box.Current.General.CheckUpdates != true)
+        {
+            updateTimer?.Dispose();
+            updateTimer = null;
+            return;
+        }
+
+        updateTimer ??= new Timer(_ => CheckUpdates(false), null, UpdateDelay, UpdateEvery);
     }
 
     // The user's config, or the defaults. A file that cannot be read is left as it is, said so in the log, and never saved over.
@@ -264,9 +291,11 @@ internal sealed class Shell : IDisposable
 
     private void CheckScheme(Application app)
     {
-        var prefersDark = ColorScheme.PrefersDark(bus);
+        var read = ColorScheme.PrefersDark(bus);
         Dispatcher.UIThread.Post(() =>
         {
+            // An unreadable portal keeps the scheme in force instead of forcing light.
+            var prefersDark = read ?? dark;
             if (schemeApplied && prefersDark == dark)
             {
                 return;
@@ -328,6 +357,9 @@ internal sealed class Shell : IDisposable
         {
             case SettingsChange.Look:
                 Dispatcher.UIThread.Post(() => ApplyLook(app));
+                break;
+            case SettingsChange.Updates:
+                Dispatcher.UIThread.Post(SyncUpdateTimer);
                 break;
             case SettingsChange.Hotkeys:
                 Dispatcher.UIThread.Post(RebindHotkeys);

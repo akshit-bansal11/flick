@@ -11,6 +11,9 @@ pub const HNS: i64 = 10_000_000;
 /// Gaps or overlaps up to this many frames (10 ms) are clock jitter and are ignored.
 const TOLERANCE: i64 = RATE as i64 / 100;
 
+/// Longest silence one push may pad (5 s), so a timestamp jump cannot allocate hours of audio.
+const MAX_GAP: i64 = RATE as i64 * 5;
+
 /// Sums two sample buffers and clamps to [-1, 1]. The shorter one counts as silence past its end.
 pub fn mix(a: &[f32], b: &[f32]) -> Vec<f32> {
     (0..a.len().max(b.len()))
@@ -48,7 +51,7 @@ impl AudioTimeline {
         let diff = hns_to_frames(ts_hns) - self.cursor;
         let mut out = Vec::new();
         if diff > TOLERANCE {
-            out.resize(frame_len(diff), 0.0);
+            out.resize(frame_len(diff.min(MAX_GAP)), 0.0);
         }
         let skip = if diff < -TOLERANCE {
             usize::try_from(-diff).unwrap_or(usize::MAX).min(frames)
@@ -109,6 +112,13 @@ mod tests {
         assert!(out[..1920 * CHANNELS].iter().all(|s| *s == 0.0));
         assert!(out[1920 * CHANNELS..].iter().all(|s| *s == 0.5));
         assert_eq!(t.position_hns(), 60 * MS);
+    }
+
+    #[test]
+    fn timeline_caps_a_huge_gap() {
+        let mut t = AudioTimeline::new();
+        let out = t.push(3_600_000 * MS, &chunk(10, 0.5));
+        assert_eq!(out.len(), (5 * 48_000 + 480) * CHANNELS);
     }
 
     #[test]

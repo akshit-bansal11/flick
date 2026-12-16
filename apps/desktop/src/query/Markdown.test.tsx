@@ -61,4 +61,13 @@ describe("Markdown", () => {
     expect(open).toHaveBeenCalledWith("https://example.com/p");
     expect(box.querySelector("a")).toBeNull();
   });
+
+  it("mousedown on a link keeps focus where it was", () => {
+    mount("[go](https://example.com/p)");
+    const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    act(() => {
+      box.querySelector("button")?.dispatchEvent(down);
+    });
+    expect(down.defaultPrevented).toBe(true);
+  });
 });

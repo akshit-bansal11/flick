@@ -172,7 +172,7 @@ public struct RecordingState: Equatable, Sendable {
         case .noAudioDevice: code = "no_audio_device"
         case .unsupported, .noCaptureSupport: code = "unsupported"
         case .io, .diskFull: code = "save"
-        case .encoder, .stopped: code = "record"
+        case .encoder, .stopped, .notStarted: code = "record"
         }
         return SnipError(code: code, message: error.message)
     }

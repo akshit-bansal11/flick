@@ -56,6 +56,10 @@ final class Toast {
         view.needsDisplay = true
         panel.setFrame(frame, display: true)
         panel.orderFrontRegardless()
+        // The toast has no accessibility element, so VoiceOver is told directly.
+        NSAccessibility.post(
+            element: NSApp as Any, notification: .announcementRequested,
+            userInfo: [.announcement: line, .priority: NSAccessibilityPriorityLevel.high.rawValue])
         hiding?.cancel()
         let seconds = Tokens.Snip.toast * (error ? 2 : 1)
         hiding = Task { [weak self] in

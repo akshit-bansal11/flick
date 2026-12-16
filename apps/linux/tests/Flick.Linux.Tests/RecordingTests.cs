@@ -111,6 +111,48 @@ public class RecordingTests
         Assert.Equal(RecordFlow.Running, e.Error);
     }
 
+    [Fact]
+    public async Task AnyStartFailureLeavesTheRecordingIdleAndRemovesTheEmptyFile()
+    {
+        using var dir = new TempFolder();
+        var path = dir.File("rec-20261216-100000.mp4");
+        File.WriteAllBytes(path, []);
+        var probe = new Probe();
+        using var recording = probe.Start(new FakeRecorder { Crash = new InvalidOperationException("no display") });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => recording.Begin(Config(path), ai: false, string.Empty, TestContext.Current.CancellationToken));
+
+        Assert.Null(recording.Kind);
+        Assert.False(File.Exists(path));
+        Assert.Empty(probe.Held);
+    }
+
+    [Fact]
+    public async Task EscGoesToAnOpenOverlayAndOnlyStopsTheRecordingWhenNoneIsOpen()
+    {
+        using var dir = new TempFolder();
+        var path = Recorded(dir);
+        var probe = new Probe();
+        var overlayOpen = true;
+        var taken = 0;
+        using var recording = probe.Start(new FakeRecorder());
+        recording.EscTaken = () =>
+        {
+            taken++;
+            return overlayOpen;
+        };
+        await recording.Begin(Config(path), ai: false, string.Empty, TestContext.Current.CancellationToken);
+
+        probe.Held[0].Press();
+        Assert.Equal(1, taken);
+        Assert.Equal(SnipFn.Record, recording.Kind);
+
+        overlayOpen = false;
+        probe.Held[0].Press();
+        await Task.Delay(200, TestContext.Current.CancellationToken);
+        Assert.Null(recording.Kind);
+    }
+
     private sealed class Probe
     {
         public List<Hold> Held { get; } = [];
@@ -121,19 +163,21 @@ public class RecordingTests
 
         public List<RecordedFile> Sent { get; } = [];
 
-        public Recording Start(IRecorder recorder) => new(recorder, _ => Hold(), Said.Add, Tips.Add) { Upload = Sent.Add };
+        public Recording Start(IRecorder recorder) => new(recorder, press => Hold(press), Said.Add, Tips.Add) { Upload = Sent.Add };
 
-        private Hold Hold()
+        private Hold Hold(Action press)
         {
-            var hold = new Hold();
+            var hold = new Hold(press);
             Held.Add(hold);
             return hold;
         }
     }
 
-    private sealed class Hold : IDisposable
+    private sealed class Hold(Action press) : IDisposable
     {
         public bool Released { get; private set; }
+
+        public void Press() => press();
 
         public void Dispose() => Released = true;
     }
@@ -141,6 +185,8 @@ public class RecordingTests
     private sealed class FakeRecorder : IRecorder
     {
         public RecordError? Refuse { get; init; }
+
+        public Exception? Crash { get; init; }
 
         public FakeRecording? Last { get; private set; }
 
@@ -150,6 +196,11 @@ public class RecordingTests
 
         public Task<IRecording> Start(RecordConfig config, CancellationToken cancellationToken)
         {
+            if (Crash is not null)
+            {
+                throw Crash;
+            }
+
             if (Refuse is { } error)
             {
                 throw new RecordStartException(error);

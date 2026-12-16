@@ -37,6 +37,9 @@ internal sealed class Recording(IRecorder? recorder, Func<Action, IDisposable?> 
     /// <summary>Gets or sets what a Recording to AI the user stopped is handed to, once its file is saved.</summary>
     public Action<RecordedFile>? Upload { get; set; }
 
+    /// <summary>Gets or sets what Esc tries first while recording: true when an open overlay took it, and then the recording goes on.</summary>
+    public Func<bool>? EscTaken { get; set; }
+
     /// <summary>
     /// A new empty file <c>rec-YYYYMMDD-HHMMSS[-N].mp4</c> in <paramref name="folder"/> (created if missing), never over an older file.
     /// Throws <see cref="RecordStartException"/> when it cannot be made.
@@ -58,7 +61,7 @@ internal sealed class Recording(IRecorder? recorder, Func<Action, IDisposable?> 
 
     /// <summary>
     /// Starts recording <paramref name="config"/>; <paramref name="ai"/> is Recording to AI and <paramref name="hotkey"/> the key that stops
-    /// it, for the tooltip. Throws <see cref="RecordStartException"/> when it cannot start, and then removes the unused file.
+    /// it, for the tooltip. Throws when it cannot start (<see cref="RecordStartException"/> for a known reason), and then removes the unused file.
     /// </summary>
     public async Task Begin(RecordConfig config, bool ai, string hotkey, CancellationToken cancellationToken)
     {
@@ -84,14 +87,32 @@ internal sealed class Recording(IRecorder? recorder, Func<Action, IDisposable?> 
             {
                 running = await recorder.Start(config, cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception e) when (e is RecordStartException or OperationCanceledException)
+            catch (Exception e) when (e is not OutOfMemoryException)
             {
                 Remove(config.Path);
                 throw;
             }
 
-            // Off the hotkey thread: stopping releases Esc, which waits for that thread.
-            var esc = holdEsc(() => _ = Task.Run(() => Stop(StopCause.User)));
+            // Off the hotkey thread: stopping releases Esc, which waits for that thread. An overlay opened while recording gets Esc first.
+            IDisposable? esc;
+            try
+            {
+                esc = holdEsc(() =>
+                {
+                    if (EscTaken?.Invoke() != true)
+                    {
+                        _ = Task.Run(() => Stop(StopCause.User));
+                    }
+                });
+            }
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
+                // The encoder already runs and nothing tracks it: end it before the failure goes up.
+                await running.Stop().ConfigureAwait(false);
+                Remove(config.Path);
+                throw;
+            }
+
             var now = new Active(running, ai, esc, Stopwatch.StartNew());
             lock (gate)
             {

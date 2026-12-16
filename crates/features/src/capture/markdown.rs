@@ -2,7 +2,7 @@
 //! used by the Obsidian daily note.
 
 use super::CaptureError;
-use std::fs::{File, OpenOptions};
+use std::fs::OpenOptions;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
@@ -13,24 +13,20 @@ fn io(e: std::io::Error) -> CaptureError {
 /// Appends `line` and a newline to `path`, creating the file. Starts a new line first when
 /// the file does not end with one. Blocking: call from `spawn_blocking`.
 pub fn append_line(path: &Path, line: &str) -> Result<(), CaptureError> {
-    let lead = match File::open(path) {
-        Ok(mut f) => {
-            let len = f.metadata().map_err(io)?.len();
-            let mut last = *b"\n";
-            if len > 0 {
-                f.seek(SeekFrom::End(-1)).map_err(io)?;
-                f.read_exact(&mut last).map_err(io)?;
-            }
-            if last[0] == b'\n' { "" } else { "\n" }
-        }
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => "",
-        Err(e) => return Err(io(e)),
-    };
+    // One handle for the newline check and the append, so the file cannot change between them.
     let mut f = OpenOptions::new()
         .create(true)
+        .read(true)
         .append(true)
         .open(path)
         .map_err(io)?;
+    let len = f.metadata().map_err(io)?.len();
+    let mut last = *b"\n";
+    if len > 0 {
+        f.seek(SeekFrom::End(-1)).map_err(io)?;
+        f.read_exact(&mut last).map_err(io)?;
+    }
+    let lead = if last[0] == b'\n' { "" } else { "\n" };
     f.write_all(format!("{lead}{line}\n").as_bytes())
         .map_err(io)
 }

@@ -35,4 +35,7 @@ pub enum CoreError {
     /// The store was corrupt and has been reset.
     #[error("store was reset")]
     StoreReset,
+    /// The store was written by a newer Flick; it is left untouched.
+    #[error("store schema {0} is newer than this build supports")]
+    StoreTooNew(i64),
 }

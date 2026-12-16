@@ -362,16 +362,22 @@ public struct SnipError: Error, Equatable, Sendable, CustomStringConvertible {
     public static let noSelection = SnipError(code: "no_selection", message: "Select a larger area, then try again.")
     public static let cancelled = SnipError(code: "cancelled", message: "The translation was stopped.")
     public static let noCapture = SnipError(code: "no_capture", message: "The snip was closed. Snip again.")
-    public static let noWindow = SnipError(code: "no_window", message: "That window is gone. Point at another one.")
+    public static let copyFailed = SnipError(
+        code: "copy_failed", message: "Could not copy the screenshot to the clipboard. Try again.")
 
     /// The screen could not be captured for a reason other than permission.
     public static func capture(_ why: String) -> SnipError {
         SnipError(code: "capture", message: "Could not capture the screen: \(why)")
     }
 
-    /// The screenshot could not be written to the capture folder.
+    /// The screenshot could not be written to the capture folder; it was already copied.
     public static func save(_ why: String) -> SnipError {
-        SnipError(code: "save", message: "Could not save the screenshot: \(why)")
+        SnipError(code: "save", message: "Could not save the screenshot: \(why). It is on the clipboard.")
+    }
+
+    /// The recording file could not be created in the capture folder.
+    public static func saveRecording(_ why: String) -> SnipError {
+        SnipError(code: "save", message: "Could not create the recording file: \(why)")
     }
 
     /// No model reads `what` (`images` or `video`) and none is picked, so an AI function sent nothing.

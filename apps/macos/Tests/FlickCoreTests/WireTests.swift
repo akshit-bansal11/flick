@@ -38,7 +38,7 @@ final class WireTests: XCTestCase {
             let body: JSONValue?
             do {
                 body = try wire == .anthropic ? AnthropicWire.body(spec, request) : OpenAiWire.body(spec, request)
-            } catch ProviderError.decode {
+            } catch ProviderError.decode, ProviderError.mediaUnsupported {
                 body = nil
             }
             guard row[8] != "-" else {
@@ -84,7 +84,7 @@ final class WireTests: XCTestCase {
         let request = ChatRequest(
             messages: [ChatMessage(role: .user, content: "see", videos: [VideoClip(base64: "AAAA")])])
         XCTAssertThrowsError(try AnthropicWire.body(spec, request)) {
-            XCTAssertEqual($0 as? ProviderError, .decode("video input is not supported"))
+            XCTAssertEqual($0 as? ProviderError, .mediaUnsupported(media: "video", provider: "a"))
         }
     }
 

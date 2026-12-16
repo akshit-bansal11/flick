@@ -142,6 +142,8 @@ foreach ($p in $pkgs) {
     } else { Write-Host "skip $p (no version field)" }
 }
 
+$targets.Add(@{ Path = 'apps/web/src/brand.ts'; Rx = [regex]'(VERSION = ")([^"]+)(")' })
+
 if ($DryRun) { Write-Host "> git switch -c $releaseBranch" } else { Invoke-Native git @('switch', '-c', $releaseBranch) }
 
 $changed = [System.Collections.Generic.List[string]]::new()

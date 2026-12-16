@@ -340,6 +340,18 @@ final class SnipReducerTests: XCTestCase {
         XCTAssertEqual(SnipAiResult(provider: "ollama").disclosure, "AI generated \u{00B7} ollama")
     }
 
+    func testAnnouncementSpeaksTheAnswerAndTheError() {
+        let working = run(started(.aiShot), [key("Enter")])
+        XCTAssertNil(SnipCard.announcement(working))
+        let answer = SnipAiResult(result: "Bonjour", provider: "openai", model: "gpt-5")
+        let done = SnipReducer.reduce(working, .done(id: 1, result: .ai(answer)))
+        XCTAssertEqual(SnipCard.announcement(done), "Bonjour. AI generated \u{00B7} openai \u{00B7} gpt-5")
+        let failed = SnipReducer.reduce(working, .fail(.copyFailed, id: 1))
+        XCTAssertEqual(SnipCard.announcement(failed), SnipError.copyFailed.message)
+        let copied = run(started(), [key("Enter"), .done(id: 1, result: .text(lines: 1))])
+        XCTAssertEqual(SnipCard.announcement(copied), "Copied 1 line.")
+    }
+
     func testAiErrorFixesAndRetryWithForce() {
         let noModel = SnipError.noModel("images")
         XCTAssertEqual(noModel.fix, .models)

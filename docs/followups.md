@@ -74,3 +74,13 @@ Reviewer NITs, deferred on purpose. Each line: source, location, note.
 - Live check: motion smoothness (gliding selection, row fade-in, page fade) on the dev machine.
 - Live check: acrylic on launcher resize.
 - `general.tutorial_done` is written by `set_tutorial_done` but never read.
+
+## House-rules review (fix/house-rules-review)
+
+- index-files/src/lib.rs `compact` and watch.rs `fold`: the fold is O(N x depth) under the overlay write lock, so queries stall (Find p95 budget). A build-under-read-lock, swap-under-write-lock, re-apply-late-events design is possible but risks lost events; needs its own change and a test.
+- media/spotify.rs `read_capped` duplicates providers/src/http.rs `read_capped` (CODE-04); needs a shared crate-level helper.
+- capture `ask_provider` / `parse_fill` repeat decision's llm `collect` / `parse_reply` (CODE-04); same cross-crate API change.
+- features/src/math/mod.rs keeps its own `now_ms`; fold into `launcher_core::store::now_ms` once the compliance PR (#35) that edits that file is merged.
+- snip/src/error.rs hard-codes the brand name in `PermissionDenied`; crates/snip does not depend on launcher-core, so using `brand::APP_DISPLAY_NAME` needs a new dependency.
+- Settings review NITs, held for after Snip 2: HotkeyField does not pause global hotkeys while capturing (firstrun does); SchemaForm has no "Saved." state; Prefixes page error is never cleared; Decision sync overwrites unsaved drafts; settings/api.ts duplicates ipc.ts; `un.then((f) => f())` lacks `.catch`; SettingsApp listens to `settings://navigate` directly.
+- Tour: the step card's `aria-live` sits on a keyed element, so it remounts each step; move it to a stable wrapper without changing layout.

@@ -122,7 +122,10 @@ async fn start_entry(e: &mut Entry, ctx: &FeatureCtx) {
 
 async fn stop_entry(e: &mut Entry) {
     e.state = FeatureState::Stopping;
-    e.feature.stop();
+    let f = e.feature.clone();
+    if let Err(err) = tokio::task::spawn_blocking(move || f.stop()).await {
+        tracing::warn!(id = e.feature.id(), %err, "feature stop panicked");
+    }
     if let Some(s) = e.scope.take() {
         s.shutdown().await;
     }

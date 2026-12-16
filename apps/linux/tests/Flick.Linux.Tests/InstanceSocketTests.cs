@@ -71,7 +71,8 @@ public class InstanceSocketTests
         using var first = InstanceSocket.Listen(path, _ => { });
 
         Assert.NotNull(first);
-        Assert.Null(InstanceSocket.Listen(path, _ => { }));
+        Assert.Null(InstanceSocket.Listen(path, _ => { }, out var alreadyRunning));
+        Assert.True(alreadyRunning);
     }
 
     [Fact]

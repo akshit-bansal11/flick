@@ -34,7 +34,25 @@ internal static class ImageClipboard
             process.StandardInput.Close();
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(Wait);
-            await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            try
+            {
+                await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // A tool that hangs on a dead selection owner is ended, not left behind.
+                try
+                {
+                    process.Kill();
+                }
+                catch (InvalidOperationException)
+                {
+                    // It exited between the timeout and the kill.
+                }
+
+                throw;
+            }
+
             return process.ExitCode == 0 ? null : start.FileName + " failed";
         }
         catch (Win32Exception)

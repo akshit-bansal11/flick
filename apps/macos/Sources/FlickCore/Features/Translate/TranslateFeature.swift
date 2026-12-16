@@ -87,7 +87,7 @@ public enum TranslateText {
         await route.ask(hub, SnipTranslate.request(ocr: sent, image: nil, lang: target)) { event in
             events.withLock { $0.append(event) }
         }
-        let result = SnipTranslate.finish(events.withLock { $0 }, source: sent, target: target, textOnly: false)
+        let result = SnipTranslate.finish(events.withLock { $0 }, source: sent, target: target)
         return result.mapError { $0.code == "offline" ? offline : $0 }
     }
 }

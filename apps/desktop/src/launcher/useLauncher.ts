@@ -205,6 +205,8 @@ export function useLauncher(
     }
   }, []);
 
+  useEffect(() => () => window.clearTimeout(copiedTimer.current), []);
+
   const first = useRef(initialShown);
   useEffect(() => {
     // Set by a show event, so a slower get_appearance from the mount path cannot undo its theme.

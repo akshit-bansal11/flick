@@ -41,8 +41,9 @@ pub enum SnippetError {
     Invalid(String),
     /// The file on disk has entries the parse skipped; writing would delete them.
     #[error(
-        "snippets.toml has {0} entries Flick cannot read (a missing name or text, or past 500). \
-         Fix them in the file first; saving now would delete them."
+        "snippets.toml has {0} entries {app} cannot read (a missing name or text, or past 500). \
+         Fix them in the file first; saving now would delete them.",
+        app = launcher_core::brand::APP_DISPLAY_NAME
     )]
     Skipped(usize),
 }

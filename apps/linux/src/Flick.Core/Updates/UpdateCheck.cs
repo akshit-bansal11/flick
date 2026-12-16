@@ -134,7 +134,12 @@ internal sealed class UpdateCheck(Func<AppConfig> config, IUpdateTransport trans
                 result = found;
             }
 
-            Save(at, announced);
+            // A failed fetch leaves no stamp, so the next run tries again instead of waiting a day.
+            if (result is not UpdateResult.Failed)
+            {
+                Save(at, announced);
+            }
+
             return result;
         }
         finally

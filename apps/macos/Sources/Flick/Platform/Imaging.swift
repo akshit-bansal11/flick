@@ -128,7 +128,10 @@ enum Imaging {
     @MainActor
     static func copy(_ image: CGImage) -> Bool {
         let board = NSPasteboard.general
+        let object = NSImage(cgImage: image, size: .zero)
         board.clearContents()
-        return board.writeObjects([NSImage(cgImage: image, size: .zero)])
+        guard board.writeObjects([object]) else { return false }
+        board.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
+        return true
     }
 }

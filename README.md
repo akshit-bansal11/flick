@@ -56,7 +56,7 @@ Every hotkey can be rebound in Settings, Snip. The installer asks for the captur
 ## Privacy
 
 - No telemetry, no sign-in, no network calls on the keystroke path.
-- API keys live in Windows Credential Manager only. The interface can write a key but never read one back.
+- API keys live in Windows Credential Manager. On a Mac, the Keychain. On Linux, the desktop Secret Service; with no keyring, nothing is saved. The interface can write a key but never read one back.
 - Ask shows what will be sent before it is sent. The Snip AI functions are off by default and send only when you run them.
 - Clipboard history is off by default and never leaves your PC. Translate sends text only when you press Enter, to the provider you chose. Text that looks like a secret is blocked.
 - The WebView makes no network calls. Rust does.

@@ -51,7 +51,7 @@ final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
             throw captureError(error)
         }
         guard let display = content.displays.first(where: { $0.displayID == config.displayID }) else {
-            throw RecordError.stopped
+            throw RecordError.notStarted("that screen is not available. Pick it again.")
         }
         let scale = pixelScale(config.displayID)
         let filter: SCContentFilter
@@ -74,7 +74,7 @@ final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
             streamConfig.height = height
         case .window(let id):
             guard let window = content.windows.first(where: { $0.windowID == id }) else {
-                throw RecordError.stopped
+                throw RecordError.notStarted("that window is gone. Pick it again.")
             }
             filter = SCContentFilter(desktopIndependentWindow: window)
             streamConfig.width = RecordConfig.even(Int((window.frame.width * scale).rounded()))
@@ -95,9 +95,16 @@ final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
         let systemSource = config.sound.system ? sources : nil
         sources += config.sound.system ? 1 : 0
 
-        let sink = try WriterSink(
-            url: config.url, width: streamConfig.width, height: streamConfig.height, format: config.format,
-            audio: sources > 0)
+        let sink: WriterSink
+        do {
+            sink = try WriterSink(
+                url: config.url, width: streamConfig.width, height: streamConfig.height, format: config.format,
+                audio: sources > 0)
+        } catch {
+            // The sink creates the file first; a failed start must not leave it empty in the user's folder.
+            try? FileManager.default.removeItem(at: config.url)
+            throw error
+        }
         let session = RecordSession(sink: sink, audioSources: sources, url: config.url)
         let recorder = ScreenRecorder(session: session, micSource: micSource, systemSource: systemSource)
         session.onEnd { [weak recorder] error in
@@ -165,7 +172,12 @@ final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
     }
 
     private func finish() async -> Result<SavedRecording, RecordError> {
-        let (stream, mic) = lock.withLock { (self.stream, self.mic) }
+        let (stream, mic) = lock.withLock { () -> (SCStream?, MicCapture?) in
+            defer { (self.stream, self.mic) = (nil, nil) }
+            return (self.stream, self.mic)
+        }
+        // Do not keep the last full-screen frame once capture ends.
+        defer { videoQueue.async { self.lastFrame = nil } }
         if let stream {
             do {
                 try await stream.stopCapture()
@@ -251,7 +263,7 @@ final class ScreenRecorder: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
     private static func captureError(_ error: Error) -> RecordError {
         let ns = error as NSError
         if ns.domain == SCStreamErrorDomain, ns.code == SCStreamError.Code.userDeclined.rawValue {
-            return .unsupported(
+            return .notStarted(
                 "Screen Recording is off for \(Brand.displayName). Turn it on in System Settings > Privacy & "
                     + "Security > Screen Recording.")
         }

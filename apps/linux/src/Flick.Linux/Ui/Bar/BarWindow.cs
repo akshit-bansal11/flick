@@ -229,9 +229,28 @@ internal sealed class BarWindow : Window
         }
     }
 
+    // The pointer on X11, so the bar opens on the monitor in use as on Windows and macOS; Wayland has no such read and keeps the primary.
+    private static (int X, int Y)? ReadPointer()
+    {
+        var display = Session.Current == SessionKind.X11 ? X11.Open() : 0;
+        if (display == 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            return X11.Pointer(display);
+        }
+        finally
+        {
+            X11.Close(display);
+        }
+    }
+
     private void Place()
     {
-        var screen = Screens.Primary;
+        var screen = (ReadPointer() is { } at ? Screens.ScreenFromPoint(new PixelPoint(at.X, at.Y)) : null) ?? Screens.Primary;
         if (screen is null)
         {
             return;

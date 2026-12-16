@@ -16,11 +16,11 @@ use crate::schema::{Field, FieldKind, SettingsSchema};
 use arc_swap::ArcSwap;
 use async_trait::async_trait;
 use filter::{Decision, decide};
-use launcher_core::store::{CLIP_MAX_CHARS, ClipRow, Store};
+use launcher_core::store::{CLIP_MAX_CHARS, ClipRow, Store, now_ms};
 use launcher_core::{Action, ActionKind, Config, Input, Item, ItemId, ItemKind, Mode, Outcome};
 use parking_lot::Mutex;
 use std::sync::Arc;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 use win::clipboard_watch::ClipboardWatcher;
 
 /// Feature id and `[features.clipboard]` key.
@@ -70,13 +70,10 @@ fn options(t: &toml::Table) -> Options {
     }
 }
 
-fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0))
-}
+/// Characters of each text that queries match against; keeps per-keystroke work bounded.
+const MATCH_CHARS: usize = 500;
 
-/// One stored row plus its lower-cased text for matching.
+/// One stored row plus its lower-cased text (first `MATCH_CHARS` characters) for matching.
 #[derive(Clone)]
 struct Clip {
     row: ClipRow,
@@ -85,7 +82,12 @@ struct Clip {
 
 impl From<ClipRow> for Clip {
     fn from(row: ClipRow) -> Self {
-        let lower = row.text.to_lowercase();
+        let lower = row
+            .text
+            .chars()
+            .take(MATCH_CHARS)
+            .collect::<String>()
+            .to_lowercase();
         Self { row, lower }
     }
 }
@@ -147,7 +149,8 @@ fn item(c: &Clip, score: f32, now: i64) -> Item {
 }
 
 /// Rows for `text`: pinned first, then newest; every query word must appear in the text.
-// ponytail: substring scan over at most 500 stored texts; add an index if queries get slow.
+// ponytail: substring scan over at most 500 stored texts, each cut to `MATCH_CHARS` characters;
+// add an index if queries get slow.
 fn rows_for(list: &[Clip], text: &str, now: i64) -> Vec<Item> {
     let q = text.to_lowercase();
     let words: Vec<&str> = q.split_whitespace().collect();

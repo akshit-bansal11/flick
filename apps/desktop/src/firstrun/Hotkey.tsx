@@ -35,6 +35,15 @@ export function Hotkey({ initial, initialConflict, explainHotkey, onValid }: Pro
     if (capturing) btn.current?.focus();
   }, [capturing]);
 
+  // Global hotkeys must not fire (or swallow the keys) while a combo is being captured.
+  useEffect(() => {
+    if (!capturing) return;
+    api.setHotkeysPaused(true).catch(() => undefined);
+    return () => {
+      api.setHotkeysPaused(false).catch(() => undefined);
+    };
+  }, [capturing]);
+
   const onKeyDown = async (e: KeyboardEvent) => {
     if (!capturing) return;
     e.preventDefault();

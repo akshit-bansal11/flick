@@ -94,15 +94,14 @@ final class SnipTranslateTests: XCTestCase {
             .delta(#"{"strict":"Lit","conversational":"Nat","#), .delta(#""original":"x","source_language":"Thai"}"#),
             .done(provider: "a"),
         ]
-        let out = try SnipTranslate.finish(events, source: "", target: "English", textOnly: false).get()
+        let out = try SnipTranslate.finish(events, source: "", target: "English").get()
         XCTAssertEqual(out.strict, "Lit")
         XCTAssertEqual(out.conversational, "Nat")
         XCTAssertEqual(out.source, "x")
         XCTAssertEqual(out.sourceLanguage, "Thai")
         XCTAssertEqual(out.provider, "a")
         XCTAssertEqual(out.model, "m1")
-        XCTAssertFalse(out.textOnly)
-        let kept = try SnipTranslate.finish(events, source: "ocr", target: "English", textOnly: false).get()
+        let kept = try SnipTranslate.finish(events, source: "ocr", target: "English").get()
         XCTAssertEqual(kept.source, "ocr")
     }
 
@@ -111,15 +110,15 @@ final class SnipTranslateTests: XCTestCase {
             .started(provider: "a", model: "m1"), .fallback(from: "a", to: "b", reason: "network error: connect"),
             .error(code: "all_failed", message: "every provider failed"),
         ]
-        XCTAssertEqual(SnipTranslate.finish(fell, source: "", target: "x", textOnly: false), .failure(.offline))
+        XCTAssertEqual(SnipTranslate.finish(fell, source: "", target: "x"), .failure(.offline))
         let rejected: [HubEvent] = [.error(code: "provider_error", message: "server returned HTTP 401")]
         XCTAssertEqual(
-            SnipTranslate.finish(rejected, source: "", target: "x", textOnly: false),
+            SnipTranslate.finish(rejected, source: "", target: "x"),
             .failure(SnipError(code: "provider", message: "server returned HTTP 401")))
         let none: [HubEvent] = [.error(code: "no_provider", message: "no provider is enabled")]
-        XCTAssertEqual(SnipTranslate.finish(none, source: "", target: "x", textOnly: false), .failure(.noProvider))
+        XCTAssertEqual(SnipTranslate.finish(none, source: "", target: "x"), .failure(.noProvider))
         let stopped: [HubEvent] = [.started(provider: "a", model: "m1")]
-        XCTAssertEqual(SnipTranslate.finish(stopped, source: "", target: "x", textOnly: false), .failure(.cancelled))
+        XCTAssertEqual(SnipTranslate.finish(stopped, source: "", target: "x"), .failure(.cancelled))
     }
 
     func testHubRunsTheTranslateRequestEndToEnd() async throws {
@@ -129,7 +128,7 @@ final class SnipTranslateTests: XCTestCase {
         let request = SnipTranslate.request(ocr: "hola", image: PngImage(base64: "iVBO"), lang: "English")
         await ProviderHub([provider]).ask(request) { event in events.withLock { $0.append(event) } }
         let all = events.withLock { $0 }
-        let out = try SnipTranslate.finish(all, source: "hola", target: "English", textOnly: false).get()
+        let out = try SnipTranslate.finish(all, source: "hola", target: "English").get()
         XCTAssertEqual(out.conversational, "Hi")
         XCTAssertEqual(provider.seen.withLock { $0.first?.messages.first?.images.count }, 1)
     }

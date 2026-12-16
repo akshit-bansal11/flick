@@ -154,7 +154,7 @@ final class SnipOverlay {
                 self?.open(frame, fn, start, failure: nil)
             } catch {
                 guard !Task.isCancelled else { return }
-                let failure = ScreenCapture.allowed ? SnipError.capture(String(describing: error)) : .permission
+                let failure = ScreenCapture.allowed ? SnipError.capture(error.localizedDescription) : .permission
                 if whole {
                     self?.toast.show(failure.message, on: screen, error: true)
                     return
@@ -169,7 +169,7 @@ final class SnipOverlay {
     private func screenShot(_ shot: SnipShot, on screen: NSScreen) async {
         let whole = SnipRect(x: 0, y: 0, w: shot.screen.w, h: shot.screen.h)
         guard let image = shot.crop(whole), Imaging.copy(image) else {
-            toast.show(SnipError.noCapture.message, on: screen, error: true)
+            toast.show(SnipError.copyFailed.message, on: screen, error: true)
             return
         }
         switch await jobs.save(whole, shot: shot) {
@@ -272,6 +272,11 @@ final class SnipOverlay {
         }
         if state.phase != before.phase && SnipCard.toast(state) != nil {
             scheduleToast()
+        }
+        if state.phase != before.phase, let line = SnipCard.announcement(state) {
+            NSAccessibility.post(
+                element: NSApp as Any, notification: .announcementRequested,
+                userInfo: [.announcement: line, .priority: NSAccessibilityPriorityLevel.high.rawValue])
         }
         render()
     }
@@ -414,7 +419,7 @@ final class SnipOverlay {
             dispatch(.done(id: job.id, result: .colour(colour, text: text)))
         case .shot:
             guard let rect = job.rect, let crop = shot.crop(rect), Imaging.copy(crop) else {
-                dispatch(.fail(.noSelection, id: job.id))
+                dispatch(.fail(.copyFailed, id: job.id))
                 return
             }
             let jobs = self.jobs

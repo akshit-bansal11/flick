@@ -32,7 +32,7 @@ struct SnipJobs: Sendable {
         } catch let error as SnipError {
             return .failure(error)
         } catch {
-            return .failure(.save(String(describing: error)))
+            return .failure(.save(error.localizedDescription))
         }
     }
 

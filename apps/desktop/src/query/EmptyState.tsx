@@ -10,7 +10,12 @@ export function EmptyState({ onOpenSettings }: Props) {
       <div className="query-empty-body">
         Local models are free. Commands, apps and files work without AI.
       </div>
-      <button type="button" className="query-btn" onClick={onOpenSettings}>
+      <button
+        type="button"
+        className="query-btn"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={onOpenSettings}
+      >
         AI providers
       </button>
     </div>
