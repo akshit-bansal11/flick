@@ -119,7 +119,8 @@ public class RecordTests
         Assert.Equal("2560x1440", After(screen, "-video_size"));
         Assert.Equal(":0+1920,0", After(screen, "-i"));
         Assert.Contains("sink.monitor", screen);
-        Assert.Equal(new[] { "-map", "0:v", "-map", "1:a" }, Slice(screen, "-map", 4));
+        string[] maps = ["-map", "0:v", "-map", "1:a"];
+        Assert.Equal(maps, Slice(screen, "-map", 4));
         Assert.Equal("aac", After(screen, "-c:a"));
     }
 
@@ -129,7 +130,7 @@ public class RecordTests
         var args = FfmpegArgs.Build(Config(new RecordArea.Screen(), RecordSound.Both), ":0", "libx264", "default", "sink.monitor");
         Assert.Equal("[1:a][2:a]amix=inputs=2:duration=longest[a]", After(args, "-filter_complex"));
         Assert.Equal(2, args.Count(a => a == "pulse"));
-        Assert.Equal("[a]", args[args.LastIndexOf("-map") + 1]);
+        Assert.Equal("[a]", args[args.ToList().LastIndexOf("-map") + 1]);
         Assert.Throws<ArgumentException>(() => FfmpegArgs.Build(Config(new RecordArea.Screen(), RecordSound.Both), ":0", "libx264", "default", null));
         Assert.Throws<ArgumentException>(() => FfmpegArgs.Build(Config(new RecordArea.Screen(), RecordSound.None) with { Path = "rel.mp4" }, ":0", "libx264", null, null));
     }
@@ -147,7 +148,8 @@ public class RecordTests
              A....D aac                  AAC (Advanced Audio Coding)
             """;
         var encoders = FfmpegArgs.ParseEncoders(listing.Replace("\r", string.Empty, StringComparison.Ordinal));
-        Assert.Equal(new[] { "aac", "hevc_nvenc", "libx264" }, encoders.Order(StringComparer.Ordinal));
+        string[] names = ["aac", "hevc_nvenc", "libx264"];
+        Assert.Equal(names, encoders.Order(StringComparer.Ordinal));
         Assert.Equal("libx264", FfmpegArgs.VideoEncoder(RecordFormat.Mp4, encoders));
         Assert.Equal("hevc_nvenc", FfmpegArgs.VideoEncoder(RecordFormat.Mp4Hevc, encoders));
         Assert.Null(FfmpegArgs.VideoEncoder(RecordFormat.Mp4Hevc, FfmpegArgs.ParseEncoders(" ------\n V....D libx264 x\n")));
