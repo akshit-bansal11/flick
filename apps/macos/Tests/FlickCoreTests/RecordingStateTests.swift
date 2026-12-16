@@ -186,7 +186,7 @@ final class RecordingStateTests: XCTestCase {
         XCTAssertEqual(released.withLock { $0 }, 1)
     }
 
-    func testFailedEscRegistrationStillRecordsAndErrorPreventsUpload() async {
+    func testFailedEscRegistrationStillRecordsAndErrorPreventsUpload() async throws {
         let tips = Locked<[String?]>([])
         let recorded = Locked<[(RecordedFile, Bool)]>([])
         let controller = RecordingController(

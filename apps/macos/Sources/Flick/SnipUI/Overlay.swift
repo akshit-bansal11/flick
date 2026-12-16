@@ -199,16 +199,18 @@ final class SnipOverlay {
         dispatch(.video(file, screen: size))
         guard let jobId = state.job?.id else { return }
         let jobs = self.jobs
-        running = Task { [weak self] in
-            let outcome = await jobs.sendVideo(file) { label in
-                Task { @MainActor [weak self] in
-                    guard let self, self.state.phase == .working, self.state.job?.id == jobId else { return }
-                    self.dispatch(.videoStage(id: jobId, .sending))
-                    if let label {
-                        self.dispatch(.aiModel(id: jobId, model: label))
-                    }
+        let onSending: @Sendable (String?) -> Void = { [weak self] label in
+            guard let self else { return }
+            Task { @MainActor [weak self] in
+                guard let self, self.state.phase == .working, self.state.job?.id == jobId else { return }
+                self.dispatch(.videoStage(id: jobId, .sending))
+                if let label {
+                    self.dispatch(.aiModel(id: jobId, model: label))
                 }
             }
+        }
+        running = Task { [weak self] in
+            let outcome = await jobs.sendVideo(file, onSending: onSending)
             guard !Task.isCancelled, let self, self.state.job?.id == jobId else { return }
             if case .failure(let error) = outcome, error.code == SnipError.cancelled.code {
                 self.close()

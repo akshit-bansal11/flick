@@ -70,7 +70,8 @@ final class SnipAIRequestTests: XCTestCase {
         XCTAssertNil(SnipAIRequest.usable(.pinned(provider: "ollama", model: "text-only"), role: .snipImage))
 
         var index = ModelIndex()
-        index.replace("ollama", [ModelRecord(id: "llama3", caps: ModelCaps(image: false, priceIn: 0, priceOut: 0))])
+        index.replace(
+            "ollama", [ModelRecord(id: "llama3", caps: ModelCaps(image: false, priceIn: 0, priceOut: 0))], fetched: "t")
         var config = Config()
         config.providers.entries["ollama"]?.enabled = true
         let route = ModelRoute.forRole(config, index, .snipImage)
@@ -157,8 +158,8 @@ final class SnipAIRequestTests: XCTestCase {
         config.providers.order = ["llamacpp", "ollama"]
         config.models.snipText = "llamacpp/m1"
         var index = ModelIndex()
-        index.replace("llamacpp", [ModelRecord(id: "m1", caps: ModelCaps(priceIn: 0, priceOut: 0))])
-        index.replace("ollama", [ModelRecord(id: "m2", caps: ModelCaps(priceIn: 0, priceOut: 0))])
+        index.replace("llamacpp", [ModelRecord(id: "m1", caps: ModelCaps(priceIn: 0, priceOut: 0))], fetched: "t")
+        index.replace("ollama", [ModelRecord(id: "m2", caps: ModelCaps(priceIn: 0, priceOut: 0))], fetched: "t")
         let hub = ProviderHub.fromConfig(config.providers, keys: FakeKeys(), http: http)
         let request = SnipAIRequest.request(prompt: "Translate.", text: "hi")
 
@@ -238,7 +239,10 @@ final class SnipAIRequestTests: XCTestCase {
         config.providers.entries["ollama"]?.enabled = true
         config.providers.order = ["ollama"]
         var index = ModelIndex()
-        index.replace("ollama", [ModelRecord(id: "text-only", caps: ModelCaps(image: false, priceIn: 0, priceOut: 0))])
+        index.replace(
+            "ollama",
+            [ModelRecord(id: "text-only", caps: ModelCaps(image: false, priceIn: 0, priceOut: 0))],
+            fetched: "t")
         let hub = ProviderHub.fromConfig(config.providers, keys: FakeKeys(), http: ProviderHttp())
         XCTAssertNil(SnipAIRequest.modelLabel(config: config, index: index, role: .snipImage, hub: hub))
         XCTAssertEqual(
@@ -297,7 +301,9 @@ final class SnipAIRequestTests: XCTestCase {
     func testNoModelForIndexWithoutVideoAndSendRechecksVideoEnabled() async {
         var index = ModelIndex()
         index.replace(
-            "ollama", [ModelRecord(id: "vision", caps: ModelCaps(image: true, video: false, priceIn: 0, priceOut: 0))])
+            "ollama",
+            [ModelRecord(id: "vision", caps: ModelCaps(image: true, video: false, priceIn: 0, priceOut: 0))],
+            fetched: "t")
         var config = Config()
         config.providers.entries["ollama"]?.enabled = true
         config.providers.order = ["ollama"]
