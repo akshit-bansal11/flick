@@ -45,6 +45,16 @@ internal abstract record SnipResult
     public sealed record Ai(SnipAiResult Answer) : SnipResult;
 }
 
+/// <summary>What happens to a finished Recording to AI now.</summary>
+internal enum VideoStage
+{
+    /// <summary>The file is being read.</summary>
+    Reading,
+
+    /// <summary>The request is on its way.</summary>
+    Sending,
+}
+
 /// <summary>What the overlay opens with (<c>SnipSession</c>).</summary>
 /// <param name="Fn">The function.</param>
 /// <param name="Area">The area it starts with.</param>
@@ -107,6 +117,12 @@ internal sealed record SnipState
     /// <summary>Why the job failed.</summary>
     public SnipError? Error { get; init; }
 
+    /// <summary>Recording to AI: the recording its card is about.</summary>
+    public RecordedFile? Video { get; init; }
+
+    /// <summary>Recording to AI: what happens to it now; null once it is done.</summary>
+    public VideoStage? Stage { get; init; }
+
     /// <summary>Esc or Close was pressed: the overlay hides once.</summary>
     public bool Closing { get; init; }
 
@@ -114,7 +130,7 @@ internal sealed record SnipState
     public bool Picking => Phase is SnipPhase.Idle or SnipPhase.Selecting;
 
     /// <summary>Whether a card is on screen: a toast, an error, or an AI card (shown while it works too).</summary>
-    public bool ShowsCard => Phase is SnipPhase.Result or SnipPhase.Error || (Phase == SnipPhase.Working && Fn is SnipFn.AiText or SnipFn.AiShot);
+    public bool ShowsCard => Phase is SnipPhase.Result or SnipPhase.Error || (Phase == SnipPhase.Working && (Fn is SnipFn.AiText or SnipFn.AiShot || Video is not null));
 }
 
 /// <summary>What the overlay feeds the reducer.</summary>
@@ -153,6 +169,12 @@ internal abstract record SnipEvent
 
     /// <summary>The card's Close.</summary>
     public sealed record Close : SnipEvent;
+
+    /// <summary>Recording to AI: <paramref name="File"/> is at <paramref name="Stage"/>.</summary>
+    public sealed record Video(RecordedFile File, VideoStage Stage) : SnipEvent;
+
+    /// <summary>Recording to AI: <paramref name="File"/> got <paramref name="Answer"/>, or <paramref name="Error"/>.</summary>
+    public sealed record VideoDone(RecordedFile File, SnipAiResult? Answer, SnipError? Error) : SnipEvent;
 }
 
 /// <summary>
@@ -207,10 +229,27 @@ internal static class SnipReducer
                 return s with { Phase = SnipPhase.Idle, Anchor = null, Rect = null, Hover = null, Result = null, Error = null };
             case SnipEvent.Close:
                 return s with { Closing = true };
+            case SnipEvent.Video video:
+                return VideoCard(s, video.File) with { Phase = SnipPhase.Working, Stage = video.Stage };
+            case SnipEvent.VideoDone done:
+                // A card closed by the user stays closed.
+                if (s.Closing && s.Video?.Path == done.File.Path)
+                {
+                    return s;
+                }
+
+                var card = VideoCard(s, done.File) with { Stage = null };
+                return done.Answer is { } answer
+                    ? card with { Phase = SnipPhase.Result, Result = new SnipResult.Ai(answer) }
+                    : card with { Phase = SnipPhase.Error, Error = done.Error ?? SnipError.Unknown };
             default:
                 return s;
         }
     }
+
+    // The Recording to AI card for `file`: the current one, or a fresh card for a new recording.
+    private static SnipState VideoCard(SnipState s, RecordedFile file) =>
+        s.Video?.Path == file.Path ? s : new SnipState { Epoch = s.Epoch + 1, Fn = SnipFn.AiVideo, Screen = s.Screen, Video = file };
 
     private static SnipPoint Middle(SnipSize screen) => new(Math.Floor(screen.W / 2), Math.Floor(screen.H / 2));
 
@@ -361,6 +400,13 @@ internal abstract record SnipCardAction
         public override string Label => "Copy result";
     }
 
+    /// <summary>Stop sending a recording and close its card; the file stays saved.</summary>
+    public sealed record Cancel : SnipCardAction
+    {
+        /// <inheritdoc />
+        public override string Label => "Cancel";
+    }
+
     /// <summary>Close the card.</summary>
     public sealed record Dismiss : SnipCardAction
     {
@@ -402,6 +448,7 @@ internal static class SnipCard
     {
         { Error.Fix: { } fix } => [new SnipCardAction.FixIt(fix), new SnipCardAction.Dismiss()],
         { Result: SnipResult.Ai } => [new SnipCardAction.CopyResult(), new SnipCardAction.Dismiss()],
+        { Phase: SnipPhase.Working, Video: not null } => [new SnipCardAction.Cancel()],
         _ => [new SnipCardAction.Dismiss()],
     };
 
@@ -409,13 +456,18 @@ internal static class SnipCard
     public static string? Title(SnipState s) => s.Error is not null ? "Snip did not finish" : IsAi(s) ? s.Fn.Label() : null;
 
     /// <summary>Whether the card is an AI card: the original next to the answer, shown while the model works too.</summary>
-    public static bool IsAi(SnipState s) => s.Error is null && (s.Result is SnipResult.Ai || (s.Phase == SnipPhase.Working && s.Fn is SnipFn.AiText or SnipFn.AiShot));
+    public static bool IsAi(SnipState s) => s.Error is null && (s.Result is SnipResult.Ai || (s.Phase == SnipPhase.Working && s.ShowsCard));
 
     /// <summary>What the Original column says while the model works.</summary>
     public static string Doing(SnipFn fn) => fn == SnipFn.AiShot ? "Sending the image…" : "Reading the text…";
 
-    /// <summary>What the Result column says while the model works.</summary>
-    public const string Waiting = "Waiting for the answer…";
+    /// <summary>What the Result column says while the model works: a recording is read, then sent, then waits like the others.</summary>
+    public static string Waiting(VideoStage? stage) => stage switch
+    {
+        VideoStage.Reading => "Reading the recording…",
+        VideoStage.Sending => "Sending the recording to your model…",
+        _ => "Waiting for the answer…",
+    };
 
     /// <summary>The card's text.</summary>
     public static string Body(SnipState s) => s.Error is { } error ? error.Message : s.Result is { } result ? Toast(result) : string.Empty;

@@ -68,7 +68,15 @@ internal sealed class ResultCard : Border
     {
         var answer = (s.Result as SnipResult.Ai)?.Answer;
         Control original;
-        if (answer is null)
+        if (s.Video is { } video)
+        {
+            var facts = new StackPanel { Spacing = Tokens.Sp2 };
+            facts.Children.Add(Text(video.Name));
+            facts.Children.Add(Label(SnipAi.VideoFacts(video), look.Muted, Tokens.FsCaption));
+            facts.Children.Add(Label(video.Path, look.Muted, Tokens.FsCaption));
+            original = facts;
+        }
+        else if (answer is null)
         {
             original = Label(SnipCard.Doing(s.Fn), look.Muted, Tokens.FsCaption);
         }
@@ -93,7 +101,7 @@ internal sealed class ResultCard : Border
 
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = Tokens.Sp8 };
         grid.Children.Add(Column("Original", original, 0));
-        grid.Children.Add(Column("Result", answer is null ? Label(SnipCard.Waiting, look.Muted, Tokens.FsCaption) : Text(answer.Result), 1));
+        grid.Children.Add(Column("Result", answer is null ? Label(SnipCard.Waiting(s.Stage), look.Muted, Tokens.FsCaption) : Text(answer.Result), 1));
         return grid;
     }
 

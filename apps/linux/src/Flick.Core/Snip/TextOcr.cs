@@ -17,14 +17,14 @@ internal static class TextOcr
     private static readonly string[] NotLanguages = ["osd", "equ"];
 
     /// <summary>
-    /// Why this session cannot run <paramref name="fn"/>, or null when it can. Copy text and Text to AI need <c>tesseract</c>; Record needs
-    /// the session's recorder, and <paramref name="recorder"/> is why it is missing (null when it is there).
+    /// Why this session cannot run <paramref name="fn"/>, or null when it can. Copy text and Text to AI need <c>tesseract</c>; Record and Recording to AI
+    /// need the session's recorder, and <paramref name="recorder"/> is why it is missing (null when it is there).
     /// </summary>
     public static string? Unavailable(SnipFn fn, bool tesseract, string? recorder) => fn switch
     {
         SnipFn.Text or SnipFn.AiText => tesseract ? null : Missing,
         SnipFn.Shot or SnipFn.Colour or SnipFn.AiShot => null,
-        SnipFn.Record => recorder,
+        SnipFn.Record or SnipFn.AiVideo => recorder,
         _ => NotYet,
     };
 

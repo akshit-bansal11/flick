@@ -266,4 +266,34 @@ public class SnipReducerTests
         Assert.False(SnipCard.IsAi(Working()));
         Assert.Null(SnipCard.Title(SnipReducer.Reduce(Working(), new SnipEvent.Done(1, new SnipResult.Text(1)))));
     }
+
+    [Fact]
+    public void TheRecordingToAiCardIsReadSentThenAnsweredAndCancelStopsIt()
+    {
+        var file = new RecordedFile("rec-1.mp4", "/v/rec-1.mp4", 2_400_000, 65_400);
+        var reading = SnipReducer.Reduce(new SnipState(), new SnipEvent.Video(file, VideoStage.Reading));
+        Assert.Equal((SnipFn.AiVideo, SnipPhase.Working, VideoStage.Reading), (reading.Fn, reading.Phase, reading.Stage ?? VideoStage.Sending));
+        Assert.True(reading.ShowsCard);
+        Assert.True(SnipCard.IsAi(reading));
+        Assert.Equal("Recording to AI", SnipCard.Title(reading));
+        Assert.Equal("Reading the recording…", SnipCard.Waiting(reading.Stage));
+        SnipCardAction[] cancel = [new SnipCardAction.Cancel()];
+        Assert.Equal(cancel, SnipCard.Actions(reading));
+
+        var sending = SnipReducer.Reduce(reading, new SnipEvent.Video(file, VideoStage.Sending));
+        Assert.Equal(reading.Epoch, sending.Epoch);
+        Assert.Equal("Sending the recording to your model…", SnipCard.Waiting(sending.Stage));
+
+        var answer = new SnipAiResult(string.Empty, null, "A cat.", "gemini", "flash", true);
+        var done = SnipReducer.Reduce(sending, new SnipEvent.VideoDone(file, answer, null));
+        Assert.Equal((SnipPhase.Result, (VideoStage?)null), (done.Phase, done.Stage));
+        Assert.Equal(new SnipResult.Ai(answer), done.Result);
+
+        var tooBig = SnipReducer.Reduce(sending, new SnipEvent.VideoDone(file, null, SnipAi.TooLarge(file.Path)));
+        Assert.Equal("too_large", tooBig.Error?.Code);
+
+        // A card the user closed stays closed when the answer arrives.
+        var closed = SnipReducer.Reduce(sending, new SnipEvent.Close());
+        Assert.Equal(closed, SnipReducer.Reduce(closed, new SnipEvent.VideoDone(file, answer, null)));
+    }
 }

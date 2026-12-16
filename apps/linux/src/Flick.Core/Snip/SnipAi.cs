@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace Flick;
@@ -37,6 +38,54 @@ internal static class SnipAi
 
     /// <summary>The user stopped the request (Close while it worked).</summary>
     public static SnipError Stopped { get; } = new(SnipError.Cancelled.Code, "The request was stopped.");
+
+    /// <summary>
+    /// Largest request the OpenAI-compatible video input takes inline, in bytes: Gemini keeps inline video "under 20MB total request size"
+    /// (the Windows note, read 2026-12-15); Anthropic takes no video at all.
+    /// </summary>
+    public const long MaxVideoRequest = 20_000_000;
+
+    /// <summary>Room in the request for the prompt and the JSON around the video.</summary>
+    public const long RequestHeadroom = 64 * 1024;
+
+    /// <summary>The largest recording that fits a request once base64-encoded (about 14 MB).</summary>
+    public const long MaxVideoBytes = (MaxVideoRequest - RequestHeadroom) / 4 * 3;
+
+    /// <summary>
+    /// Whether a recording may go to the video model now (<c>video_allowed</c>): Snip runs and Recording to AI is on. Checked when the
+    /// recording stops and again right before the request goes out.
+    /// </summary>
+    public static bool VideoAllowed(bool running, SnipOptions options) => running && options.Enabled(SnipFn.AiVideo);
+
+    /// <summary>The recording too large for one request; it stays saved at <paramref name="path"/>.</summary>
+    public static SnipError TooLarge(string path) => new(
+        "too_large",
+        $"The recording is larger than the {MaxVideoBytes / 1_000_000} MB a video request can carry, so it was not sent. It is saved at {path}.");
+
+    /// <summary>The recording at <paramref name="path"/> as base64, or why it cannot be sent (<c>read_video</c>). Blocking.</summary>
+    public static (string? Base64, SnipError? Error) ReadVideo(string path)
+    {
+        try
+        {
+            if (new FileInfo(path).Length > MaxVideoBytes)
+            {
+                return (null, TooLarge(path));
+            }
+
+            return (Convert.ToBase64String(File.ReadAllBytes(path)), null);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return (null, new SnipError("read", "Could not read the recording: " + e.Message));
+        }
+    }
+
+    /// <summary>What the card says about a recording: its size in MB and its length (<c>videoFacts</c>), such as <c>2.4 MB · 1:05</c>.</summary>
+    public static string VideoFacts(RecordedFile file)
+    {
+        var seconds = (long)Math.Round(file.DurationMs / 1000.0, MidpointRounding.AwayFromZero);
+        return string.Create(CultureInfo.InvariantCulture, $"{file.Bytes / 1_000_000.0:0.0} MB · {seconds / 60}:{seconds % 60:00}");
+    }
 
     /// <summary>One user turn: <paramref name="prompt"/>, then the read text in a <c>&lt;snip&gt;</c> block, with the media as given.</summary>
     public static ChatRequest Request(string prompt, string? text, PngImage? image = null, VideoClip? video = null)

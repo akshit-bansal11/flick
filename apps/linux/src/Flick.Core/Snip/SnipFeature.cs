@@ -224,7 +224,7 @@ internal sealed record SnipOptions
 internal sealed class SnipFeature(Availability availability, Func<SnipFn, string?> unavailable, Action<SnipFn> start) : IFeature
 {
     /// <summary>The functions Linux has so far, in row order.</summary>
-    public static IReadOnlyList<SnipFn> Linux { get; } = [SnipFn.Text, SnipFn.Shot, SnipFn.Colour, SnipFn.Record, SnipFn.AiText, SnipFn.AiShot];
+    public static IReadOnlyList<SnipFn> Linux { get; } = [SnipFn.Text, SnipFn.Shot, SnipFn.Colour, SnipFn.Record, SnipFn.AiText, SnipFn.AiShot, SnipFn.AiVideo];
 
     private const string HotkeyHelp = "Empty means no hotkey; the Commands row still works.";
 
@@ -255,7 +255,7 @@ internal sealed class SnipFeature(Availability availability, Func<SnipFn, string
     public string VersionTag => "v0.0.1";
 
     /// <inheritdoc />
-    public string Summary => "Hotkeys that copy text from the screen, take a screenshot or copy a colour, all offline.";
+    public string Summary => "Hotkeys that copy text from the screen, take a screenshot, copy a colour or record the screen, all offline. Optional AI functions send text, images or recordings to your model.";
 
     /// <inheritdoc />
     public bool DefaultEnabled => true;

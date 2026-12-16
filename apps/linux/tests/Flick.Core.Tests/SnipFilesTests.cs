@@ -77,6 +77,6 @@ public class SnipFilesTests
         Assert.Null(TextOcr.Unavailable(SnipFn.Record, tesseract: false, recorder: null));
         Assert.Equal(TextOcr.Missing, TextOcr.Unavailable(SnipFn.AiText, tesseract: false, recorder: null));
         Assert.Null(TextOcr.Unavailable(SnipFn.AiShot, tesseract: false, recorder: "x"));
-        Assert.Equal(TextOcr.NotYet, TextOcr.Unavailable(SnipFn.AiVideo, tesseract: true, recorder: null));
+        Assert.Equal("Install ffmpeg", TextOcr.Unavailable(SnipFn.AiVideo, tesseract: true, recorder: "Install ffmpeg"));
     }
 }

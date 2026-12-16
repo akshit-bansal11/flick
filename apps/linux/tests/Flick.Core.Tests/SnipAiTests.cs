@@ -91,4 +91,44 @@ public class SnipAiTests
         Assert.Equal(SnipError.Cancelled.Code, SnipAi.Collect([new HubEvent.Delta("half")], Seed, out var none)?.Code);
         Assert.Null(none);
     }
+
+    [Fact]
+    public void NothingIsSentOnceRecordingToAiOrSnipIsOff()
+    {
+        var on = SnipOptions.From(new Tomlyn.Model.TomlTable { ["ai_video_enabled"] = true });
+        Assert.True(SnipAi.VideoAllowed(running: true, on));
+        Assert.False(SnipAi.VideoAllowed(running: false, on));
+        Assert.False(SnipAi.VideoAllowed(running: true, SnipOptions.From(new Tomlyn.Model.TomlTable())));
+    }
+
+    [Fact]
+    public void TheVideoSizeCapLeavesRoomForBase64()
+    {
+        Assert.True(((SnipAi.MaxVideoBytes + 2) / 3 * 4) + SnipAi.RequestHeadroom <= SnipAi.MaxVideoRequest);
+        Assert.True(SnipAi.MaxVideoBytes > 14_000_000);
+        var e = SnipAi.TooLarge("/home/u/Videos/rec-1.mp4");
+        Assert.Equal("too_large", e.Code);
+        Assert.Contains("14 MB", e.Message, StringComparison.Ordinal);
+        Assert.Contains("/home/u/Videos/rec-1.mp4", e.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ARecordingIsReadWholeOrNotAtAll()
+    {
+        using var dir = new TempFolder();
+        Assert.Equal("read", SnipAi.ReadVideo(dir.File("no-such-recording.mp4")).Error?.Code);
+        var path = dir.File("rec.mp4");
+        File.WriteAllBytes(path, [1, 2, 3]);
+        Assert.Equal(("AQID", (SnipError?)null), SnipAi.ReadVideo(path));
+    }
+
+    [Fact]
+    public void TheVideoRequestCarriesOneClipAndThePrompt()
+    {
+        var message = Assert.Single(SnipAi.Request("Describe this video.", null, video: new VideoClip("AAAA")).Messages);
+        Assert.Equal("Describe this video.", message.Content);
+        Assert.Equal(new VideoClip("AAAA"), Assert.Single(message.Videos));
+        Assert.Empty(message.Images);
+        Assert.Equal("2.4 MB · 1:05", SnipAi.VideoFacts(new RecordedFile("rec.mp4", "/v/rec.mp4", 2_400_000, 65_400)));
+    }
 }

@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using Flick.Platform;
@@ -28,6 +29,7 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
     private readonly Recording recording = new(Recorders.Current, HoldEsc, message => Say(bar, toast, message), trayTip);
     private CancellationTokenSource? work;
     private Overlay? overlay;
+    private VideoCard? video;
 
     /// <summary>Starts <paramref name="fn"/> from a hotkey or <c>flick --snip</c>; ignored while a snip is open. Any thread.</summary>
     public void Start(SnipFn fn) => Start(fn, TimeSpan.Zero);
@@ -168,16 +170,78 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
 
     private async Task<SnipEvent> Send(SnipJob job, ModelRole role, ChatRequest request, SnipAiResult seed, CancellationToken token)
     {
+        var (answer, error) = await Answer(role, request, seed, token).ConfigureAwait(false);
+        return answer is not null ? new SnipEvent.Done(job.Id, new SnipResult.Ai(answer)) : new SnipEvent.Fail(error ?? SnipError.Unknown, job.Id);
+    }
+
+    // The model's answer to `request` on `role`, built on `seed`, or why there is none.
+    private async Task<(SnipAiResult? Answer, SnipError? Error)> Answer(ModelRole role, ChatRequest request, SnipAiResult seed, CancellationToken token)
+    {
         var events = new List<HubEvent>();
         var (refused, auto) = await bar.AskSnip(role, request, events.Add, token).ConfigureAwait(false);
         if (refused is not null)
         {
-            return new SnipEvent.Fail(refused, job.Id);
+            return (null, refused);
         }
 
         var error = SnipAi.Collect(events, seed with { Auto = auto }, out var answer);
-        return answer is not null ? new SnipEvent.Done(job.Id, new SnipResult.Ai(answer)) : new SnipEvent.Fail(error ?? SnipError.Unknown, job.Id);
+        return (answer, error);
     }
+
+    // Recording to AI, once the user stopped the recording: its card shows the file being read, then sent, then the answer. Nothing is
+    // sent when Snip or Recording to AI was switched off, checked again right before the request; closing the card cancels it. The file
+    // stays saved either way.
+    private void SendVideo(RecordedFile file) => Dispatcher.UIThread.Post(() =>
+    {
+        if (!SnipAi.VideoAllowed(bar.SnipOn, bar.SnipOptions))
+        {
+            Log.Write("Recording to AI skipped: the function is off.");
+            return;
+        }
+
+        video?.Close();
+        var cancel = new CancellationTokenSource();
+        var card = new VideoCard(look(), ActVideo);
+        card.Closed += (_, _) =>
+        {
+            cancel.Cancel();
+            cancel.Dispose();
+            video = video == card ? null : video;
+        };
+        video = card;
+        card.Dispatch(new SnipEvent.Video(file, VideoStage.Reading));
+        card.Show();
+        var token = cancel.Token;
+        _ = Task.Run(
+            async () =>
+            {
+                var (data, error) = SnipAi.ReadVideo(file.Path);
+                SnipAiResult? answer = null;
+                if (data is not null)
+                {
+                    Dispatcher.UIThread.Post(() => card.Dispatch(new SnipEvent.Video(file, VideoStage.Sending)));
+                    var options = bar.SnipOptions;
+                    if (token.IsCancellationRequested || !SnipAi.VideoAllowed(bar.SnipOn, options))
+                    {
+                        Dispatcher.UIThread.Post(() => card.Close());
+                        return;
+                    }
+
+                    var request = SnipAi.Request(options.Prompt(SnipFn.AiVideo), null, video: new VideoClip(data));
+                    var seed = new SnipAiResult(string.Empty, null, string.Empty, string.Empty, string.Empty, true);
+                    (answer, error) = await Answer(ModelRole.SnipVideo, request, seed, token).ConfigureAwait(false);
+                }
+
+                // Closed by the user: nothing more to show.
+                if (error?.Code == SnipError.Cancelled.Code)
+                {
+                    return;
+                }
+
+                Dispatcher.UIThread.Post(() => card.Dispatch(new SnipEvent.VideoDone(file, answer, error)));
+            },
+            CancellationToken.None);
+    });
 
     // Writes a screenshot as shot-YYYYMMDD-HHMMSS[-N].<ext>, never over an older file; a write that fails leaves no partial file.
     private static string Save(string folder, string format, byte[] bytes)
@@ -208,7 +272,7 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
         }
     }
 
-    private static async Task<bool> CopyText(Overlay shown, string text)
+    private static async Task<bool> CopyText(TopLevel shown, string text)
     {
         if (shown.Clipboard is not { } clipboard)
         {
@@ -329,6 +393,7 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
             var sound = RecordNames.ParseSound(options.RecordSound) ?? RecordSound.None;
             var config = new RecordConfig(monitor, area, sound, RecordFlow.Format(options, ai), path);
             var hotkey = Session.Hotkey(Session.Current).IsAvailable ? options.Hotkey(fn) : string.Empty;
+            recording.Upload ??= SendVideo;
             await recording.Begin(config, ai, hotkey, token).ConfigureAwait(false);
             return null;
         }
@@ -465,11 +530,11 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
     }
 
     // On the UI thread, where the clipboard lives.
-    private static async Task CopyAnswer(Overlay shown, string text, int id)
+    private static async Task CopyAnswer(TopLevel shown, Action<SnipEvent> dispatch, string text, int? id)
     {
         if (!await CopyText(shown, text).ConfigureAwait(true))
         {
-            shown.Dispatch(new SnipEvent.Fail(SnipError.Copy("the clipboard did not take it"), id));
+            dispatch(new SnipEvent.Fail(SnipError.Copy("the clipboard did not take it"), id));
         }
     }
 
@@ -487,18 +552,14 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
         {
             if (shown.State is { Result: SnipResult.Ai { Answer: var answer }, Job: { } job })
             {
-                _ = CopyAnswer(shown, answer.Result, job.Id);
+                _ = CopyAnswer(shown, shown.Dispatch, answer.Result, job.Id);
             }
 
             return;
         }
 
         var fix = (action as SnipCardAction.FixIt)?.Fix;
-        if (fix is SnipFix.Provider or SnipFix.Providers or SnipFix.Models)
-        {
-            bar.OpenSettings?.Invoke((fix == SnipFix.Models ? SettingsPage.Models : SettingsPage.Providers).Id());
-        }
-
+        OpenSettings(fix);
         shown.Dispatch(fix switch
         {
             SnipFix.Again => new SnipEvent.Again(),
@@ -506,5 +567,36 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
             SnipFix.Retry => new SnipEvent.Rerun(Force: false),
             _ => new SnipEvent.Close(),
         });
+    }
+
+    // A Recording to AI card's button: Copy result copies the answer and keeps the card; every other button closes it (and cancels).
+    private void ActVideo(SnipCardAction action)
+    {
+        if (video is not { } card)
+        {
+            return;
+        }
+
+        if (action is SnipCardAction.CopyResult)
+        {
+            if (card.State is { Result: SnipResult.Ai { Answer: var answer } })
+            {
+                _ = CopyAnswer(card, card.Dispatch, answer.Result, null);
+            }
+
+            return;
+        }
+
+        OpenSettings((action as SnipCardAction.FixIt)?.Fix);
+        card.Dispatch(new SnipEvent.Close());
+    }
+
+    // Open Providers and Open Models open their Settings page.
+    private void OpenSettings(SnipFix? fix)
+    {
+        if (fix is SnipFix.Provider or SnipFix.Providers or SnipFix.Models)
+        {
+            bar.OpenSettings?.Invoke((fix == SnipFix.Models ? SettingsPage.Models : SettingsPage.Providers).Id());
+        }
     }
 }
