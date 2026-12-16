@@ -4,6 +4,11 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- Frecency, clipboard history and other local data are no longer wiped when an older Flick opens a store written by a newer one; Flick now refuses to open it instead.
+- A failed write-behind commit to the local store no longer stops all later writes from being saved.
+
 ## [1.0.0] - 2026-12-14
 
 Flick 1.0.0 is the first release of the remake, for Windows, Mac and Linux, and the first from this repository. It replaces every earlier 1.0.0 build (2026-10-27, 2026-12-04 and 2026-12-06) and folds the separate app Snipslate into Flick as Snip. The version number is the same, so installs of an earlier 1.0.0 do not update to this one. Install it fresh.

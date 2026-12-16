@@ -16,11 +16,11 @@ use crate::schema::{Field, FieldKind, SettingsSchema};
 use arc_swap::ArcSwap;
 use async_trait::async_trait;
 use filter::{Decision, decide};
-use launcher_core::store::{CLIP_MAX_CHARS, ClipRow, Store};
+use launcher_core::store::{CLIP_MAX_CHARS, ClipRow, Store, now_ms};
 use launcher_core::{Action, ActionKind, Config, Input, Item, ItemId, ItemKind, Mode, Outcome};
 use parking_lot::Mutex;
 use std::sync::Arc;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 use win::clipboard_watch::ClipboardWatcher;
 
 /// Feature id and `[features.clipboard]` key.
@@ -68,12 +68,6 @@ fn options(t: &toml::Table) -> Options {
             })
             .unwrap_or_default(),
     }
-}
-
-fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0))
 }
 
 /// One stored row plus its lower-cased text for matching.

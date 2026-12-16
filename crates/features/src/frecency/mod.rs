@@ -13,12 +13,11 @@ use crate::feature::Feature;
 use crate::schema::{Field, FieldKind, SettingsSchema};
 use arc_swap::ArcSwap;
 use async_trait::async_trait;
-use launcher_core::store::{ClearScope, Store};
+use launcher_core::store::{ClearScope, Store, now_ms};
 use launcher_core::{Action, Input, Item, Mode, Outcome};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
-use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::runtime::Handle;
 
 /// Largest frecency boost (added to a 0..1 match score).
@@ -45,12 +44,6 @@ pub struct Score {
     pub score: f64,
     /// Last launch, ms since epoch.
     pub last_used_ms: i64,
-}
-
-fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0))
 }
 
 /// `score` decayed from `last` to `now` with the given half-life.
