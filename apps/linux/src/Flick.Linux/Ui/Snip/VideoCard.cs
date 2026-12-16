@@ -18,7 +18,7 @@ internal sealed class VideoCard : Window
     public VideoCard(Look look, Action<SnipCardAction> act)
     {
         Title = SnipFn.AiVideo.Label();
-        SystemDecorations = SystemDecorations.None;
+        WindowDecorations = WindowDecorations.None;
         Topmost = true;
         ShowInTaskbar = false;
         CanResize = false;
