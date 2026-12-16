@@ -320,8 +320,10 @@ public enum SnipCard {
         case .screen:
             return ["Enter snips the whole screen", "Esc cancels"].joined(separator: dot)
         case .rectangle:
-            return ["Drag to select", "Arrows move", "Shift+Arrows resize", "Enter snips", "Tab: window", "Esc cancels"]
-                .joined(separator: dot)
+            return [
+                "Drag to select", "Arrows move", "Shift+Arrows resize", "Enter snips", "Tab: window", "Esc cancels",
+            ]
+            .joined(separator: dot)
         }
     }
 

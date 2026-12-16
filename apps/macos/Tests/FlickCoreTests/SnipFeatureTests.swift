@@ -82,9 +82,11 @@ final class SnipFeatureTests: XCTestCase {
     func testDefaultsAreOptionShiftLetters() {
         let options = SnipOptions()
         XCTAssertEqual(options.hotkeys.map(\.fn), [.text, .shot, .colour])
-        XCTAssertEqual(options.hotkeys.map { HotkeyRules.display($0.accelerator) }, [
-            "Option+Shift+T", "Option+Shift+S", "Option+Shift+C",
-        ])
+        XCTAssertEqual(
+            options.hotkeys.map { HotkeyRules.display($0.accelerator) },
+            [
+                "Option+Shift+T", "Option+Shift+S", "Option+Shift+C",
+            ])
         XCTAssertTrue(SnipFeature(starter: FakeSnipStarter()).defaultEnabled)
         XCTAssertEqual(SnipOptions.languages.count, 48)
     }

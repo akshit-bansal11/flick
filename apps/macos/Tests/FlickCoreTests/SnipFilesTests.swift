@@ -111,7 +111,8 @@ final class SnipFilesTests: XCTestCase {
         XCTAssertEqual(SnipFormat.jpg.mime, "image/jpeg")
         XCTAssertEqual(SnipFormat.compression(0), 0.01)
         XCTAssertEqual(SnipFormat.compression(150), 1)
-        XCTAssertEqual(SnipFiles.defaultDir(pictures: URL(fileURLWithPath: "/Users/a/Pictures"), app: "Flick").path,
+        XCTAssertEqual(
+            SnipFiles.defaultDir(pictures: URL(fileURLWithPath: "/Users/a/Pictures"), app: "Flick").path,
             "/Users/a/Pictures/Flick")
     }
 }
