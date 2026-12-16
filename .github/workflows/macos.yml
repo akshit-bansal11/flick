@@ -10,6 +10,7 @@ on:
       - 'apps/macos/**'
       - 'vectors/**'
       - 'crates/launcher-core/src/theme/seeds/**'
+      - 'crates/features/tests/fixtures/**'
       - '.github/workflows/macos.yml'
   pull_request:
     branches: [main]
@@ -17,6 +18,7 @@ on:
       - 'apps/macos/**'
       - 'vectors/**'
       - 'crates/launcher-core/src/theme/seeds/**'
+      - 'crates/features/tests/fixtures/**'
       - '.github/workflows/macos.yml'
   workflow_dispatch:
 
