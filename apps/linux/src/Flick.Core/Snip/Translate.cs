@@ -112,8 +112,7 @@ internal static class SnipTranslate
 
     /// <summary>
     /// The card's result from one request's hub events (<c>run_translate</c>, shared by Snip and typed Translate), or why there is none. A
-    /// stream with no <c>done</c> was stopped. For a snip, a <c>text_only</c> event means the model dropped the image, and Linux has no
-    /// text to send instead, so that is an error. <paramref name="typed"/> is the text of a typed translation: it sent no image, and it is
+    /// stream with no <c>done</c> was stopped. <paramref name="typed"/> is the text of a typed translation: it sent no image, and it is
     /// the result's source.
     /// </summary>
     public static SnipError? Finish(IReadOnlyList<HubEvent> events, string target, out SnipTranslated? result, string? typed = null)
@@ -133,8 +132,6 @@ internal static class SnipTranslate
                     (provider, model) = (fallback.To, string.Empty);
                     lastReason = fallback.Reason;
                     break;
-                case HubEvent.TextOnly when typed is null:
-                    return SnipError.NoVision;
                 case HubEvent.Delta delta:
                     reply.Append(delta.Text);
                     break;

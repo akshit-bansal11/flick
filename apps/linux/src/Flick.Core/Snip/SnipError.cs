@@ -121,9 +121,6 @@ internal sealed record SnipError(string Code, string Message)
     /// <summary>The network is down. Linux wording: Copy text, which Windows names, is not on Linux.</summary>
     public static SnipError Offline { get; } = new("offline", "You're offline. The snip was not sent. Copy image and Save PNG still work offline.");
 
-    /// <summary>The model cannot read images, and Linux has no recognised text to send instead (PLAN-linux, Fixed design).</summary>
-    public static SnipError NoVision { get; } = new("no_vision", "This model cannot read images. Choose a vision model in Settings, Providers.");
-
     /// <summary>Ask is off.</summary>
     public static SnipError ModeDisabled { get; } = new("mode_disabled", "Ask is off, so the snip was not attached. Turn on Ask in Settings, Prefixes, then snip again.");
 
@@ -144,7 +141,7 @@ internal sealed record SnipError(string Code, string Message)
     {
         "no_text" => SnipFix.Again,
         "protected" => SnipFix.Force,
-        "no_provider" or "no_vision" => SnipFix.Provider,
+        "no_provider" => SnipFix.Provider,
         "offline" => SnipFix.Retry,
         _ => null,
     };

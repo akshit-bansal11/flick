@@ -95,14 +95,6 @@ public class SnipTranslateTests
     }
 
     [Fact]
-    public void AModelThatDropsTheImageIsAnError()
-    {
-        HubEvent[] events = [new HubEvent.Started("a", "m1"), new HubEvent.TextOnly("a"), new HubEvent.Delta("{}"), new HubEvent.Done("a")];
-        Assert.Equal(SnipError.NoVision, SnipTranslate.Finish(events, "English", out var result));
-        Assert.Null(result);
-    }
-
-    [Fact]
     public void FinishFollowsAFallbackAndMapsErrors()
     {
         HubEvent[] fell = [new HubEvent.Started("a", "m1"), new HubEvent.Fallback("a", "b", "network error: connect"), new HubEvent.Error("all_failed", "every provider failed")];
@@ -119,7 +111,7 @@ public class SnipTranslateTests
     public void EveryErrorWithAFixHasItsButton()
     {
         Assert.Equal(SnipFix.Force, SnipError.ProtectedVideo.Fix);
-        Assert.Equal(SnipFix.Provider, SnipError.NoVision.Fix);
+        Assert.Equal(SnipFix.Provider, SnipError.NoProvider.Fix);
         Assert.Equal(SnipFix.Retry, SnipError.Offline.Fix);
         Assert.Null(SnipError.Cancelled.Fix);
         Assert.Equal("Send anyway", SnipError.FixLabel(SnipFix.Force));
