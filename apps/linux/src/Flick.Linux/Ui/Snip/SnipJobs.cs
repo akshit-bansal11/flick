@@ -6,20 +6,26 @@ using Flick.Ui.Bar;
 namespace Flick.Ui.Snip;
 
 /// <summary>
-/// Runs Snip's functions: captures the screen (X11 directly, Wayland through the portal), shows the overlay (or, for a screenshot of the
-/// whole screen, takes it at once and says so in a notification) and does its jobs. Copy text reads the area with tesseract and copies
-/// it; Screenshot saves the area to the capture folder and copies it; Copy colour copies a pixel's colour. Everything stays on this
-/// computer: pixels live in memory, and only a screenshot is written, to the capture folder. One snip at a time.
+/// Runs Snip's functions: captures the screen (X11 directly, Wayland through the portal), shows the overlay (or, for the whole screen,
+/// acts at once and says so in a notification) and does its jobs. Copy text reads the area with tesseract and copies it; Screenshot saves
+/// the area to the capture folder and copies it; Copy colour copies a pixel's colour; Record records the area to the capture folder until
+/// it is stopped (<see cref="Recording"/>). Pixels live in memory; only screenshots and recordings are written, to the capture folder. One
+/// snip at a time.
 /// </summary>
 /// <param name="bar">The bar: whether Snip runs, its options, and where a failure is said when no notification can be shown.</param>
 /// <param name="look">The current look, for each new overlay.</param>
 /// <param name="toast">Shows a desktop notification with this text; false when no notification server took it. Any thread.</param>
-internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, bool> toast) : IDisposable
+/// <param name="trayTip">Shows the tray's recording state (<see cref="Tray.Recording"/>). Any thread.</param>
+internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, bool> toast, Action<string?> trayTip) : IDisposable
 {
     // A Commands row hides the bar first; waiting this long keeps the bar out of the capture.
     private static readonly TimeSpan BarGone = TimeSpan.FromMilliseconds(180);
 
+    // Time for the hidden overlay to leave the screen before the first frame is recorded.
+    private static readonly TimeSpan HideSettle = TimeSpan.FromMilliseconds(120);
+
     private readonly ISnipCapture capture = Session.Current == SessionKind.Wayland ? new PortalScreenshot() : new X11Capture();
+    private readonly Recording recording = new(Recorders.Current, HoldEsc, message => Say(bar, toast, message), trayTip);
     private CancellationTokenSource? work;
     private Overlay? overlay;
 
@@ -29,11 +35,50 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
     /// <summary>Starts <paramref name="fn"/> from a Commands row, after the bar has hidden. Any thread.</summary>
     public void StartFromBar(SnipFn fn) => Start(fn, BarGone);
 
-    /// <summary>Cancels the open snip.</summary>
+    /// <summary>The tray's Stop recording. Any thread.</summary>
+    public void StopRecording() => _ = recording.Stop(StopCause.User);
+
+    /// <summary>Stops the recording, keeping the file, once Snip or its function is switched off. Any thread.</summary>
+    public void SyncRecording()
+    {
+        if (recording.Kind is { } kind && (!bar.SnipOn || !bar.SnipOptions.Enabled(kind)))
+        {
+            _ = recording.Stop(StopCause.Off);
+        }
+    }
+
+    /// <summary>Cancels the open snip and finalizes a running recording.</summary>
     public void Dispose()
     {
         work?.Cancel();
         work?.Dispose();
+        recording.Dispose();
+    }
+
+    // Says `message` in a notification, else in the bar.
+    private static void Say(BarController bar, Func<string, bool> toast, string message)
+    {
+        if (!toast(message))
+        {
+            Dispatcher.UIThread.Post(() => bar.Notify(message));
+        }
+    }
+
+    // Esc as a global key while recording (X11 only); null when it cannot be held, and then the hotkey and the tray still stop.
+    private static IDisposable? HoldEsc(Action stop)
+    {
+        if (!Session.Hotkey(Session.Current).IsAvailable)
+        {
+            return null;
+        }
+
+        var held = HotkeyService.Start(new Chord(Modifiers.None, "ESCAPE"), stop, out var error);
+        if (held is null)
+        {
+            Log.Write("Esc is not held while recording: " + error);
+        }
+
+        return held;
     }
 
     // A job's outcome, and the text to put on the clipboard first (Copy text and Copy colour), if any.
@@ -125,6 +170,22 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
 
     private void Start(SnipFn fn, TimeSpan delay) => Dispatcher.UIThread.Post(() =>
     {
+        var records = fn is SnipFn.Record or SnipFn.AiVideo;
+        if (records)
+        {
+            // The same key stops a recording; a second press while the overlay chooses an area does nothing.
+            switch (RecordFlow.Press(recording.Kind is not null, overlay?.State.Fn is SnipFn.Record or SnipFn.AiVideo))
+            {
+                case RecordPress.Stop:
+                    _ = recording.Stop(StopCause.User);
+                    return;
+                case RecordPress.Ignore:
+                    return;
+                default:
+                    break;
+            }
+        }
+
         var options = bar.SnipOptions;
         if (overlay is not null || !bar.SnipOn || !options.Enabled(fn))
         {
@@ -140,12 +201,24 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
         work?.Dispose();
         work = new CancellationTokenSource();
         var token = work.Token;
-        var area = fn == SnipFn.Shot ? options.ShotArea : SnipArea.Rectangle;
+        var area = fn switch
+        {
+            SnipFn.Shot => options.ShotArea,
+            SnipFn.Record => options.RecordArea,
+            SnipFn.AiVideo => options.AiVideoArea,
+            _ => SnipArea.Rectangle,
+        };
         _ = Task.Run(async () =>
         {
             try
             {
                 await Task.Delay(delay, token).ConfigureAwait(false);
+                if (records && area == SnipArea.Screen)
+                {
+                    await RecordScreen(fn, token).ConfigureAwait(false);
+                    return;
+                }
+
                 var shot = await capture.Capture(token).ConfigureAwait(false);
                 if (area == SnipArea.Screen)
                 {
@@ -168,6 +241,47 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
         });
     });
 
+    // Records the whole screen at once, without the overlay: on X11 the monitor under the pointer (the capture finds it), on Wayland the
+    // screen or window picked in the share dialog. A failure is said in a notification.
+    private async Task RecordScreen(SnipFn fn, CancellationToken token)
+    {
+        var monitor = default(SnipPixelRect);
+        if (Session.Current == SessionKind.X11)
+        {
+            var whole = await capture.Capture(token).ConfigureAwait(false);
+            monitor = new SnipPixelRect(whole.Origin.X, whole.Origin.Y, whole.Width, whole.Height);
+        }
+
+        if (await Record(fn, new RecordArea.Screen(), monitor, token).ConfigureAwait(false) is { } failed)
+        {
+            Say(bar, toast, failed.Message);
+        }
+    }
+
+    // Starts recording `area` of `monitor` with the saved Record options (always mp4 for Recording to AI); why it did not start, or null.
+    private async Task<RecordError?> Record(SnipFn fn, RecordArea area, SnipPixelRect monitor, CancellationToken token)
+    {
+        var options = bar.SnipOptions;
+        var ai = fn == SnipFn.AiVideo;
+        try
+        {
+            var path = Recording.NewFile(UserDirs.CaptureFolder(options));
+            var sound = RecordNames.ParseSound(options.RecordSound) ?? RecordSound.None;
+            var config = new RecordConfig(monitor, area, sound, RecordFlow.Format(options, ai), path);
+            var hotkey = Session.Hotkey(Session.Current).IsAvailable ? options.Hotkey(fn) : string.Empty;
+            await recording.Begin(config, ai, hotkey, token).ConfigureAwait(false);
+            return null;
+        }
+        catch (RecordStartException e)
+        {
+            return e.Error;
+        }
+        catch (OperationCanceledException)
+        {
+            return RecordError.Failed("the start was cancelled.");
+        }
+    }
+
     // The screen area: no overlay; the whole monitor is taken at once and a notification says what happened.
     private async Task Whole(SnipFn fn, SnipShot shot, SnipOptions options, CancellationToken token)
     {
@@ -179,10 +293,7 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
             SnipEvent.Fail fail => fail.Error.Message,
             _ => SnipError.Unknown.Message,
         };
-        if (!toast(message))
-        {
-            Dispatcher.UIThread.Post(() => bar.Notify(message));
-        }
+        Say(bar, toast, message);
     }
 
     private void Show(SnipShot shot, SnipFn fn, SnipArea area, string colourFormat, IReadOnlyList<SnipPixelRect> frames)
@@ -213,6 +324,12 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
         var shot = shown.Shot;
         var options = bar.SnipOptions;
         var token = work.Token;
+        if (job.Fn is SnipFn.Record or SnipFn.AiVideo)
+        {
+            RunRecord(shown, job, token);
+            return;
+        }
+
         _ = Task.Run(async () =>
         {
             (SnipEvent Event, string? Copy) result;
@@ -232,6 +349,42 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
             }
 
             Dispatcher.UIThread.Post(() => Finish(shown, job, result.Event, result.Copy));
+        });
+    }
+
+    // A recording of the chosen area: the overlay hides first so it is not recorded, then closes once the recording runs; when it cannot
+    // start, the overlay comes back with the reason. A window is recorded as its frame where it was when chosen.
+    private void RunRecord(Overlay shown, SnipJob job, CancellationToken token)
+    {
+        var shot = shown.Shot;
+        if (job.Rect is not { } rect || SnipGeometry.SelectionToPixels(rect, shot.Scale, shot.Width, shot.Height) is not { } px)
+        {
+            shown.Dispatch(new SnipEvent.Fail(SnipError.NoSelection, job.Id));
+            return;
+        }
+
+        var monitor = new SnipPixelRect(shot.Origin.X, shot.Origin.Y, shot.Width, shot.Height);
+        shown.Hide();
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(HideSettle, CancellationToken.None).ConfigureAwait(false);
+            var failed = await Record(job.Fn, new RecordArea.Rect(px), monitor, token).ConfigureAwait(false);
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (overlay != shown)
+                {
+                    return;
+                }
+
+                if (failed is null)
+                {
+                    shown.Close();
+                    return;
+                }
+
+                shown.Show();
+                shown.Dispatch(new SnipEvent.Fail(new SnipError(failed.Code, failed.Message), job.Id));
+            });
         });
     }
 

@@ -5,23 +5,27 @@ using Flick.Platform;
 namespace Flick.Ui;
 
 /// <summary>
-/// The tray icon and its menu: Open, Settings, Start at login, Check for updates (Download once a newer release is known), Quit. A
-/// StatusNotifierItem, so stock GNOME needs the AppIndicator extension to show it (install.sh says so). Handlers run on the UI thread and
-/// none may throw.
+/// The tray icon and its menu: Stop recording (only while one runs), Open, Settings, Start at login, Check for updates (Download once a
+/// newer release is known), Quit. A StatusNotifierItem, so stock GNOME needs the AppIndicator extension to show it (install.sh says so).
+/// Handlers run on the UI thread and none may throw.
 /// </summary>
 internal sealed class Tray : IDisposable
 {
     private readonly TrayIcon icon;
+    private readonly NativeMenu menu = new();
+    private readonly NativeMenuItem stopRow = new("Stop recording");
     private readonly NativeMenuItem autostartRow = new("Start at login") { ToggleType = MenuItemToggleType.CheckBox };
     private readonly NativeMenuItem updateRow = new("Check for updates");
     private readonly Autostart autostart = Autostart.ForCurrentUser();
 
     /// <summary>
     /// Puts the icon on <paramref name="app"/>'s tray. <paramref name="open"/> shows the bar, <paramref name="settings"/> the Settings window,
-    /// <paramref name="update"/> checks for an update or opens the release page of the one found; <paramref name="quit"/> ends the app.
+    /// <paramref name="update"/> checks for an update or opens the release page of the one found; <paramref name="stopRecording"/> stops
+    /// the recording (its row shows only while one runs); <paramref name="quit"/> ends the app.
     /// </summary>
-    public Tray(Application app, Look look, Action open, Action settings, Action update, Action quit)
+    public Tray(Application app, Look look, Action open, Action settings, Action update, Action stopRecording, Action quit)
     {
+        stopRow.Click += (_, _) => stopRecording();
         var openRow = new NativeMenuItem("Open " + Brand.DisplayName);
         openRow.Click += (_, _) => open();
         var settingsRow = new NativeMenuItem("Settings");
@@ -31,7 +35,6 @@ internal sealed class Tray : IDisposable
         var quitRow = new NativeMenuItem("Quit " + Brand.DisplayName);
         quitRow.Click += (_, _) => quit();
 
-        var menu = new NativeMenu();
         menu.Add(openRow);
         menu.Add(settingsRow);
         menu.Add(autostartRow);
@@ -44,6 +47,23 @@ internal sealed class Tray : IDisposable
 
         icon = new TrayIcon { Icon = IconOf(look), ToolTipText = Brand.DisplayName, Menu = menu, IsVisible = true };
         TrayIcon.SetIcons(app, new TrayIcons { icon });
+    }
+
+    /// <summary>
+    /// While a recording runs (<paramref name="tip"/> says how to stop it), the tooltip says so and the menu starts with Stop recording;
+    /// null puts both back. UI thread.
+    /// </summary>
+    public void Recording(string? tip)
+    {
+        icon.ToolTipText = tip ?? Brand.DisplayName;
+        if (tip is null)
+        {
+            _ = menu.Items.Remove(stopRow);
+        }
+        else if (!menu.Items.Contains(stopRow))
+        {
+            menu.Items.Insert(0, stopRow);
+        }
     }
 
     /// <summary>Turns the update row into Download for <paramref name="version"/>. UI thread.</summary>

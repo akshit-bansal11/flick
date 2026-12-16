@@ -205,7 +205,7 @@ internal sealed record SnipOptions
 internal sealed class SnipFeature(Availability availability, Func<SnipFn, string?> unavailable, Action<SnipFn> start) : IFeature
 {
     /// <summary>The functions Linux has so far, in row order.</summary>
-    public static IReadOnlyList<SnipFn> Linux { get; } = [SnipFn.Text, SnipFn.Shot, SnipFn.Colour];
+    public static IReadOnlyList<SnipFn> Linux { get; } = [SnipFn.Text, SnipFn.Shot, SnipFn.Colour, SnipFn.Record];
 
     private const string HotkeyHelp = "Empty means no hotkey; the Commands row still works.";
     private const string AreaHelp = "Rectangle and window open the overlay (Tab switches between them). Screen takes the whole monitor at once.";
@@ -260,7 +260,7 @@ internal sealed class SnipFeature(Availability availability, Func<SnipFn, string
         Switch(SnipFn.Colour, "Copies the colour of the pixel you click."),
         Hotkey(SnipFn.Colour),
         Choice("colour_format", "Colour format", "hex #1E90FF, rgb rgb(30, 144, 255) or oklch.", SnipOptions.ColourFormats),
-        Switch(SnipFn.Record, "Records the screen to the capture folder."),
+        Switch(SnipFn.Record, "Records the screen to the capture folder, with no length limit. Press the hotkey again or Esc to stop."),
         Hotkey(SnipFn.Record),
         Choice("record_area", "Area", AreaHelp, SnipOptions.Areas),
         Choice("record_sound", "Sound", "mic, system or both.", SnipOptions.RecordSounds),
