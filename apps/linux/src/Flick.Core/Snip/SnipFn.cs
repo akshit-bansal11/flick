@@ -85,6 +85,15 @@ internal static class SnipFns
     /// <summary>True for the functions that send to an AI provider; they are off until switched on.</summary>
     public static bool IsAi(this SnipFn fn) => fn is SnipFn.AiText or SnipFn.AiShot or SnipFn.AiVideo;
 
+    /// <summary>The prompt an AI function sends when its own is empty (<c>default_prompt</c>); <c>{language}</c> is the target language. Empty for the others.</summary>
+    public static string DefaultPrompt(this SnipFn fn) => fn switch
+    {
+        SnipFn.AiText => "Translate the following text into {language}. Reply with only the translation.",
+        SnipFn.AiShot => "Translate the text in this image into {language}. Reply with only the translation.",
+        SnipFn.AiVideo => "Describe this video.",
+        _ => string.Empty,
+    };
+
     /// <summary>The area's option value.</summary>
     public static string Id(this SnipArea area) => area switch
     {

@@ -16,11 +16,15 @@ internal static class TextOcr
     // Language data tesseract lists that is not a language: orientation and script detection, and the old maths model.
     private static readonly string[] NotLanguages = ["osd", "equ"];
 
-    /// <summary>Why this session cannot run <paramref name="fn"/>, or null when it can. Copy text needs <c>tesseract</c>.</summary>
-    public static string? Unavailable(SnipFn fn, bool tesseract) => fn switch
+    /// <summary>
+    /// Why this session cannot run <paramref name="fn"/>, or null when it can. Copy text and Text to AI need <c>tesseract</c>; Record and Recording to AI
+    /// need the session's recorder, and <paramref name="recorder"/> is why it is missing (null when it is there).
+    /// </summary>
+    public static string? Unavailable(SnipFn fn, bool tesseract, string? recorder) => fn switch
     {
-        SnipFn.Text => tesseract ? null : Missing,
-        SnipFn.Shot or SnipFn.Colour => null,
+        SnipFn.Text or SnipFn.AiText => tesseract ? null : Missing,
+        SnipFn.Shot or SnipFn.Colour or SnipFn.AiShot => null,
+        SnipFn.Record or SnipFn.AiVideo => recorder,
         _ => NotYet,
     };
 

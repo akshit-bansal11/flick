@@ -86,8 +86,8 @@ internal sealed class Overlay : Window
             run(job);
         }
 
-        // A toast closes by itself; an error waits for Esc or a button.
-        if (state.Phase == SnipPhase.Result && before.Phase != SnipPhase.Result)
+        // A toast closes by itself; an error or an answer waits for Esc or a button.
+        if (state.Phase == SnipPhase.Result && before.Phase != SnipPhase.Result && state.Result is not SnipResult.Ai)
         {
             DispatcherTimer.RunOnce(() => Dispatch(new SnipEvent.Close()), TimeSpan.FromMilliseconds(SnipLook.ToastMs));
         }
@@ -187,7 +187,7 @@ internal sealed class Overlay : Window
         card.Update(state);
         card.Measure(Size.Infinity);
         var anchor = state.Rect ?? (state.Point is { } p ? new SnipRect(p.X, p.Y, 1, 1) : SnipGeometry.Centred(state.Screen));
-        var spot = SnipGeometry.CardPosition(anchor, new SnipSize(SnipLook.CardWidth, card.DesiredSize.Height), state.Screen);
+        var spot = SnipGeometry.CardPosition(anchor, new SnipSize(card.Width, card.DesiredSize.Height), state.Screen);
         Canvas.SetLeft(card, spot.X);
         Canvas.SetTop(card, spot.Y);
     }

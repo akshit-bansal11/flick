@@ -38,7 +38,10 @@ internal static class Exec
         Process? process;
         try
         {
-            process = Process.Start(info);
+            lock (Fd.Spawn)
+            {
+                process = Process.Start(info);
+            }
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException)
         {

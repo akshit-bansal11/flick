@@ -149,6 +149,22 @@ public class SettingsTests
     }
 
     [Fact]
+    public void LongTextHoldsAtMost4000Characters()
+    {
+        var schema = new SettingsSchema([new Field("prompt", "Prompt", new FieldKind.LongText("default")) { Default = JsonValue.Create(string.Empty) }]);
+        var form = new SchemaForm(schema, new TomlTable());
+        form.SetText("prompt", "line one\nline two" + new string('a', FieldKind.LongText.MaxLength - 17));
+        Assert.Null(form.Validate());
+        SchemaCheck.Validate(schema, form.Draft);
+
+        form.SetText("prompt", new string('a', FieldKind.LongText.MaxLength + 1));
+        Assert.Equal("Prompt: at most 4000 characters", form.Validate());
+        var e = Assert.Throws<FeatureException>(() => SchemaCheck.Validate(schema, form.Draft));
+        Assert.Contains("prompt: at most 4000 characters", e.Message, StringComparison.Ordinal);
+        Assert.Throws<FeatureException>(() => SchemaCheck.Validate(schema, new TomlTable { ["prompt"] = 3L }));
+    }
+
+    [Fact]
     public void NumbersAreCheckedWithWindowsWording()
     {
         var form = new SchemaForm(new SettingsSchema(AllKinds), new TomlTable());

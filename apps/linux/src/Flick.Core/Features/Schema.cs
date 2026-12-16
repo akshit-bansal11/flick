@@ -20,6 +20,13 @@ internal abstract record FieldKind
     /// <summary>Free text.</summary>
     public sealed record Text(string Placeholder) : FieldKind;
 
+    /// <summary>Multi-line text, such as a prompt; at most <see cref="MaxLength"/> characters.</summary>
+    public sealed record LongText(string Placeholder) : FieldKind
+    {
+        /// <summary>The longest value, in characters (<c>MAX_LONG_TEXT</c> of schema.rs).</summary>
+        public const int MaxLength = 4000;
+    }
+
     /// <summary>One of a fixed set of strings.</summary>
     public sealed record Select(IReadOnlyList<string> Options) : FieldKind;
 
@@ -98,8 +105,10 @@ internal static class SchemaCheck
                 }
 
                 break;
-            case FieldKind.Text or FieldKind.Path when value is not string:
+            case FieldKind.Text or FieldKind.Path or FieldKind.LongText when value is not string:
                 throw Bad(key, "expected text");
+            case FieldKind.LongText when ((string)value).EnumerateRunes().Count() > FieldKind.LongText.MaxLength:
+                throw Bad(key, $"at most {FieldKind.LongText.MaxLength} characters");
             case FieldKind.Select(var options) when value is not string text || !options.Contains(text):
                 throw Bad(key, "not one of the allowed values");
             case FieldKind.StringList when !IsList(value) || ((IEnumerable)value).Cast<object?>().Any(item => item is not string):

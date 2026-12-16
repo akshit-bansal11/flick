@@ -8,7 +8,7 @@ public class SnipFeatureTests
     private static IReadOnlyList<Item> Query(SnipFeature feature, string text) => feature.Query(new Input(text, text, SearchMode.Command, 1));
 
     private static SnipFeature Feature(List<SnipFn> started, Func<SnipFn, string?>? unavailable = null) =>
-        new(Availability.Yes, unavailable ?? (fn => TextOcr.Unavailable(fn, tesseract: true)), started.Add);
+        new(Availability.Yes, unavailable ?? (fn => TextOcr.Unavailable(fn, tesseract: true, recorder: null)), started.Add);
 
     [Fact]
     public async Task ARowStartsItsFunctionAndHidesTheBar()
@@ -28,21 +28,25 @@ public class SnipFeatureTests
     [Fact]
     public void FunctionsThisSessionCannotRunHaveNoRow()
     {
-        var feature = Feature([], fn => TextOcr.Unavailable(fn, tesseract: false));
+        var feature = Feature([], fn => TextOcr.Unavailable(fn, tesseract: false, recorder: "Install ffmpeg"));
         Assert.DoesNotContain(Query(feature, "copy text"), item => item.Id == "snip:text");
         Assert.DoesNotContain(Query(feature, "record"), item => item.Id == "snip:record");
         Assert.DoesNotContain(Query(feature, "translate"), item => item.Id.StartsWith("snip:ai", StringComparison.Ordinal));
+        Assert.Contains(Query(Feature([]), "record"), item => item.Id == "snip:record");
     }
 
     [Fact]
-    public void LinuxBindsTheHotkeysOfItsThreeFunctions()
+    public void LinuxBindsTheHotkeysOfItsFunctionsAndRecordClashes()
     {
         var config = AppConfig.Parse(string.Empty);
-        string[] ids = ["text_hotkey", "shot_hotkey", "colour_hotkey"];
-        Assert.Equal(ids, HotkeySettings.Bindings(config).Select(b => b.Id).TakeLast(3));
+        var ids = SnipFeature.Linux.Select(fn => fn.Id() + "_hotkey").ToList();
+        Assert.Equal(["text_hotkey", "shot_hotkey", "colour_hotkey", "record_hotkey"], ids.Take(4));
+        Assert.Equal(ids, HotkeySettings.Bindings(config).Select(b => b.Id).TakeLast(ids.Count));
         HotkeySettings.Set(string.Empty, "colour_hotkey", config);
         Assert.Equal(string.Empty, SnipOptions.From(config.Features["snip"]).Hotkey(SnipFn.Colour));
-        Assert.Throws<FeatureException>(() => HotkeySettings.Set("Alt+Shift+R", "record_hotkey", config));
+        Assert.Equal("This shortcut is used for Snip Record.", HotkeySettings.Validate("Alt+Shift+R", "shot_hotkey", config));
+        HotkeySettings.Set("Ctrl+Alt+R", "record_hotkey", config);
+        Assert.Equal("Ctrl+Alt+R", SnipOptions.From(config.Features["snip"]).Hotkey(SnipFn.Record));
     }
 
     [Fact]

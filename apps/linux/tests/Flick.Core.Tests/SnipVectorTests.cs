@@ -5,8 +5,8 @@ using Tomlyn.Model;
 namespace Flick;
 
 /// <summary>
-/// <c>vectors/snip.txt</c>: defaults, select options, option reads, bound hotkeys, colour text, file names, valid values and extensions.
-/// P (AI prompts) and S (recording sound) belong to functions Linux does not have yet; U is Windows paths (the POSIX rule is in
+/// <c>vectors/snip.txt</c>: defaults, select options, option reads, bound hotkeys, prompts, colour text, file names, valid values,
+/// extensions and recording sound. U is Windows paths (the POSIX rule is in
 /// <see cref="SnipFilesTests"/>).
 /// </summary>
 public class SnipVectorTests
@@ -167,6 +167,31 @@ public class SnipVectorTests
         foreach (var row in Kind("E"))
         {
             Assert.Equal(row[3], SnipFiles.Extension(row[2]));
+        }
+    }
+
+    [Fact]
+    public void PromptsFallBackToTheDefaultAndNameTheLanguage()
+    {
+        var rows = Kind("P").ToList();
+        Assert.NotEmpty(rows);
+        foreach (var row in rows)
+        {
+            var fn = SnipFns.FromId(row[1]) ?? throw new InvalidOperationException(row[1]);
+            var prompt = row[2] == "-" ? string.Empty : row[2];
+            Assert.Equal(row[4], Dash(SnipOptions.RenderPrompt(fn, prompt, row[3])));
+        }
+    }
+
+    [Fact]
+    public void SoundsCaptureTheListedDevices()
+    {
+        var rows = Kind("S").ToList();
+        Assert.NotEmpty(rows);
+        foreach (var row in rows)
+        {
+            var sound = RecordNames.ParseSound(row[1]) ?? throw new InvalidOperationException(row[1]);
+            Assert.Equal((row[2] == "true", row[3] == "true"), (sound.HasMic(), sound.HasSystem()));
         }
     }
 }

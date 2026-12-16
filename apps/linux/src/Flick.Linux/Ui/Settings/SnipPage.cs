@@ -6,7 +6,7 @@ using Tomlyn.Model;
 namespace Flick.Ui.Settings;
 
 /// <summary>
-/// Snip (<c>Snip.tsx</c>): the switch, the capture folder, and for Copy text, Screenshot and Copy colour their own switch, hotkey and
+/// Snip (<c>Snip.tsx</c>): the switch, the capture folder, and for each function its own switch, hotkey and
 /// options, then the translation language. A function this session cannot run says why. Linux saves png and bmp only.
 /// </summary>
 internal static class SnipPage
@@ -17,7 +17,7 @@ internal static class SnipPage
         var look = context.Look;
         List<Control> parts =
         [
-            Kit.Header(look, SettingsPage.Snip, "Snip", "Copy text from the screen, take a screenshot or copy a colour."),
+            Kit.Header(look, SettingsPage.Snip, "Snip", "Copy text from the screen, take a screenshot, copy a colour or record the screen."),
         ];
         if (context.Data.Features.FirstOrDefault(f => f.Id == "snip") is not { } snip)
         {
@@ -31,11 +31,11 @@ internal static class SnipPage
         }
 
         var options = SnipOptions.From(context.Config.Features.TryGetValue("snip", out var table) ? table : new TomlTable());
-        parts.Add(Kit.Section(look, "Capture folder", "Screenshots are saved here and copied to the clipboard.", [Folder(context, options)]));
-        parts.AddRange(SnipFeature.Linux.Select(fn => Kit.Section(look, fn.Label(), null, Function(context, options, fn))));
+        parts.Add(Kit.Section(look, "Capture folder", "Screenshots and recordings are saved here.", [Folder(context, options)]));
+        parts.AddRange(SnipFeature.Linux.Select(fn => Kit.Section(look, fn.Label(), Describe(fn), Function(context, options, fn))));
         parts.Add(Kit.Section(look, "Translate", null,
         [
-            Kit.Row(look, "Language", "The language Translate writes in.", controls:
+            Kit.Row(look, "Language", "The language Translate writes in, and {language} in the AI prompts.", controls:
             [
                 Choose(context, "Language", "target_language", SnipOptions.Languages, options.TargetLanguage),
             ]),
@@ -122,12 +122,86 @@ internal static class SnipPage
                     Choose(context, "Colour format", "colour_format", SnipOptions.ColourFormats, options.ColourFormat),
                 ]));
                 break;
+            case SnipFn.Record:
+                rows.Add(AreaRow(context, "record_area", options.RecordArea));
+                rows.Add(Kit.Row(look, "Sound", "mic is the default microphone, system is what your speakers play, both mixes them. Without the device the recording does not start.", controls:
+                [
+                    Choose(context, "Sound", "record_sound", SnipOptions.RecordSounds, options.RecordSound),
+                ]));
+
+                // ponytail: the encoder list is read once a run, on the first open of this page (one short ffmpeg or gst-inspect run).
+                List<string> formats = [.. (Recorders.Current?.Formats() ?? []).Select(f => f.Id())];
+                if (formats.Count == 0)
+                {
+                    formats.Add("mp4");
+                }
+
+                rows.Add(Kit.Row(look, "Format", "mp4 (H.264) plays everywhere. mp4-hevc is smaller and is listed when an HEVC encoder is installed. The file is written while recording, so a crash keeps what was recorded.", controls:
+                [
+                    Choose(context, "Video format", "record_format", formats, formats.Contains(options.RecordFormat) ? options.RecordFormat : formats[0]),
+                ]));
+                break;
+            case SnipFn.AiText:
+                rows.Add(Prompt(context, fn, options.AiTextPrompt));
+                break;
+            case SnipFn.AiShot:
+                rows.Add(Prompt(context, fn, options.AiShotPrompt));
+                var shotWayland = Session.SnipWindowArea(Session.Current).Reason;
+                rows.Add(Kit.Row(look, "Area", shotWayland ?? "Rectangle drags a box, window picks a window, screen sends the whole screen at once.", controls:
+                [
+                    Choose(context, "Area", "ai_shot_area", SnipOptions.Areas, options.AiShotArea.Id()),
+                ]));
+                break;
+            case SnipFn.AiVideo:
+                rows.Add(Prompt(context, fn, options.AiVideoPrompt));
+                rows.Add(AreaRow(context, "ai_video_area", options.AiVideoArea));
+                break;
             default:
                 break;
         }
 
         return rows;
     }
+
+    // The section text of each function (snipGroups.ts).
+    private static string? Describe(SnipFn fn) => fn switch
+    {
+        SnipFn.Record => "Records an area, a window or the screen to the capture folder. The same hotkey or Esc stops it.",
+        SnipFn.AiText => "Reads the text in an area, then sends it with your prompt to your model. Off until you turn it on.",
+        SnipFn.AiShot => "Sends the image of an area, as captured, with your prompt to your model. Off until you turn it on.",
+        SnipFn.AiVideo => "Records like Record, then sends the whole recording to your model when you stop. The whole recording goes to the provider: video cannot be checked for secrets. Off until you turn it on.",
+        _ => null,
+    };
+
+    // An AI function's prompt: several lines, saved with its button; empty sends the default shown as the placeholder.
+    private static Control Prompt(PageContext context, SnipFn fn, string current)
+    {
+        var look = context.Look;
+        var box = Kit.Area(look, current, fn.Label() + " prompt", fn.DefaultPrompt());
+        var save = Kit.Button(look, "Save", () =>
+        {
+            var text = box.Text ?? string.Empty;
+            if (text.EnumerateRunes().Count() > FieldKind.LongText.MaxLength)
+            {
+                context.Fail($"The prompt can be at most {FieldKind.LongText.MaxLength} characters.");
+                return;
+            }
+
+            context.Edit(c => SnipOptions.Store(c, fn.Id() + "_prompt", text), SettingsChange.Sources);
+        }, "Save " + fn.Label() + " prompt");
+        save.IsVisible = false;
+        box.TextChanged += (_, _) => save.IsVisible = (box.Text ?? string.Empty) != current;
+        return Kit.Row(look, "Prompt", SnipFeature.PromptHelp, body: box, controls: [save]);
+    }
+
+    // A recording's area: on Wayland the share dialog picks the screen or window, and a rectangle crops the screen picked there.
+    private static Control AreaRow(PageContext context, string key, SnipArea area) =>
+        Kit.Row(context.Look, "Area", Session.Current == SessionKind.Wayland
+            ? "Screen opens the share dialog, where you pick a screen or a window. Rectangle records part of the screen you pick there. " + Session.WindowAreaOnWayland
+            : "Rectangle drags a box, window picks a window (recorded where it was when chosen), screen records the whole monitor at once.", controls:
+        [
+            Choose(context, "Area", key, SnipOptions.Areas, area.Id()),
+        ]);
 
     private static ComboBox Choose(PageContext context, string label, string key, IReadOnlyList<string> items, string current) =>
         Kit.Choice(context.Look, label, items, items.ToList().IndexOf(current), i => context.Edit(c => SnipOptions.Store(c, key, items[i]), SettingsChange.Sources));

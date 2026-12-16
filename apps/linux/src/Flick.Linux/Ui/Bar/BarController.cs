@@ -226,6 +226,29 @@ internal sealed class BarController : IDisposable
         await hub.AskAlong(ModelRoute.For(config.Current, models.Current, ModelRole.Translate, null), request, emit, both.Token).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Sends a Snip AI request on <paramref name="role"/>'s model (<c>send</c> of snip_ai.rs) and streams the hub's events. Nothing is sent
+    /// when no provider is on or no model reads the role's media; that is the error returned. Auto is false only for the user's own pick.
+    /// </summary>
+    public async Task<(SnipError? Refused, bool Auto)> AskSnip(ModelRole role, ChatRequest request, Action<HubEvent> emit, CancellationToken cancellationToken)
+    {
+        var hub = Hub(config.Current.Providers);
+        if (hub.IsEmpty)
+        {
+            return (SnipError.NoProvider, false);
+        }
+
+        var route = ModelRoute.For(config.Current, models.Current, role, null);
+        if (SnipAi.Usable(route, role) is { } none)
+        {
+            return (none, false);
+        }
+
+        using var both = CancellationTokenSource.CreateLinkedTokenSource(stop.Token, cancellationToken);
+        await hub.AskAlong(route, request, emit, both.Token).ConfigureAwait(false);
+        return (null, route is not ModelRoute.Pinned);
+    }
+
     /// <summary>Stops every feature and what they started.</summary>
     public void Dispose()
     {
