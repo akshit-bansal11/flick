@@ -73,4 +73,16 @@ final class WindowPickTests: XCTestCase {
         s.result = .shot(path: "/Users/a/Pictures/Flick/shot-20261216-093000.png")
         XCTAssertEqual(SnipCard.toast(s), "Screenshot copied and saved: shot-20261216-093000.png")
     }
+
+    func testEntriesKeepWindowNumbers() {
+        let display = SnipRect(x: 0, y: 0, w: 1440, h: 900)
+        let windows = [
+            SnipWindowInfo(id: 42, layer: 0, pid: 7, alpha: 1, bounds: SnipRect(x: 10, y: 20, w: 300, h: 200)),
+            SnipWindowInfo(id: 99, layer: 0, pid: 1, alpha: 1, bounds: SnipRect(x: 10, y: 20, w: 300, h: 200)),
+        ]
+        let picked = WindowPick.entries(windows, display: display, ownPid: 1)
+        XCTAssertEqual(picked.count, 1)
+        XCTAssertEqual(picked[0].id, 42)
+        XCTAssertEqual(picked[0].rect, SnipRect(x: 10, y: 20, w: 300, h: 200))
+    }
 }

@@ -50,6 +50,12 @@ enum SchemaFormView {
             control = box
         case .path:
             control = edit(form.text(key), field.label, mono: true) { model.forms[id]?.setText(key, $0) }
+        case .longText(let placeholder):
+            let area = TextAreaField(
+                form.text(key), placeholder: placeholder, label: field.label, palette: kit.palette,
+                width: Tokens.Settings.textWidth)
+            area.onChange = { model.forms[id]?.setText(key, $0) }
+            return kit.vstack([kit.text(field.label, weight: .medium)] + notes + [area])
         case .select(let options):
             control = ChoiceButton(options.map { ($0, $0) }, selected: form.text(key), label: field.label) {
                 model.forms[id]?.setText(key, $0)

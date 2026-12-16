@@ -89,6 +89,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <string>Flick indexes the names of the files in Downloads so you can find and open them.</string>
   <key>NSRemovableVolumesUsageDescription</key>
   <string>Flick indexes the names of the files on external drives so you can find and open them.</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Flick records your microphone only when you choose a recording sound option that uses it.</string>
   <key>NSHighResolutionCapable</key>
   <true/>
 </dict>
