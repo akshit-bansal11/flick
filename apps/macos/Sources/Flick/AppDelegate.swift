@@ -159,6 +159,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return false
         }
         hotkey = next
+        tray?.setHotkey(accelerator)
         return true
     }
 
@@ -227,6 +228,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func installStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.image = NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: Brand.displayName)
+        item.button?.setAccessibilityLabel(Brand.displayName)
         item.button?.target = self
         item.button?.action = #selector(statusItemClicked)
         statusItem = item

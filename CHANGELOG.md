@@ -6,6 +6,7 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 
 ### Fixed
 
+- macOS: the tray menu now reads out in VoiceOver, shows the launcher hotkey you set instead of the one from launch, and the app bundle carries the Automation prompt text for Restart, Shut down, Sign out and Empty Trash.
 - Natural-language Find no longer opens a file on an AI model's say-so; the candidates are shown instead.
 - Ports: ending a process now checks the process still has the listed name, so a reused process id cannot end an unrelated program.
 - Ask: a reply that stalls mid-stream now times out after 30 seconds instead of hanging.

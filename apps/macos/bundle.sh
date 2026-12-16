@@ -89,6 +89,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <string>Flick indexes the names of the files in Downloads so you can find and open them.</string>
   <key>NSRemovableVolumesUsageDescription</key>
   <string>Flick indexes the names of the files on external drives so you can find and open them.</string>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>Flick asks System Events and Finder to restart, shut down, sign out and empty the Trash.</string>
   <key>NSHighResolutionCapable</key>
   <true/>
 </dict>
