@@ -55,7 +55,7 @@ internal static class Onboarding
             new("calc", "= Calc", "Math, units, currency and time zones. Type 5 km to mi, then press Enter to copy the answer.", ["=", "Enter"]),
             new("ask", "? Ask", $"Ask your own AI. {model} switches the model, {effort} the effort, Enter asks. Nothing is sent from this tour.", ["?", model, effort, "Enter"]),
             new("explain", "Explain this", "Select text in any app, then press the Explain hotkey. You see the captured text before anything is sent. X11 only.", [], TourHotkey.Explain),
-            new("snip", "Snip the screen", "Drag over any part of the screen. Translate (Ctrl+Alt+Shift+T) and Ask about this snip (Ctrl+Alt+A) use your own provider. Change the keys in Settings > Snip.", []),
+            new("snip", "Snip the screen", "Alt+Shift+S takes a screenshot, Alt+Shift+C copies a colour and Alt+Shift+T copies text (with tesseract installed). Everything stays on this computer. Change the keys in Settings > Snip.", ["Alt+Shift+S", "Alt+Shift+C", "Alt+Shift+T"]),
             new("around", "Getting around", $"Backspace on an empty bar leaves a mode. Ctrl+Tab and {tabPrev} switch mode tabs. Ctrl+1 jumps to Open. F1 lists every shortcut and Esc steps back: close, clear, hide.", ["Backspace", "Ctrl+1", "F1"]),
             new("themes", "Themes", "In the bar, > theme opens a quick pick and the bar restyles on the spot. Settings > Appearance has more.", []),
             new("done", "You are set", "Press the hotkey any time and pick a prefix. Find this tour again in Settings > General.", ["/", ">", "=", "?"]),

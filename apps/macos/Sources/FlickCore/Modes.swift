@@ -52,7 +52,12 @@ public enum Mode: String, CaseIterable, Sendable {
 
     /// Placeholder of the plain (no prefix) bar: lists every prefix.
     public static var plainPlaceholder: String {
-        "Search apps and commands, or type " + allCases.map(\.prefix).joined(separator: " ")
+        plainPlaceholder(among: allCases)
+    }
+
+    /// The plain placeholder listing only the prefixes in `modes`, those the bar offers now.
+    public static func plainPlaceholder(among modes: [Mode]) -> String {
+        "Search apps and commands, or type " + modes.map(\.prefix).joined(separator: " ")
     }
 
     /// The mode among `modes` whose prefix starts `text`; the longest prefix wins (`?=` over `?`).

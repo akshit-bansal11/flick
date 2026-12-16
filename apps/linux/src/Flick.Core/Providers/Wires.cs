@@ -66,6 +66,11 @@ internal sealed class AnthropicWire : IWireStream
             throw ProviderException.Decode("last message must be from the user");
         }
 
+        if (request.Messages.Any(m => m.Videos.Count > 0))
+        {
+            throw ProviderException.Decode("video input is not supported");
+        }
+
         var messages = new JsonArray();
         foreach (var message in request.Messages)
         {
@@ -260,10 +265,10 @@ internal sealed class OpenAiWire : IWireStream
         _ => "assistant",
     };
 
-    // A turn: the plain string, or the text part then one image_url part per image.
+    // A turn: the plain string, or the text part, then one image_url part per image, then one video_url part per clip.
     private static JsonNode? Content(ChatMessage message)
     {
-        if (message.Images.Count == 0)
+        if (message.Images.Count == 0 && message.Videos.Count == 0)
         {
             return JsonValue.Create(message.Content);
         }
@@ -272,6 +277,11 @@ internal sealed class OpenAiWire : IWireStream
         foreach (var image in message.Images)
         {
             parts.Add(new JsonObject { ["type"] = "image_url", ["image_url"] = new JsonObject { ["url"] = $"data:image/png;base64,{image.Base64}" } });
+        }
+
+        foreach (var clip in message.Videos)
+        {
+            parts.Add(new JsonObject { ["type"] = "video_url", ["video_url"] = new JsonObject { ["url"] = $"data:video/mp4;base64,{clip.Base64}" } });
         }
 
         return parts;

@@ -63,10 +63,7 @@ internal static class SnipLook
     /// <summary>Gap between the pointer and the loupe.</summary>
     public const double LoupeGap = 24;
 
-    /// <summary>Placeholder lines while a translation runs.</summary>
-    public const int SkeletonLines = 6;
-
-    /// <summary>Milliseconds a toast card stays up unless the pointer is on it, and a Copy button shows "Copied".</summary>
+    /// <summary>Milliseconds a toast card stays up.</summary>
     public const int ToastMs = 1500;
 }
 
@@ -160,6 +157,47 @@ internal static class SnipGeometry
     /// <summary>The loupe's top-left: beside the pointer, flipped to the other side near the right and bottom edges.</summary>
     public static SnipPoint LoupePosition(SnipPoint p, SnipSize screen) =>
         new(Beside(p.X, LoupeBox.W, screen.W), Beside(p.Y, LoupeBox.H, screen.H));
+
+    /// <summary>
+    /// The window frames (desktop pixels, front first) as overlay rectangles over a capture of <paramref name="width"/> by
+    /// <paramref name="height"/> pixels at <paramref name="origin"/>: each clipped to the capture, in logical pixels; frames wholly off it
+    /// are dropped, so a window on another monitor never shows.
+    /// </summary>
+    public static List<SnipRect> WindowsOnScreen(IReadOnlyList<SnipPixelRect> frames, (int X, int Y) origin, int width, int height, double scale)
+    {
+        List<SnipRect> windows = [];
+        if (!double.IsFinite(scale) || scale <= 0)
+        {
+            return windows;
+        }
+
+        foreach (var f in frames)
+        {
+            var (x0, y0) = (Math.Max(f.X - origin.X, 0), Math.Max(f.Y - origin.Y, 0));
+            var (x1, y1) = (Math.Min(f.X + f.W - origin.X, width), Math.Min(f.Y + f.H - origin.Y, height));
+            if (x1 - x0 >= MinSide && y1 - y0 >= MinSide)
+            {
+                windows.Add(new SnipRect(x0 / scale, y0 / scale, (x1 - x0) / scale, (y1 - y0) / scale));
+            }
+        }
+
+        return windows;
+    }
+
+    /// <summary>The index of the first (front-most) window holding <paramref name="p"/>, or null (<c>windowAt</c> of geometry.ts).</summary>
+    public static int? WindowAt(IReadOnlyList<SnipRect> windows, SnipPoint p)
+    {
+        for (var i = 0; i < windows.Count; i++)
+        {
+            var r = windows[i];
+            if (p.X >= r.X && p.X < r.X + r.W && p.Y >= r.Y && p.Y < r.Y + r.H)
+            {
+                return i;
+            }
+        }
+
+        return null;
+    }
 
     // Math.Clamp throws when the bounds cross (a selection wider than the screen); this returns the high bound, as min(max()) does in the Mac port.
     private static double Clamp(double v, double lo, double hi) => Math.Min(Math.Max(v, lo), hi);

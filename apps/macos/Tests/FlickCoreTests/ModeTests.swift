@@ -29,3 +29,21 @@ final class ModeTests: XCTestCase {
         }
     }
 }
+
+final class LiveSourcesTests: XCTestCase {
+    func testAskNeedsAnEnabledProviderAndTheModeOn() {
+        var config = Config()
+        let running = ["math", "translate"]
+        XCTAssertEqual(Mode.liveSources(config, running: running), ["math"])
+        config.providers.entries["ollama"]?.enabled = true
+        XCTAssertEqual(Mode.liveSources(config, running: running), ["math", "translate", "ask"])
+        config.modes.query.enabled = false
+        XCTAssertEqual(Mode.liveSources(config, running: running), ["math", "translate"])
+        XCTAssertEqual(Mode.liveSources(Config(), running: []), [])
+    }
+
+    func testThePlainPlaceholderListsOnlyTheOfferedPrefixes() {
+        let offered = Mode.available(["apps", "math"])
+        XCTAssertEqual(Mode.plainPlaceholder(among: offered), "Search apps and commands, or type / =")
+    }
+}

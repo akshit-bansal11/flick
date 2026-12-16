@@ -191,8 +191,7 @@ internal abstract record LauncherEffect
     /// <param name="Attachment">Text captured by Explain this, sent after the question; null when none.</param>
     /// <param name="Effort">The effort level; null is auto.</param>
     /// <param name="ThinkingMode">The chosen thinking mode; null uses the hub's order.</param>
-    /// <param name="Image">A snip sent with the question; null when none.</param>
-    public sealed record Ask(int Token, string Text, string? Attachment = null, string? Effort = null, string? ThinkingMode = null, PngImage? Image = null) : LauncherEffect;
+    public sealed record Ask(int Token, string Text, string? Attachment = null, string? Effort = null, string? ThinkingMode = null) : LauncherEffect;
 
     /// <summary>Cancel the ask with this token.</summary>
     public sealed record CancelAsk(int Token) : LauncherEffect;

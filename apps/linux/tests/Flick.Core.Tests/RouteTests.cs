@@ -73,7 +73,6 @@ public sealed class RouteTests
         await new ProviderHub([provider]).AskPinned(request, provider, events.Add, TestContext.Current.CancellationToken);
 
         Assert.Single(provider.Requests.Single().Messages.Single().Images);
-        Assert.DoesNotContain(events, e => e is HubEvent.TextOnly);
     }
 
     [Fact]

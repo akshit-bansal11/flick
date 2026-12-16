@@ -72,12 +72,6 @@ public sealed class ProviderVectorTests
         {
             Assert.Equal("W", row[0]);
 
-            // Video turns arrive with the Linux AI cards (parity LX20); the Rust side already pins them.
-            if (row[7].Contains("\"videos\"", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
             var wire = row[1] == "anthropic" ? WireKind.Anthropic : WireKind.OpenAi;
             var spec = new ProviderSpec("vector", wire, new Uri("https://example.test/v1"), row[2], null, bool.Parse(row[3]));
             var request = new ChatRequest(Messages(row[7]), row[4] == "-" ? null : row[4], int.Parse(row[5], System.Globalization.CultureInfo.InvariantCulture), row[6] == "-" ? null : row[6]);
@@ -143,7 +137,8 @@ public sealed class ProviderVectorTests
                 _ => ChatRole.Assistant,
             };
             var images = node["images"] is JsonArray list ? list.Select(i => new PngImage(i!.GetValue<string>())).ToList() : [];
-            messages.Add(new ChatMessage(role, node["content"]!.GetValue<string>(), images));
+            var videos = node["videos"] is JsonArray clips ? clips.Select(c => new VideoClip(c!.GetValue<string>())).ToList() : [];
+            messages.Add(new ChatMessage(role, node["content"]!.GetValue<string>(), images) { Videos = videos });
         }
 
         return messages;

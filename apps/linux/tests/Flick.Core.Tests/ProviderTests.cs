@@ -193,16 +193,27 @@ public sealed class ProviderTests
     }
 
     [Fact]
-    public async Task TheHubTimesOutAWaitForTheFirstTokenAndDropsImagesForTextModels()
+    public async Task TheHubTimesOutAWaitForTheFirstTokenAndSendsMediaAsGiven()
     {
         var silent = new FakeProvider("a", hang: true, model: "gpt-4o");
         var text = new FakeProvider("b", text: "ok", model: "llama3.1");
-        var request = new ChatRequest([new ChatMessage(ChatRole.User, "look", [new PngImage("AAAA")])], null);
+        var request = new ChatRequest([new ChatMessage(ChatRole.User, "look", [new PngImage("AAAA")]) { Videos = [new VideoClip("BBBB")] }], null);
         var events = await Ask(new ProviderHub([silent, text], TimeSpan.FromMilliseconds(50)), request);
         Assert.Equal(new HubEvent.Fallback("a", "b", "timed out waiting for first token"), events[1]);
-        Assert.Contains(new HubEvent.TextOnly("b"), events);
-        Assert.Empty(text.Requests.Single().Messages.Single().Images);
+        Assert.Single(text.Requests.Single().Messages.Single().Images);
+        Assert.Single(text.Requests.Single().Messages.Single().Videos);
         Assert.Single(silent.Requests.Single().Messages.Single().Images);
+    }
+
+    [Fact]
+    public void AVideoClipPrintsItsLengthOnlyAndAnthropicRefusesVideo()
+    {
+        Assert.Equal("VideoClip(10 bytes b64)", new VideoClip("SECRETDATA").ToString());
+        var spec = new ProviderSpec("a", WireKind.Anthropic, new Uri("https://example.test/v1"), "m", null, false);
+        var request = new ChatRequest([new ChatMessage(ChatRole.User, "see", []) { Videos = [new VideoClip("AAAA")] }], null);
+        var error = Assert.Throws<ProviderException>(() => AnthropicWire.Body(spec, request));
+        Assert.Equal(ProviderErrorKind.Decode, error.Kind);
+        Assert.Contains("video input is not supported", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

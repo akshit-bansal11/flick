@@ -77,6 +77,20 @@ public final class ProviderHub: @unchecked Sendable {
         _ request: ChatRequest, first: ChatProvider? = nil, emit: @escaping @Sendable (HubEvent) -> Void
     ) async {
         let order = first.map { lead in [lead] + providers.filter { $0.spec.id != lead.spec.id } } ?? providers
+        await drive(order, request, pinned: false, emit: emit)
+    }
+
+    /// Asks exactly `provider` with the request's effort: no fallback, media sent as given. Every failure, before or
+    /// after text, ends with `provider_error` carrying the provider's own message, never `all_failed`.
+    public func askPinned(
+        _ request: ChatRequest, _ provider: ChatProvider, emit: @escaping @Sendable (HubEvent) -> Void
+    ) async {
+        await drive([provider], request, pinned: true, emit: emit)
+    }
+
+    private func drive(
+        _ order: [ChatProvider], _ request: ChatRequest, pinned: Bool, emit: @escaping @Sendable (HubEvent) -> Void
+    ) async {
         guard let lead = order.first else {
             emit(.error(code: "no_provider", message: "no provider is enabled"))
             return
@@ -102,6 +116,10 @@ public final class ProviderHub: @unchecked Sendable {
                 failure = .network("request failed")
             }
             if Task.isCancelled {
+                return
+            }
+            if pinned {
+                emit(.error(code: "provider_error", message: failure.description))
                 return
             }
             if progress.withLock({ $0.text }) {

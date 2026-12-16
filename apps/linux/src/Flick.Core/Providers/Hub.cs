@@ -13,9 +13,6 @@ internal abstract record HubEvent
     /// <summary>Moved on to the next provider before any text arrived. <paramref name="Reason"/> holds no secret or body.</summary>
     internal sealed record Fallback(string From, string To, string Reason) : HubEvent;
 
-    /// <summary>The request carried images but this provider's model has no vision, so they were dropped.</summary>
-    internal sealed record TextOnly(string Provider) : HubEvent;
-
     /// <summary>The model is reasoning.</summary>
     internal sealed record Thinking : HubEvent;
 
@@ -30,8 +27,8 @@ internal abstract record HubEvent
 }
 
 /// <summary>
-/// The enabled providers in fallback order (<c>hub.rs</c>): the first gets the chosen effort and later ones auto; images are dropped for
-/// a model without vision; a provider that fails before any text with a connect error, a timeout, 429 or 5xx hands over to the next; no
+/// The enabled providers in fallback order (<c>hub.rs</c>): the first gets the chosen effort and later ones auto; images and video go as
+/// given (no vision guess); a provider that fails before any text with a connect error, a timeout, 429 or 5xx hands over to the next; no
 /// first delta within <see cref="FirstTokenTimeout"/> is a timeout; cancelling stops everything and emits nothing more.
 /// </summary>
 internal sealed class ProviderHub
@@ -109,7 +106,7 @@ internal sealed class ProviderHub
         Run(first is null ? providers : [first, .. providers.Where(p => p.Spec.Id != first.Spec.Id)], request, emit, pinned: false, cancellationToken);
 
     /// <summary>
-    /// Asks exactly <paramref name="provider"/>, with the request's effort: no fallback, images sent as given. Every failure, before or after
+    /// Asks exactly <paramref name="provider"/>, with the request's effort: no fallback, media sent as given. Every failure, before or after
     /// text, ends with <c>provider_error</c> carrying the provider's own message; never <c>all_failed</c>.
     /// </summary>
     public Task AskPinned(ChatRequest request, IChatProvider provider, Action<HubEvent> emit, CancellationToken cancellationToken) =>
@@ -137,12 +134,6 @@ internal sealed class ProviderHub
             var provider = order[i];
             var id = provider.Spec.Id;
             var attempt = i > 0 ? request with { Effort = null } : request;
-            if (!pinned && attempt.Messages.Any(m => m.Images.Count > 0) && !ProviderRules.SupportsVision(provider.Spec.Wire, provider.Spec.Model))
-            {
-                attempt = attempt with { Messages = [.. attempt.Messages.Select(m => m with { Images = [] })] };
-                emit(new HubEvent.TextOnly(id));
-            }
-
             var started = false;
             var gotFirst = false;
             ProviderException failure;

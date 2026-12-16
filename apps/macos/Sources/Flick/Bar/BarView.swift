@@ -106,6 +106,7 @@ final class BarView: ThemedView {
         input.mode = state.mode
         input.text = state.input
         tabs.modes = Mode.available(state.enabledSources)
+        input.offered = tabs.modes
         tabs.selected = state.mode
         let asking = state.mode == .query
         let translating = state.mode == .translate
