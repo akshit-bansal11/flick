@@ -31,6 +31,16 @@ public enum SnipGroups {
             fn: .record, title: "Record",
             description: "Records an area, a window or the screen to the capture folder as fragmented MP4.",
             keys: ["record_enabled", "record_hotkey", "record_area", "record_sound", "record_format"]),
+        SnipGroup(
+            fn: .aiText, title: "Text to AI",
+            description: "Reads the text in an area or a window on this Mac, then sends it with your prompt to the "
+                + "Text to AI model (Settings > Models). Nothing is sent until you run it.",
+            keys: ["ai_text_enabled", "ai_text_hotkey", "ai_text_prompt"]),
+        SnipGroup(
+            fn: .aiShot, title: "Screenshot to AI",
+            description: "Sends the full-size image with your prompt to the Screenshot to AI model "
+                + "(Settings > Models). Nothing is sent until you run it.",
+            keys: ["ai_shot_enabled", "ai_shot_hotkey", "ai_shot_prompt", "ai_shot_area"]),
     ]
 
     /// The colour the Copy colour examples are written in (dodger blue, as on Windows).
@@ -38,7 +48,8 @@ public enum SnipGroups {
 
     /// The line under "Translate into".
     public static let translateNote =
-        "Used by Translate (?=) in the bar. It needs a provider; add one in AI providers."
+        "Used by Translate (?=) in the bar and as {language} in the AI prompts. It needs a provider; add one in "
+        + "Providers."
 
     /// The fields a section draws under its switch and hotkey, from `schema`, in the group's order. Screenshot's
     /// format offers only `formats` (what ImageIO writes here), and Record's offers only `recordFormats`.

@@ -75,8 +75,81 @@ struct SnipCardBuilder {
         widthOverride = x + size.width + pad
     }
 
-    /// A dialog: header, body, footer.
-    mutating func dialog(_ state: SnipState) {
+    /// Adds wrapped text at `x`, `startY` inside `colWidth`, capped at `maxHeight`, and returns the bottom edge.
+    private mutating func columnText(
+        _ run: NSAttributedString, x: CGFloat, y startY: CGFloat, width colWidth: CGFloat, maxHeight: CGFloat
+    ) -> CGFloat {
+        let height = min(SnipCardBuilder.height(run, colWidth), maxHeight)
+        pieces.append(.text(run, NSRect(x: x, y: startY, width: colWidth, height: height)))
+        return startY + height
+    }
+
+    /// A column's heading label, returning the y below it.
+    private mutating func columnHeading(_ title: String, x: CGFloat, y startY: CGFloat, width colWidth: CGFloat)
+        -> CGFloat
+    {
+        let heading = Draw.attributed(title, Fonts.ui(Tokens.Typography.caption, .semibold), palette.muted)
+        let height = SnipCardBuilder.height(heading, colWidth)
+        pieces.append(.text(heading, NSRect(x: x, y: startY, width: colWidth, height: height)))
+        return startY + height + Tokens.Space.sp3
+    }
+
+    /// Placeholder lines shown while an AI job runs, returning the bottom edge.
+    private mutating func skeleton(label: String, x: CGFloat, y startY: CGFloat, width colWidth: CGFloat) -> CGFloat {
+        var cursor = startY
+        let status = Draw.attributed(label, caption, palette.muted)
+        let statusHeight = SnipCardBuilder.height(status, colWidth)
+        pieces.append(.text(status, NSRect(x: x, y: cursor, width: colWidth, height: statusHeight)))
+        cursor += statusHeight + Tokens.Space.sp4
+        let barHeight = (Tokens.Typography.bodyLine * 0.6).rounded()
+        let barGap = Tokens.Space.sp3
+        for index in 0..<Tokens.Snip.skeletonLines {
+            let barWidth = index == Tokens.Snip.skeletonLines - 1 ? colWidth * 0.65 : colWidth
+            let rect = NSRect(x: x, y: cursor, width: barWidth, height: barHeight)
+            pieces.append(.fill(palette.surface, rect, radius: Tokens.Radius.key))
+            cursor += barHeight + barGap
+        }
+        return cursor - barGap
+    }
+
+    /// Renders model output through `AnswerMarkdown` (inline bold, italic, code, safe http/https links).
+    private func markdown(_ text: String) -> NSAttributedString {
+        let out = NSMutableAttributedString()
+        for run in AnswerMarkdown.runs(text) {
+            var font =
+                run.code
+                ? Fonts.ui(Tokens.Typography.body)
+                : Fonts.prose(Tokens.Typography.body, run.strong ? .semibold : .regular)
+            if run.emphasis {
+                font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
+            }
+            var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: palette.text]
+            if let link = run.link {
+                attributes[.link] = link
+                attributes[.foregroundColor] = palette.accentText
+            }
+            out.append(NSAttributedString(string: run.text, attributes: attributes))
+        }
+        return out
+    }
+
+    /// Draws the thumbnail scaled uniformly inside `colWidth` by `maxHeight`, returning the bottom edge.
+    private mutating func thumbnail(
+        _ image: NSImage, x: CGFloat, y startY: CGFloat, width colWidth: CGFloat, maxHeight: CGFloat
+    ) -> CGFloat {
+        let natural = image.size
+        guard natural.width > 0, natural.height > 0 else { return startY }
+        let ratio = min(colWidth / natural.width, maxHeight / natural.height, 1)
+        let size = NSSize(width: (natural.width * ratio).rounded(), height: (natural.height * ratio).rounded())
+        let rect = NSRect(origin: NSPoint(x: x, y: startY), size: size)
+        let hairline = Tokens.Size.hairline
+        pieces.append(.fill(palette.line, rect.insetBy(dx: -hairline, dy: -hairline), radius: Tokens.Radius.key))
+        pieces.append(.image(image, rect))
+        return rect.maxY
+    }
+
+    /// The card's header row: title on the left, Close on the right.
+    private mutating func header(_ state: SnipState) {
         y = pad
         button("Close", .close, hint: "esc")
         let titleFont = Fonts.prose(Tokens.Typography.title, .semibold)
@@ -87,11 +160,74 @@ struct SnipCardBuilder {
         let titleRect = NSRect(x: pad, y: rowMid - titleLine / 2, width: titleWidth, height: titleLine)
         pieces.append(.text(title, titleRect))
         y += Tokens.Size.group + gap
+    }
+
+    /// A dialog: header, body, footer.
+    mutating func dialog(_ state: SnipState) {
+        header(state)
         if let error = state.error {
             paragraph(error.message, body, palette.text)
             y += gap
         }
         footer()
+        y += pad
+    }
+
+    /// An AI card: Original and Result side by side (stacked on narrow displays), skeleton while working, then
+    /// markdown result, disclosure and Copy result.
+    mutating func aiDialog(_ state: SnipState) {
+        header(state)
+        let stacked = width < Tokens.Snip.aiStackBelow
+        let colGap = Tokens.Space.sp8
+        let colWidth = stacked ? inner : (inner - colGap) / 2
+        let maxColHeight = max(Tokens.Typography.bodyLine * 4, CGFloat(state.screen.h) * 0.5)
+        let answer: SnipAiResult?
+        if case .ai(let value) = state.result {
+            answer = value
+        } else {
+            answer = nil
+        }
+
+        let top = y
+        let leftX = pad
+        var leftY = columnHeading("Original", x: leftX, y: top, width: colWidth)
+        if let answer {
+            if let image = ui.thumbnail {
+                leftY = thumbnail(
+                    image, x: leftX, y: leftY, width: colWidth, maxHeight: min(colWidth, Tokens.Snip.thumbMaxHeight))
+            } else {
+                leftY = columnText(
+                    Draw.attributed(answer.original, body, palette.text), x: leftX, y: leftY, width: colWidth,
+                    maxHeight: maxColHeight)
+            }
+        } else {
+            leftY = skeleton(label: SnipCard.doing(state.fn), x: leftX, y: leftY, width: colWidth)
+        }
+
+        let rightX = stacked ? pad : pad + colWidth + colGap
+        let rightTop = stacked ? leftY + gap : top
+        var rightY = columnHeading("Result", x: rightX, y: rightTop, width: colWidth)
+        if let answer {
+            rightY = columnText(
+                markdown(answer.result), x: rightX, y: rightY, width: colWidth, maxHeight: maxColHeight)
+        } else {
+            rightY = skeleton(label: SnipCard.waiting(model: state.aiModel), x: rightX, y: rightY, width: colWidth)
+        }
+
+        let bodyBottom = max(leftY, rightY)
+        if !stacked {
+            let dividerX = pad + colWidth + colGap / 2
+            let rule = NSRect(x: dividerX, y: top, width: Tokens.Size.hairline, height: bodyBottom - top)
+            pieces.append(.fill(palette.line, rule, radius: 0))
+        }
+        y = bodyBottom + gap
+        if let answer {
+            paragraph(answer.disclosure, caption, palette.muted)
+            y += gap
+            footer()
+        } else {
+            y -= gap
+        }
         y += pad
     }
 
@@ -104,8 +240,11 @@ struct SnipCardBuilder {
         var left = pad
         for index in 0..<actions.count {
             let primary = index == 0
-            let hint = primary ? "enter" : nil
-            let rect = button(actions[index].label, .action(index), primary: primary, hint: hint, left: left)
+            let action = actions[index]
+            let isCopied = action == .copyResult && ui.copied
+            let label = isCopied ? "Copied" : action.label
+            let hint = primary && !isCopied ? "enter" : nil
+            let rect = button(label, .action(index), primary: primary, hint: hint, left: left)
             left = rect.maxX + Tokens.Space.sp4
         }
         y += Tokens.Size.group

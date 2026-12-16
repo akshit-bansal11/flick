@@ -106,9 +106,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.tray?.setRecording(tip != nil)
         }
         self.recording = recording
-        let overlay = SnipOverlay(palette: palette, jobs: SnipJobs(config: config), recording: recording)
+        let ai = SnipAI(
+            config: config, providers: providers,
+            snipRunning: {
+                features.get("snip") != nil && (config.current.features["snip"]?["enabled"]?.bool ?? true)
+            })
+        let overlay = SnipOverlay(palette: palette, jobs: SnipJobs(config: config, ai: ai), recording: recording)
         overlay.notice = { [weak controller] message in controller?.notice(message) }
-        overlay.openProviders = { [weak self] in self?.settings?.show(section: "providers") }
+        overlay.openSettings = { [weak self] section in self?.settings?.show(section: section) }
         snip = overlay
         registerSnipHotkeys(config.current, features: features)
         let starter = SnipStart { [weak overlay] fn in await overlay?.start(fn) }

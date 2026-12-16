@@ -201,7 +201,8 @@ enum SnipPage {
         var views: [NSView] = [
             kit.header(
                 .snip, title: "Snip",
-                summary: "Copy text, take a screenshot, copy a colour or record the screen. \(permission)")
+                summary: "Copy text, take a screenshot, copy a colour or record the screen. "
+                    + "Optional AI functions are off until turned on. \(permission)")
         ]
         views.append(captureFolder(context))
         guard let snip = context.data.feature("snip") else { return views }
@@ -263,6 +264,29 @@ enum SnipPage {
                     model.drafts[draftKey] = nil
                     model.setSnipOption(key, .integer(number))
                 })
+        case .longText(let placeholder):
+            let draftKey = "snip.\(key)"
+            let area = TextAreaField(
+                context.text(draftKey, form.text(key)), placeholder: placeholder, label: field.label,
+                palette: kit.palette)
+            area.onChange = { model.drafts[draftKey] = $0 }
+            let save = kit.button("Save", label: "Save \(field.label)") {
+                let typed = context.text(draftKey, form.text(key))
+                if typed.unicodeScalars.count > SchemaCheck.maxLongText {
+                    model.errors[draftKey] = "\(field.label): at most \(SchemaCheck.maxLongText) characters"
+                    model.changed?()
+                    return
+                }
+                model.drafts[draftKey] = nil
+                model.setSnipOption(key, .string(typed))
+            }
+            var body: [NSView] = []
+            if !field.help.isEmpty {
+                body.append(kit.note(field.help))
+            }
+            body.append(area)
+            body += context.failure("snip.\(key)")
+            return kit.row(field.label, summary: summary, controls: [save], body: body)
         default:
             controls.append(kit.mono(form.text(key)))
         }

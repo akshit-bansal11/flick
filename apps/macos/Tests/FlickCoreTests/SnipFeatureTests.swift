@@ -11,14 +11,15 @@ final class FakeSnipStarter: SnipStarter {
     }
 }
 
-/// `crates/features/src/snip.rs` tests and the D, L, O and K rows of `vectors/snip.txt`, for the functions the Mac
-/// has (Copy text, Screenshot, Copy colour).
+/// `crates/features/src/snip.rs` tests and the D, L, O, K and P rows of `vectors/snip.txt`, for the functions the Mac
+/// has (Copy text, Screenshot, Copy colour, Record, Text to AI, Screenshot to AI).
 final class SnipFeatureTests: XCTestCase {
-    /// The keys this app reads; rows for the AI functions are not asserted yet.
+    /// The keys this app reads; rows for Recording to AI (`ai_video_*`, MA24) are not asserted yet.
     private static let ported = [
         "text_enabled", "text_hotkey", "shot_enabled", "shot_hotkey", "shot_area", "shot_format", "shot_quality",
         "colour_enabled", "colour_hotkey", "colour_format", "record_enabled", "record_hotkey", "record_area",
-        "record_sound", "record_format", "folder", "target_language",
+        "record_sound", "record_format", "ai_text_enabled", "ai_text_hotkey", "ai_text_prompt",
+        "ai_shot_enabled", "ai_shot_hotkey", "ai_shot_prompt", "ai_shot_area", "folder", "target_language",
     ]
 
     /// A key's value as the vectors write it (`-` for empty).
@@ -31,7 +32,10 @@ final class SnipFeatureTests: XCTestCase {
             "colour_format": o.colourFormat, "record_enabled": String(o.recordEnabled),
             "record_hotkey": o.recordHotkey, "record_area": o.recordArea.rawValue,
             "record_sound": o.recordSound.rawValue, "record_format": o.recordFormat,
-            "folder": o.folder, "target_language": o.targetLanguage,
+            "ai_text_enabled": String(o.aiTextEnabled), "ai_text_hotkey": o.aiTextHotkey,
+            "ai_text_prompt": o.aiTextPrompt, "ai_shot_enabled": String(o.aiShotEnabled),
+            "ai_shot_hotkey": o.aiShotHotkey, "ai_shot_prompt": o.aiShotPrompt,
+            "ai_shot_area": o.aiShotArea.rawValue, "folder": o.folder, "target_language": o.targetLanguage,
         ]
         return all[key].map { $0.isEmpty ? "-" : $0 }
     }
@@ -93,6 +97,48 @@ final class SnipFeatureTests: XCTestCase {
         }
     }
 
+    func testRenderPromptFollowsTheVectors() throws {
+        var checked = 0
+        for row in try Vectors.rows("snip.txt") where row[0] == "P" {
+            guard let fn = SnipFn(rawValue: row[1]) else { continue }
+            let prompt = row[2] == "-" ? "" : row[2]
+            let got = SnipOptions.renderPrompt(fn, prompt: prompt, language: row[3])
+            XCTAssertEqual(got.isEmpty ? "-" : got, row[4], row.joined(separator: " | "))
+            checked += 1
+        }
+        XCTAssertEqual(checked, 9)
+    }
+
+    func testAiDefaultsOffAndHotkeysMatchSpec() {
+        let options = SnipOptions()
+        XCTAssertFalse(options.aiTextEnabled)
+        XCTAssertFalse(options.aiShotEnabled)
+        XCTAssertEqual(options.aiTextHotkey, "")
+        XCTAssertEqual(options.aiShotHotkey, "Alt+Shift+A")
+        XCTAssertEqual(options.aiShotArea, .rectangle)
+        XCTAssertEqual(options.aiTextPrompt, "")
+        XCTAssertEqual(options.aiShotPrompt, "")
+        XCTAssertEqual(
+            options.prompt(.aiText), "Translate the following text into English. Reply with only the translation.")
+        XCTAssertEqual(
+            options.prompt(.aiShot), "Translate the text in this image into English. Reply with only the translation.")
+        let enabled = SnipOptions(TomlTable(["ai_text_enabled": .bool(true), "ai_shot_enabled": .bool(true)]))
+        XCTAssertEqual(enabled.hotkeys.map(\.fn), [.text, .shot, .colour, .record, .aiShot])
+        XCTAssertEqual(HotkeyRules.display(enabled.aiShotHotkey), "Option+Shift+A")
+    }
+
+    func testLongTextValidationCapsAt4000Characters() {
+        let ok = String(repeating: "a", count: SchemaCheck.maxLongText)
+        let tooLong = String(repeating: "a", count: SchemaCheck.maxLongText + 1)
+        XCTAssertNoThrow(try SchemaCheck.validate(schema, TomlTable(["ai_text_prompt": .string(ok)])))
+        XCTAssertThrowsError(try SchemaCheck.validate(schema, TomlTable(["ai_text_prompt": .string(tooLong)])))
+        XCTAssertThrowsError(try SchemaCheck.validate(schema, TomlTable(["ai_shot_prompt": .integer(3)])))
+        var form = SchemaFormModel(schema: schema, options: TomlTable(["ai_text_prompt": .string(tooLong)]))
+        XCTAssertEqual(form.validate(), "Prompt: at most 4000 characters")
+        form.setText("ai_text_prompt", ok)
+        XCTAssertNil(form.validate())
+    }
+
     func testDefaultsAreOptionShiftLetters() {
         let options = SnipOptions()
         XCTAssertEqual(options.hotkeys.map(\.fn), [.text, .shot, .colour, .record])
@@ -135,19 +181,30 @@ final class SnipFeatureTests: XCTestCase {
         XCTAssertEqual(feature.query(commandInput("eyedropper")).map(\.title), ["Copy a colour"])
         XCTAssertEqual(feature.query(commandInput("record")).map(\.title), ["Record the screen"])
         XCTAssertTrue(feature.query(commandInput("translate")).isEmpty)
+        XCTAssertTrue(feature.query(commandInput("text to ai")).isEmpty)
+        XCTAssertTrue(feature.query(commandInput("screenshot to ai")).isEmpty)
         XCTAssertTrue(feature.query(commandInput("")).isEmpty)
         let config = Config()
         var off = config
-        off.features["snip"] = TomlTable(["shot_enabled": .bool(false), "record_enabled": .bool(false)])
+        off.features["snip"] = TomlTable([
+            "shot_enabled": .bool(false), "record_enabled": .bool(false),
+            "ai_text_enabled": .bool(true), "ai_shot_enabled": .bool(true),
+        ])
         let ctx = FeatureCtx(config: ConfigBox(off), store: nil, events: NullEvents(), tasks: TaskScope())
         let shot = { feature.query(commandInput("screenshot")).contains { $0.id == "snip:shot" } }
         let record = { feature.query(commandInput("record")).contains { $0.id == "snip:record" } }
+        let aiText = { feature.query(commandInput("text to ai")).contains { $0.id == "snip:ai_text" } }
+        let aiShot = { feature.query(commandInput("screenshot to ai")).contains { $0.id == "snip:ai_shot" } }
         XCTAssertNoThrow(try feature.start(ctx))
         XCTAssertFalse(shot())
         XCTAssertFalse(record())
+        XCTAssertTrue(aiText())
+        XCTAssertTrue(aiShot())
         feature.stop()
         XCTAssertTrue(shot())
         XCTAssertTrue(record())
+        XCTAssertFalse(aiText())
+        XCTAssertFalse(aiShot())
     }
 
     func testARowStartsItsFunctionAndHidesTheBar() async throws {

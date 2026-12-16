@@ -59,12 +59,13 @@ final class SnipOverlay {
     private var running: Task<Void, Never>?
     private var capturing: Task<Void, Never>?
     private var toastTimer: Task<Void, Never>?
+    private var copiedTimer: Task<Void, Never>?
     private var card = SnipCardUi()
 
     /// Shows a line in the bar: why no snip could start.
     var notice: ((String) -> Void)?
-    /// Opens Settings at AI providers (the card's Set up a provider).
-    var openProviders: (() -> Void)?
+    /// Opens Settings at a section (`providers`, `models`).
+    var openSettings: ((String) -> Void)?
 
     init(palette: Palette, jobs: SnipJobs, recording: Recording) {
         self.jobs = jobs
@@ -112,9 +113,9 @@ final class SnipOverlay {
         let size = SnipSize(w: Double(frame.width), h: Double(frame.height))
         let options = SnipOptions(jobs.config.current)
         let area = options.area(fn)
-        let whole = area == .screen
+        let whole = area == .screen && fn != .aiShot
         // Frames are read before the overlay shows; bounds need no permission and titles are never read.
-        let picked = fn == .colour || whole ? [] : WindowFrames.entries(on: display)
+        let picked = fn == .colour || area == .screen ? [] : WindowFrames.entries(on: display)
         let start = SnipEvent.start(
             fn: fn, screen: size, area: area, windows: picked.map(\.rect), colourFormat: options.colourFormat)
         if fn == .record {
@@ -187,7 +188,8 @@ final class SnipOverlay {
         capturing?.cancel()
         running?.cancel()
         toastTimer?.cancel()
-        (capturing, running, toastTimer) = (nil, nil, nil)
+        copiedTimer?.cancel()
+        (capturing, running, toastTimer, copiedTimer) = (nil, nil, nil, nil)
         panel.orderOut(nil)
         shot = nil
         recordDisplay = nil
@@ -210,8 +212,13 @@ final class SnipOverlay {
             return
         }
         if state.job != before.job, state.phase == .working, let job = state.job {
+            copiedTimer?.cancel()
+            copiedTimer = nil
             card = SnipCardUi()
             run(job)
+        }
+        if case .ai(let answer) = state.result, state.result != before.result {
+            card.thumbnail = SnipAIRequest.decodeThumbnail(answer.thumbnail).flatMap(NSImage.init(data:))
         }
         if state.phase != before.phase && SnipCard.toast(state) != nil {
             scheduleToast()
@@ -297,9 +304,24 @@ final class SnipOverlay {
         case .fix(.again): dispatch(.again)
         case .fix(.force): dispatch(.retry(force: true))
         case .fix(.retry): dispatch(.retry(force: false))
-        case .fix(.provider):
+        case .fix(.provider), .fix(.providers):
             close()
-            openProviders?()
+            openSettings?("providers")
+        case .fix(.models):
+            close()
+            openSettings?("models")
+        case .copyResult:
+            guard case .ai(let answer) = state.result else { return }
+            opener.copy(answer.result)
+            card.copied = true
+            render()
+            copiedTimer?.cancel()
+            copiedTimer = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64(Tokens.Snip.copied * 1_000_000_000))
+                guard !Task.isCancelled, let self else { return }
+                self.card.copied = false
+                self.render()
+            }
         }
     }
 
@@ -361,6 +383,34 @@ final class SnipOverlay {
                 let read = await jobs.text(rect, shot: shot)
                 guard !Task.isCancelled else { return }
                 self?.textRead(job.id, read)
+            }
+        case .aiText:
+            guard let rect = job.rect else {
+                dispatch(.fail(.noSelection, id: job.id))
+                return
+            }
+            let jobs = self.jobs
+            if let model = jobs.modelLabel(for: .snipText) {
+                state = SnipReducer.reduce(state, .aiModel(id: job.id, model: model))
+            }
+            running = Task { [weak self] in
+                let answer = await jobs.aiText(rect, shot: shot)
+                guard !Task.isCancelled else { return }
+                self?.end(job.id, answer.map(SnipResult.ai))
+            }
+        case .aiShot:
+            guard let rect = job.rect else {
+                dispatch(.fail(.noSelection, id: job.id))
+                return
+            }
+            let jobs = self.jobs
+            if let model = jobs.modelLabel(for: .snipImage) {
+                state = SnipReducer.reduce(state, .aiModel(id: job.id, model: model))
+            }
+            running = Task { [weak self] in
+                let answer = await jobs.aiShot(rect, shot: shot, force: job.force)
+                guard !Task.isCancelled else { return }
+                self?.end(job.id, answer.map(SnipResult.ai))
             }
         }
     }

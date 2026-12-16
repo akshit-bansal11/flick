@@ -15,6 +15,8 @@ public enum SnipResult: Equatable, Sendable {
     case colour(SnipColourPick, text: String)
     /// A recording has started; the overlay closes with no card.
     case record
+    /// An AI function's answer, shown next to its original on the card.
+    case ai(SnipAiResult)
 }
 
 /// One piece of work for the shell: the reducer makes it, the overlay runs it.
@@ -79,6 +81,8 @@ public struct SnipState: Equatable, Sendable {
     public var result: SnipResult?
     /// Why the job failed.
     public var error: SnipError?
+    /// Model name shown in the working AI card while waiting for a reply.
+    public var aiModel: String?
     /// Esc or Close was pressed: the overlay hides once.
     public var closing = false
 
@@ -88,8 +92,8 @@ public struct SnipState: Equatable, Sendable {
     /// True while an area or a pixel is being chosen.
     public var picking: Bool { phase == .idle || phase == .selecting }
 
-    /// Whether a card (result, toast or error) is on screen.
-    public var showsCard: Bool { phase == .error || phase == .result }
+    /// Whether a card (result, toast, error or working AI card) is on screen.
+    public var showsCard: Bool { phase == .error || phase == .result || (phase == .working && fn.isAi) }
 }
 
 /// What the overlay feeds the reducer.
@@ -107,6 +111,8 @@ public enum SnipEvent: Equatable, Sendable {
     case key(KeyInput)
     /// Job `id` finished.
     case done(id: Int, result: SnipResult)
+    /// Sets the model name shown in the working AI card for job `id`.
+    case aiModel(id: Int, model: String)
     /// A job failed, or (with no id) the capture did.
     case fail(SnipError, id: Int?)
     /// The error card's Try again or Send anyway.
@@ -141,6 +147,7 @@ public enum SnipReducer {
         next.rect = rect
         next.result = nil
         next.error = nil
+        next.aiModel = nil
         next.job = SnipJob(
             id: (s.job?.id ?? 0) + 1, fn: s.fn, rect: rect, point: s.point, colourFormat: s.colourFormat,
             force: force, window: window)
@@ -261,7 +268,8 @@ public enum SnipReducer {
             next.screen = screen
             next.windows = windows
             next.point = fn == .colour ? middle(screen) : nil
-            return next
+            // Screenshot to AI of the whole screen sends at once; the overlay shows its answer.
+            return fn == .aiShot && next.area == .screen ? onScreen(next) : next
         case .down(let point):
             return down(s, point)
         case .move(let point):
@@ -281,8 +289,13 @@ public enum SnipReducer {
             guard s.job?.id == id, s.phase == .working else { return s }
             next.phase = .result
             next.result = result
+            next.aiModel = nil
             // A recording has started: no card, the overlay closes at once.
             return result == .record ? close(next) : next
+        case .aiModel(let id, let model):
+            guard s.job?.id == id, s.phase == .working else { return s }
+            next.aiModel = model
+            return next
         case .fail(let error, let id):
             if error.code == SnipError.cancelled.code || (id != nil && id != s.job?.id) {
                 return s
@@ -290,6 +303,7 @@ public enum SnipReducer {
             next.phase = .error
             next.anchor = nil
             next.error = error
+            next.aiModel = nil
             return next
         case .retry(let force):
             guard s.phase == .error, let job = s.job else { return s }
@@ -301,6 +315,7 @@ public enum SnipReducer {
             next.hover = nil
             next.result = nil
             next.error = nil
+            next.aiModel = nil
             return next
         case .close:
             return close(s)
@@ -308,15 +323,18 @@ public enum SnipReducer {
     }
 }
 
-/// An action on an error card; the first is Enter's.
+/// An action on a card; the first is Enter's.
 public enum SnipCardAction: Equatable, Sendable {
     /// An error's fix.
     case fix(SnipFix)
+    /// Copies an AI answer to the pasteboard.
+    case copyResult
 
     /// The button's name.
     public var label: String {
         switch self {
         case .fix(let fix): return fix.label
+        case .copyResult: return "Copy result"
         }
     }
 }
@@ -364,17 +382,48 @@ public enum SnipCard {
         case .shot: return "Screenshot: choose an area or a window"
         case .colour: return "Copy colour: choose a pixel"
         case .record: return "Record: choose an area or a window"
+        case .aiText: return "Text to AI: choose an area or a window"
+        case .aiShot: return "Screenshot to AI: choose an area or a window"
         }
     }
 
-    /// The error card's actions; the first is Enter's.
-    public static func actions(_ s: SnipState) -> [SnipCardAction] {
-        s.error?.fix.map { [.fix($0)] } ?? []
+    /// True when the card is an AI card (original next to result), including while the model works.
+    public static func isAi(_ s: SnipState) -> Bool {
+        guard s.error == nil else { return false }
+        if case .ai = s.result {
+            return true
+        }
+        return s.phase == .working && s.fn.isAi
     }
 
-    /// The error card's heading.
+    /// What the Original column says while an AI job runs.
+    public static func doing(_ fn: SnipFn) -> String {
+        fn == .aiShot ? "Sending the image\u{2026}" : "Reading the text\u{2026}"
+    }
+
+    /// What the Result column says while waiting for the model's answer.
+    public static func waiting(model: String?) -> String {
+        guard let model, !model.isEmpty else { return "Waiting for the answer\u{2026}" }
+        return "Waiting for \(model)\u{2026}"
+    }
+
+    /// The card's actions; the first is Enter's.
+    public static func actions(_ s: SnipState) -> [SnipCardAction] {
+        if let fix = s.error?.fix {
+            return [.fix(fix)]
+        }
+        if case .ai = s.result {
+            return [.copyResult]
+        }
+        return []
+    }
+
+    /// The card's heading: the error's, the AI function's label, or "Snip".
     public static func title(_ s: SnipState) -> String {
-        s.error != nil ? "Snip did not finish" : "Snip"
+        if s.error != nil {
+            return "Snip did not finish"
+        }
+        return isAi(s) ? s.fn.label : "Snip"
     }
 
     /// The toast line of a finished snip (`toastText`); `nil` while there is none.
@@ -384,7 +433,7 @@ public enum SnipCard {
         case .text(let lines): return "Copied \(lines) \(lines == 1 ? "line" : "lines")."
         case .shot(let path): return saved(URL(fileURLWithPath: path).lastPathComponent)
         case .colour(_, let text): return "Copied \(text)"
-        case .record, nil: return nil
+        case .record, .ai, nil: return nil
         }
     }
 

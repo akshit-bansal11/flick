@@ -129,17 +129,25 @@ public struct SchemaFormModel: Equatable, Sendable {
 
     // MARK: saving
 
-    /// The first problem with the draft, worded as Windows words it; `nil` when it can be saved. Only numbers are
-    /// checked here; `Registry.setOptions` runs the full schema check.
+    /// The first problem with the draft, worded as Windows words it; `nil` when it can be saved. Numbers and
+    /// long-text lengths are checked here; `Registry.setOptions` runs the full schema check.
     public func validate() -> String? {
         for field in fields {
-            guard case .number(let min, let max, _) = field.kind else { continue }
-            guard let number = SchemaFormModel.double(draft[field.key]) else {
-                return "\(field.label): enter a number"
-            }
-            if number < min || number > max {
-                let range = "\(SchemaFormModel.plain(min)) and \(SchemaFormModel.plain(max))"
-                return "\(field.label): must be between \(range)"
+            switch field.kind {
+            case .number(let min, let max, _):
+                guard let number = SchemaFormModel.double(draft[field.key]) else {
+                    return "\(field.label): enter a number"
+                }
+                if number < min || number > max {
+                    let range = "\(SchemaFormModel.plain(min)) and \(SchemaFormModel.plain(max))"
+                    return "\(field.label): must be between \(range)"
+                }
+            case .longText:
+                if let text = draft[field.key]?.string, text.unicodeScalars.count > SchemaCheck.maxLongText {
+                    return "\(field.label): at most \(SchemaCheck.maxLongText) characters"
+                }
+            default:
+                continue
             }
         }
         return nil
