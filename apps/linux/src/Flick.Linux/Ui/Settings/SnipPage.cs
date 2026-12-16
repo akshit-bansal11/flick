@@ -32,10 +32,10 @@ internal static class SnipPage
 
         var options = SnipOptions.From(context.Config.Features.TryGetValue("snip", out var table) ? table : new TomlTable());
         parts.Add(Kit.Section(look, "Capture folder", "Screenshots and recordings are saved here.", [Folder(context, options)]));
-        parts.AddRange(SnipFeature.Linux.Select(fn => Kit.Section(look, fn.Label(), null, Function(context, options, fn))));
+        parts.AddRange(SnipFeature.Linux.Select(fn => Kit.Section(look, fn.Label(), Describe(fn), Function(context, options, fn))));
         parts.Add(Kit.Section(look, "Translate", null,
         [
-            Kit.Row(look, "Language", "The language Translate writes in.", controls:
+            Kit.Row(look, "Language", "The language Translate writes in, and {language} in the AI prompts.", controls:
             [
                 Choose(context, "Language", "target_language", SnipOptions.Languages, options.TargetLanguage),
             ]),
@@ -141,11 +141,57 @@ internal static class SnipPage
                     Choose(context, "Video format", "record_format", formats, formats.Contains(options.RecordFormat) ? options.RecordFormat : formats[0]),
                 ]));
                 break;
+            case SnipFn.AiText:
+                rows.Add(Prompt(context, fn, options.AiTextPrompt));
+                break;
+            case SnipFn.AiShot:
+                rows.Add(Prompt(context, fn, options.AiShotPrompt));
+                var shotWayland = Session.SnipWindowArea(Session.Current).Reason;
+                rows.Add(Kit.Row(look, "Area", shotWayland ?? "Rectangle drags a box, window picks a window, screen sends the whole screen at once.", controls:
+                [
+                    Choose(context, "Area", "ai_shot_area", SnipOptions.Areas, options.AiShotArea.Id()),
+                ]));
+                break;
+            case SnipFn.AiVideo:
+                rows.Add(Prompt(context, fn, options.AiVideoPrompt));
+                rows.Add(AreaRow(context, "ai_video_area", options.AiVideoArea));
+                break;
             default:
                 break;
         }
 
         return rows;
+    }
+
+    // The section text of each function (snipGroups.ts).
+    private static string? Describe(SnipFn fn) => fn switch
+    {
+        SnipFn.Record => "Records an area, a window or the screen to the capture folder. The same hotkey or Esc stops it.",
+        SnipFn.AiText => "Reads the text in an area, then sends it with your prompt to your model. Off until you turn it on.",
+        SnipFn.AiShot => "Sends the image of an area, as captured, with your prompt to your model. Off until you turn it on.",
+        SnipFn.AiVideo => "Records like Record, then sends the whole recording to your model when you stop. The whole recording goes to the provider: video cannot be checked for secrets. Off until you turn it on.",
+        _ => null,
+    };
+
+    // An AI function's prompt: several lines, saved with its button; empty sends the default shown as the placeholder.
+    private static Control Prompt(PageContext context, SnipFn fn, string current)
+    {
+        var look = context.Look;
+        var box = Kit.Area(look, current, fn.Label() + " prompt", fn.DefaultPrompt());
+        var save = Kit.Button(look, "Save", () =>
+        {
+            var text = box.Text ?? string.Empty;
+            if (text.EnumerateRunes().Count() > FieldKind.LongText.MaxLength)
+            {
+                context.Fail($"The prompt can be at most {FieldKind.LongText.MaxLength} characters.");
+                return;
+            }
+
+            context.Edit(c => SnipOptions.Store(c, fn.Id() + "_prompt", text), SettingsChange.Sources);
+        }, "Save " + fn.Label() + " prompt");
+        save.IsVisible = false;
+        box.TextChanged += (_, _) => save.IsVisible = (box.Text ?? string.Empty) != current;
+        return Kit.Row(look, "Prompt", SnipFeature.PromptHelp, body: box, controls: [save]);
     }
 
     // A recording's area: on Wayland the share dialog picks the screen or window, and a rectangle crops the screen picked there.

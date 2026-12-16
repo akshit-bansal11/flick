@@ -39,8 +39,9 @@ public class SnipFeatureTests
     public void LinuxBindsTheHotkeysOfItsFunctionsAndRecordClashes()
     {
         var config = AppConfig.Parse(string.Empty);
-        string[] ids = ["text_hotkey", "shot_hotkey", "colour_hotkey", "record_hotkey"];
-        Assert.Equal(ids, HotkeySettings.Bindings(config).Select(b => b.Id).TakeLast(4));
+        var ids = SnipFeature.Linux.Select(fn => fn.Id() + "_hotkey").ToList();
+        Assert.Equal(["text_hotkey", "shot_hotkey", "colour_hotkey", "record_hotkey"], ids.Take(4));
+        Assert.Equal(ids, HotkeySettings.Bindings(config).Select(b => b.Id).TakeLast(ids.Count));
         HotkeySettings.Set(string.Empty, "colour_hotkey", config);
         Assert.Equal(string.Empty, SnipOptions.From(config.Features["snip"]).Hotkey(SnipFn.Colour));
         Assert.Equal("This shortcut is used for Snip Record.", HotkeySettings.Validate("Alt+Shift+R", "shot_hotkey", config));

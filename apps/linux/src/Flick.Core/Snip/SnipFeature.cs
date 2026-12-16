@@ -183,6 +183,25 @@ internal sealed record SnipOptions
         };
     }
 
+    /// <summary>
+    /// The prompt <paramref name="fn"/> sends (<c>render_prompt</c>): <paramref name="prompt"/>, or the function's default when it is empty
+    /// or blank, with every <c>{language}</c> replaced by <paramref name="language"/>. Pinned by the P rows of <c>vectors/snip.txt</c>.
+    /// </summary>
+    public static string RenderPrompt(SnipFn fn, string prompt, string language) =>
+        (prompt.Trim() is { Length: > 0 } own ? own : fn.DefaultPrompt()).Replace("{language}", language, StringComparison.Ordinal);
+
+    /// <summary>The prompt AI function <paramref name="fn"/> sends, rendered with the target language.</summary>
+    public string Prompt(SnipFn fn) => RenderPrompt(
+        fn,
+        fn switch
+        {
+            SnipFn.AiText => AiTextPrompt,
+            SnipFn.AiShot => AiShotPrompt,
+            SnipFn.AiVideo => AiVideoPrompt,
+            _ => string.Empty,
+        },
+        TargetLanguage);
+
     /// <summary>Whether <paramref name="fn"/> is switched on.</summary>
     public bool Enabled(SnipFn fn) => On.TryGetValue(fn, out var on) ? on : !fn.IsAi();
 
@@ -205,9 +224,12 @@ internal sealed record SnipOptions
 internal sealed class SnipFeature(Availability availability, Func<SnipFn, string?> unavailable, Action<SnipFn> start) : IFeature
 {
     /// <summary>The functions Linux has so far, in row order.</summary>
-    public static IReadOnlyList<SnipFn> Linux { get; } = [SnipFn.Text, SnipFn.Shot, SnipFn.Colour, SnipFn.Record];
+    public static IReadOnlyList<SnipFn> Linux { get; } = [SnipFn.Text, SnipFn.Shot, SnipFn.Colour, SnipFn.Record, SnipFn.AiText, SnipFn.AiShot];
 
     private const string HotkeyHelp = "Empty means no hotkey; the Commands row still works.";
+
+    /// <summary>The help under every AI prompt.</summary>
+    public const string PromptHelp = "What the model is asked. {language} becomes the Translate into language. Empty means the default.";
     private const string AreaHelp = "Rectangle and window open the overlay (Tab switches between them). Screen takes the whole monitor at once.";
 
     private static readonly (SnipFn Fn, string Title, string[] Keywords)[] Rows =
@@ -262,22 +284,22 @@ internal sealed class SnipFeature(Availability availability, Func<SnipFn, string
         Choice("colour_format", "Colour format", "hex #1E90FF, rgb rgb(30, 144, 255) or oklch.", SnipOptions.ColourFormats),
         Switch(SnipFn.Record, "Records the screen to the capture folder, with no length limit. Press the hotkey again or Esc to stop."),
         Hotkey(SnipFn.Record),
-        Choice("record_area", "Area", AreaHelp, SnipOptions.Areas),
-        Choice("record_sound", "Sound", "mic, system or both.", SnipOptions.RecordSounds),
-        Choice("record_format", "Video format", "mp4 plays everywhere.", SnipOptions.RecordFormats),
-        Switch(SnipFn.AiText, "Sends the text read from the area and the prompt to the Text to AI model."),
+        Choice("record_area", "Area", "Rectangle and window open the overlay (Tab switches between them). Screen starts at once.", SnipOptions.Areas),
+        Choice("record_sound", "Sound", "mic is the default microphone, system is what your speakers play, both mixes them. Without the device the recording does not start.", SnipOptions.RecordSounds),
+        Choice("record_format", "Video format", "mp4 (H.264) plays everywhere. mp4-hevc is smaller but needs an HEVC encoder. The file is written while recording, so a crash keeps what was recorded.", SnipOptions.RecordFormats),
+        Switch(SnipFn.AiText, "Reads the text in the area on this computer, then sends that text and the prompt to the Text to AI model (Settings > Models). Nothing is sent until you run it; text that looks like a secret is never sent."),
         Hotkey(SnipFn.AiText),
         Prompt(SnipFn.AiText),
-        Switch(SnipFn.AiShot, "Sends the image of the area and the prompt to the Screenshot to AI model."),
+        Switch(SnipFn.AiShot, "Sends the image of the area, at full size, and the prompt to the Screenshot to AI model (Settings > Models). Nothing is sent until you run it; an image whose text looks like a secret is never sent."),
         Hotkey(SnipFn.AiShot),
         Prompt(SnipFn.AiShot),
-        Choice("ai_shot_area", "Area", AreaHelp, SnipOptions.Areas),
-        Switch(SnipFn.AiVideo, "Records, then sends the recording and the prompt to the Recording to AI model."),
+        Choice("ai_shot_area", "Area", "Rectangle and window open the overlay (Tab switches between them). Screen sends the whole monitor at once.", SnipOptions.Areas),
+        Switch(SnipFn.AiVideo, "Records like Record, then sends the whole recording, as recorded, and the prompt to the Recording to AI model (Settings > Models). A video cannot be checked for secrets. Always saved as mp4 (H.264), whatever the Record format; sound follows Record. Nothing is sent until you stop the recording."),
         Hotkey(SnipFn.AiVideo),
         Prompt(SnipFn.AiVideo),
-        Choice("ai_video_area", "Area", AreaHelp, SnipOptions.Areas),
-        new Field("folder", "Capture folder", new FieldKind.Path()) { Help = "Where screenshots are saved. Empty means your Pictures folder.", Default = JsonValue.Create(string.Empty) },
-        Choice("target_language", "Translate into", "Used by Translate (?=).", SnipOptions.Languages, SnipOptions.DefaultLanguage),
+        Choice("ai_video_area", "Area", "Rectangle and window open the overlay (Tab switches between them). Screen starts at once.", SnipOptions.Areas),
+        new Field("folder", "Capture folder", new FieldKind.Path()) { Help = "Where screenshots and recordings are saved. Empty means your Pictures folder.", Default = JsonValue.Create(string.Empty) },
+        Choice("target_language", "Translate into", "Used by Translate (?=) and as {language} in the AI prompts.", SnipOptions.Languages, SnipOptions.DefaultLanguage),
     ]);
 
     /// <inheritdoc />
@@ -338,7 +360,7 @@ internal sealed class SnipFeature(Availability availability, Func<SnipFn, string
         new(fn.Id() + "_hotkey", "Hotkey", new FieldKind.Text("Alt+Shift+Key")) { Help = HotkeyHelp, Default = JsonValue.Create(SnipOptions.DefaultHotkeys.First(pair => pair.Fn == fn).Default) };
 
     private static Field Prompt(SnipFn fn) =>
-        new(fn.Id() + "_prompt", "Prompt", new FieldKind.Text(string.Empty)) { Help = "What the model is asked. Empty means the default.", Default = JsonValue.Create(string.Empty) };
+        new(fn.Id() + "_prompt", "Prompt", new FieldKind.LongText(fn.DefaultPrompt())) { Help = PromptHelp, Default = JsonValue.Create(string.Empty) };
 
     private static Field Choice(string key, string label, string help, IReadOnlyList<string> options, string? fallback = null) =>
         new(key, label, new FieldKind.Select(options)) { Help = help, Default = JsonValue.Create(fallback ?? options[0]) };

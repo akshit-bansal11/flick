@@ -86,8 +86,12 @@ internal static class SchemaFormView
                 var box = Kit.Field(look, form.Text(key), field.Label, text.Placeholder);
                 box.TextChanged += (_, _) => form.SetText(key, box.Text ?? string.Empty);
                 return box;
+            case FieldKind.LongText longText:
+                var area = Kit.Area(look, form.Text(key), field.Label, longText.Placeholder);
+                area.TextChanged += (_, _) => form.SetText(key, area.Text ?? string.Empty);
+                return area;
             case FieldKind.Path:
-                var path = Kit.Field(look, form.Text(key), field.Label, mono: true);
+                var path =Kit.Field(look, form.Text(key), field.Label, mono: true);
                 path.TextChanged += (_, _) => form.SetText(key, path.Text ?? string.Empty);
                 return path;
             case FieldKind.StringList:
