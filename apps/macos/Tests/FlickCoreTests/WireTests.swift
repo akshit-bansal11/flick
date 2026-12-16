@@ -84,7 +84,7 @@ final class WireTests: XCTestCase {
         let request = ChatRequest(
             messages: [ChatMessage(role: .user, content: "see", videos: [VideoClip(base64: "AAAA")])])
         XCTAssertThrowsError(try AnthropicWire.body(spec, request)) {
-            XCTAssertEqual($0 as? ProviderError, .decode("video input is not supported"))
+            XCTAssertEqual($0 as? ProviderError, .mediaUnsupported(media: "video", provider: "a"))
         }
     }
 

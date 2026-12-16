@@ -59,6 +59,8 @@ public enum RecordError: Error, Equatable, Sendable, CustomStringConvertible {
     case noAudioDevice(String)
     /// The encoder or capture pipeline failed; the text is the system's message.
     case encoder(String)
+    /// Recording could not begin; the text says why and what to do. Nothing was written.
+    case notStarted(String)
     /// Reading or writing the file failed.
     case io(String)
     /// The disk is full; what was recorded so far is kept.
@@ -72,6 +74,7 @@ public enum RecordError: Error, Equatable, Sendable, CustomStringConvertible {
         case .unsupported(let why): "Screen recording is not available here: \(why)"
         case .noCaptureSupport: "Screen recording needs macOS 13 or later."
         case .noAudioDevice(let name): "No \(name) found. Connect one or choose another sound option."
+        case .notStarted(let why): "Could not start recording: \(why)"
         case .encoder(let why): "The recording failed: \(why)"
         case .io(let why): "Could not write the recording: \(why)"
         case .diskFull: "The disk is full. The recording was stopped and saved up to this point."

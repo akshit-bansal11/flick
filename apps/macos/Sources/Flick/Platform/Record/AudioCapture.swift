@@ -10,9 +10,20 @@ final class AudioConverter {
         channels: AVAudioChannelCount(AudioTimeline.channels), interleaved: true)
     private var source: AVAudioFormat?
     private var converter: AVAudioConverter?
+    private var reported = false
 
-    /// The samples of `buffer`, or `nil` when it is not audio this can read.
+    /// The samples of `buffer`, or `nil` when it is not audio this can read. The first failure is logged, so a source
+    /// that records silence leaves a trace.
     func samples(_ buffer: CMSampleBuffer) -> [Float]? {
+        let result = convert(buffer)
+        if result == nil, !reported {
+            reported = true
+            Log.error("record: an audio buffer could not be read; this source may record silence")
+        }
+        return result
+    }
+
+    private func convert(_ buffer: CMSampleBuffer) -> [Float]? {
         guard let target, let description = CMSampleBufferGetFormatDescription(buffer) else { return nil }
         let format = AVAudioFormat(cmAudioFormatDescription: description)
         let frames = AVAudioFrameCount(CMSampleBufferGetNumSamples(buffer))
@@ -22,10 +33,12 @@ final class AudioConverter {
             buffer, at: 0, frameCount: Int32(frames), into: input.mutableAudioBufferList)
         guard copied == noErr else { return nil }
         if source != format {
-            converter = AVAudioConverter(from: format, to: target)
+            // A nil converter leaves `source` unset, so the next buffer tries again.
+            guard let made = AVAudioConverter(from: format, to: target) else { return nil }
+            converter = made
             // A mono microphone goes to both ears.
             if format.channelCount == 1 {
-                converter?.channelMap = [0, 0]
+                made.channelMap = [0, 0]
             }
             source = format
         }
@@ -121,7 +134,7 @@ enum MicAccess {
         }
         // macOS ends an app that asks without a usage text, so a build without one refuses instead.
         guard Bundle.main.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") != nil else {
-            throw RecordError.unsupported("this build cannot ask for the microphone. Choose system sound or none.")
+            throw RecordError.notStarted("this build cannot ask for the microphone. Choose system sound or none.")
         }
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized: return
@@ -131,7 +144,8 @@ enum MicAccess {
             }
         default: break
         }
-        throw RecordError.unsupported(
-            "Microphone access is off. Turn it on in System Settings > Privacy & Security > Microphone.")
+        throw RecordError.notStarted(
+            "Microphone access is off. Turn it on in System Settings > Privacy & Security > Microphone, or choose "
+                + "system sound or none.")
     }
 }

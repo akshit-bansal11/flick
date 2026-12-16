@@ -40,7 +40,7 @@ public enum SnipFiles {
                 continue
             } catch {
                 remove(file)
-                throw SnipError.save(String(describing: error))
+                throw SnipError.save(error.localizedDescription)
             }
         }
         throw SnipError.save("too many captures saved this second")

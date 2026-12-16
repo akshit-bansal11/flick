@@ -61,7 +61,7 @@ final class AnthropicWire: WireStream {
             throw ProviderError.decode("last message must be from the user")
         }
         if request.messages.contains(where: { !$0.videos.isEmpty }) {
-            throw ProviderError.decode("video input is not supported")
+            throw ProviderError.mediaUnsupported(media: "video", provider: spec.id)
         }
         let messages: [JSONValue] = request.messages.compactMap { message in
             switch message.role {

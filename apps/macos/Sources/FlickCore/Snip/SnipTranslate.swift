@@ -44,8 +44,6 @@ public struct SnipTranslated: Equatable, Sendable {
     public var provider = ""
     /// Model that answered; empty after a fallback until known.
     public var model = ""
-    /// True when only text was sent (the setting, or a model that does not read images).
-    public var textOnly = false
 
     /// An empty result.
     public init() {}
@@ -157,12 +155,11 @@ public enum SnipTranslate {
     /// The card's result from one request's hub events (`run_translate`): `source` is the checked text sent (empty
     /// when only the image went), so the model's transcription fills it. A stream with no `done` was stopped.
     public static func finish(
-        _ events: [HubEvent], source: String, target: String, textOnly: Bool
+        _ events: [HubEvent], source: String, target: String
     ) -> Result<SnipTranslated, SnipError> {
         var out = SnipTranslated()
         out.source = source
         out.target = target
-        out.textOnly = textOnly
         var reply = ""
         var lastReason: String?
         var done = false
