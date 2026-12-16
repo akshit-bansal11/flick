@@ -256,6 +256,17 @@ internal static class Kit
         return box;
     }
 
+    /// <summary>A multi-line text field named <paramref name="label"/>, such as a prompt; Enter adds a line.</summary>
+    public static TextBox Area(Look look, string text, string label, string? placeholder = null)
+    {
+        var box = Field(look, text, label, placeholder);
+        box.AcceptsReturn = true;
+        box.TextWrapping = TextWrapping.Wrap;
+        box.MinHeight = ControlHeight * 3;
+        box.VerticalContentAlignment = VerticalAlignment.Top;
+        return box;
+    }
+
     /// <summary>A labelled field with its own Save button, which shows only once the text differs (<c>Field</c> of Integrations.tsx).</summary>
     public static Control SavedField(Look look, string label, string value, Action<string> save, string? help = null, bool mono = true, string? placeholder = null)
     {

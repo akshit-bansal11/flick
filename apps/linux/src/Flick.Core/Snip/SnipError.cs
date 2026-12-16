@@ -12,8 +12,14 @@ internal enum SnipFix
     /// <summary>Back to selecting.</summary>
     Again,
 
-    /// <summary>Open Settings at Providers.</summary>
+    /// <summary>Open Settings at Providers to add one.</summary>
     Provider,
+
+    /// <summary>Open Settings at Providers, where the failing one is.</summary>
+    Providers,
+
+    /// <summary>Open Settings at Models.</summary>
+    Models,
 }
 
 /// <summary>
@@ -33,8 +39,8 @@ internal sealed record SnipError(string Code, string Message)
     /// <summary>The area is black, as protected video captures.</summary>
     public static SnipError ProtectedVideo { get; } = new("protected", "This area captured as black, which protected video does. Pause it or use a screenshot.");
 
-    /// <summary>No provider is set up (typed Translate).</summary>
-    public static SnipError NoProvider { get; } = new("no_provider", "Translate needs an AI provider. " + Brand.DisplayName + " sends nothing until you add one.");
+    /// <summary>No provider is set up (typed Translate and the AI functions).</summary>
+    public static SnipError NoProvider { get; } = new("no_provider", "This needs an AI provider. " + Brand.DisplayName + " sends nothing until you add one.");
 
     /// <summary>The network is down.</summary>
     public static SnipError Offline { get; } = new("offline", "You're offline. The snip was not sent. Copy text still works offline.");
@@ -57,6 +63,10 @@ internal sealed record SnipError(string Code, string Message)
         "no_text" => SnipFix.Again,
         "protected" => SnipFix.Force,
         "no_provider" => SnipFix.Provider,
+        "provider" => SnipFix.Providers,
+        "no_model" => SnipFix.Models,
+        "secret_blocked" => SnipFix.Again,
+        "unchecked" => SnipFix.Force,
         "offline" => SnipFix.Retry,
         _ => null,
     };
@@ -67,6 +77,8 @@ internal sealed record SnipError(string Code, string Message)
         SnipFix.Force => "Send anyway",
         SnipFix.Retry => "Try again",
         SnipFix.Again => "Snip again",
+        SnipFix.Providers => "Open Providers",
+        SnipFix.Models => "Open Models",
         _ => "Set up a provider",
     };
 
@@ -81,6 +93,9 @@ internal sealed record SnipError(string Code, string Message)
 
     /// <summary>The function cannot run in this session; <paramref name="why"/> says what to do.</summary>
     public static SnipError NotAvailable(string why) => new("not_available", why);
+
+    /// <summary>No model reads <paramref name="what"/> (images or video) and none is picked, so an AI function sent nothing.</summary>
+    public static SnipError NoModel(string what) => new("no_model", $"None of your models reads {what}. Add one in Settings > Providers or pick a model in Settings > Models.");
 
     /// <summary>Text recognition failed for a reason other than finding no text.</summary>
     public static SnipError Ocr(string why) => new("ocr", "Could not read the text: " + why);

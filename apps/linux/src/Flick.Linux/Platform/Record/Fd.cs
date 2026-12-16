@@ -15,9 +15,9 @@ internal static partial class Fd
     private const int CloseOnExec = 1; // FD_CLOEXEC
 
     /// <summary>
-    /// Held by every process start under Record, and around the whole hand-over (make inheritable, start, close), so no other child
-    /// started from here can inherit the screen-capture fd. ponytail: spawns elsewhere in the app do not take it; a launch in that
-    /// millisecond window could inherit the fd. Route Exec and Launcher through it if that matters.
+    /// Held around every <c>Process.Start</c> in the app (Exec, Launcher, the clipboard tools, tesseract, gsettings, the recorders) and
+    /// around the whole hand-over (make inheritable, start, close), so no other child can inherit the screen-capture fd. Held only for the
+    /// start itself, never while a child runs. Reentrant. <c>SpawnLockTests</c> fails a <c>Process.Start</c> outside it.
     /// </summary>
     public static Lock Spawn { get; } = new();
 
@@ -44,15 +44,6 @@ internal static partial class Fd
             {
                 fd.Dispose();
             }
-        }
-    }
-
-    /// <summary><see cref="Exec.Run"/> under <see cref="Spawn"/>.</summary>
-    public static ExecResult? Run(string file, IReadOnlyList<string> arguments)
-    {
-        lock (Spawn)
-        {
-            return Exec.Run(file, arguments);
         }
     }
 

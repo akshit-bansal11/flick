@@ -30,6 +30,9 @@ internal static class SnipLook
     /// <summary>Card width (<c>--snip-card-w</c>).</summary>
     public const double CardWidth = 520;
 
+    /// <summary>An AI card's width: the original and the answer side by side (<c>.snip-card--ai</c>).</summary>
+    public const double AiCardWidth = CardWidth * 1.6;
+
     /// <summary>Gap between the selection and its card.</summary>
     public const double CardGap = 8;
 

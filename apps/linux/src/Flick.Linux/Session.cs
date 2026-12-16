@@ -78,8 +78,8 @@ internal static class Session
     /// <summary>Why Snip's window area is not offered on Wayland.</summary>
     public const string WindowAreaOnWayland = "Wayland does not share the window list, so the window area is not available. Rectangle and screen work.";
 
-    /// <summary>Why this session cannot run Snip function <paramref name="fn"/> (tesseract missing, not on Linux yet), or null when it can.</summary>
-    public static string? SnipUnavailable(SnipFn fn) => TextOcr.Unavailable(fn, Platform.TesseractOcr.Installed);
+    /// <summary>Why this session cannot run Snip function <paramref name="fn"/> (tesseract or the recorder missing), or null when it can.</summary>
+    public static string? SnipUnavailable(SnipFn fn) => TextOcr.Unavailable(fn, Platform.TesseractOcr.Installed, Platform.Recorders.Missing);
 
     /// <summary>Whether Snip's window area works in a session of <paramref name="kind"/>: X11 lists windows, Wayland does not.</summary>
     public static Availability SnipWindowArea(SessionKind kind) => kind == SessionKind.Wayland ? Availability.No(WindowAreaOnWayland) : Availability.Yes;

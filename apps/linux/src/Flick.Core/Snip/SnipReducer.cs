@@ -37,6 +37,22 @@ internal abstract record SnipResult
 
     /// <summary>Copy colour copied <paramref name="Copied"/>, the colour <paramref name="Hex"/> in the chosen format.</summary>
     public sealed record Colour(string Hex, string Copied) : SnipResult;
+
+    /// <summary>A recording started; the overlay closes at once and shows no card.</summary>
+    public sealed record Record : SnipResult;
+
+    /// <summary>An AI function's answer, shown next to its original on the card.</summary>
+    public sealed record Ai(SnipAiResult Answer) : SnipResult;
+}
+
+/// <summary>What happens to a finished Recording to AI now.</summary>
+internal enum VideoStage
+{
+    /// <summary>The file is being read.</summary>
+    Reading,
+
+    /// <summary>The request is on its way.</summary>
+    Sending,
 }
 
 /// <summary>What the overlay opens with (<c>SnipSession</c>).</summary>
@@ -53,7 +69,8 @@ internal sealed record SnipSession(SnipFn Fn, SnipArea Area, string ColourFormat
 /// <param name="Rect">The area to take (a selection, a window's frame or the screen); null for colour.</param>
 /// <param name="Point">The pixel, for colour.</param>
 /// <param name="ColourFormat">The text Copy colour writes.</param>
-internal sealed record SnipJob(int Id, SnipFn Fn, SnipRect? Rect, SnipPoint? Point, string ColourFormat);
+/// <param name="Force">Send past a protected or unchecked warning (the error card's Send anyway).</param>
+internal sealed record SnipJob(int Id, SnipFn Fn, SnipRect? Rect, SnipPoint? Point, string ColourFormat, bool Force = false);
 
 /// <summary>The overlay's pure state (<c>apps/desktop/src/snip/reducer.ts</c>).</summary>
 internal sealed record SnipState
@@ -100,14 +117,20 @@ internal sealed record SnipState
     /// <summary>Why the job failed.</summary>
     public SnipError? Error { get; init; }
 
+    /// <summary>Recording to AI: the recording its card is about.</summary>
+    public RecordedFile? Video { get; init; }
+
+    /// <summary>Recording to AI: what happens to it now; null once it is done.</summary>
+    public VideoStage? Stage { get; init; }
+
     /// <summary>Esc or Close was pressed: the overlay hides once.</summary>
     public bool Closing { get; init; }
 
     /// <summary>True while an area or a pixel is being chosen.</summary>
     public bool Picking => Phase is SnipPhase.Idle or SnipPhase.Selecting;
 
-    /// <summary>Whether a card (a toast or an error) is on screen.</summary>
-    public bool ShowsCard => Phase is SnipPhase.Result or SnipPhase.Error;
+    /// <summary>Whether a card is on screen: a toast, an error, or an AI card (shown while it works too).</summary>
+    public bool ShowsCard => Phase is SnipPhase.Result or SnipPhase.Error || (Phase == SnipPhase.Working && (Fn is SnipFn.AiText or SnipFn.AiShot || Video is not null));
 }
 
 /// <summary>What the overlay feeds the reducer.</summary>
@@ -141,8 +164,17 @@ internal abstract record SnipEvent
     /// <summary>The error card's Snip again.</summary>
     public sealed record Again : SnipEvent;
 
+    /// <summary>Runs the failed job again; <paramref name="Force"/> sends past a protected or unchecked warning.</summary>
+    public sealed record Rerun(bool Force) : SnipEvent;
+
     /// <summary>The card's Close.</summary>
     public sealed record Close : SnipEvent;
+
+    /// <summary>Recording to AI: <paramref name="File"/> is at <paramref name="Stage"/>.</summary>
+    public sealed record Video(RecordedFile File, VideoStage Stage) : SnipEvent;
+
+    /// <summary>Recording to AI: <paramref name="File"/> got <paramref name="Answer"/>, or <paramref name="Error"/>.</summary>
+    public sealed record VideoDone(RecordedFile File, SnipAiResult? Answer, SnipError? Error) : SnipEvent;
 }
 
 /// <summary>
@@ -162,7 +194,7 @@ internal static class SnipReducer
 
                 // Copy colour has no areas; without a window list (Wayland) a window area starts as a rectangle.
                 var area = session.Fn == SnipFn.Colour || (session.Area == SnipArea.Window && session.Windows.Count == 0) ? SnipArea.Rectangle : session.Area;
-                return new SnipState
+                var next = new SnipState
                 {
                     Epoch = s.Epoch + 1,
                     Phase = SnipPhase.Idle,
@@ -173,6 +205,9 @@ internal static class SnipReducer
                     Windows = session.Windows,
                     Point = session.Fn == SnipFn.Colour ? Middle(session.Screen) : null,
                 };
+
+                // Screenshot to AI of the whole screen sends at once; the overlay shows its answer.
+                return session.Fn == SnipFn.AiShot && area == SnipArea.Screen ? OnScreen(next) : next;
             case SnipEvent.Down down:
                 return Down(s, down.At);
             case SnipEvent.Move move:
@@ -182,19 +217,39 @@ internal static class SnipReducer
             case SnipEvent.Key key:
                 return OnKey(s, key.Input);
             case SnipEvent.Done done when s.Job?.Id == done.Id && s.Phase == SnipPhase.Working:
-                return s with { Phase = SnipPhase.Result, Result = done.Result };
+                // A recording has started: no card, the overlay closes at once.
+                return s with { Phase = SnipPhase.Result, Result = done.Result, Closing = done.Result is SnipResult.Record };
             case SnipEvent.Fail fail:
                 return fail.Error.Code == SnipError.Cancelled.Code || (fail.Id is { } id && id != s.Job?.Id)
                     ? s
                     : s with { Phase = SnipPhase.Error, Anchor = null, Error = fail.Error };
+            case SnipEvent.Rerun rerun when s.Phase == SnipPhase.Error && s.Job is { } failed:
+                return s with { Phase = SnipPhase.Working, Error = null, Result = null, Job = failed with { Id = failed.Id + 1, Force = rerun.Force || failed.Force } };
             case SnipEvent.Again:
                 return s with { Phase = SnipPhase.Idle, Anchor = null, Rect = null, Hover = null, Result = null, Error = null };
             case SnipEvent.Close:
                 return s with { Closing = true };
+            case SnipEvent.Video video:
+                return VideoCard(s, video.File) with { Phase = SnipPhase.Working, Stage = video.Stage };
+            case SnipEvent.VideoDone done:
+                // A card closed by the user stays closed.
+                if (s.Closing && s.Video?.Path == done.File.Path)
+                {
+                    return s;
+                }
+
+                var card = VideoCard(s, done.File) with { Stage = null };
+                return done.Answer is { } answer
+                    ? card with { Phase = SnipPhase.Result, Result = new SnipResult.Ai(answer) }
+                    : card with { Phase = SnipPhase.Error, Error = done.Error ?? SnipError.Unknown };
             default:
                 return s;
         }
     }
+
+    // The Recording to AI card for `file`: the current one, or a fresh card for a new recording.
+    private static SnipState VideoCard(SnipState s, RecordedFile file) =>
+        s.Video?.Path == file.Path ? s : new SnipState { Epoch = s.Epoch + 1, Fn = SnipFn.AiVideo, Screen = s.Screen, Video = file };
 
     private static SnipPoint Middle(SnipSize screen) => new(Math.Floor(screen.W / 2), Math.Floor(screen.H / 2));
 
@@ -338,6 +393,20 @@ internal abstract record SnipCardAction
         public override string Label => SnipError.FixLabel(Fix);
     }
 
+    /// <summary>Copy an AI answer.</summary>
+    public sealed record CopyResult : SnipCardAction
+    {
+        /// <inheritdoc />
+        public override string Label => "Copy result";
+    }
+
+    /// <summary>Stop sending a recording and close its card; the file stays saved.</summary>
+    public sealed record Cancel : SnipCardAction
+    {
+        /// <inheritdoc />
+        public override string Label => "Cancel";
+    }
+
     /// <summary>Close the card.</summary>
     public sealed record Dismiss : SnipCardAction
     {
@@ -353,6 +422,9 @@ internal static class SnipCard
     public static string Hint(SnipFn fn, SnipArea area, bool windows) => (fn, area) switch
     {
         (SnipFn.Colour, _) => "Move to a pixel · Click or Enter copies its colour · Arrows nudge · Esc cancels",
+        (SnipFn.Record or SnipFn.AiVideo, SnipArea.Window) => "Recording starts when you choose the area · Point at a window · Click or Enter records it · Tab: rectangle · Esc cancels",
+        (SnipFn.Record or SnipFn.AiVideo, _) =>
+            "Recording starts when you choose the area · Drag to select · Enter records" + (windows ? " · Tab: window" : string.Empty) + " · Esc cancels",
         (_, SnipArea.Window) => "Point at a window · Click or Enter snips it · Tab: rectangle · Esc cancels",
         (_, SnipArea.Screen) => "Enter snips the whole screen · Esc cancels",
         _ => "Drag to select · Arrows move · Shift+Arrows resize · Enter snips" + (windows ? " · Tab: window" : string.Empty) + " · Esc cancels",
@@ -366,15 +438,36 @@ internal static class SnipCard
         SnipResult.Shot { ClipboardError: { } why } shot => "Screenshot saved: " + Path.GetFileName(shot.Path) + ". Not copied: " + why + ".",
         SnipResult.Shot shot => "Screenshot copied and saved: " + Path.GetFileName(shot.Path),
         SnipResult.Colour colour => "Copied " + colour.Copied,
+        SnipResult.Record => "Recording started.",
+        SnipResult.Ai => "Answer ready.",
         _ => string.Empty,
     };
 
-    /// <summary>The card's actions; the first is Enter's.</summary>
-    public static IReadOnlyList<SnipCardAction> Actions(SnipState s) =>
-        s.Error?.Fix is { } fix ? [new SnipCardAction.FixIt(fix), new SnipCardAction.Dismiss()] : [new SnipCardAction.Dismiss()];
+    /// <summary>The card's actions; the first is Enter's. An answer's is Copy result.</summary>
+    public static IReadOnlyList<SnipCardAction> Actions(SnipState s) => s switch
+    {
+        { Error.Fix: { } fix } => [new SnipCardAction.FixIt(fix), new SnipCardAction.Dismiss()],
+        { Result: SnipResult.Ai } => [new SnipCardAction.CopyResult(), new SnipCardAction.Dismiss()],
+        { Phase: SnipPhase.Working, Video: not null } => [new SnipCardAction.Cancel()],
+        _ => [new SnipCardAction.Dismiss()],
+    };
 
-    /// <summary>The card's heading: the error's, or none for a toast.</summary>
-    public static string? Title(SnipState s) => s.Error is null ? null : "Snip did not finish";
+    /// <summary>The card's heading: the error's, the AI function's name, or none for a toast.</summary>
+    public static string? Title(SnipState s) => s.Error is not null ? "Snip did not finish" : IsAi(s) ? s.Fn.Label() : null;
+
+    /// <summary>Whether the card is an AI card: the original next to the answer, shown while the model works too.</summary>
+    public static bool IsAi(SnipState s) => s.Error is null && (s.Result is SnipResult.Ai || (s.Phase == SnipPhase.Working && s.ShowsCard));
+
+    /// <summary>What the Original column says while the model works.</summary>
+    public static string Doing(SnipFn fn) => fn == SnipFn.AiShot ? "Sending the image…" : "Reading the text…";
+
+    /// <summary>What the Result column says while the model works: a recording is read, then sent, then waits like the others.</summary>
+    public static string Waiting(VideoStage? stage) => stage switch
+    {
+        VideoStage.Reading => "Reading the recording…",
+        VideoStage.Sending => "Sending the recording to your model…",
+        _ => "Waiting for the answer…",
+    };
 
     /// <summary>The card's text.</summary>
     public static string Body(SnipState s) => s.Error is { } error ? error.Message : s.Result is { } result ? Toast(result) : string.Empty;

@@ -109,7 +109,7 @@ internal sealed class Shell : IDisposable
         controller.ModelsChanged = () => Dispatcher.UIThread.Post(() => settingsWindow?.Reload());
         controller.Start(catalog);
         window.Prewarm();
-        tray = new Tray(app, look, window.Present, () => OpenSettings(SettingsPage.General.Id()), OnUpdateRow, () => lifetime?.Shutdown());
+        tray = new Tray(app, look, window.Present, () => OpenSettings(SettingsPage.General.Id()), OnUpdateRow, () => snip?.StopRecording(), () => lifetime?.Shutdown());
         StartHotkey(config.Current.General.Hotkey, showWithout: true);
         StartExplainHotkey(config.Current.General.ExplainHotkey);
         StartSnip(controller);
@@ -228,13 +228,14 @@ internal sealed class Shell : IDisposable
     // Snip: the Commands rows and flick --snip always, the hotkeys on X11 only. The jobs ignore all of them while the feature is off.
     private void StartSnip(BarController owner)
     {
-        var jobs = new SnipJobs(owner, () => LookFor(dark), message => Notifier.Show(bus, Brand.DisplayName, message));
+        var jobs = new SnipJobs(owner, () => LookFor(dark), message => Notifier.Show(bus, Brand.DisplayName, message), tip => Dispatcher.UIThread.Post(() => tray?.Recording(tip)));
         snip = jobs;
         owner.StartSnip = jobs.StartFromBar;
         StartSnipHotkeys(owner, jobs);
     }
 
-    // One grab per function that is on, has a hotkey and runs here (Copy text only with tesseract); none while Snip is off.
+    // One grab per function that is on, has a hotkey and runs here (Copy text only with tesseract, Record only with its encoder); none
+    // while Snip is off.
     private void StartSnipHotkeys(BarController owner, SnipJobs jobs)
     {
         if (!Session.Hotkey(Session.Current).IsAvailable || !owner.SnipOn)
@@ -384,6 +385,9 @@ internal sealed class Shell : IDisposable
         StartHotkey(general.Hotkey, showWithout: false);
         StartExplainHotkey(general.ExplainHotkey);
         StartSnipHotkeys(controller, snip);
+
+        // Snip or a recording function switched off stops its recording.
+        snip.SyncRecording();
         if (grabError is { } why && settingsWindow is { } open)
         {
             open.Error = why;
