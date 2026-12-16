@@ -63,6 +63,25 @@ public class X11WindowsTests
     }
 
     [Fact]
+    public void SnipFramesAreFrontFirstWidenedByTheirExtentsAndSkipMinimised()
+    {
+        var fake = new FakeProperties();
+        fake.OnRoot("_NET_CLIENT_LIST_STACKING", 10, 11, 12, 13);
+        fake.Window(10, "Back", pid: 1);
+        fake.Window(11, "Hidden", pid: 2, states: ["_NET_WM_STATE_HIDDEN"]);
+        fake.Window(12, "Front", pid: 3);
+        fake.Window(13, "Gone", pid: 4);
+        fake.Set(12, "_NET_FRAME_EXTENTS", 2, 2, 30, 2);
+        fake.Set(10, "_NET_FRAME_EXTENTS", 9999, 0, 0, 0);
+        (int X, int Y, int W, int H)? Geometry(nuint window) => window == 13 ? null : (100, 200, 300, 400);
+
+        var frames = X11Windows.Frames(fake, Geometry, OwnPid);
+
+        SnipPixelRect[] expected = [new(98, 170, 304, 432), new(100, 200, 300, 400)];
+        Assert.Equal(expected, frames);
+    }
+
+    [Fact]
     public void NoWindowManagerMeansNoWindows() => Assert.Empty(X11Windows.Snapshot(new FakeProperties(), OwnPid, ProgramName));
 
     [Fact]
@@ -111,6 +130,8 @@ public class X11WindowsTests
         public string? Text(nuint window, string name) => texts.TryGetValue((window, name), out var found) ? found : null;
 
         public void OnRoot(string name, params nuint[] items) => values[(1000, name)] = items;
+
+        public void Set(nuint window, string name, params nuint[] items) => values[(window, name)] = items;
 
         public void SetText(nuint window, string name, string text) => texts[(window, name)] = text;
 

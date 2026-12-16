@@ -6,8 +6,8 @@ using Avalonia.Media;
 namespace Flick.Ui.Snip;
 
 /// <summary>
-/// The card beside the selection (<c>ResultCard.tsx</c>): a title, the body and the actions, the first of which is Enter's. It holds no
-/// logic; a pressed action goes to the overlay.
+/// The card beside the area (<c>ResultCard.tsx</c>): a toast saying what was copied or saved, or an error with its fix. It holds no logic;
+/// a pressed button goes to the overlay, and the first is Enter's.
 /// </summary>
 internal sealed class ResultCard : Border
 {
@@ -30,32 +30,40 @@ internal sealed class ResultCard : Border
     /// <summary>Shows the card for <paramref name="s"/>.</summary>
     public void Update(SnipState s)
     {
-        var buttons = new WrapPanel { Orientation = Orientation.Horizontal };
-        foreach (var action in SnipCard.Actions(s))
-        {
-            var button = new Button
-            {
-                Content = action.Label,
-                FontFamily = Look.Mono,
-                FontSize = Tokens.FsCaption,
-                Margin = new Thickness(0, 0, Tokens.Sp4, Tokens.Sp4),
-                Foreground = buttons.Children.Count == 0 ? look.OnAccent : look.Text,
-                Background = buttons.Children.Count == 0 ? look.Accent : look.Surface,
-            };
-            button.Click += (_, _) => act(action);
-            buttons.Children.Add(button);
-        }
-
-        var title = new TextBlock { Text = SnipCard.Title(s), FontFamily = Look.Mono, FontSize = Tokens.FsBody, FontWeight = FontWeight.SemiBold, Foreground = look.Text };
         var rows = new StackPanel { Spacing = Tokens.Sp6 };
-        if (SnipCard.Toast(s) is null)
+        if (SnipCard.Title(s) is { } title)
         {
-            rows.Children.Add(title);
+            rows.Children.Add(new TextBlock { Text = title, FontFamily = Look.Mono, FontSize = Tokens.FsBody, FontWeight = FontWeight.SemiBold, Foreground = look.Text });
         }
 
-        rows.Children.Add(CardBody.For(s, look));
-        if (buttons.Children.Count > 0)
+        rows.Children.Add(new SelectableTextBlock
         {
+            Text = SnipCard.Body(s),
+            Foreground = look.Text,
+            FontFamily = Look.Sans,
+            FontSize = Tokens.FsBody,
+            TextWrapping = TextWrapping.Wrap,
+            SelectionBrush = look.Sel,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        });
+        if (s.Error is not null)
+        {
+            var buttons = new WrapPanel { Orientation = Orientation.Horizontal };
+            foreach (var action in SnipCard.Actions(s))
+            {
+                var button = new Button
+                {
+                    Content = action.Label,
+                    FontFamily = Look.Mono,
+                    FontSize = Tokens.FsCaption,
+                    Margin = new Thickness(0, 0, Tokens.Sp4, Tokens.Sp4),
+                    Foreground = buttons.Children.Count == 0 ? look.OnAccent : look.Text,
+                    Background = buttons.Children.Count == 0 ? look.Accent : look.Surface,
+                };
+                button.Click += (_, _) => act(action);
+                buttons.Children.Add(button);
+            }
+
             rows.Children.Add(buttons);
         }
 

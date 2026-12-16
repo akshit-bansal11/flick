@@ -1,6 +1,6 @@
 namespace Flick;
 
-/// <summary><c>crates/snip/src/translate.rs</c> tests and the Windows shell's translate tests, ported; the request is Linux's image-only one.</summary>
+/// <summary><c>crates/snip/src/translate.rs</c> tests and the Windows shell's translate tests, ported; Linux translates typed text only.</summary>
 public class SnipTranslateTests
 {
     private static SnipTranslation Pair(string strict, string conversational) => new(strict, conversational);
@@ -69,18 +69,6 @@ public class SnipTranslateTests
     }
 
     [Fact]
-    public void TheRequestCarriesTheImageAndNoText()
-    {
-        var image = new PngImage("iVBO");
-        var request = SnipTranslate.Request(image, "English");
-        Assert.Equal(SnipTranslate.Instructions("English"), request.System);
-        Assert.Equal(4096, request.MaxTokens);
-        var message = Assert.Single(request.Messages);
-        Assert.Equal("<snip>\n\n</snip>", message.Content);
-        Assert.Equal(image, Assert.Single(message.Images));
-    }
-
-    [Fact]
     public void FinishParsesAFinishedReply()
     {
         HubEvent[] events =
@@ -115,16 +103,5 @@ public class SnipTranslateTests
         Assert.Equal(SnipFix.Retry, SnipError.Offline.Fix);
         Assert.Null(SnipError.Cancelled.Fix);
         Assert.Equal("Send anyway", SnipError.FixLabel(SnipFix.Force));
-    }
-
-    [Fact]
-    public void TheTabOrderHasNoCopyTextAndWraps()
-    {
-        SnipMode[] order = [SnipMode.Translate, SnipMode.Ask, SnipMode.Colour, SnipMode.Image];
-        Assert.Equal(order, SnipModes.All);
-        Assert.Equal(SnipMode.Translate, SnipMode.Image.Cycled(back: false));
-        Assert.Equal(SnipMode.Image, SnipMode.Translate.Cycled(back: true));
-        Assert.Equal(SnipMode.Colour, SnipModes.FromId("colour"));
-        Assert.Null(SnipModes.FromId("copy"));
     }
 }

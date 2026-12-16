@@ -27,8 +27,8 @@ internal abstract record HubEvent
 }
 
 /// <summary>
-/// The enabled providers in fallback order (<c>hub.rs</c>): the first gets the chosen effort and later ones auto; images are dropped for
-/// a model without vision; a provider that fails before any text with a connect error, a timeout, 429 or 5xx hands over to the next; no
+/// The enabled providers in fallback order (<c>hub.rs</c>): the first gets the chosen effort and later ones auto; images and video go as
+/// given (no vision guess); a provider that fails before any text with a connect error, a timeout, 429 or 5xx hands over to the next; no
 /// first delta within <see cref="FirstTokenTimeout"/> is a timeout; cancelling stops everything and emits nothing more.
 /// </summary>
 internal sealed class ProviderHub

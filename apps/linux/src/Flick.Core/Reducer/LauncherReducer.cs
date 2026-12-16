@@ -510,7 +510,7 @@ internal static class LauncherReducer
             Notice = null,
             Query = new QueryState { Status = AskStatus.Streaming, Effort = state.Query.Effort },
         };
-        LauncherEffect ask = new LauncherEffect.Ask(token, text, attachment?.Image is null ? attachment?.Preview : null, effort == Thinking.Auto ? null : effort, state.ThinkingSelected, attachment?.Image);
+        LauncherEffect ask = new LauncherEffect.Ask(token, text, attachment?.Preview, effort == Thinking.Auto ? null : effort, state.ThinkingSelected);
         return new LauncherResult(next, [.. CancelStreaming(state), ask]);
     }
 
