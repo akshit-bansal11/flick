@@ -103,7 +103,7 @@ public class TranslateTests
         Assert.Equal(new SnipError("offline", "You're offline. The text was not sent."), TextTranslate.Finish(fell, "x", "English", out _));
         Assert.Equal(SnipError.NoProvider, TextTranslate.Finish([new HubEvent.Error("no_provider", "none")], "x", "English", out _));
         Assert.Equal(SnipError.Cancelled, TextTranslate.Finish([new HubEvent.Started("a", "m")], "x", "English", out _));
-        Assert.Null(TextTranslate.Finish([new HubEvent.TextOnly("a"), new HubEvent.Delta(Reply), new HubEvent.Done("a")], "hola", "English", out var result));
+        Assert.Null(TextTranslate.Finish([new HubEvent.Delta(Reply), new HubEvent.Done("a")], "hola", "English", out var result));
         Assert.Equal("hi", result?.Conversational);
     }
 

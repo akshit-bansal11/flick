@@ -13,6 +13,14 @@ internal enum ChatRole
     Assistant,
 }
 
+/// <summary>A base64-encoded MP4 clip. <see cref="ToString"/> prints the length only, never the data.</summary>
+/// <param name="Base64">The MP4, base64.</param>
+internal sealed record VideoClip(string Base64)
+{
+    /// <summary>The length, never the data.</summary>
+    public override string ToString() => $"VideoClip({Base64.Length} bytes b64)";
+}
+
 /// <summary>A base64-encoded PNG. <see cref="ToString"/> prints the length only, never the data.</summary>
 /// <param name="Base64">The PNG, base64.</param>
 internal sealed record PngImage(string Base64)
@@ -29,6 +37,9 @@ internal sealed record ChatMessage(ChatRole Role, string Content, IReadOnlyList<
 {
     /// <summary>A user turn with text only.</summary>
     public static ChatMessage User(string content) => new(ChatRole.User, content, []);
+
+    /// <summary>Recordings attached to this turn.</summary>
+    public IReadOnlyList<VideoClip> Videos { get; init; } = [];
 }
 
 /// <summary>A completion request.</summary>
@@ -145,26 +156,16 @@ internal sealed class ProviderException : Exception
     public static ProviderException InsecureUrl(string host) => new(ProviderErrorKind.InsecureUrl, $"refusing to send a key over insecure http to {host}");
 }
 
-/// <summary>Effort levels and the vision heuristic of <c>types.rs</c>.</summary>
+/// <summary>Effort levels of <c>types.rs</c>.</summary>
 internal static class ProviderRules
 {
     /// <summary>Effort levels a request may carry, low to max.</summary>
     public static readonly string[] EffortLevels = ["low", "medium", "high", "xhigh", "max"];
-
-    // Model-name fragments (lowercase) of OpenAI-compatible models known to accept images.
-    private static readonly string[] VisionModels = ["gpt-4o", "gpt-4.1", "gpt-5", "o3", "o4", "vision", "-vl", "llava", "gemma3", "pixtral", "minicpm-v", "claude", "gemini"];
 
     /// <summary>The level for a stored effort value: the old <c>think</c> is <c>high</c>; <c>fast</c>, <c>auto</c>, empty and unknown values are null (the parameter is omitted).</summary>
     public static string? ParseEffort(string raw)
     {
         var trimmed = raw.Trim();
         return trimmed == "think" ? "high" : EffortLevels.FirstOrDefault(level => level == trimmed);
-    }
-
-    /// <summary>Whether <paramref name="model"/> on <paramref name="wire"/> is expected to accept images (a name heuristic, as on Windows).</summary>
-    public static bool SupportsVision(WireKind wire, string model)
-    {
-        var lower = model.ToLowerInvariant();
-        return wire == WireKind.Anthropic || VisionModels.Any(fragment => lower.Contains(fragment, StringComparison.Ordinal));
     }
 }
