@@ -99,8 +99,8 @@ enum Imaging {
     static func encode(_ image: CGImage, _ format: SnipFormat, quality: Int) -> Data? {
         guard let flat = opaque(image) else { return nil }
         let out = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(out, format.typeIdentifier as CFString, 1, nil)
-        else { return nil }
+        let type = format.typeIdentifier as CFString
+        guard let destination = CGImageDestinationCreateWithData(out as CFMutableData, type, 1, nil) else { return nil }
         var properties: [CFString: Any] = [:]
         if format == .jpg {
             properties[kCGImageDestinationLossyCompressionQuality] = SnipFormat.compression(quality)
