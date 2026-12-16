@@ -79,6 +79,21 @@ internal static partial class X11
     /// <summary>The root window of <paramref name="display"/>.</summary>
     public static nuint Root(nint display) => XDefaultRootWindow(display);
 
+    /// <summary>
+    /// Where <paramref name="window"/> is on the root window and how big it is, without decorations (<c>XGetGeometry</c> and
+    /// <c>XTranslateCoordinates</c>); null when the window has gone.
+    /// </summary>
+    public static (int X, int Y, int W, int H)? Geometry(nint display, nuint window)
+    {
+        if (XGetGeometry(display, window, out _, out _, out _, out var width, out var height, out _, out _) == 0
+            || XTranslateCoordinates(display, window, XDefaultRootWindow(display), 0, 0, out var x, out var y, out _) == 0)
+        {
+            return null;
+        }
+
+        return (x, y, (int)Math.Min(width, int.MaxValue), (int)Math.Min(height, int.MaxValue));
+    }
+
     /// <summary>The window the window manager calls active (<c>_NET_ACTIVE_WINDOW</c>), 0 when there is none.</summary>
     public static nuint ActiveWindow(nint display)
     {
@@ -219,6 +234,12 @@ internal static partial class X11
 
         return 0;
     }
+
+    [LibraryImport(Xlib)]
+    private static partial int XGetGeometry(nint display, nuint drawable, out nuint root, out int x, out int y, out uint width, out uint height, out uint border, out uint depth);
+
+    [LibraryImport(Xlib)]
+    private static partial int XTranslateCoordinates(nint display, nuint source, nuint destination, int sourceX, int sourceY, out int x, out int y, out nuint child);
 
     [LibraryImport(Xlib)]
     private static partial int XInitThreads();
