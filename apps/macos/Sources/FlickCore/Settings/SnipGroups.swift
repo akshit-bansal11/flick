@@ -1,0 +1,67 @@
+import Foundation
+
+/// One section of Settings > Snip: a function, its words and the option keys it owns (`snipGroups.ts`).
+public struct SnipGroup: Equatable, Sendable {
+    /// The function; its id is also the prefix of its keys.
+    public let fn: SnipFn
+    /// The section's title.
+    public let title: String
+    /// The line under the title.
+    public let description: String
+    /// Its option keys: the switch, the hotkey, then its other fields in display order.
+    public let keys: [String]
+}
+
+/// The Snip page's sections, in order, and how one change is saved. Later cards add Record and the AI functions,
+/// one entry each.
+public enum SnipGroups {
+    /// The sections this app has.
+    public static let all = [
+        SnipGroup(
+            fn: .text, title: "Copy text",
+            description: "Reads the text in an area or a window and copies it. Works offline.",
+            keys: ["text_enabled", "text_hotkey"]),
+        SnipGroup(
+            fn: .shot, title: "Screenshot",
+            description: "Copies an area, a window or the screen and saves it to the capture folder.",
+            keys: ["shot_enabled", "shot_hotkey", "shot_area", "shot_format", "shot_quality"]),
+        SnipGroup(
+            fn: .colour, title: "Copy colour", description: "Copies the colour of the pixel you click.",
+            keys: ["colour_enabled", "colour_hotkey", "colour_format"]),
+    ]
+
+    /// The colour the Copy colour examples are written in (dodger blue, as on Windows).
+    public static let sample = SnipColourPick(r: 30, g: 144, b: 255)
+
+    /// The line under "Translate into".
+    public static let translateNote =
+        "Used by Translate (?=) in the bar. It needs a provider; add one in AI providers."
+
+    /// The fields a section draws under its switch and hotkey, from `schema`, in the group's order. Screenshot's
+    /// format offers only `formats` (what ImageIO writes here).
+    public static func fields(_ group: SnipGroup, _ schema: SettingsSchema, formats: [SnipFormat]) -> [Field] {
+        group.keys.dropFirst(2).compactMap { key in
+            guard var field = schema.fields.first(where: { $0.key == key }) else { return nil }
+            if key == "shot_format" {
+                field.kind = .select(options: formats.map(\.rawValue))
+            }
+            return field
+        }
+    }
+
+    /// A select option's text: colour formats show the sample in that format.
+    public static func optionText(_ key: String, _ option: String) -> String {
+        key == "colour_format" ? "\(option): \(sample.text(option))" : option
+    }
+
+    /// The table one change saves (`save` of `Snip.tsx`): the stored `[features.snip]` with `key` set to `value`.
+    /// Keys this app does not know stay; the first Snip's old keys go.
+    public static func saving(_ stored: TomlTable, _ key: String, _ value: TomlValue) -> TomlTable {
+        var table = stored
+        for old in SnipOptions.oldKeys {
+            table[old] = nil
+        }
+        table[key] = value
+        return table
+    }
+}
