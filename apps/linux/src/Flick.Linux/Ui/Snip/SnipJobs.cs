@@ -65,7 +65,7 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
     }
 
     // Esc as a global key while recording (X11 only); null when it cannot be held, and then the hotkey and the tray still stop.
-    private static IDisposable? HoldEsc(Action stop)
+    private static HotkeyService? HoldEsc(Action stop)
     {
         if (!Session.Hotkey(Session.Current).IsAvailable)
         {
@@ -385,7 +385,7 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
                 shown.Show();
                 shown.Dispatch(new SnipEvent.Fail(new SnipError(failed.Code, failed.Message), job.Id));
             });
-        });
+        }, CancellationToken.None);
     }
 
     // A job's result, on the UI thread; dropped when its overlay has closed. Text to copy goes to the clipboard first.
