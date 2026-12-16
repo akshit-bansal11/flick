@@ -215,30 +215,39 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
         _ = Task.Run(
             async () =>
             {
-                var (data, error) = SnipAi.ReadVideo(file.Path);
-                SnipAiResult? answer = null;
-                if (data is not null)
+                try
                 {
-                    Dispatcher.UIThread.Post(() => card.Dispatch(new SnipEvent.Video(file, VideoStage.Sending)));
-                    var options = bar.SnipOptions;
-                    if (token.IsCancellationRequested || !SnipAi.VideoAllowed(bar.SnipOn, options))
+                    var (data, error) = SnipAi.ReadVideo(file.Path);
+                    SnipAiResult? answer = null;
+                    if (data is not null)
                     {
-                        Dispatcher.UIThread.Post(() => card.Close());
+                        Dispatcher.UIThread.Post(() => card.Dispatch(new SnipEvent.Video(file, VideoStage.Sending)));
+                        var options = bar.SnipOptions;
+                        if (token.IsCancellationRequested || !SnipAi.VideoAllowed(bar.SnipOn, options))
+                        {
+                            Dispatcher.UIThread.Post(() => card.Close());
+                            return;
+                        }
+
+                        var request = SnipAi.Request(options.Prompt(SnipFn.AiVideo), null, video: new VideoClip(data));
+                        var seed = new SnipAiResult(string.Empty, null, string.Empty, string.Empty, string.Empty, true);
+                        (answer, error) = await Answer(ModelRole.SnipVideo, request, seed, token).ConfigureAwait(false);
+                    }
+
+                    // Closed by the user: nothing more to show.
+                    if (error?.Code == SnipError.Cancelled.Code)
+                    {
                         return;
                     }
 
-                    var request = SnipAi.Request(options.Prompt(SnipFn.AiVideo), null, video: new VideoClip(data));
-                    var seed = new SnipAiResult(string.Empty, null, string.Empty, string.Empty, string.Empty, true);
-                    (answer, error) = await Answer(ModelRole.SnipVideo, request, seed, token).ConfigureAwait(false);
+                    Dispatcher.UIThread.Post(() => card.Dispatch(new SnipEvent.VideoDone(file, answer, error)));
                 }
-
-                // Closed by the user: nothing more to show.
-                if (error?.Code == SnipError.Cancelled.Code)
+                catch (Exception e) when (e is not OutOfMemoryException)
                 {
-                    return;
+                    // The type only.
+                    Log.Write("A recording to AI failed: " + e.GetType().Name);
+                    Dispatcher.UIThread.Post(() => card.Dispatch(new SnipEvent.VideoDone(file, null, SnipError.Unknown)));
                 }
-
-                Dispatcher.UIThread.Post(() => card.Dispatch(new SnipEvent.VideoDone(file, answer, error)));
             },
             CancellationToken.None);
     });
@@ -394,6 +403,7 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
             var config = new RecordConfig(monitor, area, sound, RecordFlow.Format(options, ai), path);
             var hotkey = Session.Hotkey(Session.Current).IsAvailable ? options.Hotkey(fn) : string.Empty;
             recording.Upload ??= SendVideo;
+            recording.EscTaken ??= CloseTopmost;
             await recording.Begin(config, ai, hotkey, token).ConfigureAwait(false);
             return null;
         }
@@ -405,6 +415,35 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
         {
             return RecordError.Failed("the start was cancelled.");
         }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            // The type only: a message could carry a path or a device name.
+            Log.Write("The recording could not start: " + e.GetType().Name);
+            return RecordError.Failed("it could not start.");
+        }
+    }
+
+    // Esc while recording goes to the topmost open overlay (a snip, or the Recording to AI card) and only stops the recording when none is
+    // open. Any thread; true when an overlay took it.
+    private bool CloseTopmost()
+    {
+        if (overlay is null && video is null)
+        {
+            return false;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (overlay is { } shown)
+            {
+                shown.Dispatch(new SnipEvent.Close());
+            }
+            else
+            {
+                video?.Dispatch(new SnipEvent.Close());
+            }
+        });
+        return true;
     }
 
     // The screen area: no overlay; the whole monitor is taken at once and a notification says what happened.
@@ -530,11 +569,12 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
     }
 
     // On the UI thread, where the clipboard lives.
-    private static async Task CopyAnswer(TopLevel shown, Action<SnipEvent> dispatch, string text, int? id)
+    // A refusal is said apart; the answer stays on its card.
+    private async Task CopyAnswer(TopLevel shown, string text)
     {
         if (!await CopyText(shown, text).ConfigureAwait(true))
         {
-            dispatch(new SnipEvent.Fail(SnipError.Copy("the clipboard did not take it"), id));
+            Say(bar, toast, SnipError.Copy("the clipboard did not take it").Message);
         }
     }
 
@@ -547,12 +587,12 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
             return;
         }
 
-        // The answer goes to the clipboard as text and the card stays; a clipboard that refuses it says so on the card.
+        // The answer goes to the clipboard as text and the card stays; a clipboard that refuses it says so in a notification, not on the card.
         if (action is SnipCardAction.CopyResult)
         {
-            if (shown.State is { Result: SnipResult.Ai { Answer: var answer }, Job: { } job })
+            if (shown.State is { Result: SnipResult.Ai { Answer: var answer } })
             {
-                _ = CopyAnswer(shown, shown.Dispatch, answer.Result, job.Id);
+                _ = CopyAnswer(shown, answer.Result);
             }
 
             return;
@@ -581,7 +621,7 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
         {
             if (card.State is { Result: SnipResult.Ai { Answer: var answer } })
             {
-                _ = CopyAnswer(card, card.Dispatch, answer.Result, null);
+                _ = CopyAnswer(card, answer.Result);
             }
 
             return;
