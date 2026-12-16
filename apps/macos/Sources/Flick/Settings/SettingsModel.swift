@@ -214,6 +214,20 @@ final class SettingsModel {
         edit("firstrun") { FirstRun.complete(&$0) }
     }
 
+    /// Saves one Snip option at once (`Snip.tsx`): the stored table with `key` set, through the registry's schema
+    /// check; a refusal shows under `snip.<key>`.
+    func setSnipOption(_ key: String, _ value: TomlValue) {
+        let (registry, context) = (self.registry, self.context)
+        let options = SnipGroups.saving(context.options("snip"), key, value)
+        work("snip.\(key)") { _ = try await registry.setOptions("snip", options, context) }
+    }
+
+    /// Stores the capture folder (empty for `~/Pictures/<App>`) once it passes the folder rules; a refusal shows
+    /// under `snip.folder`.
+    func setCaptureFolder(_ path: String) {
+        edit("snip.folder") { try CaptureFolderRules.set(path, in: &$0, creatable: CaptureFolder.creatable) }
+    }
+
     /// Marks the tour done (finished or ended early).
     func finishTour() {
         edit("tour") { Tour.finish(&$0) }

@@ -3,10 +3,10 @@ import FlickCore
 
 /// Starts snips from the Commands rows, on the main actor.
 struct SnipStart: SnipStarter {
-    let run: @Sendable (SnipMode) async -> Void
+    let run: @Sendable (SnipFn) async -> Void
 
-    func start(_ mode: SnipMode) async {
-        await run(mode)
+    func start(_ fn: SnipFn) async {
+        await run(fn)
     }
 }
 
@@ -40,11 +40,12 @@ final class SnipPanel: NSPanel {
 
 /// The snip overlay (`SnipApp.tsx` and the Windows shell's snip commands): captures the display under the pointer,
 /// tints it, lets the user choose an area or a pixel, runs the job the pure `SnipReducer` makes and shows its card.
-/// The capture is held only while the overlay is up; closing drops it and stops a running translation.
+/// The capture is held only while the overlay is up; closing drops it and stops a running job.
 @MainActor
 final class SnipOverlay {
     private let panel = SnipPanel()
     private let canvas: SnipCanvas
+    private let toast: Toast
     private let jobs: SnipJobs
     private let opener = SystemOpener()
     private var state = SnipState()
@@ -52,11 +53,8 @@ final class SnipOverlay {
     private var running: Task<Void, Never>?
     private var capturing: Task<Void, Never>?
     private var toastTimer: Task<Void, Never>?
-    private var copiedTimer: Task<Void, Never>?
     private var card = SnipCardUi()
 
-    /// Hands a snip to Ask (the bar opens with it attached).
-    var attach: ((SnipAttachment) -> Void)?
     /// Shows a line in the bar: why no snip could start.
     var notice: ((String) -> Void)?
     /// Opens Settings at AI providers (the card's Set up a provider).
@@ -65,6 +63,7 @@ final class SnipOverlay {
     init(palette: Palette, jobs: SnipJobs) {
         self.jobs = jobs
         canvas = SnipCanvas(palette: palette)
+        toast = Toast(palette: palette)
         panel.contentView = canvas
         panel.keyHandler = { [weak self] event in self?.key(event) }
         canvas.onMouse = { [weak self] event, point in self?.mouse(event, point) }
@@ -73,11 +72,13 @@ final class SnipOverlay {
     /// Repaints in `palette`.
     func apply(_ palette: Palette) {
         canvas.palette = palette
+        toast.apply(palette)
     }
 
-    /// Captures the display under the pointer and opens the overlay in `mode`. A snip already open is replaced.
-    /// Without Screen Recording, macOS is asked once and the bar says where to turn it on; nothing is captured.
-    func start(_ mode: SnipMode) {
+    /// Captures the display under the pointer and opens the overlay for `fn`; a Screenshot of the screen area is
+    /// taken at once, without the overlay. A snip already open is replaced. Without Screen Recording, macOS is asked
+    /// once and the bar says where to turn it on; nothing is captured.
+    func start(_ fn: SnipFn) {
         close()
         guard let screen = ScreenCapture.screenUnderPointer(), let display = ScreenCapture.displayId(screen) else {
             return
@@ -90,25 +91,55 @@ final class SnipOverlay {
         let frame = screen.frame
         let scale = Double(screen.backingScaleFactor)
         let size = SnipSize(w: Double(frame.width), h: Double(frame.height))
+        let options = SnipOptions(jobs.config.current)
+        let area = fn == .shot ? options.shotArea : .rectangle
+        let whole = area == .screen
+        // Frames are read before the overlay shows; bounds need no permission and titles are never read.
+        let windows = fn == .colour || whole ? [] : WindowFrames.list(on: display)
+        let start = SnipEvent.start(
+            fn: fn, screen: size, area: area, windows: windows, colourFormat: options.colourFormat)
         capturing = Task { [weak self] in
             do {
                 let shot = try await ScreenCapture.capture(display: display, screen: size, scale: scale)
                 guard !Task.isCancelled else { return }
+                if whole {
+                    await self?.screenShot(shot, on: screen)
+                    return
+                }
                 self?.shot = shot
-                self?.open(frame, mode: mode, size: size, failure: nil)
+                self?.open(frame, fn, start, failure: nil)
             } catch {
                 guard !Task.isCancelled else { return }
                 let failure = ScreenCapture.allowed ? SnipError.capture(String(describing: error)) : .permission
-                self?.open(frame, mode: mode, size: size, failure: failure)
+                if whole {
+                    self?.toast.show(failure.message, on: screen, error: true)
+                    return
+                }
+                self?.open(frame, fn, start, failure: failure)
             }
         }
     }
 
-    private func open(_ frame: NSRect, mode: SnipMode, size: SnipSize, failure: SnipError?) {
+    /// Screenshot of the whole display without the overlay (`screen_shot` of the Windows shell): copied, saved, and a
+    /// toast names the file or says what went wrong.
+    private func screenShot(_ shot: SnipShot, on screen: NSScreen) async {
+        let whole = SnipRect(x: 0, y: 0, w: shot.screen.w, h: shot.screen.h)
+        guard let image = shot.crop(whole), Imaging.copy(image) else {
+            toast.show(SnipError.noCapture.message, on: screen, error: true)
+            return
+        }
+        switch await jobs.save(whole, shot: shot) {
+        case .success(let file): toast.show(SnipCard.saved(file.lastPathComponent), on: screen)
+        case .failure(let error): toast.show(error.message, on: screen, error: true)
+        }
+    }
+
+    private func open(_ frame: NSRect, _ fn: SnipFn, _ start: SnipEvent, failure: SnipError?) {
         panel.setFrame(frame, display: false)
         panel.orderFrontRegardless()
         panel.makeKey()
-        dispatch(.start(mode: mode, screen: size))
+        canvas.setAccessibilityLabel(SnipCard.accessibilityLabel(fn))
+        dispatch(start)
         if let failure {
             dispatch(.fail(failure, id: nil))
         }
@@ -119,8 +150,7 @@ final class SnipOverlay {
         capturing?.cancel()
         running?.cancel()
         toastTimer?.cancel()
-        copiedTimer?.cancel()
-        (capturing, running, toastTimer, copiedTimer) = (nil, nil, nil, nil)
+        (capturing, running, toastTimer) = (nil, nil, nil)
         panel.orderOut(nil)
         shot = nil
         state = SnipState()
@@ -155,7 +185,7 @@ final class SnipOverlay {
 
     private func render() {
         var loupe: [String] = []
-        if state.picking && state.mode == .colour, let point = state.point {
+        if state.picking && state.fn == .colour, let point = state.point {
             loupe = shot?.loupe(at: point) ?? []
         }
         canvas.render(state, card: card, actions: actions, loupe: loupe)
@@ -223,44 +253,12 @@ final class SnipOverlay {
 
     private func perform(_ action: SnipCardAction) {
         switch action {
-        case .copy(let label, let text):
-            opener.copy(text)
-            copied(label, note: "Copied.")
-        case .copyImage:
-            guard let rect = state.rect, let crop = shot?.crop(rect) else { return }
-            if Imaging.copy(crop) {
-                copied(action.label, note: "Image copied.")
-            }
-        case .savePng:
-            guard let rect = state.rect, let crop = shot?.crop(rect) else { return }
-            do {
-                let path = try Imaging.save(crop, home: FileManager.default.homeDirectoryForCurrentUser)
-                card.note = "Saved to \(path)"
-            } catch {
-                card.note = SnipError.save(String(describing: error)).message
-            }
-            render()
-        case .ask: dispatch(.ask)
         case .fix(.again): dispatch(.again)
         case .fix(.force): dispatch(.retry(force: true))
         case .fix(.retry): dispatch(.retry(force: false))
         case .fix(.provider):
             close()
             openProviders?()
-        }
-    }
-
-    /// Shows "Copied" on the button for a moment, and the outcome in the card's note.
-    private func copied(_ label: String, note: String) {
-        card.copied = label
-        card.note = note
-        render()
-        copiedTimer?.cancel()
-        copiedTimer = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: UInt64(Tokens.Snip.copied * 1_000_000_000))
-            guard !Task.isCancelled else { return }
-            self?.card.copied = nil
-            self?.render()
         }
     }
 
@@ -286,41 +284,36 @@ final class SnipOverlay {
             dispatch(.fail(.noCapture, id: job.id))
             return
         }
-        switch job.mode {
+        switch job.fn {
         case .colour:
             guard let point = job.point, let colour = shot.colour(at: point) else {
                 dispatch(.fail(.noSelection, id: job.id))
                 return
             }
-            opener.copy(colour.hex)
-            dispatch(.done(id: job.id, result: .colour(colour)))
-        case .image:
+            let text = colour.text(job.colourFormat)
+            opener.copy(text)
+            dispatch(.done(id: job.id, result: .colour(colour, text: text)))
+        case .shot:
             guard let rect = job.rect, let crop = shot.crop(rect), Imaging.copy(crop) else {
                 dispatch(.fail(.noSelection, id: job.id))
                 return
             }
-            dispatch(.done(id: job.id, result: .image))
-        case .copy, .translate, .ask:
+            let jobs = self.jobs
+            running = Task { [weak self] in
+                let saved = await jobs.save(rect, shot: shot)
+                guard !Task.isCancelled else { return }
+                self?.end(job.id, saved.map { .shot(path: $0.path) })
+            }
+        case .text:
             guard let rect = job.rect else {
                 dispatch(.fail(.noSelection, id: job.id))
                 return
             }
             let jobs = self.jobs
             running = Task { [weak self] in
-                switch job.mode {
-                case .copy:
-                    let read = await jobs.text(rect, shot: shot)
-                    guard !Task.isCancelled else { return }
-                    self?.textRead(job.id, read)
-                case .translate:
-                    let translated = await jobs.translate(rect, shot: shot, force: job.force)
-                    guard !Task.isCancelled else { return }
-                    self?.end(job.id, translated.map { SnipResult.translate($0) })
-                default:
-                    let attached = await jobs.attachment(rect, shot: shot, force: job.force)
-                    guard !Task.isCancelled else { return }
-                    self?.attached(job.id, attached)
-                }
+                let read = await jobs.text(rect, shot: shot)
+                guard !Task.isCancelled else { return }
+                self?.textRead(job.id, read)
             }
         }
     }
@@ -330,7 +323,7 @@ final class SnipOverlay {
         if case .success(let text) = outcome {
             opener.copy(text)
         }
-        end(id, outcome.map { .copy(lines: $0.split(separator: "\n").count) })
+        end(id, outcome.map { .text(lines: $0.split(separator: "\n").count) })
     }
 
     /// A background job ended: its result or its error.
@@ -338,14 +331,6 @@ final class SnipOverlay {
         switch outcome {
         case .success(let result): dispatch(.done(id: id, result: result))
         case .failure(let error): dispatch(.fail(error, id: id))
-        }
-    }
-
-    /// Ask: the overlay closes, then the bar opens with the snip attached.
-    private func attached(_ id: Int, _ outcome: Result<SnipAttachment, SnipError>) {
-        end(id, outcome.map { _ in .asked })
-        if case .success(let attachment) = outcome {
-            attach?(attachment)
         }
     }
 }

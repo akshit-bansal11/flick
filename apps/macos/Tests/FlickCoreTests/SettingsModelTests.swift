@@ -123,7 +123,7 @@ final class SettingsModelTests: XCTestCase {
             HotkeyRules.validate("Option+Shift+Space", for: "hotkey", in: config),
             "This shortcut is used for Explain this.")
         XCTAssertEqual(
-            HotkeyRules.validate("Control+Option+C", for: "explain_hotkey", in: config),
+            HotkeyRules.validate("Option+Shift+T", for: "explain_hotkey", in: config),
             "This shortcut is used for Snip Copy text.")
         XCTAssertNil(HotkeyRules.validate("Alt+Space", for: "hotkey", in: config), "its own binding is no clash")
     }
@@ -132,8 +132,8 @@ final class SettingsModelTests: XCTestCase {
         var config = Config()
         try HotkeyRules.set("Ctrl+Alt+K", for: "hotkey", in: &config)
         XCTAssertEqual(config.general.hotkey, "Ctrl+Alt+K")
-        try HotkeyRules.set("", for: "copy_hotkey", in: &config)
-        XCTAssertEqual(config.features["snip"]?["copy_hotkey"], .string(""))
+        try HotkeyRules.set("", for: "text_hotkey", in: &config)
+        XCTAssertEqual(config.features["snip"]?["text_hotkey"], .string(""))
         XCTAssertThrowsError(try HotkeyRules.set("", for: "hotkey", in: &config))
     }
 
@@ -316,6 +316,49 @@ final class SettingsModelTests: XCTestCase {
         for bad in ["file:///etc/passwd", "javascript:alert(1)", "mailto:" + Brand.supportEmail, "https://"] {
             XCTAssertFalse(AboutInfo.isOpenable(bad), bad)
         }
+    }
+
+    // MARK: Snip page
+
+    func testSnipSectionsComeFromTheSchemaInOrder() {
+        let schema = SnipFeature(starter: FakeSnipStarter()).settingsSchema
+        XCTAssertEqual(SnipGroups.all.map(\.fn), SnipFn.allCases)
+        for group in SnipGroups.all {
+            XCTAssertEqual(Array(group.keys.prefix(2)), [group.fn.enabledKey, group.fn.hotkeyKey])
+            XCTAssertTrue(group.keys.allSatisfy { key in schema.fields.contains { $0.key == key } }, group.title)
+        }
+        let shot = SnipGroups.fields(SnipGroups.all[1], schema, formats: [.png, .jpg])
+        XCTAssertEqual(shot.map(\.key), ["shot_area", "shot_format", "shot_quality"])
+        XCTAssertEqual(shot[1].kind, .select(options: ["png", "jpg"]))
+        XCTAssertEqual(SnipGroups.fields(SnipGroups.all[0], schema, formats: []), [])
+        XCTAssertEqual(SnipGroups.optionText("colour_format", "hex"), "hex: #1E90FF")
+        XCTAssertEqual(SnipGroups.optionText("colour_format", "rgb"), "rgb: rgb(30, 144, 255)")
+        XCTAssertEqual(SnipGroups.optionText("shot_area", "window"), "window")
+    }
+
+    func testASnipChangeWritesTheWholeTableKeepingUnknownKeys() throws {
+        let stored = TomlTable([
+            "enabled": .bool(true), "shot_format": .string("jpg"), "record_format": .string("mp4"),
+            "copy_hotkey": .string("Alt+Shift+X"), "text_only": .bool(true),
+        ])
+        let saved = SnipGroups.saving(stored, "shot_enabled", .bool(false))
+        XCTAssertEqual(saved["shot_enabled"], .bool(false))
+        XCTAssertEqual(saved["shot_format"], .string("jpg"))
+        XCTAssertEqual(saved["record_format"], .string("mp4"))
+        XCTAssertEqual(saved["enabled"], .bool(true))
+        XCTAssertNil(saved["copy_hotkey"])
+        XCTAssertNil(saved["text_only"])
+        XCTAssertNoThrow(try SchemaCheck.validate(SnipFeature(starter: FakeSnipStarter()).settingsSchema, saved))
+        let bad = SnipGroups.saving(stored, "shot_quality", .integer(0))
+        XCTAssertThrowsError(try SchemaCheck.validate(SnipFeature(starter: FakeSnipStarter()).settingsSchema, bad))
+    }
+
+    func testASnipShortcutClashIsReportedForThatFunction() {
+        let config = Config()
+        XCTAssertEqual(
+            HotkeyRules.validate("Option+Shift+S", for: "colour_hotkey", in: config),
+            "This shortcut is used for Snip Screenshot.")
+        XCTAssertNil(HotkeyRules.validate("Option+Shift+C", for: "colour_hotkey", in: config))
     }
 }
 

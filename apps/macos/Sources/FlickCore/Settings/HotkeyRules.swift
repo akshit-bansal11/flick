@@ -23,18 +23,23 @@ public enum HotkeyRules {
     /// Shortcuts macOS handles before any app: app switcher, Quit, Lock Screen, Spotlight, Force Quit.
     private static let reservedCombos = ["Super+Tab", "Super+Q", "Ctrl+Super+Q", "Super+Space", "Alt+Super+Esc"]
 
-    /// The bindings `config` holds: the launcher, Explain this and the four Snip hotkeys.
+    /// The bindings `config` holds: the launcher, Explain this and the hotkey of each Snip function that is on, set or
+    /// not (a function that is off holds no key, so it cannot clash).
     public static func bindings(_ config: Config) -> [HotkeyBinding] {
-        let snip = SnipOptions(config.features["snip"] ?? TomlTable())
-        let snipKeys = SnipOptions.hotkeyFields.map { $0.0 }
-        let snipBindings = zip(snipKeys, snip.hotkeys).map { key, hotkey in
-            HotkeyBinding(id: key, label: "Snip \(hotkey.mode.label)", accelerator: hotkey.accelerator)
+        let snip = SnipOptions(config)
+        let snipBindings = SnipFn.allCases.filter(snip.enabled).map { f in
+            HotkeyBinding(id: f.hotkeyKey, label: "Snip \(f.label)", accelerator: snip.hotkey(f))
         }
         let general = [
             HotkeyBinding(id: "hotkey", label: "the launcher", accelerator: config.general.hotkey),
             HotkeyBinding(id: "explain_hotkey", label: "Explain this", accelerator: config.general.explainHotkey),
         ]
         return general + snipBindings
+    }
+
+    /// True for a Snip function's hotkey key, such as `text_hotkey`.
+    public static func isSnip(_ id: String) -> Bool {
+        SnipFn.allCases.contains { $0.hotkeyKey == id }
     }
 
     /// Why `combo` cannot be bound to `id`, or `nil` when it may be tried. A clash names the binding it hits.
@@ -59,7 +64,7 @@ public enum HotkeyRules {
         case "hotkey": config.general.hotkey = combo
         case "explain_hotkey": config.general.explainHotkey = combo
         default:
-            guard SnipOptions.hotkeyFields.contains(where: { $0.0 == id }) else {
+            guard isSnip(id) else {
                 throw SettingsError("no such hotkey")
             }
             var table = config.features["snip"] ?? TomlTable()

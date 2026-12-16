@@ -60,6 +60,9 @@ final class AnthropicWire: WireStream {
         guard let last = request.messages.last, last.role == .user else {
             throw ProviderError.decode("last message must be from the user")
         }
+        if request.messages.contains(where: { !$0.videos.isEmpty }) {
+            throw ProviderError.decode("video input is not supported")
+        }
         let messages: [JSONValue] = request.messages.compactMap { message in
             switch message.role {
             case .system: return nil
@@ -185,16 +188,23 @@ final class OpenAiWire: WireStream {
         }
     }
 
-    /// A turn: the plain string, or the text part then one `image_url` part per image.
+    /// A turn: the plain string, or the text part, then one `image_url` part per image, then one `video_url` part per
+    /// clip.
     private static func content(_ message: ChatMessage) -> JSONValue {
-        guard !message.images.isEmpty else { return .string(message.content) }
+        guard !message.images.isEmpty || !message.videos.isEmpty else { return .string(message.content) }
         let images: [JSONValue] = message.images.map { image in
             .object([
                 "type": .string("image_url"),
                 "image_url": .object(["url": .string("data:image/png;base64,\(image.base64)")]),
             ])
         }
-        return .array([.object(["type": .string("text"), "text": .string(message.content)])] + images)
+        let videos: [JSONValue] = message.videos.map { clip in
+            .object([
+                "type": .string("video_url"),
+                "video_url": .object(["url": .string("data:video/mp4;base64,\(clip.base64)")]),
+            ])
+        }
+        return .array([.object(["type": .string("text"), "text": .string(message.content)])] + images + videos)
     }
 
     func handle(_ sse: SseEvent) throws -> [ProviderDelta] {
