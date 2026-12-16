@@ -488,6 +488,18 @@ public enum SnipCard {
         }
     }
 
+    /// What VoiceOver is told when a snip ends (the drawn card has no accessibility children); `nil` when there is
+    /// nothing to say.
+    public static func announcement(_ s: SnipState) -> String? {
+        switch s.phase {
+        case .error: return s.error?.message
+        case .result:
+            if case .ai(let answer) = s.result { return "\(answer.result). \(answer.disclosure)" }
+            return toast(s)
+        default: return nil
+        }
+    }
+
     /// The Screenshot toast: copied, and the name of the file it was saved as.
     public static func saved(_ file: String) -> String {
         "Screenshot copied and saved: \(file)"

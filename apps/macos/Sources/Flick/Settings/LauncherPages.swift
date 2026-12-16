@@ -313,6 +313,8 @@ enum SnipPage {
                     try CaptureFolder.open(folder)
                 } catch {
                     Log.error("could not open the capture folder: \(error)")
+                    model.errors["snip.folder"] = "Could not open the capture folder: \(error.localizedDescription)"
+                    model.changed?()
                 }
             },
         ]

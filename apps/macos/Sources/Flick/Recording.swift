@@ -120,13 +120,14 @@ final class Recording {
         let url: URL
         do {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            url = try SnipFiles.write(Data(), in: dir, stem: RecordingState.stem(Date()), ext: format.ext)
+            url = try SnipFiles.write(
+                Data(), in: dir, stem: RecordingState.stem(Date()), ext: format.ext, failure: SnipError.saveRecording)
         } catch let error as SnipError {
             controller.abortStart()
             return error
         } catch {
             controller.abortStart()
-            return .save(error.localizedDescription)
+            return .saveRecording(error.localizedDescription)
         }
         let recordConfig = RecordConfig(
             displayID: display, area: area, sound: options.recordSound, format: format, url: url)

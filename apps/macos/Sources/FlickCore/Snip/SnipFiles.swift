@@ -28,6 +28,7 @@ public enum SnipFiles {
     /// error; all 100 names taken is one too.
     public static func write(
         _ data: Data, in dir: URL, stem: String, ext: String,
+        failure: (String) -> SnipError = SnipError.save,
         put: (Data, URL) throws -> Void = { try $0.write(to: $1, options: .withoutOverwriting) },
         remove: (URL) -> Void = { try? FileManager.default.removeItem(at: $0) }
     ) throws -> URL {
@@ -40,10 +41,10 @@ public enum SnipFiles {
                 continue
             } catch {
                 remove(file)
-                throw SnipError.save(error.localizedDescription)
+                throw failure(error.localizedDescription)
             }
         }
-        throw SnipError.save("too many captures saved this second")
+        throw failure("too many captures saved this second")
     }
 
     /// True when `folder` is `other` or inside it: both standardized (`.` and `..` resolved, links not followed),

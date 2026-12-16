@@ -61,6 +61,19 @@ final class SnipFilesTests: XCTestCase {
         XCTAssertEqual(written("shot-20261215-093000", "png", taken: Array(0..<100)), "err")
     }
 
+    func testSaveMessagesNameWhatFailed() {
+        let saved = SnipError.save("disk full").message
+        XCTAssertEqual(saved, "Could not save the screenshot: disk full. It is on the clipboard.")
+        XCTAssertEqual(SnipError.saveRecording("disk full").message, "Could not create the recording file: disk full")
+        let put: (Data, URL) throws -> Void = { _, _ in throw CocoaError(.fileWriteOutOfSpace) }
+        XCTAssertThrowsError(
+            try SnipFiles.write(
+                Data(), in: dir, stem: "rec", ext: "mp4", failure: SnipError.saveRecording, put: put, remove: { _ in })
+        ) { error in
+            XCTAssertTrue((error as? SnipError)?.message.hasPrefix("Could not create the recording file") == true)
+        }
+    }
+
     func testAFailedWriteRemovesThePartialFile() {
         var removed: [URL] = []
         let put: (Data, URL) throws -> Void = { _, _ in throw CocoaError(.fileWriteOutOfSpace) }
