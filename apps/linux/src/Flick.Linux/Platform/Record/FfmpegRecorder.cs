@@ -16,7 +16,7 @@ internal sealed class FfmpegRecorder : IRecorder
 
     // The encoder list, read once: null when ffmpeg is not there or does not answer.
     private readonly Lazy<IReadOnlySet<string>?> encoders = new(
-        () => Exec.Run(Tool, ["-hide_banner", "-encoders"]) is { ExitCode: 0 } result ? FfmpegArgs.ParseEncoders(result.Output) : null);
+        () => Fd.Run(Tool, ["-hide_banner", "-encoders"]) is { ExitCode: 0 } result ? FfmpegArgs.ParseEncoders(result.Output) : null);
 
     /// <inheritdoc />
     public Availability Check(RecordConfig config)
@@ -67,7 +67,7 @@ internal sealed class FfmpegRecorder : IRecorder
             var monitor = config.Sound.HasSystem() ? AudioSources.SystemMonitor() : null;
             var arguments = FfmpegArgs.Build(config, Environment.GetEnvironmentVariable("DISPLAY")!, FfmpegArgs.VideoEncoder(config.Format, encoders.Value!)!, mic, monitor);
             Folder(config.Path);
-            return RecordProcess.Start(Tool, arguments, config.Path, RecordStop.Quit);
+            return RecordProcess.Start(Tool, arguments, config.Path, RecordStop.Quit).Guard();
         },
         cancellationToken);
 

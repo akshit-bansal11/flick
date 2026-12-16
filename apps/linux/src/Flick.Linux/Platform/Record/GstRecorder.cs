@@ -1,3 +1,5 @@
+using Microsoft.Win32.SafeHandles;
+
 namespace Flick.Platform;
 
 /// <summary>
@@ -63,20 +65,12 @@ internal sealed class GstRecorder : IRecorder
         var cast = await PortalScreenCast.Open(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (!Fd.Inherit(cast.Remote))
-            {
-                throw new RecordStartException(RecordError.Failed("the screen share could not be handed to GStreamer"));
-            }
+            var recording = await Task.Run(
+                () => Spawn(config, cast.Stream, cast.Remote, AudioSources.Mic, AudioSources.SystemMonitor, Aac, Fd.Inherit, args => RecordProcess.Start(Launch, args, config.Path, RecordStop.Interrupt, cast)),
+                cancellationToken).ConfigureAwait(false);
 
-            var mic = config.Sound.HasMic() ? AudioSources.Mic() : null;
-            var monitor = config.Sound.HasSystem() ? AudioSources.SystemMonitor() : null;
-            var encoder = config.Format == RecordFormat.Mp4Hevc ? GstArgs.H265 : GstArgs.H264;
-            var arguments = GstArgs.Build(config, Fd.Number(cast.Remote), cast.Stream, encoder, Aac(), mic, monitor);
-            var recording = RecordProcess.Start(Launch, arguments, config.Path, RecordStop.Interrupt, cast);
-
-            // The encoder has its own copy; this one would leak into every later child, as it is no longer close-on-exec.
-            cast.Remote.Dispose();
-            return recording;
+            // Only now, with the hand-over copy closed, may the watchdog start.
+            return recording.Guard();
         }
         catch (Exception e)
         {
@@ -91,6 +85,39 @@ internal sealed class GstRecorder : IRecorder
         }
     }
 
+    /// <summary>
+    /// Starts the encoder on a copy of <paramref name="remote"/>. Order matters: every source lookup (which may run <c>pactl</c>) and the whole
+    /// argument list come first, while every descriptor is still close-on-exec; then, under <see cref="Fd.Spawn"/>, only the copy is made
+    /// inheritable, <paramref name="start"/> runs, and the copy is closed. The portal's own fd is never made inheritable.
+    /// </summary>
+    internal static T Spawn<T>(
+        RecordConfig config,
+        CastStream stream,
+        SafeFileHandle remote,
+        Func<string?> mic,
+        Func<string?> monitor,
+        Func<string?> aac,
+        Func<SafeFileHandle, bool> inherit,
+        Func<IReadOnlyList<string>, T> start)
+    {
+        var micSource = config.Sound.HasMic() ? mic() : null;
+        var monitorSource = config.Sound.HasSystem() ? monitor() : null;
+        var encoder = config.Sound == RecordSound.None ? null : aac();
+        var copy = Fd.Duplicate(remote) ?? throw new RecordStartException(RecordError.Failed("the screen share could not be handed to GStreamer"));
+        IReadOnlyList<string> arguments;
+        try
+        {
+            arguments = GstArgs.Build(config, Fd.Number(copy), stream, config.Format == RecordFormat.Mp4Hevc ? GstArgs.H265 : GstArgs.H264, encoder, micSource, monitorSource);
+        }
+        catch
+        {
+            copy.Dispose();
+            throw;
+        }
+
+        return Fd.HandOver(copy, inherit, () => start(arguments));
+    }
+
     private string? Aac() => GstArgs.AacEncoders.FirstOrDefault(Has);
 
     // gst-inspect-1.0 --exists answers with its exit code; each element is asked once.
@@ -100,7 +127,7 @@ internal sealed class GstRecorder : IRecorder
         {
             if (!elements.TryGetValue(element, out var found))
             {
-                found = Exec.Run(Inspect, ["--exists", element]) is { ExitCode: 0 };
+                found = Fd.Run(Inspect, ["--exists", element]) is { ExitCode: 0 };
                 elements[element] = found;
             }
 

@@ -60,10 +60,10 @@ internal sealed class RecordProcess : IRecording
 
     /// <summary>
     /// Starts <paramref name="file"/> with <paramref name="arguments"/> writing <paramref name="path"/>. <paramref name="keepAlive"/> (a portal
-    /// session) is disposed once the encoder exits. <paramref name="parentPid"/> is the process the watchdog follows: this app, or a stand-in in
-    /// tests. Throws <see cref="RecordStartException"/> when the tool cannot be started.
+    /// session) is disposed once the encoder exits. The watchdog is not started here: call <see cref="Guard"/> once no descriptor is being
+    /// handed over (the watchdog would inherit it). Throws <see cref="RecordStartException"/> when the tool cannot be started.
     /// </summary>
-    public static RecordProcess Start(string file, IReadOnlyList<string> arguments, string path, RecordStop stop, IDisposable? keepAlive = null, int? parentPid = null)
+    public static RecordProcess Start(string file, IReadOnlyList<string> arguments, string path, RecordStop stop, IDisposable? keepAlive = null)
     {
         ProcessStartInfo info = new(file)
         {
@@ -83,7 +83,11 @@ internal sealed class RecordProcess : IRecording
         Process process;
         try
         {
-            process = Process.Start(info) ?? throw new InvalidOperationException(file + " did not start");
+            // Reentrant: GstRecorder already holds it around the fd hand-over.
+            lock (Fd.Spawn)
+            {
+                process = Process.Start(info) ?? throw new InvalidOperationException(file + " did not start");
+            }
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException)
         {
@@ -98,8 +102,14 @@ internal sealed class RecordProcess : IRecording
         process.BeginErrorReadLine();
         process.BeginOutputReadLine();
         recording.Finished = recording.Watch();
-        StartWatchdog(parentPid ?? Environment.ProcessId, process.Id);
         return recording;
+    }
+
+    /// <summary>Starts the watchdog that interrupts the encoder when <paramref name="parentPid"/> (this app by default; a stand-in in tests) dies.</summary>
+    public RecordProcess Guard(int? parentPid = null)
+    {
+        StartWatchdog(parentPid ?? Environment.ProcessId, Id);
+        return this;
     }
 
     /// <inheritdoc />
@@ -162,7 +172,10 @@ internal sealed class RecordProcess : IRecording
         try
         {
             // Not awaited: it ends by itself within a second of the encoder, and .NET reaps it.
-            Process.Start(info)?.Dispose();
+            lock (Fd.Spawn)
+            {
+                Process.Start(info)?.Dispose();
+            }
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException)
         {

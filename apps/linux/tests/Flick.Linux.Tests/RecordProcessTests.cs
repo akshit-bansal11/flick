@@ -39,7 +39,7 @@ public class RecordProcessTests
     {
         // A stand-in for this app: the watchdog follows its pid.
         using var app = Process.Start("sleep", "60")!;
-        var recording = RecordProcess.Start("sleep", ["60"], Out, RecordStop.Interrupt, parentPid: app.Id);
+        var recording = RecordProcess.Start("sleep", ["60"], Out, RecordStop.Interrupt).Guard(app.Id);
         await Task.Delay(500, Ct);
         app.Kill();
         await app.WaitForExitAsync(Ct);

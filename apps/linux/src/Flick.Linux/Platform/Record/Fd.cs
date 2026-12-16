@@ -11,7 +11,50 @@ internal static partial class Fd
 {
     private const int GetFlags = 1; // F_GETFD
     private const int SetFlags = 2; // F_SETFD
+    private const int DupCloseOnExec = 1030; // F_DUPFD_CLOEXEC
     private const int CloseOnExec = 1; // FD_CLOEXEC
+
+    /// <summary>
+    /// Held by every process start under Record, and around the whole hand-over (make inheritable, start, close), so no other child
+    /// started from here can inherit the screen-capture fd. ponytail: spawns elsewhere in the app do not take it; a launch in that
+    /// millisecond window could inherit the fd. Route Exec and Launcher through it if that matters.
+    /// </summary>
+    public static Lock Spawn { get; } = new();
+
+    /// <summary>A copy of <paramref name="handle"/> at a fresh number, still close-on-exec; null when <c>fcntl</c> failed.</summary>
+    public static SafeFileHandle? Duplicate(SafeFileHandle handle)
+    {
+        var fd = Fcntl(Number(handle), DupCloseOnExec, 0);
+        return fd < 0 ? null : new SafeFileHandle(fd, ownsHandle: true);
+    }
+
+    /// <summary>
+    /// Under <see cref="Spawn"/>: makes <paramref name="fd"/> inheritable with <paramref name="inherit"/>, runs <paramref name="start"/>, and
+    /// closes <paramref name="fd"/> whatever happens, so it is inheritable only for that one start.
+    /// </summary>
+    public static T HandOver<T>(SafeFileHandle fd, Func<SafeFileHandle, bool> inherit, Func<T> start)
+    {
+        lock (Spawn)
+        {
+            try
+            {
+                return inherit(fd) ? start() : throw new RecordStartException(RecordError.Failed("the screen share could not be handed to GStreamer"));
+            }
+            finally
+            {
+                fd.Dispose();
+            }
+        }
+    }
+
+    /// <summary><see cref="Exec.Run"/> under <see cref="Spawn"/>.</summary>
+    public static ExecResult? Run(string file, IReadOnlyList<string> arguments)
+    {
+        lock (Spawn)
+        {
+            return Exec.Run(file, arguments);
+        }
+    }
 
     /// <summary>The descriptor number of <paramref name="handle"/>.</summary>
     public static int Number(SafeFileHandle handle) => (int)handle.DangerousGetHandle();
