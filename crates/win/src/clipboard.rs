@@ -204,7 +204,6 @@ pub fn write_text(text: &str) -> Result<(), WinError> {
     // SAFETY: clipboard is open. The block is sized for `wide`, written while locked, and freed
     // here unless SetClipboardData succeeds (then the clipboard owns it).
     unsafe {
-        EmptyClipboard().map_err(|e| WinError::os(e, "EmptyClipboard"))?;
         let g = GlobalAlloc(GMEM_MOVEABLE, bytes).map_err(|e| WinError::os(e, "GlobalAlloc"))?;
         let p = GlobalLock(g) as *mut u16;
         if p.is_null() {
@@ -213,6 +212,11 @@ pub fn write_text(text: &str) -> Result<(), WinError> {
         }
         std::ptr::copy_nonoverlapping(wide.as_ptr(), p, wide.len());
         let _ = GlobalUnlock(g);
+        // Empty only once the block is ready, so an allocation failure keeps the old clipboard.
+        if let Err(e) = EmptyClipboard() {
+            let _ = GlobalFree(Some(g));
+            return Err(WinError::os(e, "EmptyClipboard"));
+        }
         if let Err(e) = SetClipboardData(CF_UNICODETEXT, Some(HANDLE(g.0))) {
             let _ = GlobalFree(Some(g));
             return Err(WinError::os(e, "SetClipboardData"));

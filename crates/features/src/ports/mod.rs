@@ -1,27 +1,4 @@
-    async fn kill(&self, pid: u32, name: &str) -> Result<(), WinError> {
-        let name = name.to_owned();
-        tokio::task::spawn_blocking(move || {
-            use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
-            let p = Pid::from_u32(pid);
-            let mut sys = System::new().map_err(|e| WinError::Unavailable(e.to_string()))?;
-            sys.refresh_processes_specifics(
-                ProcessesToUpdate::Some(&[p]),
-                true,
-                ProcessRefreshKind::nothing(),
-            );
-            let same = sys
-                .process(p)
-                .is_some_and(|x| x.name().to_string_lossy().eq_ignore_ascii_case(&name));
-            if !same {
-                return Err(WinError::Unavailable(format!(
-                    "process {pid} is no longer {name}"
-                )));
-            }
-            win::ports::kill_process(pid)
-        })
-        .await
-        .unwrap_or(Err(WinError::Cancelled))
-    }//! Ports and processes: `port <n>` and `proc <name>`.
+//! Ports and processes: `port <n>` and `proc <name>`.
 //!
 //! `query()` only parses the text and returns one cheap row. The OS is read in `execute()`.
 //! Killing needs a confirm token (3 s, single use) issued by a first `Kill` action.
@@ -247,10 +224,29 @@ impl Os for WinOs {
             .await
             .map_err(|e| e.to_string())?
     }
-    async fn kill(&self, pid: u32) -> Result<(), WinError> {
-        tokio::task::spawn_blocking(move || win::ports::kill_process(pid))
-            .await
-            .unwrap_or(Err(WinError::Cancelled))
+    async fn kill(&self, pid: u32, name: &str) -> Result<(), WinError> {
+        let name = name.to_owned();
+        tokio::task::spawn_blocking(move || {
+            use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
+            let p = Pid::from_u32(pid);
+            let mut sys = System::new().map_err(|e| WinError::Unavailable(e.to_string()))?;
+            sys.refresh_processes_specifics(
+                ProcessesToUpdate::Some(&[p]),
+                true,
+                ProcessRefreshKind::nothing(),
+            );
+            let same = sys
+                .process(p)
+                .is_some_and(|x| x.name().to_string_lossy().eq_ignore_ascii_case(&name));
+            if !same {
+                return Err(WinError::Unavailable(format!(
+                    "process {pid} is no longer {name}"
+                )));
+            }
+            win::ports::kill_process(pid)
+        })
+        .await
+        .unwrap_or(Err(WinError::Cancelled))
     }
 }
 
