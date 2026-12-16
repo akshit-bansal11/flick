@@ -17,7 +17,28 @@ internal enum Command
 
     /// <summary>Quit the running copy.</summary>
     Quit,
-}
+
+    /// <summary>Start Snip's Copy text (<c>flick --snip text</c>); the other Snip functions follow in <see cref="SnipFn"/> order.</summary>
+    SnipText,
+
+    /// <summary>Start Screenshot.</summary>
+    SnipShot,
+
+    /// <summary>Start Copy colour.</summary>
+    SnipColour,
+
+    /// <summary>Start Record.</summary>
+    SnipRecord,
+
+    /// <summary>Start Text to AI.</summary>
+    SnipAiText,
+
+    /// <summary>Start Screenshot to AI.</summary>
+    SnipAiShot,
+
+    /// <summary>Start Recording to AI.</summary>
+    SnipAiVideo,
+
 
 /// <summary>
 /// One copy per user: a Unix socket in <see cref="Xdg.RuntimeFolder"/>, mode 0600. The running copy listens; a second launch, or
@@ -42,14 +63,26 @@ internal sealed class InstanceSocket : IDisposable
     /// <summary>The socket's path for the current user.</summary>
     public static string DefaultPath => Path.Combine(Xdg.RuntimeFolder, FileName);
 
-    /// <summary>The command a line names: <c>toggle</c>, <c>show</c> or <c>quit</c>, ignoring case and surrounding space; anything else is <see cref="Command.None"/>.</summary>
-    public static Command Parse(string? line) => line?.Trim().ToLowerInvariant() switch
+    /// <summary>
+    /// The command a line names: <c>toggle</c>, <c>show</c>, <c>quit</c> or <c>snip &lt;function&gt;</c>, ignoring case and surrounding
+    /// space; anything else is <see cref="Command.None"/>.
+    /// </summary>
+    public static Command Parse(string? line)
     {
-        "toggle" => Command.Toggle,
-        "show" => Command.Show,
-        "quit" => Command.Quit,
-        _ => Command.None,
-    };
+        var text = line?.Trim().ToLowerInvariant();
+        if (text is not null && text.StartsWith("snip ", StringComparison.Ordinal))
+        {
+            return SnipFns.FromId(text[5..].Trim()) is { } fn ? Snip(fn) : Command.None;
+        }
+
+        return text switch
+        {
+            "toggle" => Command.Toggle,
+            "show" => Command.Show,
+            "quit" => Command.Quit,
+            _ => Command.None,
+        };
+    }
 
     /// <summary>The line that sends <paramref name="command"/>, with its newline.</summary>
     public static string Line(Command command) => command switch
@@ -57,8 +90,15 @@ internal sealed class InstanceSocket : IDisposable
         Command.Toggle => "toggle\n",
         Command.Show => "show\n",
         Command.Quit => "quit\n",
+        _ when SnipOf(command) is { } fn => "snip " + fn.Id() + "\n",
         _ => "\n",
     };
+
+    /// <summary>The command that starts Snip function <paramref name="fn"/>.</summary>
+    public static Command Snip(SnipFn fn) => Command.SnipText + (int)fn;
+
+    /// <summary>The Snip function <paramref name="command"/> starts, or null when it is not a Snip command.</summary>
+    public static SnipFn? SnipOf(Command command) => command is >= Command.SnipText and <= Command.SnipAiVideo ? (SnipFn)(command - Command.SnipText) : null;
 
     /// <summary>
     /// Starts listening at <paramref name="path"/> and calls <paramref name="onCommand"/> (on a background thread) for each command.

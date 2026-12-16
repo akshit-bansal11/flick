@@ -29,7 +29,7 @@ internal static class HotkeySettings
     // Switch windows, close a window, the log-out dialog, lock the screen.
     private static readonly string[] ReservedCombos = ["Alt+Tab", "Alt+F4", "Ctrl+Alt+Delete", "Super+L"];
 
-    /// <summary>The bindings <paramref name="config"/> holds: the launcher, Explain this and the Snip hotkeys.</summary>
+    /// <summary>The bindings <paramref name="config"/> holds: the launcher, Explain this and the hotkeys of the Snip functions Linux has.</summary>
     public static IReadOnlyList<HotkeyBinding> Bindings(AppConfig config)
     {
         var snip = SnipOptions.From(config.Features.TryGetValue("snip", out var table) ? table : new TomlTable());
@@ -38,10 +38,7 @@ internal static class HotkeySettings
             new(Launcher, "the launcher", config.General.Hotkey),
             new(Explain, "Explain this", config.General.ExplainHotkey),
         ];
-        for (var i = 0; i < SnipOptions.HotkeyFields.Count; i++)
-        {
-            all.Add(new HotkeyBinding(SnipOptions.HotkeyFields[i].Key, "Snip " + SnipOptions.HotkeyFields[i].Mode.Label(), snip.Hotkeys[i].Accelerator));
-        }
+        all.AddRange(SnipFeature.Linux.Select(fn => new HotkeyBinding(SnipKey(fn), "Snip " + fn.Label(), snip.Hotkey(fn))));
 
         return all;
     }
@@ -90,7 +87,7 @@ internal static class HotkeySettings
                 config.General.ExplainHotkey = combo;
                 break;
             default:
-                if (!SnipOptions.HotkeyFields.Any(field => field.Key == id))
+                if (!SnipFeature.Linux.Any(fn => SnipKey(fn) == id))
                 {
                     throw FeatureException.Other("no such hotkey");
                 }
@@ -101,6 +98,9 @@ internal static class HotkeySettings
                 break;
         }
     }
+
+    /// <summary>The <c>[features.snip]</c> key of <paramref name="fn"/>'s hotkey, such as <c>shot_hotkey</c>.</summary>
+    public static string SnipKey(SnipFn fn) => fn.Id() + "_hotkey";
 
     /// <summary>The combo a key press spells (<c>Ctrl+Alt+K</c>), or null for Escape, which cancels recording.</summary>
     public static string? Combo(KeyInput key) => key.Key == "Esc" ? null : key.Chord;
