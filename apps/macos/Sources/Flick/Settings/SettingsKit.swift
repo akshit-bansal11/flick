@@ -337,6 +337,7 @@ struct SettingsKit {
         case .prefixes: return "slash.circle"
         case .snip: return "crop"
         case .providers: return "sparkle"
+        case .models: return "list.bullet.rectangle"
         case .engine: return "point.3.connected.trianglepath.dotted"
         case .integrations: return "powerplug"
         case .about: return "info.circle"

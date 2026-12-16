@@ -72,7 +72,7 @@ public enum TranslateText {
     /// provider). Snip's offline copy talks about the snip; this one is about typed text. Stopped when the calling
     /// task is cancelled (`cancelled`).
     public static func run(
-        _ text: String, running: Bool, target: String, hub: ProviderHub
+        _ text: String, running: Bool, target: String, hub: ProviderHub, route: ModelRoute = .unrouted
     ) async -> Result<SnipTranslated, SnipError> {
         let sent: String
         switch checked(text) {
@@ -84,7 +84,7 @@ public enum TranslateText {
             return .failure(.noProvider)
         }
         let events = Locked<[HubEvent]>([])
-        await hub.ask(SnipTranslate.request(ocr: sent, image: nil, lang: target)) { event in
+        await route.ask(hub, SnipTranslate.request(ocr: sent, image: nil, lang: target)) { event in
             events.withLock { $0.append(event) }
         }
         let result = SnipTranslate.finish(events.withLock { $0 }, source: sent, target: target, textOnly: false)

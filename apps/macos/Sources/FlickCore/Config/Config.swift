@@ -44,6 +44,11 @@ public struct Config: Equatable, Sendable {
     public var apps = AppsConfig()
     /// `[home]`: pinned items.
     public var home = HomeConfig()
+    /// `[models]`: explicit model picks per role; the table is omitted while empty.
+    public var models = ModelPicks()
+    /// `[keys]`: Ask key overrides (`model`, `effort`, `tabPrev` to a chord); absent means the default. The Mac
+    /// stores its own spelling (`Cmd`), so the map is not portable between operating systems.
+    public var keys: [String: String] = [:]
     /// Keys this version does not model, returned on write.
     public var preserved = PreservedKeys()
 
@@ -72,8 +77,40 @@ public struct Config: Equatable, Sendable {
         integrations = try Integrations(r.section("integrations"))
         apps = try AppsConfig(r.section("apps"))
         home = try HomeConfig(r.section("home"))
+        models = try ModelPicks(r.section("models"))
+        keys = try Config.readKeys(r.section("keys"))
         preserved.table = document
         cleanUp()
+    }
+
+    private static func readKeys(_ r: TableReader) throws -> [String: String] {
+        var out: [String: String] = [:]
+        for key in r.table.keys {
+            out[key] = try r.string(key, "")
+        }
+        return out
+    }
+
+    /// The explicit pick of `role`; Ask keeps its pick in `[modes.query] thinking_mode`.
+    public func pick(_ role: ModelRole) -> String? {
+        switch role {
+        case .ask: return modes.query.thinkingMode
+        case .translate: return models.translate
+        case .snipText: return models.snipText
+        case .snipImage: return models.snipImage
+        case .snipVideo: return models.snipVideo
+        }
+    }
+
+    /// Sets or clears the explicit pick of `role`.
+    public mutating func setPick(_ role: ModelRole, _ id: String?) {
+        switch role {
+        case .ask: modes.query.thinkingMode = id
+        case .translate: models.translate = id
+        case .snipText: models.snipText = id
+        case .snipImage: models.snipImage = id
+        case .snipVideo: models.snipVideo = id
+        }
     }
 
     private static func readFeatures(_ r: TableReader) throws -> [String: TomlTable] {
@@ -126,6 +163,15 @@ public struct Config: Equatable, Sendable {
         root.edit("integrations") { integrations.apply(to: &$0) }
         root.edit("apps") { apps.apply(to: &$0) }
         root.edit("home") { home.apply(to: &$0) }
+        root.edit("models") { models.apply(to: &$0) }
+        if root["models"]?.table?.isEmpty == true {
+            root["models"] = nil
+        }
+        if keys.isEmpty {
+            root["keys"] = nil
+        } else {
+            root["keys"] = .table(TomlTable(keys.mapValues { .string($0) }))
+        }
         return root
     }
 

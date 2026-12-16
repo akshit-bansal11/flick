@@ -12,7 +12,12 @@ let package = Package(
     targets: [
         .target(
             name: "FlickCore", dependencies: [toml],
-            resources: [.copy("Resources/seeds"), .copy("Resources/emoji"), .copy("Resources/zones")]),
+            resources: [
+                .copy("Resources/seeds"),
+                .copy("Resources/emoji"),
+                .copy("Resources/zones"),
+                .copy("Resources/catalog.json"),
+            ]),
         .executableTarget(
             name: "Flick", dependencies: ["FlickCore"], resources: [.copy("Resources/fonts")]),
         .testTarget(name: "FlickCoreTests", dependencies: ["FlickCore"]),

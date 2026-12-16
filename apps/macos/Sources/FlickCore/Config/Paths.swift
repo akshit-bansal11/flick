@@ -32,6 +32,15 @@ public struct Paths: Equatable, Sendable {
     /// Imported themes, saved as `<slug>.json`.
     public var themes: URL { supportDirectory.appendingPathComponent("themes", isDirectory: true) }
 
+    /// `~/Library/Caches/<bundle id>`: files Flick can fetch again.
+    public var cacheDirectory: URL {
+        home.appendingPathComponent("Library/Caches", isDirectory: true)
+            .appendingPathComponent(Brand.bundleId, isDirectory: true)
+    }
+
+    /// The model index cache.
+    public var models: URL { cacheDirectory.appendingPathComponent("models.json") }
+
     /// `~/Library/Logs/Flick`.
     public var logsDirectory: URL {
         home.appendingPathComponent("Library/Logs", isDirectory: true)
