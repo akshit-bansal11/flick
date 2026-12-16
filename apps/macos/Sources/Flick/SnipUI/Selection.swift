@@ -59,11 +59,11 @@ final class SnipCanvas: ThemedView {
     override func draw(_ dirtyRect: NSRect) {
         guard state.phase != .waiting else { return }
         drawTint()
-        if let rect = state.rect, !state.showsCard {
+        if let rect = shown, !state.showsCard {
             drawFrame(NSRect(x: rect.x, y: rect.y, width: rect.w, height: rect.h))
         }
         if state.picking {
-            drawHint(state.fn == .colour ? SnipCard.colourHint : SnipCard.areaHint)
+            drawHint(SnipCard.hint(state.fn, state.area))
         }
         if state.picking && state.fn == .colour, let point = state.point {
             let at = SnipGeometry.loupePosition(point, state.screen)
@@ -72,11 +72,22 @@ final class SnipCanvas: ThemedView {
         layout?.draw(at: cardFrame.origin, palette: palette)
     }
 
+    /// The selection, or in the window area the window under the pointer.
+    private var shown: SnipRect? {
+        if let rect = state.rect {
+            return rect
+        }
+        guard state.picking, state.area == .window, let index = state.hover, index < state.windows.count else {
+            return nil
+        }
+        return state.windows[index]
+    }
+
     /// The screen tinted around the selection: four rectangles, so the selection itself stays clear.
     private func drawTint() {
         let alpha = state.showsCard ? Tokens.Snip.scrimCard : Tokens.Snip.scrim
         let tint = palette.bg.withAlphaComponent(alpha)
-        guard let rect = state.rect else {
+        guard let rect = shown else {
             Draw.fill(tint, bounds)
             return
         }

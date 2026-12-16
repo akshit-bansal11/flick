@@ -1,8 +1,8 @@
 import AppKit
 import FlickCore
 
-/// Lays a card out top to bottom (`CardBody.tsx`): text measured at the card's width, buttons sized so "Copied" never
-/// resizes them, the error text, the colour rows and the actions. `y` ends as the card's height.
+/// Lays a card out top to bottom (`CardBody.tsx`): a one-line toast (with a swatch for a colour), or the error dialog
+/// with its title, Close, the error text and its fix. `y` ends as the card's height.
 struct SnipCardBuilder {
     let palette: Palette
     let ui: SnipCardUi
@@ -27,9 +27,6 @@ struct SnipCardBuilder {
         self.width = width
     }
 
-    /// The face of a "Copied" button: a check and the word.
-    private static let copiedFace = "\u{2713} Copied"
-
     /// Height of `text` wrapped at `width`.
     private static func height(_ text: NSAttributedString, _ width: CGFloat) -> CGFloat {
         let bounds = NSSize(width: width, height: .greatestFiniteMagnitude)
@@ -50,14 +47,11 @@ struct SnipCardBuilder {
         _ label: String, _ target: SnipCardTarget, primary: Bool = false, hint: String? = nil, left: CGFloat? = nil,
         right: CGFloat? = nil
     ) -> NSRect {
-        let copied = target != .close && ui.copied == actionLabel(target)
-        let face = NSMutableAttributedString(
-            attributedString: Draw.attributed(copied ? Self.copiedFace : label, caption, palette.text))
-        if let hint, !copied {
+        let face = NSMutableAttributedString(attributedString: Draw.attributed(label, caption, palette.text))
+        if let hint {
             face.append(Draw.attributed("  \(hint)", caption, palette.muted))
         }
-        let widest = max(Draw.width(face), Draw.width(Draw.attributed(Self.copiedFace, caption, palette.text)))
-        let size = NSSize(width: widest + 2 * Tokens.Space.sp6, height: Tokens.Size.group)
+        let size = NSSize(width: Draw.width(face) + 2 * Tokens.Space.sp6, height: Tokens.Size.group)
         let x = left ?? ((right ?? width - pad) - size.width)
         let rect = NSRect(origin: NSPoint(x: x, y: y), size: size)
         pieces.append(.button(face, rect, primary: primary, focused: ui.focus == buttons.count))
@@ -65,18 +59,20 @@ struct SnipCardBuilder {
         return rect
     }
 
-    private func actionLabel(_ target: SnipCardTarget) -> String? {
-        guard case .action(let index) = target, index < actions.count else { return nil }
-        return actions[index].label
-    }
-
-    /// A toast: one line, no buttons.
-    mutating func toast(_ line: String) {
+    /// A toast: one line, no buttons; a copied colour leads with its swatch (`#RRGGBB`).
+    mutating func toast(_ line: String, swatch: String? = nil) {
         let text = Draw.attributed(line, body, palette.text)
-        let size = NSSize(width: Draw.width(text), height: Tokens.Typography.bodyLine)
-        pieces.append(.text(text, NSRect(origin: NSPoint(x: pad, y: Tokens.Space.sp5), size: size)))
+        let lineHeight = Tokens.Typography.bodyLine
+        var x = pad
+        if let swatch {
+            let box = NSRect(x: x, y: Tokens.Space.sp5, width: lineHeight, height: lineHeight)
+            pieces.append(.fill(Palette.color(swatch), box, radius: Tokens.Radius.key))
+            x += lineHeight + Tokens.Space.sp4
+        }
+        let size = NSSize(width: Draw.width(text), height: lineHeight)
+        pieces.append(.text(text, NSRect(origin: NSPoint(x: x, y: Tokens.Space.sp5), size: size)))
         y = size.height + 2 * Tokens.Space.sp5
-        widthOverride = size.width + 2 * pad
+        widthOverride = x + size.width + pad
     }
 
     /// A dialog: header, body, footer.
@@ -95,34 +91,8 @@ struct SnipCardBuilder {
             paragraph(error.message, body, palette.text)
             y += gap
         }
-        if case .colour(let colour) = state.result {
-            colourRows(colour)
-        }
-        if !ui.note.isEmpty {
-            paragraph(ui.note, caption, palette.muted)
-            y += gap
-        }
         footer()
         y += pad
-    }
-
-    /// The picked colour in the three notations designers paste.
-    private mutating func colourRows(_ colour: SnipColourPick) {
-        let swatch = Tokens.Space.sp12
-        let box = NSRect(x: pad, y: y, width: swatch, height: swatch)
-        pieces.append(.fill(Palette.color(colour.hex), box, radius: Tokens.Radius.control))
-        var rowY = y
-        for (name, value) in [("Hex", colour.hex), ("RGB", colour.rgbText), ("OKLCH", colour.oklchText)] {
-            let left = pad + swatch + gap
-            let label = Draw.attributed(name, caption, palette.muted)
-            let text = Draw.attributed(value, caption, palette.text)
-            let line = Tokens.Typography.captionLine
-            pieces.append(.text(label, NSRect(x: left, y: rowY, width: Tokens.Size.factsColumn, height: line)))
-            let valueRect = NSRect(x: left + Tokens.Size.factsColumn, y: rowY, width: inner - left, height: line)
-            pieces.append(.text(text, valueRect))
-            rowY += line
-        }
-        y = max(y + swatch, rowY) + gap
     }
 
     /// The footer actions; the first is Enter's.

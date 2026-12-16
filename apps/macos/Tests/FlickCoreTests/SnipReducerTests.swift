@@ -40,7 +40,8 @@ final class SnipReducerTests: XCTestCase {
         XCTAssertEqual(s.rect, SnipRect(x: 100, y: 100, w: 200, h: 150))
         let released = SnipReducer.reduce(s, .up)
         XCTAssertEqual(released.phase, .working)
-        XCTAssertEqual(released.job, SnipJob(id: 1, fn: .text, rect: s.rect, point: nil, force: false))
+        let job = SnipJob(id: 1, fn: .text, rect: s.rect, point: nil, colourFormat: "hex", force: false)
+        XCTAssertEqual(released.job, job)
     }
 
     func testDragsUpAndLeftAndKeepsTheRectangleOnTheScreen() {
@@ -147,7 +148,8 @@ final class SnipReducerTests: XCTestCase {
         let again = SnipReducer.reduce(failed, .retry(force: true))
         XCTAssertEqual(again.phase, .working)
         XCTAssertNil(again.error)
-        XCTAssertEqual(again.job, SnipJob(id: 2, fn: .text, rect: failed.rect, point: nil, force: true))
+        let job = SnipJob(id: 2, fn: .text, rect: failed.rect, point: nil, colourFormat: "hex", force: true)
+        XCTAssertEqual(again.job, job)
         XCTAssertEqual(SnipReducer.reduce(started(), .retry(force: true)).phase, .idle)
     }
 
@@ -173,6 +175,75 @@ final class SnipReducerTests: XCTestCase {
         XCTAssertNil(s.error)
     }
 
+    // MARK: areas
+
+    private let windows = [SnipRect(x: 100, y: 100, w: 200, h: 100), SnipRect(x: 0, y: 0, w: 1000, h: 600)]
+
+    private func started(_ fn: SnipFn, area: SnipArea, format: String = "hex") -> SnipState {
+        SnipReducer.reduce(
+            SnipState(), .start(fn: fn, screen: screen, area: area, windows: windows, colourFormat: format))
+    }
+
+    func testTabSwitchesBetweenRectangleAndWindowButNotForColour() {
+        let s = dragged()
+        let window = SnipReducer.reduce(s, key("Tab"))
+        XCTAssertEqual(window.area, .window)
+        XCTAssertEqual(window.phase, .idle)
+        XCTAssertNil(window.rect)
+        XCTAssertEqual(SnipReducer.reduce(window, key("Tab")).area, .rectangle)
+        XCTAssertEqual(SnipReducer.reduce(started(.colour), key("Tab")), started(.colour))
+        XCTAssertEqual(started(.colour, area: .window).area, .rectangle)
+    }
+
+    func testWindowAreaHoversAndPicksTheFrontmostWindow() {
+        let s = started(.shot, area: .window)
+        XCTAssertEqual(SnipReducer.reduce(s, key("Enter")), s)
+        let hovered = SnipReducer.reduce(s, .move(SnipPoint(x: 150, y: 150)))
+        XCTAssertEqual(hovered.hover, 0)
+        XCTAssertEqual(SnipReducer.reduce(s, .move(SnipPoint(x: 500, y: 500))).hover, 1)
+        let entered = SnipReducer.reduce(hovered, key("Enter"))
+        XCTAssertEqual(entered.phase, .working)
+        XCTAssertEqual(entered.job?.rect, windows[0])
+        XCTAssertEqual(SnipReducer.reduce(s, .down(SnipPoint(x: 900, y: 10))).job?.rect, windows[1])
+        // Arrows do nothing in the window area.
+        XCTAssertEqual(SnipReducer.reduce(s, key("Left")), s)
+    }
+
+    func testScreenAreaTakesTheWholeDisplayOnEnterOrClick() {
+        let s = started(.text, area: .screen)
+        let whole = SnipRect(x: 0, y: 0, w: 1000, h: 600)
+        XCTAssertEqual(SnipReducer.reduce(s, key("Enter")).job?.rect, whole)
+        XCTAssertEqual(SnipReducer.reduce(s, .down(SnipPoint(x: 3, y: 4))).job?.rect, whole)
+    }
+
+    func testTheColourJobCarriesTheFormat() {
+        let s = SnipReducer.reduce(started(.colour, area: .rectangle, format: "oklch"), key("Enter"))
+        XCTAssertEqual(s.job?.colourFormat, "oklch")
+        XCTAssertNil(s.job?.rect)
+    }
+
+    func testHintsFollowTheFunctionAndArea() {
+        XCTAssertEqual(
+            SnipCard.hint(.text, .rectangle),
+            "Drag to select \u{00B7} Arrows move \u{00B7} Shift+Arrows resize \u{00B7} Enter snips \u{00B7} Tab: window"
+                + " \u{00B7} Esc cancels")
+        XCTAssertEqual(
+            SnipCard.hint(.shot, .window),
+            "Point at a window \u{00B7} Click or Enter snips it \u{00B7} Tab: rectangle \u{00B7} Esc cancels")
+        XCTAssertEqual(SnipCard.hint(.shot, .screen), "Enter snips the whole screen \u{00B7} Esc cancels")
+        XCTAssertTrue(SnipCard.hint(.colour, .window).hasPrefix("Move to a pixel"))
+    }
+
+    func testColourTextPerFormatFollowsTheVectors() throws {
+        let rows = try Vectors.rows("snip.txt").filter { $0.first == "C" }
+        XCTAssertFalse(rows.isEmpty)
+        for row in rows {
+            let rgb = row[2].split(separator: " ").compactMap { UInt8($0) }
+            let pick = SnipColourPick(r: rgb[0], g: rgb[1], b: rgb[2])
+            XCTAssertEqual(pick.text(row[1]), row[3], row.joined(separator: " | "))
+        }
+    }
+
     // MARK: card
 
     func testEachErrorOffersTheFixItNeeds() {
@@ -196,11 +267,13 @@ final class SnipReducerTests: XCTestCase {
         }
     }
 
-    func testColourCardAndToasts() {
+    func testToastsForEachFunctionAndTheErrorCard() {
         let pick = SnipColourPick(r: 255, g: 0, b: 0)
-        let picked = run(started(.colour), [key("Enter"), .done(id: 1, result: .colour(pick))])
-        XCTAssertEqual(SnipCard.title(picked), "Picked #FF0000")
-        XCTAssertEqual(SnipCard.actions(picked).map(\.label), ["Copy hex", "Copy rgb", "Copy oklch"])
+        let picked = run(started(.colour), [key("Enter"), .done(id: 1, result: .colour(pick, text: "rgb(255, 0, 0)"))])
+        XCTAssertEqual(SnipCard.toast(picked), "Copied rgb(255, 0, 0)")
+        XCTAssertEqual(SnipCard.actions(picked), [])
+        let shot = run(started(.shot), [key("Enter"), .done(id: 1, result: .shot(path: "/a/b/shot-x.jpg"))])
+        XCTAssertEqual(SnipCard.toast(shot), "Screenshot copied and saved: shot-x.jpg")
         let copied = run(started(), [key("Enter"), .done(id: 1, result: .text(lines: 1))])
         XCTAssertEqual(SnipCard.toast(copied), "Copied 1 line.")
         let many = run(started(), [key("Enter"), .done(id: 1, result: .text(lines: 3))])
