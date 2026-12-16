@@ -173,7 +173,7 @@ final class SnipFeatureTests: XCTestCase {
 
     func testADisabledFunctionBindsNothing() {
         let options = SnipOptions(TomlTable(["shot_enabled": .bool(false), "colour_hotkey": .string("")]))
-        XCTAssertEqual(options.hotkeys.map(\.fn), [.text])
+        XCTAssertEqual(options.hotkeys.map(\.fn), [.text, .record])
     }
 
     func testSelectRejectsAFormatItDoesNotKnow() {
