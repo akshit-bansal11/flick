@@ -30,6 +30,9 @@ internal enum SettingsChange
 
     /// <summary>An Ask key was rebound: the bar's shortcut table follows the config.</summary>
     Keys,
+
+    /// <summary>The update check was switched: start or stop its timer.</summary>
+    Updates,
 }
 
 /// <summary>What the Settings window works with: the config store, the bar's features and keyring, the themes and the shell's apply hook.</summary>

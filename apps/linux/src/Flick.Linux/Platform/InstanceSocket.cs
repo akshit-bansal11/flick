@@ -49,12 +49,14 @@ internal sealed class InstanceSocket : IDisposable
     private const string FileName = "flick.sock";
     private static readonly TimeSpan ReadDeadline = TimeSpan.FromSeconds(1);
 
+    private readonly FileStream gate;
     private readonly Socket listener;
     private readonly string path;
     private readonly Action<Command> onCommand;
 
-    private InstanceSocket(Socket listener, string path, Action<Command> onCommand)
+    private InstanceSocket(Socket listener, string path, Action<Command> onCommand, FileStream gate)
     {
+        this.gate = gate;
         this.listener = listener;
         this.path = path;
         this.onCommand = onCommand;
@@ -104,27 +106,50 @@ internal sealed class InstanceSocket : IDisposable
     /// Starts listening at <paramref name="path"/> and calls <paramref name="onCommand"/> (on a background thread) for each command.
     /// Null when another copy already answers there, or when the socket cannot be made.
     /// </summary>
-    public static InstanceSocket? Listen(string path, Action<Command> onCommand)
+    public static InstanceSocket? Listen(string path, Action<Command> onCommand) => Listen(path, onCommand, out _);
+
+    /// <summary>
+    /// As <see cref="Listen(string, Action{Command})"/>; <paramref name="alreadyRunning"/> tells a copy that answers (or is starting) from a
+    /// socket that could not be made. A lock file next to the socket is held while listening, so two launches racing cannot delete each
+    /// other's socket.
+    /// </summary>
+    public static InstanceSocket? Listen(string path, Action<Command> onCommand, out bool alreadyRunning)
     {
+        alreadyRunning = false;
         if (Send(path, Command.None))
         {
+            alreadyRunning = true;
             return null;
         }
 
+        FileStream? gate = null;
         try
         {
             Xdg.EnsureFolder(Path.GetDirectoryName(path) ?? Xdg.RuntimeFolder);
+
+            // FileShare.None is an advisory flock on Unix: a second launch that gets here while the first still binds is refused.
+            try
+            {
+                gate = new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException)
+            {
+                alreadyRunning = true;
+                return null;
+            }
+
             File.Delete(path);
             var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
             socket.Bind(new UnixDomainSocketEndPoint(path));
             File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             socket.Listen(4);
-            var instance = new InstanceSocket(socket, path, onCommand);
+            var instance = new InstanceSocket(socket, path, onCommand, gate);
             new Thread(instance.Accept) { IsBackground = true, Name = "flick-instance" }.Start();
             return instance;
         }
         catch (Exception e) when (e is SocketException or IOException or UnauthorizedAccessException)
         {
+            gate?.Dispose();
             Log.Write($"The single-instance socket could not be made: {e.Message}");
             return null;
         }
@@ -162,6 +187,8 @@ internal sealed class InstanceSocket : IDisposable
         {
             Log.Write($"The single-instance socket file could not be removed: {e.Message}");
         }
+
+        gate.Dispose();
     }
 
     private void Accept()

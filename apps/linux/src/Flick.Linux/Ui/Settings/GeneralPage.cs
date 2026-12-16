@@ -27,7 +27,7 @@ internal static class GeneralPage
                 Kit.Row(look, "Launch at login", "Starts in the tray when you log in.", controls: [startup]),
                 Kit.Row(look, "Check for updates", "Once a day, asks GitHub whether a newer release exists. Nothing else is sent.", controls:
                 [
-                    Kit.Switch(look, "Check for updates", config.General.CheckUpdates, on => context.Edit(c => c.General.CheckUpdates = on)),
+                    Kit.Switch(look, "Check for updates", config.General.CheckUpdates, on => context.Edit(c => c.General.CheckUpdates = on, SettingsChange.Updates)),
                 ]),
             ]),
             Kit.Section(look, "Find", "Find watches these folders. Changes restart the file index.",

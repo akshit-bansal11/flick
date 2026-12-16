@@ -62,9 +62,15 @@ internal static class Program
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Write($"Unhandled: {e.ExceptionObject}");
 
         using var shell = new Shell();
-        using var instance = InstanceSocket.Listen(InstanceSocket.DefaultPath, shell.Handle);
+        using var instance = InstanceSocket.Listen(InstanceSocket.DefaultPath, shell.Handle, out var alreadyRunning);
         if (instance is null)
         {
+            if (!alreadyRunning)
+            {
+                Console.Error.WriteLine($"{Brand.DisplayName} could not make its socket at {InstanceSocket.DefaultPath}; see the log.");
+                return 1;
+            }
+
             // Another copy is running: wake it instead of starting a second.
             return InstanceSocket.Send(InstanceSocket.DefaultPath, Command.Show) ? 0 : 1;
         }
