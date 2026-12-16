@@ -17,21 +17,129 @@ html, body { margin: 0; background: var(--f-ground); }
 .fl-stage {
   --f-bar-scale: 1.5; --f-bar-y: 90px; --f-keys-bottom: 40px; --f-h-fs: 110px; --f-sub-fs: 56px; --f-cap-y: 72px;
   --f-monitor-scale: 1; --f-settings-scale: 1.4; --f-ident-w: 900px; --f-ident-tag-fs: 84px;
+  --w-bg: var(--f-win); --w-bar: var(--f-win-bar); --w-line: var(--f-win-line);
+  --w-ink: var(--f-win-ink); --w-muted: var(--f-win-muted); --w-surface: var(--f-win-surface);
+  --tb-bg: var(--f-taskbar-bg); --tb-line: var(--f-taskbar-line); --tb-ink: var(--f-taskbar-ink);
+  --wp-base-now: var(--f-wp-base); --wp-a-now: var(--f-wp-a);
   position: relative; width: 1920px; height: 1080px; overflow: hidden; color: var(--f-ink); font-family: var(--l-prose);
-  background:
-    radial-gradient(ellipse 70% 62% at 50% 46%, var(--f-desk) 0%, var(--f-ground) 100%);
+  background: var(--f-ground);
 }
 .fl-stage[data-layout="916"] { width: 1080px; height: 1920px; --f-bar-scale: 1.12; --f-bar-y: 700px; --f-keys-bottom: 360px; --f-h-fs: 96px; --f-sub-fs: 50px; --f-cap-y: 250px; --f-monitor-scale: 0.5625; --f-settings-scale: 0.95; --f-ident-w: 800px; --f-ident-tag-fs: 72px; }
 .fl-stage[data-layout="34"] { width: 1080px; height: 1440px; --f-bar-scale: 1.2; --f-bar-y: 520px; --f-keys-bottom: 130px; --f-h-fs: 84px; --f-sub-fs: 42px; --f-cap-y: 84px; --f-monitor-scale: 0.5625; --f-settings-scale: 0.95; --f-ident-w: 800px; --f-ident-tag-fs: 64px; }
-/* The soft vignette sits over the desktop and under everything the film draws. */
-.fl-stage::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(ellipse 80% 80% at 50% 50%, transparent 45%, var(--f-vignette) 100%);
-}
 .fl-stage > * { position: absolute; }
 
-/* Three plain windows behind the bar (the storyboard): flat panels, no content. */
-.fl-win { background: var(--f-win); border: var(--l-border); border-radius: var(--l-r-card); box-shadow: var(--l-shadow-overlay); }
+/* ---------- invented Windows desktop background (film-only; tokens in ui/kit.js) ---------- */
+.fl-wp {
+  inset: 0; pointer-events: none; overflow: hidden;
+  background:
+    radial-gradient(ellipse 68% 60% at 24% 26%, var(--wp-a-now) 0%, transparent 72%),
+    radial-gradient(ellipse 62% 58% at 82% 76%, var(--f-wp-b) 0%, transparent 70%),
+    radial-gradient(ellipse 75% 54% at 52% 90%, var(--f-wp-c) 0%, transparent 68%),
+    var(--wp-base-now);
+}
+.fl-wp-arcs { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fl-wp-arc-1 { fill: var(--f-wp-arc-1); }
+.fl-wp-arc-2 { fill: var(--f-wp-arc-2); }
+.fl-wp-arc-3 { fill: var(--f-wp-arc-3); }
+.fl-wp-veil {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 84% 82% at 50% 48%, transparent 40%, var(--f-vignette) 100%);
+}
+.fl-desk-veil { inset: 0; pointer-events: none; background: var(--f-desk-dim); }
+
+/* Desktop shortcuts along the far left edge. */
+.fl-desk-icons { left: 18px; top: 34px; display: flex; flex-direction: column; gap: 22px; pointer-events: none; opacity: 0.62; }
+.fl-desk-ico { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 60px; color: var(--tb-ink); }
+.fl-desk-ico-box { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: var(--l-r-control); background: var(--w-surface); border: 1px solid var(--w-line); }
+.fl-desk-ico-box .fl-win-ico { width: 18px; height: 18px; }
+.fl-desk-ico-name { font: 400 var(--l-fs-micro) / 1.2 var(--l-prose); text-align: center; white-space: nowrap; }
+
+/* Invented Windows app windows behind the bar: code editor, notes doc, browser page. */
+.fl-win {
+  display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;
+  background: var(--w-bg); border: 1px solid var(--w-line); border-radius: var(--l-r-window);
+  box-shadow: var(--f-shadow-desk-win); color: var(--w-ink); font-family: var(--l-prose);
+  pointer-events: none;
+}
+.fl-win-bar {
+  flex: none; height: var(--f-win-bar-h); display: flex; align-items: center; gap: var(--l-sp-4);
+  padding: 0 0 0 var(--l-sp-6); background: var(--w-bar); border-bottom: 1px solid var(--w-line);
+  font-size: var(--l-fs-caption); color: var(--w-muted);
+}
+.fl-win-ico { flex: none; width: 14px; height: 14px; color: var(--f-win-accent); }
+.fl-win-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl-win-ctls { display: inline-flex; flex: none; height: 100%; }
+.fl-win-ctl { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 100%; font-size: var(--l-fs-micro); color: var(--w-muted); }
+.fl-win-tabs { flex: none; display: flex; align-items: stretch; height: 30px; background: var(--w-bar); border-bottom: 1px solid var(--w-line); font: 400 var(--l-fs-caption) / 1 var(--l-mono); }
+.fl-win-tab { display: inline-flex; align-items: center; padding: 0 var(--l-sp-7); border-right: 1px solid var(--w-line); color: var(--w-muted); }
+.fl-win-tab.on { background: var(--w-bg); color: var(--w-ink); border-bottom: 2px solid var(--f-win-accent); }
+.fl-win-status {
+  margin-top: auto; flex: none; height: 24px; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 var(--l-sp-6); background: var(--w-bar); border-top: 1px solid var(--w-line);
+  font: 400 var(--l-fs-micro) / 1 var(--l-mono); color: var(--w-muted);
+}
+
+/* Code editor window (Cobble Editor). */
+.fl-code-body { flex: 1; min-height: 0; overflow: hidden; padding: var(--l-sp-5) 0; font: 400 var(--l-fs-caption) / 1.75 var(--l-mono); }
+.fl-code-row { display: flex; white-space: pre; padding-right: var(--l-sp-6); }
+.fl-code-ln { flex: none; width: 38px; text-align: right; padding-right: var(--l-sp-6); color: var(--w-muted); opacity: 0.65; }
+.fl-code-tx { min-width: 0; color: var(--w-ink); }
+.fl-code-cm { color: var(--w-muted); }
+.fl-code-kw { color: var(--f-win-kw); }
+.fl-code-fn { color: var(--f-win-fn); }
+.fl-code-str { color: var(--f-win-str); }
+.fl-code-num { color: var(--f-win-num); }
+
+/* Notes doc window (Alder Notes). */
+.fl-notes-tools { flex: none; display: flex; align-items: center; gap: var(--l-sp-7); height: 30px; padding: 0 var(--l-sp-8); background: var(--w-bar); border-bottom: 1px solid var(--w-line); font-size: var(--l-fs-caption); color: var(--w-muted); }
+.fl-notes-saved { margin-left: auto; font-size: var(--l-fs-micro); }
+.fl-notes-body { flex: 1; min-height: 0; overflow: hidden; padding: var(--l-sp-8) var(--l-sp-9); display: flex; flex-direction: column; gap: var(--l-sp-4); }
+.fl-notes-h { font: 600 18px / 1.25 var(--l-prose); color: var(--w-ink); margin-bottom: var(--l-sp-2); }
+.fl-notes-chk { display: flex; align-items: center; gap: var(--l-sp-4); font-size: var(--l-fs-body); color: var(--w-ink); }
+.fl-notes-chk i { flex: none; width: 12px; height: 12px; border: 1px solid var(--w-muted); border-radius: var(--l-r-key); box-sizing: border-box; }
+.fl-notes-chk.done { color: var(--w-muted); text-decoration: line-through; }
+.fl-notes-chk.done i { background: var(--f-win-accent); border-color: var(--f-win-accent); }
+.fl-notes-p { margin: var(--l-sp-2) 0 0; font-size: var(--l-fs-body); line-height: 1.5; color: var(--w-muted); }
+
+/* Browser window (Cove). */
+.fl-web-addr { flex: none; display: flex; align-items: center; gap: var(--l-sp-5); height: 38px; padding: 0 var(--l-sp-6); background: var(--w-bar); border-bottom: 1px solid var(--w-line); }
+.fl-web-nav { flex: none; font: 400 var(--l-fs-caption) / 1 var(--l-mono); color: var(--w-muted); white-space: pre; }
+.fl-web-url { flex: 1; min-width: 0; padding: 5px var(--l-sp-6); border-radius: var(--l-r-pill); background: var(--w-surface); border: 1px solid var(--w-line); font: 400 var(--l-fs-caption) / 1 var(--l-mono); color: var(--w-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl-web-body { flex: 1; min-height: 0; overflow: hidden; padding: var(--l-sp-9); display: flex; flex-direction: column; gap: var(--l-sp-8); }
+.fl-web-head { display: flex; align-items: center; justify-content: space-between; gap: var(--l-sp-6); }
+.fl-web-h { font: 600 22px / 1.2 var(--l-prose); color: var(--w-ink); }
+.fl-web-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--l-sp-5); }
+.fl-web-stat { display: flex; flex-direction: column; gap: var(--l-sp-1); padding: var(--l-sp-6); border-radius: var(--l-r-control); background: var(--w-surface); border: 1px solid var(--w-line); }
+.fl-web-stat b { font: 600 20px / 1.1 var(--l-mono); color: var(--w-ink); }
+.fl-web-stat span { font-size: var(--l-fs-micro); color: var(--w-muted); }
+.fl-web-list { display: flex; flex-direction: column; border: 1px solid var(--w-line); border-radius: var(--l-r-control); overflow: hidden; }
+.fl-web-row { display: flex; align-items: center; justify-content: space-between; gap: var(--l-sp-5); padding: var(--l-sp-5) var(--l-sp-6); font-size: var(--l-fs-caption); border-top: 1px solid var(--w-line); }
+.fl-web-row:first-child { border-top: 0; }
+.fl-web-bay { font: 500 var(--l-fs-caption) / 1 var(--l-mono); color: var(--w-ink); }
+.fl-web-ref { flex: 1; color: var(--w-muted); }
+.fl-web-at { font: 400 var(--l-fs-caption) / 1 var(--l-mono); color: var(--w-muted); }
+.fl-web-pill { display: inline-flex; align-items: center; padding: 2px var(--l-sp-4); border-radius: var(--l-r-pill); background: var(--w-surface); color: var(--w-muted); font-size: var(--l-fs-micro); white-space: nowrap; }
+.fl-web-pill.ok { color: var(--f-win-ok); }
+.fl-web-pill.warn { color: var(--f-win-warn); }
+
+/* Minimal taskbar pinned to the bottom edge (no OS logo). */
+.fl-taskbar {
+  left: 0; right: 0; bottom: 0; height: var(--f-taskbar-h);
+  display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+  background: var(--tb-bg); border-top: 1px solid var(--tb-line); color: var(--tb-ink);
+  backdrop-filter: blur(12px); pointer-events: none;
+}
+.fl-tb-center { display: flex; align-items: center; gap: var(--l-sp-4); }
+.fl-tb-pin { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: var(--l-r-control); background: var(--f-taskbar-icon); }
+.fl-tb-pin .fl-win-ico { width: 15px; height: 15px; color: var(--tb-ink); }
+.fl-tb-pin.on::after { content: ""; position: absolute; bottom: -2px; left: 50%; transform: translateX(-50%); width: 10px; height: 2px; border-radius: var(--l-r-pill); background: var(--f-taskbar-icon-active); }
+.fl-tb-tray { position: absolute; right: 14px; top: 0; bottom: 0; display: flex; align-items: center; gap: var(--l-sp-5); font: 400 var(--l-fs-micro) / 1.15 var(--l-prose); }
+.fl-tb-tip { display: none; padding: 3px var(--l-sp-4); border-radius: var(--l-r-key); background: var(--l-panel); border: var(--l-border); color: var(--l-text); font: 400 var(--l-fs-micro) / 1 var(--l-mono); white-space: nowrap; }
+.fl-tb-tip.on { display: inline-flex; align-items: center; }
+.fl-tb-dot { display: none; width: 8px; height: 8px; border-radius: var(--l-r-pill); background: var(--f-rec-dot); }
+.fl-tb-dot.on { display: inline-block; }
+.fl-tb-glyphs { letter-spacing: 0.08em; opacity: 0.72; }
+.fl-tb-clock { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; opacity: 0.86; }
 
 /* ---------- the bar: apps/desktop/src/launcher/launcher.css ---------- */
 .fl-bar {
@@ -97,11 +205,18 @@ html, body { margin: 0; background: var(--f-ground); }
 .fl-detail-act { display: flex; align-items: center; justify-content: space-between; height: 30px; margin: 0 calc(-1 * var(--l-sp-4)); padding: 0 var(--l-sp-4); color: var(--l-text); font-size: var(--l-fs-caption); }
 .fl-detail-act.pri { background: var(--l-surface); }
 .fl-detail-keys { color: var(--l-muted); }
-/* query.css: the Ask pane */
+/* query.css: the Ask pane (models list, effort row, disclosure, streamed answer). */
+.fl-models { flex: 0 1 auto; min-height: 0; overflow: hidden; }
+.fl-dot { flex: none; width: var(--l-sp-4); height: var(--l-sp-4); border-radius: var(--l-r-pill); background: var(--l-ok); }
+.fl-effort { width: 100%; border: 0; background: none; font: inherit; color: inherit; text-align: left; }
 .fl-query-q { margin-bottom: var(--l-sp-5); font-size: var(--l-fs-body); line-height: var(--l-lh-body); font-weight: 600; }
 .fl-ai-mark { margin: 0 0 var(--l-sp-5); font-size: var(--l-fs-caption); line-height: var(--l-lh-caption); color: var(--l-muted); }
 .fl-answer { font-family: var(--l-prose); white-space: pre-wrap; font-size: var(--l-fs-body); line-height: var(--l-lh-answer); }
 .fl-answer.busy::after { content: ""; display: inline-block; width: var(--l-sp-4); height: var(--l-sp-8); margin-left: var(--l-sp-1); vertical-align: text-bottom; border-radius: var(--l-r-key); background: var(--l-accent); }
+/* translate.css: the Translate (?=) body. */
+.fl-translate { padding: var(--l-sp-9) var(--l-sp-10); display: flex; flex-direction: column; gap: var(--l-sp-6); font-family: var(--l-prose); }
+.fl-translate > .fl-snip-sec { padding-top: 0; }
+.fl-translate > .fl-snip-sec + .fl-snip-sec { margin-top: 0; padding-top: var(--l-sp-6); }
 /* launcher.css:520-560 welcome */
 .fl-welcome { padding: var(--l-sp-9) var(--l-sp-10); color: var(--l-muted); }
 .fl-welcome-title { margin: 0 0 var(--l-sp-3); font-size: var(--l-fs-title); font-weight: 600; color: var(--l-text); }
@@ -127,26 +242,25 @@ html, body { margin: 0; background: var(--f-ground); }
 .fl-key-plus { color: var(--l-muted); font: 500 var(--l-fs-title) / 1 var(--l-mono); }
 
 /* ---------- Snip: apps/desktop/src/snip/snip.css and card.css ---------- */
-.fl-monitor { left: 50%; top: 50%; width: var(--f-screen-w); height: var(--f-screen-h); margin: calc(var(--f-screen-h) / -2) 0 0 calc(var(--f-screen-w) / -2); transform: scale(var(--f-monitor-scale)); overflow: hidden; background: var(--f-ground); }
-.fl-screen { position: absolute; inset: 0; background: radial-gradient(ellipse 70% 62% at 50% 46%, var(--f-desk) 0%, var(--f-ground) 100%); }
-/* The invented document the OCR reads. */
-.fl-doc { position: absolute; background: var(--f-win); border: var(--l-border); border-radius: var(--l-r-card); box-shadow: var(--l-shadow-overlay); overflow: hidden; box-sizing: border-box; }
-.fl-doc-bar { height: 44px; display: flex; align-items: center; gap: var(--l-sp-8); padding: 0 var(--l-sp-8); border-bottom: var(--l-border); color: var(--l-muted); font: var(--l-fs-caption) / 1 var(--l-ui); }
-.fl-doc-dots { display: inline-flex; gap: var(--l-sp-3); }
-.fl-doc-dots i { width: var(--l-sp-5); height: var(--l-sp-5); border-radius: var(--l-r-pill); background: var(--l-line); }
+.fl-monitor { left: 50%; top: 50%; width: var(--f-screen-w); height: var(--f-screen-h); margin: calc(var(--f-screen-h) / -2) 0 0 calc(var(--f-screen-w) / -2); transform: scale(var(--f-monitor-scale)); overflow: hidden; background: var(--f-wp-base); }
+.fl-screen { position: absolute; inset: 0; overflow: hidden; }
+.fl-screen > * { position: absolute; }
+/* The invented document the OCR reads (in front of the background desktop windows). */
+.fl-doc { position: absolute; background: var(--f-doc-bg); border: 1px solid var(--w-line); border-radius: var(--l-r-window); box-shadow: var(--f-shadow-desk-win); overflow: hidden; box-sizing: border-box; }
+.fl-doc-bar { height: 40px; display: flex; align-items: center; gap: var(--l-sp-5); padding: 0 0 0 var(--l-sp-7); background: var(--w-bar); border-bottom: 1px solid var(--w-line); color: var(--w-muted); font: var(--l-fs-caption) / 1 var(--l-prose); }
+.fl-doc-name { flex: 1; }
 .fl-doc-line { position: absolute; font: 400 30px / 56px var(--l-prose); color: var(--l-text); white-space: nowrap; }
 .fl-doc-line.h { font-weight: 600; font-size: 40px; color: var(--f-ink); }
 .fl-doc-line.sub { color: var(--l-muted); font-size: 24px; }
-.fl-doc-chip { position: absolute; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; border-radius: var(--l-r-control); color: var(--f-ground); font: 600 var(--l-fs-body) / 1 var(--l-mono); letter-spacing: 0.08em; }
+.fl-doc-chip { position: absolute; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; border-radius: var(--l-r-control); background: var(--f-doc-chip); color: var(--f-ground); font: 600 var(--l-fs-body) / 1 var(--l-mono); letter-spacing: 0.08em; }
 .fl-snip { position: absolute; inset: 0; --snip-scrim: 42%; --snip-card-w: 520px; font: var(--l-fs-body) / var(--l-lh-body) var(--l-ui); color: var(--l-text); }
 .fl-snip-scrim { position: absolute; inset: 0; pointer-events: none; }
 .fl-snip-scrim > div { position: absolute; background: color-mix(in oklab, var(--l-bg) var(--snip-scrim), transparent); }
 .fl-snip-hint { position: absolute; top: var(--l-sp-8); left: 50%; transform: translateX(-50%); max-width: calc(100% - var(--l-sp-11)); margin: 0; padding: var(--l-sp-3) var(--l-sp-8); background: var(--l-panel); border: var(--l-border); border-radius: var(--l-r-pill); color: var(--l-muted); font-size: var(--l-fs-caption); line-height: var(--l-lh-caption); text-align: center; text-wrap: balance; }
-/* Film-only: the mode names (snip/types.ts:9-14), because the app shows the mode only through its hint. */
-.fl-snip-modes { position: absolute; top: calc(var(--l-sp-8) + var(--l-sp-12)); left: 50%; transform: translateX(-50%); display: flex; gap: var(--l-sp-2); padding: var(--l-sp-2); background: var(--l-panel); border: var(--l-border); border-radius: var(--l-r-pill); font-size: var(--l-fs-caption); line-height: var(--l-lh-caption); color: var(--l-muted); }
-.fl-snip-modes span { padding: 0 var(--l-sp-6); border-radius: var(--l-r-pill); }
-.fl-snip-modes span.on { background: var(--l-accent); color: var(--l-on-accent); font-weight: 600; }
 .fl-snip-frame { position: absolute; box-sizing: border-box; outline: 1.5px solid var(--l-accent); box-shadow: 0 0 0 1px color-mix(in oklab, var(--l-bg) 60%, transparent); }
+.fl-snip-frame.rec { outline: 2px dashed var(--f-rec-ring); }
+.fl-snip-rec-badge { position: absolute; top: var(--l-sp-8); right: var(--l-sp-9); display: inline-flex; align-items: center; gap: var(--l-sp-4); padding: var(--l-sp-3) var(--l-sp-6); background: var(--l-panel); border: var(--l-border); border-radius: var(--l-r-pill); color: var(--l-text); font: 500 var(--l-fs-caption) / var(--l-lh-caption) var(--l-mono); box-shadow: var(--l-shadow-overlay); }
+.fl-snip-rec-dot { width: 8px; height: 8px; border-radius: var(--l-r-pill); background: var(--f-rec-dot); }
 .fl-snip-handle { position: absolute; width: var(--l-sp-4); height: var(--l-sp-4); margin: calc(var(--l-sp-4) / -2); background: var(--l-accent); border: 1px solid var(--l-bg); box-sizing: border-box; }
 .fl-snip-handle.nw, .fl-snip-handle.w, .fl-snip-handle.sw { left: 0; }
 .fl-snip-handle.n, .fl-snip-handle.s { left: 50%; }
@@ -161,8 +275,14 @@ html, body { margin: 0; background: var(--f-ground); }
 .fl-snip-loupe-cell.mid { outline: 2px solid var(--l-text); outline-offset: -2px; }
 .fl-snip-loupe-hex { display: block; min-height: var(--l-lh-caption); margin-top: var(--l-sp-3); color: var(--l-text); font: var(--l-fs-caption) / var(--l-lh-caption) var(--l-mono); text-align: center; }
 .fl-snip-card { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--l-sp-6); width: var(--snip-card-w); padding: var(--l-sp-8); font-family: var(--l-prose); background: var(--l-panel); border: var(--l-border); border-radius: var(--l-r-card); box-shadow: var(--l-shadow-overlay); transform-origin: 0 0; }
+.fl-snip-card.ai { width: calc(var(--snip-card-w) * 1.6); }
 .fl-snip-card.toast { width: auto; padding: var(--l-sp-5) var(--l-sp-8); }
 .fl-snip-card.toast p { margin: 0; }
+.fl-snip-toast { display: flex; align-items: center; gap: var(--l-sp-4); white-space: nowrap; }
+.fl-snip-swatch-sm { flex: none; width: var(--l-sp-8); height: var(--l-sp-8); border: var(--l-border); border-radius: var(--l-r-key); }
+.fl-snip-ai { display: grid; grid-template-columns: 1fr 1fr; gap: var(--l-sp-8); min-height: 0; }
+.fl-snip-ai-col { align-content: start; min-width: 0; }
+.fl-snip-ai-thumb { display: flex; flex-direction: column; justify-content: center; gap: var(--l-sp-2); box-sizing: border-box; min-height: 112px; padding: var(--l-sp-6) var(--l-sp-7); background: var(--f-doc-bg); border: var(--l-border); border-radius: var(--l-r-control); color: var(--l-text); font: 400 var(--l-fs-body) / 1.55 var(--l-prose); }
 .fl-snip-head { display: flex; align-items: center; justify-content: space-between; gap: var(--l-sp-6); }
 .fl-snip-title { display: flex; align-items: center; gap: var(--l-sp-4); min-width: 0; }
 .fl-snip-head h2 { margin: 0; font-size: var(--l-fs-title); line-height: var(--l-lh-title); font-weight: 500; }
@@ -171,12 +291,6 @@ html, body { margin: 0; background: var(--f-ground); }
 .fl-snip-body > :last-child { margin-bottom: 0; }
 .fl-snip-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--l-sp-6); padding-top: var(--l-sp-6); border-top: var(--l-border); }
 .fl-snip-actions { display: flex; flex: none; gap: var(--l-sp-3); margin-left: auto; }
-.fl-snip-colour { display: flex; align-items: center; gap: var(--l-sp-8); }
-.fl-snip-swatch { flex: none; width: var(--l-tile-lg); height: var(--l-tile-lg); border: var(--l-border); border-radius: var(--l-r-control); }
-.fl-snip-colour-rows { display: grid; gap: var(--l-sp-2); margin: 0; font-family: var(--l-mono); }
-.fl-snip-colour-rows div { display: flex; gap: var(--l-sp-6); }
-.fl-snip-colour-rows dt { width: var(--l-sp-12); color: var(--l-muted); }
-.fl-snip-colour-rows dd { margin: 0; }
 .fl-snip-note, .fl-snip-label { margin: 0; color: var(--l-muted); font-size: var(--l-fs-caption); line-height: var(--l-lh-caption); font-weight: 400; }
 .fl-snip-label { font-weight: 600; }
 .fl-snip-text { margin: 0; line-height: var(--l-lh-answer); white-space: pre-wrap; }
@@ -237,6 +351,10 @@ html, body { margin: 0; background: var(--f-ground); }
 .fl-sw.on .fl-sw-track::before { background: var(--l-on-accent); transform: translate(18px, -50%); }
 .fl-f-head { display: flex; align-items: center; gap: var(--l-sp-4); }
 .fl-f-key { min-width: 2ch; padding: var(--l-sp-1) var(--l-sp-3); border: 1px solid var(--l-control-edge); border-radius: var(--l-r-control); background: var(--l-surface); font: var(--l-fs-caption) / var(--l-lh-caption) var(--l-mono); text-align: center; }
+.fl-s-pill { padding: 2px var(--l-sp-4); border-radius: var(--l-r-pill); background: var(--l-surface); border: var(--l-border); color: var(--l-muted); font: 400 var(--l-fs-micro) / 1.2 var(--l-prose); white-space: nowrap; }
+.fl-s-pill.ok { color: var(--l-ok); }
+.fl-s-kcap { display: inline-flex; align-items: center; gap: var(--l-sp-1); }
+.fl-s-kbd { padding: 2px var(--l-sp-3); border: 1px solid var(--l-control-edge); border-radius: var(--l-r-key); background: var(--l-surface); color: var(--l-text); font: 500 var(--l-fs-micro) / 1.2 var(--l-mono); white-space: nowrap; }
 /* The theme picker (themes.css:56-155). Tile colours come from --tm-*, set inline per tile. */
 .fl-tp { display: flex; flex-direction: column; gap: var(--l-sp-6); min-width: 0; padding: var(--l-sp-7) var(--l-sp-9); }
 .fl-tp-filter { display: flex; align-items: center; gap: var(--l-sp-4); min-height: var(--l-control-h); padding: 0 var(--l-sp-5); border: 1px solid var(--l-control-edge); border-radius: var(--l-r-control); background: var(--l-bg); }

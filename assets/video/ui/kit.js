@@ -46,10 +46,54 @@
     '--l-shadow-raised': '0 1px 2px color-mix(in oklab, var(--l-text) 8%, transparent)',
     '--l-shadow-overlay': '0 8px 24px color-mix(in oklab, var(--l-text) 18%, transparent)',
     '--l-shadow-modal': '0 16px 48px color-mix(in oklab, var(--l-text) 28%, transparent)',
-    // Film-only tokens (DESIGN.md): the desktop, the keycaps, the headline, the ident.
+    // Film-only tokens (DESIGN.md): the desktop, wallpaper, invented windows, taskbar, keycaps, headline, ident.
     '--f-ground': '#0a0a0b',
     '--f-desk': '#111113',
-    '--f-win': '#18181a',
+    '--f-wp-base': '#090c12',
+    '--f-wp-a': '#142642',
+    '--f-wp-b': '#1c1d3c',
+    '--f-wp-c': '#0f2c38',
+    '--f-wp-arc-1': 'rgba(92, 169, 227, 0.08)',
+    '--f-wp-arc-2': 'rgba(56, 130, 196, 0.06)',
+    '--f-wp-arc-3': 'rgba(130, 112, 210, 0.05)',
+    '--f-desk-dim': 'rgba(7, 9, 13, 0.36)',
+    '--f-desk-light': '#dde2e8',
+    '--f-desk-light-glow': '#c8d6ea',
+    '--f-win': '#15171b',
+    '--f-win-bar': '#1c1f24',
+    '--f-win-line': '#262a31',
+    '--f-win-ink': '#b9c0ca',
+    '--f-win-muted': '#7a828f',
+    '--f-win-surface': '#20242b',
+    '--f-win-accent': '#4c8fc4',
+    '--f-win-kw': '#7aa2d4',
+    '--f-win-str': '#83b595',
+    '--f-win-fn': '#c7a97b',
+    '--f-win-num': '#b993a8',
+    '--f-win-ok': '#4b9e78',
+    '--f-win-warn': '#b88246',
+    '--f-win-light': '#f1f3f6',
+    '--f-win-bar-light': '#e5e9ef',
+    '--f-win-line-light': '#cfd6df',
+    '--f-win-ink-light': '#242933',
+    '--f-win-muted-light': '#5f6978',
+    '--f-win-surface-light': '#e8ecf2',
+    '--f-taskbar-bg': 'rgba(16, 19, 24, 0.80)',
+    '--f-taskbar-bg-light': 'rgba(232, 236, 242, 0.86)',
+    '--f-taskbar-line': 'rgba(255, 255, 255, 0.08)',
+    '--f-taskbar-line-light': 'rgba(0, 0, 0, 0.10)',
+    '--f-taskbar-ink': 'rgba(218, 224, 234, 0.72)',
+    '--f-taskbar-ink-light': 'rgba(28, 34, 46, 0.78)',
+    '--f-taskbar-icon': 'rgba(206, 214, 226, 0.22)',
+    '--f-taskbar-icon-active': 'rgba(92, 169, 227, 0.55)',
+    '--f-taskbar-h': '38px',
+    '--f-win-bar-h': '32px',
+    '--f-shadow-desk-win': '0 18px 50px rgba(0, 0, 0, 0.52)',
+    '--f-doc-bg': '#181a1f',
+    '--f-doc-chip': '#D9822B',
+    '--f-loupe-bg': '#1b1b1d',
+    '--f-rec-dot': '#e05252',
+    '--f-rec-ring': 'rgba(224, 82, 82, 0.78)',
     '--f-vignette': 'rgba(0, 0, 0, 0.62)',
     '--f-ink': '#f1f1f1',
     '--f-key-bg': '#26262a',
@@ -179,6 +223,173 @@
     svg.innerHTML = ICONS[name] || '';
     return svg;
   };
+
+  // ---- invented Windows desktop (film-only, zero real brands/logos/people): wallpaper, three app windows, desktop shortcuts, taskbar ----
+  const winCtl = () => FL.h('span', { class: 'fl-win-ctls', 'aria-hidden': 'true' },
+    FL.h('span', { class: 'fl-win-ctl', text: '─' }),
+    FL.h('span', { class: 'fl-win-ctl', text: '□' }),
+    FL.h('span', { class: 'fl-win-ctl', text: '×' }));
+
+  const deskGlyph = (d) => {
+    const s = FL.svg('svg', { class: 'fl-win-ico', viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.4', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
+    s.innerHTML = d;
+    return s;
+  };
+  const GLYPHS = {
+    grid: '<rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/>',
+    folder: '<path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h3l1.5 1.5h4.5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z"/>',
+    code: '<path d="M5.5 4.5L2.5 8l3 3.5M10.5 4.5l3 3.5-3 3.5M8.8 3.5L7.2 12.5"/>',
+    note: '<rect x="3" y="2.5" width="10" height="11" rx="1.5"/><path d="M5.5 6h5M5.5 8.5h5M5.5 11h3"/>',
+    web: '<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c1.8 1.6 1.8 9.4 0 11M8 2.5c-1.8 1.6-1.8 9.4 0 11"/>',
+    term: '<rect x="2.5" y="3.5" width="11" height="9" rx="1.5"/><path d="M5 6.8L7 8.3 5 9.8M8.3 10h2.5"/>',
+  };
+
+  function wallpaper() {
+    const arcs = FL.svg('svg', { class: 'fl-wp-arcs', viewBox: '0 0 1920 1080', preserveAspectRatio: 'xMidYMid slice', 'aria-hidden': 'true' },
+      FL.svg('path', { class: 'fl-wp-arc-1', d: 'M-120 900 C260 560, 740 420, 1280 560 C1610 645, 1840 490, 2060 300 L2060 1200 L-120 1200 Z' }),
+      FL.svg('path', { class: 'fl-wp-arc-2', d: 'M-100 760 C340 430, 820 340, 1340 480 C1660 566, 1880 410, 2060 220 L2060 1200 L-100 1200 Z' }),
+      FL.svg('path', { class: 'fl-wp-arc-3', d: 'M120 1080 C480 760, 960 660, 1460 760 C1740 816, 1920 720, 2080 560 L2080 1200 L120 1200 Z' }));
+    return FL.h('div', { class: 'fl-wp', 'aria-hidden': 'true' }, arcs, FL.h('div', { class: 'fl-wp-veil' }));
+  }
+
+  function codeWindow(rect) {
+    const tok = (cls, text) => FL.h('span', { class: cls ? 'fl-code-' + cls : '' , text });
+    const rows = [
+      [tok('cm', '// Pinebrook bay scheduler')],
+      [tok('kw', 'pub struct '), tok('fn', 'Bay'), tok('', ' {')],
+      [tok('', '    '), tok('kw', 'pub '), tok('', 'id: '), tok('fn', 'u8'), tok('', ',')],
+      [tok('', '    '), tok('kw', 'pub '), tok('', 'route: &'), tok('fn', 'str'), tok('', ',')],
+      [tok('', '    '), tok('kw', 'pub '), tok('', 'ready_at: '), tok('fn', 'u16'), tok('', ',')],
+      [tok('', '}')],
+      [],
+      [tok('kw', 'pub fn '), tok('fn', 'next_slot'), tok('', '(bays: &['), tok('fn', 'Bay'), tok('', ']) -> '), tok('fn', 'Option'), tok('', '<'), tok('fn', 'u8'), tok('', '> {')],
+      [tok('', '    bays.iter()')],
+      [tok('', '        .filter(|b| b.ready_at <= '), tok('num', '930'), tok('', ')')],
+      [tok('', '        .min_by_key(|b| b.ready_at)')],
+      [tok('', '        .map(|b| b.id)')],
+      [tok('', '}')],
+      [],
+      [tok('kw', 'fn '), tok('fn', 'label_for'), tok('', '(order: '), tok('fn', 'u32'), tok('', ') -> &'), tok('fn', 'str'), tok('', ' {')],
+      [tok('', '    '), tok('kw', 'if '), tok('', 'order == '), tok('num', '4417'), tok('', ' { '), tok('str', '"Dock 6"'), tok('', ' }')],
+      [tok('', '    '), tok('kw', 'else '), tok('', '{ '), tok('str', '"Hold bay"'), tok('', ' }')],
+      [tok('', '}')],
+    ];
+    return FL.h('div', { class: 'fl-win fl-win-code', style: rect },
+      FL.h('div', { class: 'fl-win-bar' },
+        deskGlyph(GLYPHS.code),
+        FL.h('span', { class: 'fl-win-title', text: 'Cobble Editor — dock_plan.rs' }),
+        winCtl()),
+      FL.h('div', { class: 'fl-win-tabs' },
+        FL.h('span', { class: 'fl-win-tab on', text: 'dock_plan.rs' }),
+        FL.h('span', { class: 'fl-win-tab', text: 'routes.rs' }),
+        FL.h('span', { class: 'fl-win-tab', text: 'bay.rs' })),
+      FL.h('div', { class: 'fl-code-body' },
+        rows.map((parts, i) => FL.h('div', { class: 'fl-code-row' },
+          FL.h('span', { class: 'fl-code-ln', text: String(i + 1) }),
+          FL.h('span', { class: 'fl-code-tx' }, parts.length ? parts : ' ')))),
+      FL.h('div', { class: 'fl-win-status' },
+        FL.h('span', { text: 'main' }),
+        FL.h('span', { text: 'Ln 12, Col 24 · UTF-8' })));
+  }
+
+  function notesWindow(rect) {
+    return FL.h('div', { class: 'fl-win fl-win-notes', style: rect },
+      FL.h('div', { class: 'fl-win-bar' },
+        deskGlyph(GLYPHS.note),
+        FL.h('span', { class: 'fl-win-title', text: 'Alder Notes — shift-notes.md' }),
+        winCtl()),
+      FL.h('div', { class: 'fl-notes-tools' },
+        FL.h('span', { text: 'B' }), FL.h('span', { text: 'I' }), FL.h('span', { text: '•' }),
+        FL.h('span', { class: 'fl-notes-saved', text: 'Saved locally' })),
+      FL.h('div', { class: 'fl-notes-body' },
+        FL.h('div', { class: 'fl-notes-h', text: 'Shift handover — Week 51' }),
+        FL.h('div', { class: 'fl-notes-chk done' }, FL.h('i'), 'Verify seal on order 4417'),
+        FL.h('div', { class: 'fl-notes-chk' }, FL.h('i'), 'Hold pallet 18 until cleared'),
+        FL.h('div', { class: 'fl-notes-chk' }, FL.h('i'), 'Move truck C to West Gate'),
+        FL.h('p', { class: 'fl-notes-p', text: 'Recheck cold-bay sensors before noon pickup.' }),
+        FL.h('p', { class: 'fl-notes-p', text: 'Leave spare scanner on desk B.' })),
+      FL.h('div', { class: 'fl-win-status' },
+        FL.h('span', { text: 'Alder Notes' }),
+        FL.h('span', { text: '6 lines' })));
+  }
+
+  function browserWindow(rect) {
+    const row = (bay, ref, at, st, cls) => FL.h('div', { class: 'fl-web-row' },
+      FL.h('span', { class: 'fl-web-bay', text: bay }),
+      FL.h('span', { class: 'fl-web-ref', text: ref }),
+      FL.h('span', { class: 'fl-web-at', text: at }),
+      FL.h('span', { class: 'fl-web-pill ' + cls, text: st }));
+    return FL.h('div', { class: 'fl-win fl-win-web', style: rect },
+      FL.h('div', { class: 'fl-win-bar' },
+        deskGlyph(GLYPHS.web),
+        FL.h('span', { class: 'fl-win-title', text: 'Cove — Pinebrook Depot' }),
+        winCtl()),
+      FL.h('div', { class: 'fl-web-addr' },
+        FL.h('span', { class: 'fl-web-nav', text: '←  →  ↻' }),
+        FL.h('span', { class: 'fl-web-url', text: 'depot.pinebrook.local/docks' })),
+      FL.h('div', { class: 'fl-web-body' },
+        FL.h('div', { class: 'fl-web-head' },
+          FL.h('span', { class: 'fl-web-h', text: 'Pinebrook Depot' }),
+          FL.h('span', { class: 'fl-web-pill ok', text: 'West Gate open' })),
+        FL.h('div', { class: 'fl-web-stats' },
+          FL.h('div', { class: 'fl-web-stat' }, FL.h('b', { text: '14' }), FL.h('span', { text: 'Departures' })),
+          FL.h('div', { class: 'fl-web-stat' }, FL.h('b', { text: '2' }), FL.h('span', { text: 'On hold' })),
+          FL.h('div', { class: 'fl-web-stat' }, FL.h('b', { text: '09:30' }), FL.h('span', { text: 'Next pickup' }))),
+        FL.h('div', { class: 'fl-web-list' },
+          row('Bay 2', 'Northbound', '08:45', 'Cleared', 'ok'),
+          row('Bay 6', 'Order 4417', '09:30', 'Loading', 'ok'),
+          row('Bay 9', 'Order 4420', '10:15', 'On hold', 'warn'),
+          row('Bay 11', 'Order 4431', '11:00', 'Waiting', ''),
+          row('Bay 14', 'South loop', '11:45', 'Cleared', 'ok'))));
+  }
+
+  function shortcuts() {
+    const item = (g, name) => FL.h('div', { class: 'fl-desk-ico' },
+      FL.h('span', { class: 'fl-desk-ico-box' }, deskGlyph(g)),
+      FL.h('span', { class: 'fl-desk-ico-name', text: name }));
+    return FL.h('div', { class: 'fl-desk-icons', 'aria-hidden': 'true' },
+      item(GLYPHS.folder, 'Captures'),
+      item(GLYPHS.note, 'Notes'),
+      item(GLYPHS.web, 'Depot'));
+  }
+
+  function taskbar() {
+    const pin = (g, on) => FL.h('span', { class: on ? 'fl-tb-pin on' : 'fl-tb-pin' }, deskGlyph(g));
+    return FL.h('div', { class: 'fl-taskbar', 'aria-hidden': 'true' },
+      FL.h('div', { class: 'fl-tb-center' },
+        pin(GLYPHS.grid, false),
+        pin(GLYPHS.folder, false),
+        pin(GLYPHS.code, true),
+        pin(GLYPHS.note, true),
+        pin(GLYPHS.web, true),
+        pin(GLYPHS.term, false)),
+      FL.h('div', { class: 'fl-tb-tray' },
+        FL.h('span', { class: 'fl-tb-tip', 'data-tb-tip': '' }),
+        FL.h('span', { class: 'fl-tb-dot', 'data-tb-rec': '' }),
+        FL.h('span', { class: 'fl-tb-glyphs', text: '⌃  ▴  ▮' }),
+        FL.h('div', { class: 'fl-tb-clock' },
+          FL.h('span', { text: '09:42' }),
+          FL.h('span', { text: '17 Dec' }))));
+  }
+
+  // desk: 1 = dark desktop, 0 = light desktop (for the > dark mode on beat).
+  function applyLight(el, desk) {
+    const p = `${(FL.clamp(desk) * 100).toFixed(1)}%`;
+    const mix = (darkTok, lightTok) => `color-mix(in oklab, var(${darkTok}) ${p}, var(${lightTok}))`;
+    el.style.setProperty('--w-bg', mix('--f-win', '--f-win-light'));
+    el.style.setProperty('--w-bar', mix('--f-win-bar', '--f-win-bar-light'));
+    el.style.setProperty('--w-line', mix('--f-win-line', '--f-win-line-light'));
+    el.style.setProperty('--w-ink', mix('--f-win-ink', '--f-win-ink-light'));
+    el.style.setProperty('--w-muted', mix('--f-win-muted', '--f-win-muted-light'));
+    el.style.setProperty('--w-surface', mix('--f-win-surface', '--f-win-surface-light'));
+    el.style.setProperty('--tb-bg', mix('--f-taskbar-bg', '--f-taskbar-bg-light'));
+    el.style.setProperty('--tb-line', mix('--f-taskbar-line', '--f-taskbar-line-light'));
+    el.style.setProperty('--tb-ink', mix('--f-taskbar-ink', '--f-taskbar-ink-light'));
+    el.style.setProperty('--wp-base-now', mix('--f-wp-base', '--f-desk-light'));
+    el.style.setProperty('--wp-a-now', mix('--f-wp-a', '--f-desk-light-glow'));
+  }
+
+  FL.desktop = { wallpaper, codeWindow, notesWindow, browserWindow, shortcuts, taskbar, applyLight };
 
   // A mount is `root` plus one element it owns; calling mount twice on a root returns a fresh, independent object.
   FL.mountEl = (root, cls) => root.appendChild(FL.h('div', { class: cls }));

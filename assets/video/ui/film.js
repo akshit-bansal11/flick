@@ -27,15 +27,34 @@
   root.prepend(stage);
   const world = stage.appendChild(FL.h('div', { class: 'fl-world', style: { left: '0px', top: '0px', width: `${LAYOUT ? W : 1920}px`, height: `${LAYOUT ? H : 1080}px` } }));
   const SW = LAYOUT ? W : 1920, SH = LAYOUT ? H : 1080; // the stage's own pixels (the covers scale it)
+  stage.insertBefore(FL.desktop.wallpaper(), world);
 
-  // Three plain windows behind the bar (the storyboard); the dark mode beat lightens and darkens them.
-  const wins = [[0.04, 0.2, 0.3, 0.35], [0.64, 0.12, 0.32, 0.4], [0.3, 0.62, 0.36, 0.3]].map(([x, y, w, h]) =>
-    world.appendChild(FL.h('div', { class: 'fl-win', style: { left: `${x * SW}px`, top: `${y * SH}px`, width: `${w * SW}px`, height: `${h * SH}px` } })));
+  // Invented Windows desktop behind the bar: subtle shortcut icons, code editor, notes doc, browser page (no real brands/logos/people).
+  const deskIcons = TALL ? null : world.appendChild(FL.desktop.shortcuts());
+  const winBoxes = TALL
+    ? [
+        { left: `${Math.round(0.04 * SW)}px`, top: `${Math.round(0.04 * SH)}px`, width: `${Math.round(0.64 * SW)}px`, height: `${Math.round(0.28 * SH)}px` },
+        { left: `${Math.round(0.05 * SW)}px`, top: `${Math.round(0.66 * SH)}px`, width: `${Math.round(0.72 * SW)}px`, height: `${Math.round(0.22 * SH)}px` },
+        { left: `${Math.round(0.32 * SW)}px`, top: `${Math.round(0.19 * SH)}px`, width: `${Math.round(0.64 * SW)}px`, height: `${Math.round(0.29 * SH)}px` },
+      ]
+    : [
+        { left: '96px', top: '88px', width: '620px', height: '520px' },
+        { left: '44px', top: '530px', width: '580px', height: '420px' },
+        { left: '1210px', top: '112px', width: '676px', height: '790px' },
+      ];
+  const wins = [
+    world.appendChild(FL.desktop.codeWindow(winBoxes[0])),
+    world.appendChild(FL.desktop.notesWindow(winBoxes[1])),
+    world.appendChild(FL.desktop.browserWindow(winBoxes[2])),
+  ];
+  // Dim veil sits between the invented windows and Flick's own UI so the bar always reads first.
+  const winVeil = world.appendChild(FL.h('div', { class: 'fl-desk-veil', 'aria-hidden': 'true' }));
   const settings = FL.settings.mount(world);
   const bar = FL.bar.mount(world);
   const snip = FL.snip.mount(world);
   // film.css positions only the stage's direct children (`.fl-stage > *`), so what lives in the world is placed here.
-  [...wins, settings.el, bar.el, snip.el].forEach((e) => { e.style.position = 'absolute'; });
+  [deskIcons, ...wins, winVeil, settings.el, bar.el, snip.el].filter(Boolean).forEach((e) => { e.style.position = 'absolute'; });
+  const taskbar = stage.appendChild(FL.desktop.taskbar());
   const keys = FL.keys.mount(stage);
   const identEl = stage.appendChild(FL.h('div'));
 
@@ -60,9 +79,10 @@
     const S = line.start;
     const words = line.words.map(([tok, a, b]) => [norm(tok), a - S, b - S]);
     const span = line.end - S;
-    const w = (name) => {
-      const hit = words.find((x) => x[0].startsWith(name));
-      if (!hit) { missing.push(`${i + 1}:${name}`); return span * 0.5; }
+    const w = (name, n = 1) => {
+      let seen = 0;
+      const hit = words.find((x) => x[0].startsWith(name) && ++seen === n);
+      if (!hit) { missing.push(`${i + 1}:${name}#${n}`); return span * 0.5; }
       return hit[1];
     };
     return { w, span, P, mon, D: (i + 1 < LINES.length ? LINES[i + 1].start - LEAD : DUR) - S, L: { W, H, tall: TALL } };
@@ -71,26 +91,31 @@
   // The ground follows the picked theme (the stage's tokens cross-fade from Dark Modern to the pick and back).
   const bgOf = (i) => FL.settings.THEMES[i].roles.bg;
   const mixCam = (a, b, k) => ({ s: lerp(a.s, b.s, k), x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k) });
-  const DARK = FL.TOK['--f-win'];
 
   function show(m, on) { m.el.style.display = on ? '' : 'none'; return on; }
   function drawState(a) {
     const cam = a.cam || P.bar;
     world.style.transform = `translate(${cam.x.toFixed(2)}px, ${cam.y.toFixed(2)}px) scale(${cam.s.toFixed(4)})`;
     const desk = a.desk == null ? 1 : a.desk;
-    wins.forEach((w) => { w.style.background = `color-mix(in oklab, ${DARK} ${(desk * 100).toFixed(1)}%, #d9dbe0)`; });
+    FL.desktop.applyLight(stage, desk);
+    winVeil.style.opacity = (0.08 + 0.92 * desk).toFixed(3);
     let ground = FL.TOK['--f-ground'], deskC = FL.TOK['--f-desk'];
     if (a.theme) {
       const m = `color-mix(in oklab, ${bgOf(a.theme.to)} ${(a.theme.k * 100).toFixed(1)}%, ${bgOf(a.theme.from)})`;
       ground = `color-mix(in oklab, ${m} 22%, ${ground})`;
       deskC = `color-mix(in oklab, ${m} 30%, ${deskC})`;
+      stage.style.setProperty('--wp-base-now', `color-mix(in oklab, ${m} 34%, var(--f-wp-base))`);
+      stage.style.setProperty('--wp-a-now', `color-mix(in oklab, ${m} 36%, var(--f-wp-a))`);
     }
     stage.style.setProperty('--f-ground', ground);
     stage.style.setProperty('--f-desk', deskC);
     const s = a.settings;
     if (show(settings, !!s && s.open > 0)) settings.set(s);
     if (show(bar, !!a.bar && a.bar.open > 0)) bar.set(a.bar);
-    if (show(snip, !!a.snip && a.snipShow > 0)) { snip.el.style.opacity = String(a.snipShow); snip.set(a.snip); }
+    const snipOn = show(snip, !!a.snip && a.snipShow > 0);
+    if (snipOn) { snip.el.style.opacity = String(a.snipShow); snip.set(a.snip); }
+    // The stage taskbar sits under Flick's UI; hide it while Snip shows its own full-monitor desktop.
+    taskbar.style.opacity = snipOn ? String(clamp(1 - a.snipShow)) : '1';
     keys.set(a.keys || {});
     const idn = a.ident;
     if (show({ el: identEl }, !!idn && idn.show > 0)) { FL.ident.draw(identEl, idn.t); identEl.style.opacity = String(idn.show); }

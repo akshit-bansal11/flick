@@ -1,7 +1,7 @@
 // Settings, rebuilt from apps/desktop/src/settings (Nav.tsx, Section.tsx, Appearance.tsx, ThemeList.tsx, Prefixes.tsx, OnOff.tsx, icons.tsx,
 // settings.css, themes.css). The window is 960 x 640 inside (src-tauri/src/tray.rs:69). FL.settings.mount(root) returns { el, set(state) }.
 //
-// state = { page 'appearance' | 'prefixes', open 0..1, selected (theme id or index), hover (theme id or index), scheme 'dark'|'light'|'system',
+// state = { page 'appearance' | 'prefixes' | 'snip' | 'providers', open 0..1, selected (theme id or index), hover (theme id or index), scheme 'dark'|'light'|'system',
 //           saved (id of the saved dark theme, default 'dark-modern'), scroll (px of the page), on {featureId: bool} }
 // The selected theme re-colours the whole window, as the app does while the picker previews (Appearance.tsx applyTheme). set is idempotent.
 (function () {
@@ -31,10 +31,10 @@
     T('solarized-dark', 'Solarized Dark', 'IDE', true, { bg: '#00212b', panel: '#002b36', text: '#839496', muted: '#839496', accent: '#197271', sel: '#005a6f' }),
   ];
 
-  // Nav.tsx:5-14 PAGES; icons.tsx:13-52 SHAPES (stroke 1.75).
+  // Nav.tsx:4-14 PAGES; icons.tsx:13-52 SHAPES (stroke 1.75).
   const PAGES = [
     ['general', 'General', 'Launcher'], ['appearance', 'Appearance', 'Launcher'], ['prefixes', 'Prefixes', 'Launcher'], ['snip', 'Snip', 'Launcher'],
-    ['providers', 'Providers', 'AI'], ['engine', 'Decision engine', 'AI'], ['integrations', 'Integrations', 'Connect'], ['about', 'About', null],
+    ['providers', 'Providers', 'AI'], ['models', 'Models', 'AI'], ['engine', 'Decision engine', 'AI'], ['integrations', 'Integrations', 'Connect'], ['about', 'About', null],
   ];
   const SHAPES = {
     general: '<path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/>',
@@ -42,6 +42,7 @@
     prefixes: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M14 8.5l-4 7"/>',
     snip: '<path d="M7 3v14h14M3 7h14v14"/>',
     providers: '<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>',
+    models: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 10h8M8 14h5"/>',
     engine: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M6 10a2 2 0 0 0 2 2h8"/>',
     integrations: '<path d="M9 3v5M15 3v5M7 8h10v3a5 5 0 0 1-10 0zM12 16v5"/>',
     about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
@@ -111,6 +112,56 @@
           ...g.features.map(([id, title, d]) => srow(title, sentence(d), sw(s.on[id] != null ? s.on[id] : id !== 'clipboard'))))))];
   }
 
+  // Keycaps rendered inline inside Settings > Snip rows.
+  const kcaps = (combo) => combo
+    ? h('span', { class: 'fl-s-kcap' }, combo.split('+').map((k) => h('kbd', { class: 'fl-s-kbd', text: k })))
+    : h('span', { class: 'fl-s-cap', text: 'Not set' });
+
+  // Settings > Snip: apps/desktop/src/settings/Snip.tsx, snipGroups.ts, crates/features/src/snip.rs.
+  const SNIP_ROWS = [
+    ['text', 'Copy text', 'Reads the text in an area or a window and copies it. Works offline.', 'Alt+Shift+T', true],
+    ['shot', 'Screenshot', 'Copies an area, a window or the screen and saves it to the capture folder. (png · rectangle)', 'Alt+Shift+S', true],
+    ['colour', 'Copy colour', 'Copies the colour of the pixel you click. (hex)', 'Alt+Shift+C', true],
+    ['record', 'Record', 'Records an area, a window or the screen to the capture folder. Same hotkey or Esc stops.', 'Alt+Shift+R', true],
+  ];
+  const SNIP_AI_ROWS = [
+    ['ai_text', 'Text to AI', 'Reads text locally, then sends it with your prompt to your model. Off until you turn it on.', '', false],
+    ['ai_shot', 'Screenshot to AI', 'Sends the image of an area with your prompt to your model. Off until you turn it on.', 'Alt+Shift+A', false],
+    ['ai_video', 'Recording to AI', 'Records like Record, then sends the whole recording to your model. Off until you turn it on.', '', false],
+  ];
+  function snipPage(s) {
+    const r = ([id, title, desc, key, dflt]) => srow(title, desc, sw(s.on[id] != null ? s.on[id] : dflt), kcaps(key));
+    return [
+      header('snip', 'Snip', 'Offline hotkeys for text, screenshots, colours and recording. Optional AI functions are separate and off by default.'),
+      section('Capture folder', srow('Saves to', 'Pictures\\Flick', h('span', { class: 'fl-btn', text: 'Change' }))),
+      section('Offline tools', ...SNIP_ROWS.map(r)),
+      section('AI tools (off by default)', ...SNIP_AI_ROWS.map(r)),
+    ];
+  }
+
+  // Settings > Providers: apps/desktop/src/settings/Providers.tsx:18-22, crates/providers/src/presets.rs:67-158.
+  const PROV_GROUPS = [
+    ['Local', [
+      ['ollama', 'Ollama', 'Runs on this computer at localhost.', 'Not running'],
+      ['lmstudio', 'LM Studio', 'Runs on this computer at localhost.', 'Not running'],
+    ]],
+    ['Your own key', [
+      ['anthropic', 'Anthropic', 'Uses your own API key, sent only to api.anthropic.com.', 'No key'],
+      ['openai', 'OpenAI', 'Uses your own API key, sent only to api.openai.com.', 'No key'],
+    ]],
+  ];
+  function providersPage(s) {
+    return [
+      header('providers', 'Providers', 'Flick ships no models and no keys. ? and ?= appear in the bar once a provider is turned on.'),
+      ...PROV_GROUPS.map(([title, rows]) => section(title,
+        ...rows.map(([id, name, desc, pill]) => {
+          const isOn = !!s.on[id];
+          const shownPill = isOn ? (id === 'ollama' ? 'Detected' : 'Key saved') : pill;
+          return srow(name, desc, sw(isOn), h('span', { class: 'fl-s-pill' + (isOn ? ' ok' : ''), text: shownPill }));
+        }))),
+    ];
+  }
+
   const nameOf = (id) => (THEMES.find((t) => t.id === id) || THEMES[0]).name;
   const idx = (v, dflt) => (typeof v === 'number' ? v : v == null ? dflt : THEMES.findIndex((t) => t.id === v));
 
@@ -136,7 +187,8 @@
 
       const sig = `${page}|${s.sel}|${s.hi}|${s.scheme}|${s.saved}|${JSON.stringify(s.on)}`;
       sync(shell, sig, () => {
-        main.replaceChildren(h('div', { class: 'fl-s-page' }, ...(page === 'prefixes' ? prefixes(s) : appearance(s))));
+        const content = page === 'prefixes' ? prefixes(s) : page === 'snip' ? snipPage(s) : page === 'providers' ? providersPage(s) : appearance(s);
+        main.replaceChildren(h('div', { class: 'fl-s-page' }, ...content));
         return [nav(page), main];
       });
       main.scrollTop = 0;

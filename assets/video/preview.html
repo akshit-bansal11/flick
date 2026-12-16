@@ -47,15 +47,20 @@
     rows: [{ icon: 'calc', title: '5.51 lb', subtitle: '2.5 kg to lb', hint: 'Result' }],
   });
 
-  // Ask: the answer half written, in the 1080x1920 layout.
+  // Ask: the answer half written, in the 1080x1920 layout (provider added, so ? and ?= appear).
   FL.bar.mount($('s-ask')).set({
-    open: 1, query: '? what does chmod 755 mean', caret: false, prefix: '?',
-    answer: { text: 'It sets permissions: the owner can read, write and run the file; everyone else can read and run it.', reveal: 0.6, provider: 'Local model' },
+    open: 1, ai: true, query: '? what does chmod 755 mean', caret: false, prefix: '?',
+    models: [
+      { label: 'Ollama/local-model', provider: 'Ollama', model: 'local-model', local: true, efforts: [] },
+      { label: 'Anthropic/claude-haiku-5-5', provider: 'Anthropic', model: 'claude-haiku-5-5', local: false, efforts: ['low', 'high'] },
+    ],
+    modelIndex: 1, effort: 'low',
+    answer: { text: 'It sets permissions: the owner can read, write and run the file; everyone else can read and run it.', reveal: 0.6, provider: 'Anthropic', model: 'claude-haiku-5-5' },
   });
 
-  // Clipboard, in the 1080x1440 layout.
+  // Clipboard, in the 1080x1440 layout (< enabled).
   FL.bar.mount($('s-clip')).set({
-    open: 1, query: '', caret: true, prefix: '<', selected: 0,
+    open: 1, clip: true, query: '', caret: true, prefix: '<', selected: 0,
     rows: [
       { icon: 'clipboard', title: 'hello@example.com', hint: 'Clip' },
       { icon: 'clipboard', title: 'Meeting notes', hint: 'Clip' },
@@ -63,10 +68,10 @@
     ],
   });
 
-  // Snip: the drag half done, then the Translate card, then the colour card.
-  FL.snip.mount($('s-snip')).set({ dim: 1, mode: 'copy', draw: 0.7 });
-  FL.snip.mount($('s-snip-card')).set({ dim: 1, mode: 'translate', draw: 1, card: 1 });
-  FL.snip.mount($('s-colour')).set({ dim: 1, mode: 'colour', loupe: 1 });
+  // Snip: Copy text drag half done, Screenshot to AI two-column card, then Copy colour loupe.
+  FL.snip.mount($('s-snip')).set({ dim: 1, kind: 'text', area: 'rectangle', draw: 0.7 });
+  FL.snip.mount($('s-snip-card')).set({ dim: 1, kind: 'ai_shot', area: 'rectangle', draw: 1, card: 1 });
+  FL.snip.mount($('s-colour')).set({ dim: 1, kind: 'colour', loupe: 1 });
 
   // Settings: Appearance with Nord selected and Dracula hovered, then the Prefixes page.
   FL.settings.mount($('s-settings')).set({ page: 'appearance', selected: 'nord', hover: 'dracula' });

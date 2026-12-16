@@ -1,32 +1,35 @@
-// The beats: one entry per script line, for both scripts (the storyboard). window.BEATS = { demo: [...24], reel: [...9] }.
+// The beats: one entry per script line, for both scripts. window.BEATS = { demo: [...26], reel: [...9] }.
+// Every line describes exactly what is on screen while it is spoken, and every on-screen action is spoken.
 // A beat is { h, subs, act }.
-//   h     headline: 'text' with one *keyword*, `|` breaks a line; 'keep' leaves the last one up; '' shows none; or a list of {t, at} stages
-//         (each replaces the last, `at` is the spoken word it lands on).
+//   h     headline: 'text' with one *keyword*, `|` breaks a line; 'keep' leaves the last one up; '' shows none; or [{t, at}, ...]
 //   subs  [[text, word], ...] sub-lines, each shown when the voice says `word`.
-//   act   (t, c) -> the state of every module at t seconds from the line's first word (t runs from -0.45, the lead-in before the line).
-//         { bar, keys, snip, snipShow, settings, ident, chips, desk, theme, cam }. A pure function: no clocks, no randomness.
-// c = { w(word) local time of the word, D local time the line hands over, span, P camera presets, mon(mx, my, s, fy) a camera on the Snip monitor }.
+//   act   (t, c) -> { bar, keys, snip, snipShow, settings, ident, chips, desk, theme, cam }. Pure function of t; no clocks or randomness.
+// c = { w(word) local time of the word, D local time the line hands over, span, P camera presets, mon(mx, my, s, fy) camera on the Snip monitor }.
 (function () {
   const { clamp, seg, ease, lerp } = FL;
   const MODES = FL.bar.MODES;
-  const SP = 0.09; // seconds per typed character, as the sound cues are laid out
+  const SP = 0.085; // seconds per typed character
 
-  // ---- typing: the text appears character by character between two times ----
+  // ---- typing helpers ----
   const rate = (len, t0, t1) => (t1 == null ? SP : clamp((t1 - t0) / Math.max(len - 1, 1), 0.03, SP));
   const nTyped = (txt, t, t0, t1) => clamp(Math.floor((t - t0) / rate(txt.length, t0, t1)) + 1, 0, txt.length);
   const endOf = (txt, t0, t1) => t0 + (txt.length - 1) * rate(txt.length, t0, t1);
   const prefixOf = (q) => MODES.reduce((best, m) => (q.startsWith(m.prefix) && m.prefix.length > best.length ? m.prefix : best), '');
-  // Rows land staggered 40 ms apart.
   const land = (rows, t, t0) => rows.map((r, i) => ({ ...r, in: seg(t, t0 + i * 0.04, t0 + i * 0.04 + 0.12) }));
+  const pickAt = (t, list, fallback) => {
+    let val = fallback;
+    if (list) list.forEach(([at, v]) => { if (t >= at) val = v; });
+    return val;
+  };
 
-  // The bar over a line: steps [{text, t0, t1?, rows?, sel?, answer?{text, to, from?}, toast?[time, label], lag?}], each typed from t0 and wiped
-  // 250 ms before the next one. o = { D, open0 (time the bar drops in; absent = already open), end 'close'|'erase'|'keep', closeLen, closeAt }.
+  // The bar over a line: steps [{text, t0, t1?, rows?, sel?, models?, modelAt?, effortAt?, answer?, translation?, toast?, lag?}].
+  // o = { D, open0?, end 'close'|'erase'|'keep', closeLen?, closeAt?, ai?, clip?, aiAt? }.
   function seq(t, steps, o) {
     const list = steps.length ? steps : [{ text: '', t0: 0 }];
     let k = 0;
     list.forEach((s, j) => { if (s.t0 <= t) k = j; });
     const s = list[k], nxt = list[k + 1];
-    const gone = nxt ? [nxt.t0 - 0.25, nxt.t0] : o.end === 'erase' ? [o.D - 0.3, o.D] : null;
+    const gone = nxt ? [nxt.t0 - 0.2, nxt.t0] : o.end === 'erase' ? [o.D - 0.28, o.D] : null;
     const full = s.text || '';
     let n = nTyped(full, t, s.t0, s.t1);
     const typedAll = n === full.length;
@@ -37,10 +40,25 @@
     let open = o.open0 == null ? 1 : seg(t, o.open0, o.open0 + 0.12);
     if (o.end === 'close') open *= 1 - seg(t, o.D - (o.closeLen || 0.3), o.D);
     if (o.closeAt != null) open *= 1 - seg(t, o.closeAt, o.closeAt + 0.25);
+    const ai = o.aiAt != null ? t >= o.aiAt : !!o.ai;
+    const modelIndex = pickAt(t, s.modelAt, 0);
+    const effort = pickAt(t, s.effortAt, 'auto');
+    const ans = live && s.answer && (s.answer.showAt == null || t >= s.answer.showAt)
+      ? {
+          text: s.answer.text,
+          reveal: seg(t, s.answer.from == null ? at + 0.15 : s.answer.from, s.answer.to),
+          provider: s.answer.provider,
+          model: s.answer.model,
+        }
+      : null;
+    const tr = live && s.translation && t >= s.translation.at ? s.translation : null;
     return {
       open, query: q, caret: true, prefix: prefixOf(q), selected: s.sel || 0,
+      ai, clip: !!o.clip,
+      models: s.models || [], modelIndex, effort,
       rows: live && s.rows ? land(s.rows, t, at) : [],
-      answer: live && s.answer ? { text: s.answer.text, reveal: seg(t, s.answer.from == null ? at + 0.15 : s.answer.from, s.answer.to), provider: 'Local model' } : null,
+      answer: ans,
+      translation: tr,
       footer: s.toast && t >= s.toast[0] ? { toast: s.toast[1] } : {},
     };
   }
@@ -48,12 +66,18 @@
   // Keycaps: down 60 ms, up 90 ms, shown from 120 ms before the press to 750 ms after it.
   const K = (t, list) => {
     for (const [keys, t0] of list) {
-      if (t >= t0 - 0.12 && t <= t0 + 0.75) return { keys, press: seg(t, t0, t0 + 0.06) * (1 - seg(t, t0 + 0.2, t0 + 0.29)), show: seg(t, t0 - 0.12, t0 - 0.02) * (1 - seg(t, t0 + 0.55, t0 + 0.75)) };
+      if (t >= t0 - 0.12 && t <= t0 + 0.72) {
+        return {
+          keys,
+          press: seg(t, t0, t0 + 0.06) * (1 - seg(t, t0 + 0.2, t0 + 0.29)),
+          show: seg(t, t0 - 0.12, t0 - 0.02) * (1 - seg(t, t0 + 0.52, t0 + 0.72)),
+        };
+      }
     }
     return { keys: [] };
   };
 
-  // Camera: [[time, cam], ...] with the in-out ease between neighbours. push is the slow drift on a held bar.
+  // Camera keyframes with smooth in-out easing between neighbours.
   const kf = (t, list) => {
     if (t <= list[0][0]) return list[0][1];
     for (let i = 1; i < list.length; i++) {
@@ -64,19 +88,17 @@
     }
     return list[list.length - 1][1];
   };
-  const push = (cam, t, c) => ({ ...cam, s: cam.s * (1 + 0.035 * clamp((t + 0.45) / (c.D + 0.45))) });
-
-  // Theme switch: [[time, themeIndex], ...] -> the selected tile and the stage tokens cross-fading from the last to the new one.
+  const push = (cam, t, c) => ({ ...cam, s: cam.s * (1 + 0.03 * clamp((t + 0.45) / (c.D + 0.45))) });
   const themes = (t, list) => {
     let k = 0;
     list.forEach((s, j) => { if (s[0] <= t) k = j; });
     const to = list[k][1], from = k ? list[k - 1][1] : to;
     return { selected: to, theme: { from, to, k: k ? ease(seg(t, list[k][0], list[k][0] + 0.45)) : 1 } };
   };
-  // Switches: [[id, offAt, onAt]]: on until offAt, off until onAt. The clipboard one is the reverse (off by default): [id, onAt].
+  // Switches: [id, offAt, onAt] (on until offAt, off until onAt); or [id, onAt] (off until onAt).
   const flicks = (t, list) => Object.fromEntries(list.map(([id, a, b]) => [id, b == null ? t >= a : !(t >= a && t < b)]));
 
-  // ---- the rows the film types for (names are invented and ordinary; the values are what the app returns) ----
+  // ---- fixture rows and models (true to app formats and labels) ----
   const cmd = (title, subtitle) => ({ icon: 'command', title, subtitle, hint: 'Command' });
   const R = {
     kg: [{ icon: 'calc', title: '5.51 lb', subtitle: '2.5 kg to lb', hint: 'Result' }],
@@ -86,172 +108,523 @@
       { icon: 'folder', title: 'Invoices', subtitle: 'C:\\Users\\Public\\Documents\\Invoices', hint: 'Folder' },
       { icon: 'app', title: 'Invoicer', subtitle: 'C:\\Program Files\\Invoicer', hint: 'Application' },
     ],
-    dark: [cmd('Dark mode on', 'Switch Windows to the dark colour mode'), cmd('Dark mode off', 'Switch Windows to the light colour mode'), cmd('Toggle dark mode', 'Flip between dark and light')],
+    dark: [
+      cmd('Dark mode on', 'Switch between dark and light'),
+      cmd('Dark mode off', 'Switch between dark and light'),
+      cmd('Toggle dark mode', 'Switch between dark and light'),
+    ],
     port: [cmd('Port 3000', 'Show what is using port 3000')],
     lock: [cmd('Lock', 'Lock this PC')],
     time: [{ icon: 'calc', title: '3:30 am', subtitle: '5pm IST in PST', hint: 'Result' }],
-    cur: [{ icon: 'calc', title: '250 USD to INR', subtitle: 'Converted at the live rate', hint: 'Result' }], // no figure: a rate is not written in this file
+    cur: [{ icon: 'calc', title: '250 USD to INR', subtitle: 'Converted at the live rate', hint: 'Result' }],
     sign: [{ icon: 'snippet', title: 'Sign-off', subtitle: 'Thanks, and talk soon.', hint: 'Snippet' }],
     rocket: [{ icon: 'emoji', title: 'rocket', subtitle: 'Symbol', hint: 'Symbol' }],
-    notes: [{ icon: 'window', title: 'Meeting notes', subtitle: 'Text editor', hint: 'Window' }],
+    notes: [{ icon: 'window', title: 'Shift notes', subtitle: 'Alder Notes', hint: 'Window' }],
     clip: [
       { icon: 'clipboard', title: 'hello@example.com', hint: 'Clip' },
       { icon: 'clipboard', title: 'Meeting notes', hint: 'Clip' },
       { icon: 'clipboard', title: 'https://example.com', hint: 'Clip' },
     ],
   };
-  const CHMOD = { text: 'It sets permissions: the owner can read, write and run the file; everyone else can read and run it.' };
+  // Ask fixtures: Ollama (local, no effort levels) + Anthropic (config.rs:706 default model, supports effort).
+  const ASK_MODELS = [
+    { label: 'Ollama/local-model', provider: 'Ollama', model: 'local-model', local: true, efforts: [] },
+    { label: 'Anthropic/claude-haiku-5-5', provider: 'Anthropic', model: 'claude-haiku-5-5', local: false, efforts: ['low', 'high'] },
+  ];
   const ASKQ = '? what does chmod 755 mean';
+  const CHMOD = 'It sets permissions: the owner can read, write and run the file; everyone else can read and run it.';
+  const TRANS_FIXTURE = {
+    target: 'English',
+    sourceLang: 'French',
+    source: 'bonjour',
+    natural: 'Hello',
+    literal: 'Good day',
+    provider: 'Local model',
+  };
 
-  // ---- beat factories ----
-  // The bar drops in empty on Alt+Space (the sound cue is 0.4 s before the line, the whoosh 0.3 s).
-  const drop = (h) => ({ h, subs: [], act: (t, c) => ({ keys: K(t, [[['Alt', 'Space'], -0.4]]), bar: seq(t, [], { D: c.D, open0: -0.3 }), cam: push(c.P.bar, t, c) }) });
-  // A line on the bar with typed steps: steps(c) builds them from the word times.
+  // ---- beat helpers ----
+  const drop = (h, extra = {}) => ({
+    h, subs: [],
+    act: (t, c) => ({
+      keys: K(t, [[['Alt', 'Space'], -0.4]]),
+      bar: seq(t, [], { D: c.D, open0: -0.3, ai: extra.ai }),
+      desk: extra.desk,
+      cam: push(c.P.bar, t, c),
+    }),
+  });
   const bar = (h, subs, keys, steps, o = {}) => ({
     h, subs,
     act: (t, c) => ({
       keys: K(t, keys(c)),
-      bar: seq(t, steps(c), { D: c.D, end: o.end, closeAt: o.closeAt && o.closeAt(c) }),
+      bar: seq(t, steps(c), { D: c.D, end: o.end, closeAt: o.closeAt && o.closeAt(c), ai: o.ai, clip: o.clip }),
       cam: o.cam ? o.cam(t, c) : push(c.P.bar, t, c),
       ...(o.extra ? o.extra(t, c) : {}),
     }),
   });
 
-  // Snip: the box is drawn, the card rises, the mode flips with the words (copy, translate, ask, colour).
-  const snipBeat = (h, subs, colour, keyT) => ({
-    h, subs,
-    act: (t, c) => {
-      const tc = c.w('copy'), tt = c.w('translate') - 0.05, ta = c.w('ask') - 0.05, tl = colour ? c.w('colour') - 0.05 : 1e9;
-      const mode = t >= tl ? 'colour' : t >= ta ? 'ask' : t >= tt ? 'translate' : 'copy';
-      const card = mode === 'colour' ? seg(t, tl + 0.7, tl + 1.1) : mode === 'translate' ? seg(t, tt + 0.05, tt + 0.5) : mode === 'copy' ? seg(t, tc, tc + 0.35) : 0;
-      const copied = mode === 'translate' && t > tt + 1.1 ? 'Copy natural' : mode === 'colour' && t > tl + 1.5 ? 'Copy hex' : '';
-      const draw0 = c.w('drag'), draw1 = c.w('box') + 0.5;
-      const near = c.mon(700, 540, 1.5), far = c.mon(1100, 640, 1.3);
-      return {
-        keys: K(t, [[['Ctrl', 'Alt', 'C'], keyT]]),
-        snip: { dim: seg(t, -0.2, 0.1), mode, draw: seg(t, draw0, draw1), card, copied, loupe: seg(t, tl, tl + 0.25) },
-        snipShow: 1 - seg(t, c.D - 0.35, c.D),
-        cam: kf(t, [[-0.45, c.mon(960, 540, 0.9, 0.62)], [draw0 - 0.3, c.mon(960, 540, 0.9, 0.62)], [draw0 + 0.2, near], [tl - 0.1, near], [tl + 0.5, far]]),
-      };
-    },
-  });
-
-  // ---- the demo, 24 lines ----
+  // ---- demo, 26 lines ----
   const demo = [
-    // Hook
-    { h: '', subs: [], act: (t, c) => ({ keys: K(t, [[['Alt', 'Space'], -0.4]]), bar: seq(t, [{ text: '= 2.5 kg to lb', t0: c.w('two'), rows: R.kg }], { D: c.D, open0: -0.3, end: 'erase' }), cam: push(c.P.bar, t, c) }) },
-    // Meet
-    { h: [{ t: 'This is *Flick.*' }, { t: 'Flick to *anything.*', at: 'anything' }], subs: [], act: (t, c) => ({ bar: seq(t, [], { D: c.D }), cam: kf(t, [[-0.45, c.P.bar], [c.w('anything') - 0.3, c.P.bar], [c.w('anything') + 0.6, c.P.wide]]) }) },
-    { h: 'keep', subs: [['Free and *open source*', 'free'], ['Apps · files · maths · *your own AI*', 'apps'], ['Windows · Mac · *Linux*', 'windows']],
-      act: (t, c) => ({ bar: seq(t, [], { D: c.D, end: 'close' }), cam: c.P.wide, chips: [c.w('windows'), c.w('mac'), c.w('linux')].map((w) => seg(t, w, w + 0.3) * (1 - seg(t, c.D - 0.35, c.D))) }) },
-    // Open
-    drop('Where did I *save* that?'),
-    bar('*/* and a few letters', [['*Apps*', 'apps'], ['*Files*', 'files'], ['*Folders*', 'folders'], ['*Recent*', 'recent']], (c) => [[['/'], c.w('slash')]],
-      (c) => [{ text: '/inv', t0: c.w('slash') + 0.05, t1: c.w('letters') + 0.2, rows: R.inv, toast: [c.w('list') + 0.3, 'Opening'] }], { end: 'close' }),
-    // Commands
-    drop('Dark mode, *no digging.*'),
-    { h: '*>* then what you want', subs: [['*Dark mode*', 'dark'], ['*A port*', 'port'], ['*A lock*', 'lock']],
-      act: (t, c) => {
-        const flip = c.w('dark') + 0.35;
-        return {
-          keys: K(t, [[['>'], c.w('greater')]]),
-          bar: seq(t, [
-            { text: '> dark mode on', t0: c.w('greater') + 0.15, t1: c.w('want'), rows: R.dark, toast: [c.w('dark') + 0.3, 'Dark mode on'] },
-            { text: '> port 3000', t0: c.w('port') - 0.25, rows: R.port },
-            { text: '> lock', t0: c.w('lock') - 0.25, rows: R.lock },
-          ], { D: c.D, end: 'close' }),
-          desk: 1 - 0.88 * seg(t, -0.4, 0.1) + 0.88 * seg(t, flip, flip + 0.4),
-          cam: kf(t, [[-0.45, c.P.bar], [c.w('dark') + 0.4, c.P.bar], [c.w('dark') + 1.1, c.P.wide], [c.w('port') - 0.3, c.P.wide], [c.w('port') + 0.3, c.P.bar]]),
-        };
-      } },
-    // Calc
-    drop('Five p.m. *there.*'),
-    bar('*=* then the sum', [['*Time zones*', 'time'], ['*Units*', 'units'], ['*Currency*', 'currency']], (c) => [[['='], c.w('equals')]],
-      (c) => [{ text: '= 5pm ist in pst', t0: c.w('equals') + 0.1, t1: c.w('then') + 0.7, rows: R.time, toast: [c.w('time') + 0.2, 'Copied'] }, { text: '= 250 usd in inr', t0: c.w('units') - 0.3, rows: R.cur }], { end: 'close' }),
-    // Ask
-    drop('Ask *without* leaving the keys'),
-    bar('*?* then your question', [['A *local model*', 'local'], ['Or *your own key*', 'key']], (c) => [[['?'], c.w('question')]],
-      (c) => [{ text: ASKQ, t0: c.w('question') + 0.1, t1: c.w('local') - 0.1, answer: { ...CHMOD, to: c.w('key') + 0.9 } }]),
-    { h: 'AI is *off* until you say', subs: [['*No models*', 'models'], ['*No keys*', 'keys']],
+    // Ch 1: Hook
+    // 1: "Alt Space. Two point five kilos in pounds: five point five one."
+    {
+      h: '', subs: [],
       act: (t, c) => ({
-        keys: K(t, [[['Ctrl', ','], -0.1]]),
-        bar: seq(t, [{ text: ASKQ, t0: -99, answer: { ...CHMOD, from: -100, to: -98 } }], { D: c.D, closeAt: 0 }),
-        settings: { page: 'prefixes', open: seg(t, -0.25, 0.3) * (1 - seg(t, c.D - 0.25, c.D)), scroll: 0, on: flicks(t, [['nlfind', c.w('models'), c.w('keys') + 0.5]]) },
-        cam: kf(t, [[-0.45, c.P.bar], [0.2, c.P.set]]),
-      }) },
-    // Snip
-    { h: 'Can’t *copy* it?', subs: [], act: (t, c) => ({ snip: { dim: 0 }, snipShow: seg(t, -0.4, -0.05), cam: c.mon(960, 540, 0.9, 0.62) }) },
-    snipBeat('*Snip* it', [['*Copy*', 'copy'], ['*Translate*', 'translate'], ['*Ask*', 'ask'], ['*Pick a colour*', 'colour']], true, -0.35),
-    // Small things
-    drop('What *else?*'),
-    bar('Four more *prefixes.*', [['*;* snippets', 'semicolon'], ['*:* emoji', 'colon'], ['*@* windows', 'atsign'], ['*?=* translate', 'questionequals']],
+        keys: K(t, [[['Alt', 'Space'], -0.35]]),
+        bar: seq(t, [{ text: '= 2.5 kg to lb', t0: c.w('two'), t1: c.w('pounds') + 0.1, rows: R.kg }], { D: c.D, open0: -0.25, end: 'erase' }),
+        cam: push(c.P.bar, t, c),
+      }),
+    },
+    // Ch 2: Meet
+    // 2: "This is Flick. Flick to anything."
+    {
+      h: [{ t: 'This is *Flick.*' }, { t: 'Flick to *anything.*', at: 'anything' }], subs: [],
+      act: (t, c) => ({
+        bar: seq(t, [], { D: c.D }),
+        cam: kf(t, [[-0.45, c.P.bar], [c.w('anything') - 0.3, c.P.bar], [c.w('anything') + 0.55, c.P.wide]]),
+      }),
+    },
+    // 3: "Free, open source, for Windows, with new Mac and Linux apps."
+    {
+      h: 'keep',
+      subs: [['Free and *open source*', 'free'], ['Windows · Mac · *Linux* (new)', 'windows']],
+      act: (t, c) => ({
+        bar: seq(t, [], { D: c.D, end: 'close' }),
+        cam: c.P.wide,
+        chips: [c.w('windows'), c.w('mac'), c.w('linux')].map((w) => seg(t, w, w + 0.3) * (1 - seg(t, c.D - 0.35, c.D))),
+      }),
+    },
+    // Ch 3: Open
+    // 4: "Open the bar over your desktop."
+    drop('Open the *bar*'),
+    // 5: "Slash, then inv: files, folders, and apps."
+    bar(
+      '*/* then *inv*',
+      [['*Files*', 'files'], ['*Folders*', 'folders'], ['*Apps*', 'apps']],
+      (c) => [[['/'], c.w('slash')]],
+      (c) => [{ text: '/inv', t0: c.w('slash') + 0.05, t1: c.w('inv') + 0.2, rows: R.inv }],
+      { end: 'close' },
+    ),
+    // Ch 4: Commands
+    // 6: "Want dark mode without digging through Settings?"
+    {
+      h: 'Dark mode, *no digging.*', subs: [],
+      act: (t, c) => ({
+        keys: K(t, [[['Alt', 'Space'], -0.4]]),
+        bar: seq(t, [], { D: c.D, open0: -0.3 }),
+        desk: 1 - ease(seg(t, -0.45, 0.15)),
+        cam: push(c.P.bar, t, c),
+      }),
+    },
+    // 7: "Greater-than dark mode on flips it. Check a port, or lock."
+    {
+      h: '*>* commands',
+      subs: [['*Dark mode on*', 'dark'], ['*Port 3000*', 'port'], ['*Lock*', 'lock']],
+      act: (t, c) => {
+        const flip = c.w('flips');
+        return {
+          keys: K(t, [[['>'], c.w('greater')], [['Enter'], flip - 0.05]]),
+          bar: seq(t, [
+            { text: '> dark mode on', t0: c.w('greater') + 0.1, t1: c.w('on') + 0.15, rows: R.dark, toast: [flip, 'Dark mode on'] },
+            { text: '> port 3000', t0: c.w('check') - 0.05, t1: c.w('port') + 0.2, rows: R.port },
+            { text: '> lock', t0: c.w('lock') - 0.25, t1: c.w('lock') + 0.1, rows: R.lock },
+          ], { D: c.D, end: 'close' }),
+          desk: ease(seg(t, flip, flip + 0.45)),
+          cam: kf(t, [[-0.45, c.P.bar], [flip - 0.1, c.P.bar], [flip + 0.5, c.P.wide], [c.w('check') - 0.2, c.P.wide], [c.w('check') + 0.35, c.P.bar]]),
+        };
+      },
+    },
+    // Ch 5: Calc
+    // 8: "Need another time zone or rate?"
+    drop('Time zones & *rates*'),
+    // 9: "Equals converts five p.m. India to Pacific, and two fifty dollars to rupees."
+    bar(
+      '*=* answers',
+      [['*5pm IST → PST*', 'india'], ['*250 USD → INR*', 'dollars']],
+      (c) => [[['='], c.w('equals')]],
+      (c) => [
+        { text: '= 5pm ist in pst', t0: c.w('equals') + 0.1, t1: c.w('pacific') + 0.05, rows: R.time },
+        { text: '= 250 usd in inr', t0: c.w('two') - 0.15, t1: c.w('rupees') + 0.1, rows: R.cur },
+      ],
+      { end: 'close' },
+    ),
+    // Ch 6: Ask
+    // 10: "Without a provider, question mark and question-equals stay hidden."
+    {
+      h: 'No *?* until you add one',
+      subs: [['*No provider* yet', 'provider'], ['*? and ?=* hidden', 'hidden']],
+      act: (t, c) => ({
+        keys: K(t, [[['Alt', 'Space'], -0.35]]),
+        bar: seq(t, [], { D: c.D, open0: -0.25, ai: false, closeAt: c.D - 0.28 }),
+        cam: push(c.P.bar, t, c),
+      }),
+    },
+    // 11: "Add one in Settings, and both appear."
+    {
+      h: 'Add a *provider*',
+      subs: [['*Settings > Providers*', 'settings'], ['*? and ?=* appear', 'appear']],
+      act: (t, c) => {
+        const back = c.w('both') - 0.12;
+        return {
+          keys: K(t, [[['Ctrl', ','], -0.15]]),
+          settings: {
+            page: 'providers',
+            open: seg(t, -0.25, 0.2) * (1 - seg(t, back - 0.15, back + 0.08)),
+            scroll: 0,
+            on: flicks(t, [['ollama', c.w('add') + 0.2], ['anthropic', c.w('in') + 0.25]]),
+          },
+          bar: t >= back ? seq(t, [], { D: c.D, open0: back, ai: true }) : undefined,
+          cam: kf(t, [[-0.45, c.P.set], [back - 0.2, c.P.set], [back + 0.25, c.P.bar]]),
+        };
+      },
+    },
+    // 12: "Question mark asks. Ctrl T switches model; Shift Tab, effort; Enter answers."
+    {
+      h: '*?* Ask',
+      subs: [['*Ctrl+T* model', 'ctrl'], ['*Shift+Tab* effort', 'shift'], ['*Enter* answers', 'enter']],
+      act: (t, c) => {
+        const tCtrl = c.w('ctrl'), tShift = c.w('shift'), tEnter = c.w('enter');
+        return {
+          keys: K(t, [[['?'], c.w('question')], [['Ctrl', 'T'], tCtrl], [['Shift', 'Tab'], tShift], [['Enter'], tEnter]]),
+          bar: seq(t, [{
+            text: ASKQ, t0: c.w('question') + 0.05, t1: c.w('asks') + 0.25,
+            models: ASK_MODELS,
+            modelAt: [[tCtrl + 0.06, 1]],
+            effortAt: [[tShift + 0.06, 'low']],
+            answer: { text: CHMOD, showAt: tEnter + 0.05, from: tEnter + 0.08, to: c.w('answers') + 0.75, provider: 'Anthropic', model: 'claude-haiku-5-5' },
+          }], { D: c.D, ai: true, end: 'close' }),
+          cam: push(c.P.bar, t, c),
+        };
+      },
+    },
+    // Ch 7: Snip
+    // 13: "Snip keeps offline tools separate from AI, each with its own switch and hotkey."
+    {
+      h: '*Snip* settings',
+      subs: [['*Offline tools* on', 'offline'], ['*AI tools* off', 'ai'], ['Switch + *hotkey*', 'switch']],
+      act: (t, c) => ({
+        keys: K(t, [[['Ctrl', ','], -0.15]]),
+        settings: {
+          page: 'snip',
+          open: seg(t, -0.25, 0.25) * (1 - seg(t, c.D - 0.25, c.D)),
+          scroll: lerp(120, 390, ease(seg(t, c.w('separate'), c.w('each') + 0.25))),
+          on: {},
+        },
+        cam: c.P.set,
+      }),
+    },
+    // 14: "Alt Shift T copies text offline."
+    {
+      h: '*Alt+Shift+T* copy text',
+      subs: [['Offline *OCR*', 'offline']],
+      act: (t, c) => {
+        const d0 = 0.2, d1 = c.w('copies') - 0.05;
+        return {
+          keys: K(t, [[['Alt', 'Shift', 'T'], -0.2]]),
+          snip: { kind: 'text', area: 'rectangle', dim: seg(t, -0.2, 0.08), draw: seg(t, d0, d1), card: seg(t, c.w('copies'), c.w('copies') + 0.3) },
+          snipShow: seg(t, -0.35, -0.05),
+          cam: kf(t, [[-0.45, c.mon(960, 540, 0.9, 0.6)], [d0, c.mon(680, 440, 1.35, 0.6)]]),
+        };
+      },
+    },
+    // 15: "Alt Shift S screenshots to clipboard and folder: rectangle, window, or screen."
+    {
+      h: '*Alt+Shift+S* screenshot',
+      subs: [['*Rectangle*', 'rectangle'], ['*Window*', 'window'], ['*Screen*', 'screen']],
+      act: (t, c) => {
+        const tWin = c.w('window'), tScr = c.w('screen'), tClip = c.w('clipboard');
+        const area = t >= tScr ? 'screen' : t >= tWin ? 'window' : 'rectangle';
+        const showToast = seg(t, tClip, tClip + 0.25) * (1 - seg(t, c.w('rectangle') - 0.15, c.w('rectangle')));
+        return {
+          keys: K(t, [[['Alt', 'Shift', 'S'], -0.2], [['Tab'], tWin - 0.05]]),
+          snip: { kind: 'shot', area, dim: 1, draw: 1, card: t >= tScr ? seg(t, tScr + 0.2, tScr + 0.45) : showToast },
+          snipShow: 1,
+          cam: kf(t, [[-0.45, c.mon(680, 440, 1.25, 0.6)], [tWin - 0.1, c.mon(960, 540, 0.92, 0.6)], [tScr, c.mon(960, 540, 0.88, 0.6)]]),
+        };
+      },
+    },
+    // 16: "Alt Shift C copies hex colour. Alt Shift R records until pressed again or Escape."
+    {
+      h: [{ t: '*Alt+Shift+C* colour' }, { t: '*Alt+Shift+R* record', at: 'records' }],
+      subs: [['Hex *#D9822B*', 'hex'], ['*Same key* or *Esc* stops', 'pressed']],
+      act: (t, c) => {
+        const tRecKey = c.w('alt', 2);
+        const isRec = t >= tRecKey;
+        const tStop = c.w('escape');
+        const tRecStart = c.w('records') + 0.3;
+        if (!isRec) {
+          return {
+            keys: K(t, [[['Alt', 'Shift', 'C'], -0.2]]),
+            snip: { kind: 'colour', dim: 1, loupe: seg(t, -0.1, 0.15), card: seg(t, c.w('hex'), c.w('hex') + 0.28) },
+            snipShow: 1,
+            cam: c.mon(1320, 520, 1.35, 0.58),
+          };
+        }
+        const recording = t >= tRecStart && t < tStop;
+        const secs = Math.max(1, Math.min(9, Math.floor(t - tRecStart) + 1));
+        return {
+          keys: K(t, [[['Alt', 'Shift', 'R'], tRecKey], [['Esc'], tStop]]),
+          snip: {
+            kind: 'record', area: 'rectangle',
+            dim: recording ? 0 : t >= tStop ? 0.35 : 1,
+            draw: seg(t, tRecKey + 0.15, tRecStart - 0.05),
+            rec: recording ? 1 : 0,
+            recTime: `00:0${secs}`,
+            stopped: t >= tStop,
+            card: t >= tStop ? seg(t, tStop + 0.1, tStop + 0.35) : 0,
+          },
+          snipShow: 1,
+          cam: c.mon(960, 540, 0.92, 0.6),
+        };
+      },
+    },
+    // 17: "AI stays off by default. Alt Shift A sends a screenshot and shows its translation beside the original."
+    {
+      h: [{ t: 'AI stays *off*' }, { t: '*Alt+Shift+A* AI snip', at: 'alt' }],
+      subs: [['*Off* by default', 'off'], ['*Original* + translation', 'translation']],
+      act: (t, c) => {
+        const tKey = c.w('alt');
+        const d0 = tKey + 0.15, d1 = c.w('screenshot') + 0.05;
+        const showCard = seg(t, c.w('shows'), c.w('shows') + 0.4);
+        const setOpen = t < tKey + 0.05 ? seg(t, -0.25, 0.1) * (1 - seg(t, tKey - 0.12, tKey + 0.05)) : 0;
+        return {
+          keys: K(t, [[['Alt', 'Shift', 'A'], tKey]]),
+          settings: setOpen > 0 ? { page: 'snip', open: setOpen, scroll: 390, on: {} } : undefined,
+          snip: t >= tKey - 0.08 ? { kind: 'ai_shot', area: 'rectangle', dim: seg(t, tKey - 0.08, tKey + 0.12), draw: seg(t, d0, d1), card: showCard } : undefined,
+          snipShow: t >= tKey - 0.08 ? seg(t, tKey - 0.08, tKey + 0.12) * (1 - seg(t, c.D - 0.3, c.D)) : 0,
+          cam: kf(t, [[-0.45, c.P.set], [tKey - 0.15, c.P.set], [tKey + 0.15, c.mon(960, 540, 0.9, 0.6)], [d1, c.mon(820, 540, 1.18, 0.6)]]),
+        };
+      },
+    },
+    // Ch 8: Small things
+    // 18: "What else is in the bar?"
+    drop('What *else?*', { ai: true }),
+    // 19: "Semicolon pastes snippets. Colon, emoji. At-sign, windows. Question-equals translates."
+    bar(
+      'Four more *prefixes.*',
+      [['*;* snippets', 'semicolon'], ['*:* emoji', 'colon'], ['*@* windows', 'atsign'], ['*?=* translate', 'questionequals']],
       (c) => [[[';'], c.w('semicolon')], [[':'], c.w('colon')], [['@'], c.w('atsign')], [['?', '='], c.w('questionequals')]],
       (c) => [
-        { text: '; sign', t0: c.w('semicolon') + 0.05, rows: R.sign, toast: [c.w('semicolon') + 1.0, 'Pasted'] },
-        { text: ': rocket', t0: c.w('colon') + 0.05, rows: R.rocket },
-        { text: '@ notes', t0: c.w('atsign') + 0.05, rows: R.notes },
-        { text: '?= bonjour', t0: c.w('questionequals') + 0.05 },
-      ], { end: 'erase' }),
-    { h: '*<* clipboard, off by default', subs: [],
+        { text: '; sign', t0: c.w('semicolon') + 0.05, t1: c.w('snippets') - 0.05, rows: R.sign, toast: [c.w('snippets'), 'Pasted'] },
+        { text: ': rocket', t0: c.w('colon') + 0.05, t1: c.w('emoji') - 0.05, rows: R.rocket, toast: [c.w('emoji'), 'Pasted'] },
+        { text: '@ shift', t0: c.w('atsign') + 0.05, t1: c.w('windows') - 0.05, rows: R.notes },
+        { text: '?= bonjour', t0: c.w('questionequals') + 0.05, t1: c.w('translates') - 0.15, translation: { ...TRANS_FIXTURE, at: c.w('translates') - 0.05 } },
+      ],
+      { ai: true, end: 'erase' },
+    ),
+    // 20: "Less-than shows clipboard history, local only, off until switched on."
+    {
+      h: '*<* clipboard',
+      subs: [['*Local only*', 'local'], ['*Off* by default', 'off']],
       act: (t, c) => {
-        const sw = c.w('switch');
+        const sw = c.w('off') - 0.15;
         return {
           keys: K(t, [[['<'], c.w('less')]]),
-          bar: seq(t, [{ text: '<', t0: c.w('less') + 0.05, rows: R.clip }], { D: c.D, closeAt: sw - 0.1 }),
-          settings: { page: 'prefixes', open: seg(t, sw - 0.1, sw + 0.3) * (1 - seg(t, c.D - 0.25, c.D)), scroll: 780, on: flicks(t, [['clipboard', sw + 0.9]]) },
-          cam: kf(t, [[-0.45, c.P.bar], [sw - 0.2, c.P.bar], [sw + 0.5, c.P.set]]),
+          bar: seq(t, [{ text: '<', t0: c.w('less') + 0.05, rows: R.clip }], { D: c.D, ai: true, clip: true, closeAt: sw - 0.1 }),
+          settings: { page: 'prefixes', open: seg(t, sw - 0.1, sw + 0.25) * (1 - seg(t, c.D - 0.25, c.D)), scroll: 780, on: flicks(t, [['clipboard', c.w('switched')]]) },
+          cam: kf(t, [[-0.45, c.P.bar], [sw - 0.2, c.P.bar], [sw + 0.35, c.P.set]]),
         };
-      } },
-    // Yours
-    { h: '*Your* way', subs: [], act: (t, c) => ({ keys: K(t, [[['Ctrl', ','], -0.1]]), settings: { page: 'appearance', open: seg(t, -0.25, 0.3), selected: 0 }, theme: { from: 0, to: 0, k: 1 }, cam: c.P.set }) },
-    { h: 'Dark Modern, *or yours*', subs: [['*Dark Modern*', 'dark'], ['*Another theme*', 'another'], ['*Import*', 'import'], ['*Every feature a switch*', 'switch']],
+      },
+    },
+    // Ch 9: Yours
+    // 21: "Ctrl comma opens Settings."
+    { h: '*Your* way', subs: [], act: (t, c) => ({ keys: K(t, [[['Ctrl', ','], -0.15]]), settings: { page: 'appearance', open: seg(t, -0.25, 0.25), selected: 0 }, theme: { from: 0, to: 0, k: 1 }, cam: c.P.set }) },
+    // 22: "Dark Modern is default. Pick another theme, or import a VS Code one."
+    {
+      h: 'Dark Modern, *or yours*',
+      subs: [['*Dark Modern*', 'dark'], ['*Another theme*', 'another'], ['*Import VS Code*', 'import']],
       act: (t, c) => {
-        const sw = c.w('switch') - 0.15;
-        const th = themes(t, [[-99, 0], [c.w('another') + 0.1, 10], [c.w('import') - 0.1, 7], [c.w('import') + 0.9, 0]]);
+        const th = themes(t, [[-99, 0], [c.w('another'), 10], [c.w('import') + 0.2, 0]]);
+        const scr = lerp(250, 560, ease(seg(t, c.w('import') - 0.2, c.w('import') + 0.3)));
         return {
-          settings: { page: t >= sw ? 'prefixes' : 'appearance', open: 1 - seg(t, c.D - 0.25, c.D), selected: th.selected, scroll: t >= sw ? 0 : 250, on: flicks(t, [['nlfind', sw + 0.35, sw + 0.9], ['math', sw + 0.6, sw + 1.2], ['devutils', sw + 0.85, sw + 1.4]]) },
+          settings: { page: 'appearance', open: 1, selected: th.selected, scroll: scr, on: {} },
           theme: th.theme,
           cam: c.P.set,
         };
-      } },
-    { h: 'No *telemetry.* No *account.*', subs: [], act: (t, c) => ({ cam: c.P.wide }) },
-    // Get it
-    { h: '*Get* it', subs: [], act: (t, c) => ({ cam: c.P.wide }) },
-    { h: '*Flick.*', subs: [['Free and *open source*', 'free'], ['*github.com/akshit-bansal11/flick*', 'github'], ['*flicksearch.app*', 'flicksearch']],
-      act: (t, c) => ({ ident: { t: Math.min(t + 0.3, 1.95), show: 1 }, cam: c.P.wide }) },
-    { h: 'keep', subs: [['Windows · Mac · Linux', 'mac'], ['*Mac and Linux* are new', 'new']], act: (t, c) => ({ ident: { t: Math.min(t + 0.3, 1.95), show: 1 - seg(t, c.D - 0.1, c.D) }, cam: kf(t, [[-0.45, c.P.wide], [c.D - 0.4, c.P.wide], [c.D, c.P.bar]]) }) },
-    { h: 'Flick to *anything.*', subs: [],
-      act: (t, c) => ({ keys: K(t, [[['Alt', 'Space'], -0.4]]), ident: { t: 1.95, show: 1 - seg(t, -0.45, -0.1) }, bar: seq(t, [], { D: c.D, open0: -0.3, end: 'close', closeLen: 0.6 }), cam: push(c.P.bar, t, c) }) },
+      },
+    },
+    // 23: "Every feature is a switch. No telemetry, no account."
+    {
+      h: [{ t: 'Every feature a *switch.*' }, { t: 'No *telemetry.* No *account.*', at: 'telemetry' }],
+      subs: [],
+      act: (t, c) => {
+        const out = c.w('telemetry') - 0.15;
+        return {
+          settings: {
+            page: 'prefixes',
+            open: 1 - seg(t, out - 0.15, out + 0.15),
+            scroll: 0,
+            on: flicks(t, [['nlfind', 0.2, 0.7], ['math', 0.5, 1.0], ['devutils', 0.8, 1.3]]),
+          },
+          cam: kf(t, [[-0.45, c.P.set], [out - 0.2, c.P.set], [out + 0.4, c.P.wide]]),
+        };
+      },
+    },
+    // Ch 10: Get it
+    // 24: "Free and open source. GitHub, and flicksearch dot app."
+    {
+      h: '*Flick.*',
+      subs: [['Free and *open source*', 'free'], ['*github.com/akshit-bansal11/flick*', 'github'], ['*flicksearch.app*', 'flicksearch']],
+      act: (t, c) => ({ ident: { t: Math.min(t + 0.3, 1.95), show: 1 }, cam: c.P.wide }),
+    },
+    // 25: "Mac and Linux are new, so report rough edges."
+    {
+      h: 'keep',
+      subs: [['Windows · Mac · Linux', 'mac'], ['*Mac and Linux* are new', 'new']],
+      act: (t, c) => ({
+        ident: { t: Math.min(t + 0.3, 1.95), show: 1 - seg(t, c.D - 0.1, c.D) },
+        cam: kf(t, [[-0.45, c.P.wide], [c.D - 0.4, c.P.wide], [c.D, c.P.bar]]),
+      }),
+    },
+    // 26: "Flick to anything."
+    {
+      h: 'Flick to *anything.*', subs: [],
+      act: (t, c) => ({
+        keys: K(t, [[['Alt', 'Space'], -0.4]]),
+        ident: { t: 1.95, show: 1 - seg(t, -0.45, -0.1) },
+        bar: seq(t, [], { D: c.D, open0: -0.3, end: 'close', closeLen: 0.6 }),
+        cam: push(c.P.bar, t, c),
+      }),
+    },
   ];
 
-  // ---- the reel, 9 lines ----
+  // ---- reel, 9 lines ----
   const reel = [
-    { h: '', subs: [], act: (t, c) => ({ keys: K(t, [[['Alt', 'Space'], -0.4]]), bar: seq(t, [{ text: '= 2.5 kg to lb', t0: c.w('two'), rows: R.kg }], { D: c.D, open0: -0.3, end: 'erase' }), cam: push(c.P.bar, t, c) }) },
-    { h: 'This is *Flick.*', subs: [['Free and *open source*', 'free'], ['Windows · Mac · *Linux*', 'windows']],
-      act: (t, c) => ({ bar: seq(t, [], { D: c.D }), cam: kf(t, [[-0.45, c.P.bar], [c.w('windows') - 0.2, c.P.bar], [c.w('windows') + 0.6, c.P.wide], [c.D - 0.4, c.P.wide], [c.D, c.P.bar]]), chips: [c.w('windows'), c.w('mac'), c.w('linux')].map((w) => seg(t, w, w + 0.3) * (1 - seg(t, c.D - 0.35, c.D))) }) },
-    bar('*/* apps and files', [], (c) => [[['/'], -0.1]], (c) => [{ text: '/inv', t0: 0.05, t1: c.w('slash') + 1.0, rows: R.inv }], { end: 'erase' }),
-    bar('*>* run things', [], (c) => [[['>'], -0.1]],
-      (c) => [{ text: '> dark mode on', t0: 0.05, t1: c.w('port') - 0.3, rows: R.dark }, { text: '> port 3000', t0: c.w('port') - 0.25, rows: R.port }, { text: '> lock', t0: c.w('lock') - 0.2, rows: R.lock }], { end: 'erase' }),
-    bar('*=* answers', [], (c) => [[['='], -0.1]],
-      (c) => [{ text: '= 5pm ist in pst', t0: 0.05, t1: c.w('units') - 0.3, rows: R.time }, { text: '= 250 usd in inr', t0: c.w('units') - 0.2, rows: R.cur }], { end: 'erase' }),
-    { h: '*?* your own AI', subs: [['*Off* until you turn it on', 'off']],
-      act: (t, c) => {
-        const off = c.w('off');
-        return {
-          keys: K(t, [[['?'], -0.1]]),
-          bar: seq(t, [{ text: ASKQ, t0: 0.05, t1: c.w('question') + 0.3, answer: { ...CHMOD, to: off - 0.1 } }], { D: c.D, closeAt: off - 0.1 }),
-          settings: { page: 'prefixes', open: seg(t, off - 0.1, off + 0.3) * (1 - seg(t, c.D - 0.25, c.D)), scroll: 0, on: flicks(t, [['nlfind', off + 0.1, off + 0.9]]) },
-          cam: kf(t, [[-0.45, c.P.bar], [off - 0.2, c.P.bar], [off + 0.5, c.P.set]]),
-        };
-      } },
-    snipBeat('*Snip* the screen', [['*Copy*', 'copy'], ['*Translate*', 'translate'], ['*Ask*', 'ask']], false, -0.35),
-    { h: '*Switches.* No *telemetry.*', subs: [['No *account*', 'account']],
+    // 1: "Alt Space. Two point five kilos in pounds: five point five one."
+    {
+      h: '', subs: [],
       act: (t, c) => ({
-        settings: { page: 'prefixes', open: seg(t, -0.25, 0.3) * (1 - seg(t, c.D - 0.25, c.D)), scroll: 0, on: flicks(t, [['nlfind', 0.5, 1.1], ['recent', 0.9, 1.5], ['math', 1.3, 1.9], ['devutils', 1.7, 2.3]]) },
+        keys: K(t, [[['Alt', 'Space'], -0.35]]),
+        bar: seq(t, [{ text: '= 2.5 kg to lb', t0: c.w('two'), t1: c.w('pounds') + 0.1, rows: R.kg }], { D: c.D, open0: -0.25, end: 'erase' }),
+        cam: push(c.P.bar, t, c),
+      }),
+    },
+    // 2: "This is Flick. Open source, for Windows, with new Mac and Linux."
+    {
+      h: 'This is *Flick.*',
+      subs: [['Free and *open source*', 'open'], ['Windows · Mac · *Linux* (new)', 'windows']],
+      act: (t, c) => ({
+        bar: seq(t, [], { D: c.D }),
+        cam: kf(t, [[-0.45, c.P.bar], [c.w('windows') - 0.2, c.P.bar], [c.w('windows') + 0.55, c.P.wide], [c.D - 0.4, c.P.wide], [c.D, c.P.bar]]),
+        chips: [c.w('windows'), c.w('mac'), c.w('linux')].map((w) => seg(t, w, w + 0.3) * (1 - seg(t, c.D - 0.35, c.D))),
+      }),
+    },
+    // 3: "Slash finds files, folders, and apps."
+    bar('*/* files, folders, apps', [], (c) => [[['/'], -0.1]], (c) => [{ text: '/inv', t0: 0.05, t1: c.w('files') + 0.2, rows: R.inv }], { end: 'erase' }),
+    // 4: "Greater-than flips dark mode, checks a port, or locks."
+    {
+      h: '*>* commands', subs: [],
+      act: (t, c) => {
+        const flip = c.w('flips');
+        return {
+          keys: K(t, [[['>'], -0.1], [['Enter'], flip]]),
+          bar: seq(t, [
+            { text: '> dark mode on', t0: 0.05, t1: flip - 0.1, rows: R.dark, toast: [flip, 'Dark mode on'] },
+            { text: '> port 3000', t0: c.w('checks') - 0.1, t1: c.w('port') + 0.15, rows: R.port },
+            { text: '> lock', t0: c.w('locks') - 0.25, t1: c.w('locks') + 0.05, rows: R.lock },
+          ], { D: c.D, end: 'erase' }),
+          desk: 1 - ease(seg(t, -0.45, -0.05)) + ease(seg(t, flip, flip + 0.35)),
+          cam: push(c.P.bar, t, c),
+        };
+      },
+    },
+    // 5: "Equals handles time zones and currency."
+    bar(
+      '*=* answers', [], (c) => [[['='], -0.1]],
+      (c) => [
+        { text: '= 5pm ist in pst', t0: 0.05, t1: c.w('zones') + 0.1, rows: R.time },
+        { text: '= 250 usd in inr', t0: c.w('currency') - 0.25, t1: c.w('currency') + 0.15, rows: R.cur },
+      ],
+      { end: 'erase' },
+    ),
+    // 6: "Add a provider and question mark asks. Ctrl T switches model; Shift Tab, effort."
+    {
+      h: '*?* your own AI',
+      subs: [['*Ctrl+T* model', 'ctrl'], ['*Shift+Tab* effort', 'shift']],
+      act: (t, c) => {
+        const tBar = c.w('question') - 0.12;
+        const tCtrl = c.w('ctrl'), tShift = c.w('shift');
+        return {
+          keys: K(t, [[['?'], c.w('question')], [['Ctrl', 'T'], tCtrl], [['Shift', 'Tab'], tShift]]),
+          settings: t < tBar ? {
+            page: 'providers', open: seg(t, -0.25, 0.1) * (1 - seg(t, tBar - 0.1, tBar)),
+            scroll: 0, on: flicks(t, [['ollama', c.w('add') + 0.15], ['anthropic', c.w('provider')]]),
+          } : undefined,
+          bar: t >= tBar ? seq(t, [{
+            text: ASKQ, t0: tBar + 0.05, t1: c.w('asks') + 0.25,
+            models: ASK_MODELS,
+            modelAt: [[tCtrl + 0.05, 1]],
+            effortAt: [[tShift + 0.05, 'low']],
+            answer: { text: CHMOD, showAt: c.w('asks') + 0.25, from: c.w('asks') + 0.3, to: c.D - 0.15, provider: 'Anthropic', model: 'claude-haiku-5-5' },
+          }], { D: c.D, open0: tBar, ai: true, end: 'close' }) : undefined,
+          cam: kf(t, [[-0.45, c.P.set], [tBar - 0.12, c.P.set], [tBar + 0.2, c.P.bar]]),
+        };
+      },
+    },
+    // 7: "Snip offline: text, screenshot, colour, record. AI screenshot translate stays off."
+    {
+      h: '*Snip* offline + optional AI',
+      subs: [['*Alt+Shift+T/S/C/R*', 'text'], ['*Alt+Shift+A* off by default', 'ai']],
+      act: (t, c) => {
+        const tText = c.w('text'), tShot = c.w('screenshot'), tCol = c.w('colour'), tRec = c.w('record'), tAi = c.w('ai');
+        if (t >= tAi) {
+          return {
+            keys: K(t, [[['Alt', 'Shift', 'A'], tAi]]),
+            snip: { kind: 'ai_shot', area: 'rectangle', dim: 1, draw: 1, card: seg(t, tAi + 0.15, tAi + 0.5) },
+            snipShow: 1 - seg(t, c.D - 0.25, c.D),
+            cam: c.mon(820, 540, 1.15, 0.6),
+          };
+        }
+        if (t >= tRec) {
+          return {
+            keys: K(t, [[['Alt', 'Shift', 'R'], tRec]]),
+            snip: { kind: 'record', area: 'rectangle', dim: 0, draw: 1, rec: 1, recTime: '00:02' },
+            snipShow: 1,
+            cam: c.mon(960, 540, 0.92, 0.6),
+          };
+        }
+        if (t >= tCol) {
+          return {
+            keys: K(t, [[['Alt', 'Shift', 'C'], tCol]]),
+            snip: { kind: 'colour', dim: 1, loupe: 1, card: seg(t, tCol + 0.15, tCol + 0.35) },
+            snipShow: 1,
+            cam: c.mon(1320, 520, 1.32, 0.58),
+          };
+        }
+        if (t >= tShot) {
+          return {
+            keys: K(t, [[['Alt', 'Shift', 'S'], tShot]]),
+            snip: { kind: 'shot', area: 'window', dim: 1, draw: 1, card: seg(t, tShot + 0.18, tShot + 0.36) },
+            snipShow: 1,
+            cam: c.mon(960, 540, 0.92, 0.6),
+          };
+        }
+        return {
+          keys: K(t, [[['Alt', 'Shift', 'T'], tText - 0.25]]),
+          snip: { kind: 'text', area: 'rectangle', dim: seg(t, -0.2, 0.05), draw: seg(t, 0.0, Math.max(0.25, tText)), card: seg(t, tText, tText + 0.25) },
+          snipShow: seg(t, -0.25, 0.0),
+          cam: c.mon(680, 440, 1.25, 0.6),
+        };
+      },
+    },
+    // 8: "Every feature is a switch. No telemetry, no account."
+    {
+      h: '*Switches.* No *telemetry.*',
+      subs: [['No *account*', 'account']],
+      act: (t, c) => ({
+        settings: { page: 'prefixes', open: seg(t, -0.25, 0.25) * (1 - seg(t, c.D - 0.25, c.D)), scroll: 0, on: flicks(t, [['nlfind', 0.35, 0.9], ['recent', 0.65, 1.2], ['math', 0.95, 1.5], ['devutils', 1.25, 1.8]]) },
         cam: c.P.set,
-      }) },
-    { h: 'Flick to *anything.*', subs: [['*github.com/akshit-bansal11/flick*', 'github'], ['*flicksearch.app*', 'flicksearch']],
-      act: (t, c) => ({ keys: K(t, [[['Alt', 'Space'], -0.4]]), bar: seq(t, [], { D: c.D, open0: -0.3, end: 'close', closeLen: 0.6 }), cam: push(c.P.bar, t, c) }) },
+      }),
+    },
+    // 9: "Flick to anything. Free on GitHub and flicksearch dot app."
+    {
+      h: 'Flick to *anything.*',
+      subs: [['*github.com/akshit-bansal11/flick*', 'github'], ['*flicksearch.app*', 'flicksearch']],
+      act: (t, c) => ({
+        keys: K(t, [[['Alt', 'Space'], -0.4]]),
+        bar: seq(t, [], { D: c.D, open0: -0.3, end: 'close', closeLen: 0.6 }),
+        cam: push(c.P.bar, t, c),
+      }),
+    },
   ];
 
   window.BEATS = { demo, reel };

@@ -33,7 +33,7 @@ minor triad; only the last changes.
 - Energy gates the kit: arpeggio from 0.3 (eighths; sixteenths from 0.7), sub and hats from 0.5, kick from 0.6, clap
   from 0.7, extra hats from 0.85. After the last word the kit stops and the chord rings out.
 - Mixed about 15 LU under the voice (the job's ebur128 reading checks it). Keep the composition's `data-volume` near
-  0.2. Under demo line 24's 2 s hold the bed ducks a further 4 LU.
+  0.2. Under demo line 26's 2 s hold the bed ducks a further 4 LU.
 
 ## Sound effects (earshot)
 

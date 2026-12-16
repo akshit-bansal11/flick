@@ -23,9 +23,7 @@ palette, whose `--l-accent-text` (#4daafc) and `--l-muted` (#9d9d9d) are the sit
 Type, space, radius and sizes are `packages/tokens/scale.css` verbatim: row 34, input 56, tab 32, foot 32, group 28, panel
 820 x 540, left column 360, radius key 4 / control 6 / card 10 / window 8, space 2..48, font sizes 11/12/13/18/20/32.
 
-Film-only (`--f-*`): ground #0a0a0b, desk #111113, window #18181a, vignette rgba(0,0,0,.62), ink #f1f1f1, keycap body #26262a,
-keycap edge #0b0b0c, keycap glow rgba(92,169,227,.55), mark tile #0c0e12, mark ink #eef3f7, mark accent #5cc8e8 (from
-`assets/logo/mark.svg`), bar shadow, screen 1920 x 1080, keycap 76 px / 34 px / radius 14.
+Film-only (`--f-*`): dim Windows-style wallpaper (`--f-wp-*`, `--f-desk-dim`), invented desktop windows (`--f-win-*`: Cobble Editor, Alder Notes, Cove browser), minimal taskbar (`--f-taskbar-*`), recording indicator (`--f-rec-*`), keycap tokens (`--f-key-*`), mark tokens (`--f-mark-*`, from `assets/logo/mark.svg`), bar shadow, screen 1920 x 1080, keycap 76 px / 34 px / radius 14. All values live in `ui/kit.js` (`FL.TOK`); `film.css` holds zero literal colours.
 
 ## Type
 
@@ -38,9 +36,7 @@ IBM Plex, the app's own faces. Copied from `apps/desktop/src/fonts/` to `assets/
 
 ## Stage
 
-A near-black desktop (`--f-ground`) with a radial lift (`--f-desk`) behind the bar and a soft vignette over the edges. The
-bar is centred and keeps its real 820 x 540 size, scaled as one unit (`transform: scale(var(--f-bar-scale))`, origin top
-centre), so the director can animate the wrapper's position without touching the scale. Three plain windows may sit behind it (`.fl-win`).
+A dim Windows-style desktop built by `FL.desktop` in `ui/kit.js`: abstract dusk wallpaper (`--f-wp-*`), subtle shortcut icons (`Captures`, `Notes`, `Depot`), three invented app windows (`Cobble Editor — dock_plan.rs`, `Alder Notes — shift-notes.md`, `Cove — Pinebrook Depot`), a dim veil (`--f-desk-dim`), and a minimal taskbar (no real brands, logos, or people). The bar is centred and keeps its real 820 x 540 size, scaled as one unit (`transform: scale(var(--f-bar-scale))`, origin top centre), so the director can animate the wrapper's position without touching the scale.
 
 | Cut | Stage | Bar scale (width) | Bar top | Keys from bottom | Cap top | Monitor scale | Settings scale |
 |---|---|---|---|---|---|---|---|
@@ -73,7 +69,6 @@ Every `set` is idempotent (same state, same DOM), keeps no timers and no randomn
 ## Where the film differs from the app
 
 - Row icons are drawn SVGs in the app's leading-glyph slot (the app shows text glyphs for windows, snippets and clips only).
-- The Snip mode strip (`.fl-snip-modes`) is film-only: the app shows the mode through its hint, not by name.
-- Settings theme tiles use Rust seed values; line, surface and accent-text for ported themes are derived (`color-mix`), not the resolved values.
-  The picker omits the chip counts and the preview pane under the grid. The Providers page is not ported.
-- Translate card text (French) and the Ask provider name ("Local model") are fixtures.
+- The Snip recording frame and top-right `REC` badge are film-only (the real app closes the overlay and uses the tray tooltip `Recording. Alt+Shift+R, Esc or a click here stops`).
+- Settings theme tiles use Rust seed values; line, surface and accent-text for ported themes are derived (`color-mix`), not the resolved values. The picker omits the chip counts and preview pane. Settings > Snip groups the seven functions into `Offline tools` and `AI tools (off by default)` to fit cleanly on screen; Settings > Providers shows four preset rows (`Ollama`, `LM Studio`, `Anthropic`, `OpenAI`).
+- Ask streamed answer text, Translate (`?=`) text, Screenshot to AI French text, and the `"Local model"` / `"local-model"` names are fixtures (`claude-haiku-5-5` is the app's default Anthropic model string in `config.rs:706`).
