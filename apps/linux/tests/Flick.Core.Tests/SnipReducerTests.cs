@@ -243,4 +243,27 @@ public class SnipReducerTests
         Assert.Equal(new SnipResult.Ai(answer), done.Result);
         Assert.Equal("Answer ready.", SnipCard.Toast(done.Result!));
     }
+
+    [Fact]
+    public void TheAiCardNamesItsFunctionAndCopiesTheAnswerOnEnter()
+    {
+        var working = SnipReducer.Reduce(Started(SnipFn.AiShot), Key("Enter"));
+        Assert.True(SnipCard.IsAi(working));
+        Assert.Equal("Screenshot to AI", SnipCard.Title(working));
+        Assert.Equal("Sending the image…", SnipCard.Doing(SnipFn.AiShot));
+        Assert.Equal("Reading the text…", SnipCard.Doing(SnipFn.AiText));
+
+        var answer = new SnipAiResult(string.Empty, [1, 2], "Hello", "openai", "m", true);
+        var done = SnipReducer.Reduce(working, new SnipEvent.Done(1, new SnipResult.Ai(answer)));
+        SnipCardAction[] actions = [new SnipCardAction.CopyResult(), new SnipCardAction.Dismiss()];
+        Assert.Equal(actions, SnipCard.Actions(done));
+        Assert.Equal("Copy result", actions[0].Label);
+
+        var failed = SnipReducer.Reduce(working, new SnipEvent.Fail(SnipError.NoModel("images"), 1));
+        Assert.False(SnipCard.IsAi(failed));
+        Assert.Equal("Snip did not finish", SnipCard.Title(failed));
+        Assert.Equal("Open Models", SnipCard.Actions(failed)[0].Label);
+        Assert.False(SnipCard.IsAi(Working()));
+        Assert.Null(SnipCard.Title(SnipReducer.Reduce(Working(), new SnipEvent.Done(1, new SnipResult.Text(1)))));
+    }
 }

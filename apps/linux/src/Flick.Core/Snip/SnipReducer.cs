@@ -354,6 +354,13 @@ internal abstract record SnipCardAction
         public override string Label => SnipError.FixLabel(Fix);
     }
 
+    /// <summary>Copy an AI answer.</summary>
+    public sealed record CopyResult : SnipCardAction
+    {
+        /// <inheritdoc />
+        public override string Label => "Copy result";
+    }
+
     /// <summary>Close the card.</summary>
     public sealed record Dismiss : SnipCardAction
     {
@@ -390,12 +397,25 @@ internal static class SnipCard
         _ => string.Empty,
     };
 
-    /// <summary>The card's actions; the first is Enter's.</summary>
-    public static IReadOnlyList<SnipCardAction> Actions(SnipState s) =>
-        s.Error?.Fix is { } fix ? [new SnipCardAction.FixIt(fix), new SnipCardAction.Dismiss()] : [new SnipCardAction.Dismiss()];
+    /// <summary>The card's actions; the first is Enter's. An answer's is Copy result.</summary>
+    public static IReadOnlyList<SnipCardAction> Actions(SnipState s) => s switch
+    {
+        { Error.Fix: { } fix } => [new SnipCardAction.FixIt(fix), new SnipCardAction.Dismiss()],
+        { Result: SnipResult.Ai } => [new SnipCardAction.CopyResult(), new SnipCardAction.Dismiss()],
+        _ => [new SnipCardAction.Dismiss()],
+    };
 
-    /// <summary>The card's heading: the error's, or none for a toast.</summary>
-    public static string? Title(SnipState s) => s.Error is null ? null : "Snip did not finish";
+    /// <summary>The card's heading: the error's, the AI function's name, or none for a toast.</summary>
+    public static string? Title(SnipState s) => s.Error is not null ? "Snip did not finish" : IsAi(s) ? s.Fn.Label() : null;
+
+    /// <summary>Whether the card is an AI card: the original next to the answer, shown while the model works too.</summary>
+    public static bool IsAi(SnipState s) => s.Error is null && (s.Result is SnipResult.Ai || (s.Phase == SnipPhase.Working && s.Fn is SnipFn.AiText or SnipFn.AiShot));
+
+    /// <summary>What the Original column says while the model works.</summary>
+    public static string Doing(SnipFn fn) => fn == SnipFn.AiShot ? "Sending the image…" : "Reading the text…";
+
+    /// <summary>What the Result column says while the model works.</summary>
+    public const string Waiting = "Waiting for the answer…";
 
     /// <summary>The card's text.</summary>
     public static string Body(SnipState s) => s.Error is { } error ? error.Message : s.Result is { } result ? Toast(result) : string.Empty;

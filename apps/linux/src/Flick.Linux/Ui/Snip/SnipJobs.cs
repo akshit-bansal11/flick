@@ -464,12 +464,32 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
         shown.Dispatch(result);
     }
 
+    // On the UI thread, where the clipboard lives.
+    private static async Task CopyAnswer(Overlay shown, string text, int id)
+    {
+        if (!await CopyText(shown, text).ConfigureAwait(true))
+        {
+            shown.Dispatch(new SnipEvent.Fail(SnipError.Copy("the clipboard did not take it"), id));
+        }
+    }
+
     // A card button, on the UI thread: Snip again picks a new area, Send anyway and Try again run the job again, the settings fixes open
     // their page and close the card.
     private void Act(SnipCardAction action)
     {
         if (overlay is not { } shown)
         {
+            return;
+        }
+
+        // The answer goes to the clipboard as text and the card stays; a clipboard that refuses it says so on the card.
+        if (action is SnipCardAction.CopyResult)
+        {
+            if (shown.State is { Result: SnipResult.Ai { Answer: var answer }, Job: { } job })
+            {
+                _ = CopyAnswer(shown, answer.Result, job.Id);
+            }
+
             return;
         }
 
