@@ -1,6 +1,6 @@
 namespace Flick;
 
-/// <summary><c>apps/desktop/src/snip/reducer.test.ts</c>, for Linux: Ctrl is the fine step; the functions are Copy text, Screenshot and Copy colour.</summary>
+/// <summary><c>apps/desktop/src/snip/reducer.test.ts</c>, for Linux: Ctrl is the fine step.</summary>
 public class SnipReducerTests
 {
     private static readonly SnipSize Screen = new(1000, 600);
@@ -175,5 +175,30 @@ public class SnipReducerTests
         Assert.Contains("Tab: window", SnipCard.Hint(SnipFn.Shot, SnipArea.Rectangle, true), StringComparison.Ordinal);
         Assert.DoesNotContain("Tab", SnipCard.Hint(SnipFn.Shot, SnipArea.Rectangle, false), StringComparison.Ordinal);
         Assert.Contains("Point at a window", SnipCard.Hint(SnipFn.Text, SnipArea.Window, true), StringComparison.Ordinal);
+        Assert.StartsWith("Recording starts when you choose the area · Drag to select · Enter records · Tab: window", SnipCard.Hint(SnipFn.Record, SnipArea.Rectangle, true), StringComparison.Ordinal);
+        Assert.Contains("Click or Enter records it", SnipCard.Hint(SnipFn.AiVideo, SnipArea.Window, true), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RecordTakesARectangleAWindowOrTheScreen()
+    {
+        var dragged = Run(Started(SnipFn.Record), new SnipEvent.Down(new SnipPoint(100, 100)), new SnipEvent.Move(new SnipPoint(300, 250)), new SnipEvent.Up());
+        Assert.Equal(new SnipJob(1, SnipFn.Record, new SnipRect(100, 100, 200, 150), null, "hex"), dragged.Job);
+        Assert.Equal(Front, SnipReducer.Reduce(Started(SnipFn.Record, SnipArea.Window, Front), new SnipEvent.Down(new SnipPoint(150, 150))).Job?.Rect);
+        Assert.Equal(new SnipRect(0, 0, 1000, 600), SnipReducer.Reduce(Started(SnipFn.AiVideo, SnipArea.Screen), Key("Enter")).Job?.Rect);
+    }
+
+    [Fact]
+    public void AStartedRecordingClosesTheOverlayAndAStartErrorShowsItsCard()
+    {
+        var working = SnipReducer.Reduce(Started(SnipFn.Record), Key("Enter"));
+        var started = SnipReducer.Reduce(working, new SnipEvent.Done(1, new SnipResult.Record()));
+        Assert.True(started.Closing);
+        Assert.Equal("Recording started.", SnipCard.Toast(new SnipResult.Record()));
+
+        var refused = SnipReducer.Reduce(working, new SnipEvent.Fail(new SnipError(RecordError.NoAudioDevice.Code, RecordError.NoAudioDevice.Message), 1));
+        Assert.False(refused.Closing);
+        Assert.Equal(SnipPhase.Error, refused.Phase);
+        Assert.Equal("No microphone found.", SnipCard.Body(refused));
     }
 }

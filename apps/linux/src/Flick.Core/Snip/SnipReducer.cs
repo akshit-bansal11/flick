@@ -37,6 +37,9 @@ internal abstract record SnipResult
 
     /// <summary>Copy colour copied <paramref name="Copied"/>, the colour <paramref name="Hex"/> in the chosen format.</summary>
     public sealed record Colour(string Hex, string Copied) : SnipResult;
+
+    /// <summary>A recording started; the overlay closes at once and shows no card.</summary>
+    public sealed record Record : SnipResult;
 }
 
 /// <summary>What the overlay opens with (<c>SnipSession</c>).</summary>
@@ -182,7 +185,8 @@ internal static class SnipReducer
             case SnipEvent.Key key:
                 return OnKey(s, key.Input);
             case SnipEvent.Done done when s.Job?.Id == done.Id && s.Phase == SnipPhase.Working:
-                return s with { Phase = SnipPhase.Result, Result = done.Result };
+                // A recording has started: no card, the overlay closes at once.
+                return s with { Phase = SnipPhase.Result, Result = done.Result, Closing = done.Result is SnipResult.Record };
             case SnipEvent.Fail fail:
                 return fail.Error.Code == SnipError.Cancelled.Code || (fail.Id is { } id && id != s.Job?.Id)
                     ? s
@@ -353,6 +357,9 @@ internal static class SnipCard
     public static string Hint(SnipFn fn, SnipArea area, bool windows) => (fn, area) switch
     {
         (SnipFn.Colour, _) => "Move to a pixel · Click or Enter copies its colour · Arrows nudge · Esc cancels",
+        (SnipFn.Record or SnipFn.AiVideo, SnipArea.Window) => "Recording starts when you choose the area · Point at a window · Click or Enter records it · Tab: rectangle · Esc cancels",
+        (SnipFn.Record or SnipFn.AiVideo, _) =>
+            "Recording starts when you choose the area · Drag to select · Enter records" + (windows ? " · Tab: window" : string.Empty) + " · Esc cancels",
         (_, SnipArea.Window) => "Point at a window · Click or Enter snips it · Tab: rectangle · Esc cancels",
         (_, SnipArea.Screen) => "Enter snips the whole screen · Esc cancels",
         _ => "Drag to select · Arrows move · Shift+Arrows resize · Enter snips" + (windows ? " · Tab: window" : string.Empty) + " · Esc cancels",
@@ -366,6 +373,7 @@ internal static class SnipCard
         SnipResult.Shot { ClipboardError: { } why } shot => "Screenshot saved: " + Path.GetFileName(shot.Path) + ". Not copied: " + why + ".",
         SnipResult.Shot shot => "Screenshot copied and saved: " + Path.GetFileName(shot.Path),
         SnipResult.Colour colour => "Copied " + colour.Copied,
+        SnipResult.Record => "Recording started.",
         _ => string.Empty,
     };
 

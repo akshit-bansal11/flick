@@ -378,7 +378,7 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
 
                 if (failed is null)
                 {
-                    shown.Close();
+                    shown.Dispatch(new SnipEvent.Done(job.Id, new SnipResult.Record()));
                     return;
                 }
 
