@@ -25,7 +25,7 @@ private final class FakeSink: RecordSink, @unchecked Sendable {
         audio.append((tsHns, samples.count))
     }
 
-    func finalize() throws {
+    func finish() throws {
         finalized += 1
     }
 }

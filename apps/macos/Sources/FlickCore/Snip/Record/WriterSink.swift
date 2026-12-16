@@ -125,7 +125,7 @@ public final class WriterSink: NSObject, RecordSink, AVAssetWriterDelegate, @unc
     }
 
     /// Ends both tracks, waits for the last segment and closes the file. Blocking.
-    public func finalize() throws {
+    public func finish() throws {
         if writer.status == .writing {
             video.markAsFinished()
             audio?.markAsFinished()

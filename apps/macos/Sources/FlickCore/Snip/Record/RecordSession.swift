@@ -10,7 +10,7 @@ public protocol RecordSink: AnyObject {
     /// Writes interleaved stereo 48 kHz samples that start at `tsHns`.
     func writeAudio(_ samples: [Float], tsHns: Int64) throws
     /// Finishes the file. Called once.
-    func finalize() throws
+    func finish() throws
 }
 
 /// Audio a silent source (system sound with nothing playing) may lag the video before its gap is filled with silence,
@@ -108,7 +108,7 @@ public final class RecordSession<Sink: RecordSink>: @unchecked Sendable {
         if let finalized {
             return finalized
         }
-        let result = Result { try sink.finalize() }.mapError { $0 as? RecordError ?? .encoder(String(describing: $0)) }
+        let result = Result { try sink.finish() }.mapError { $0 as? RecordError ?? .encoder(String(describing: $0)) }
         finalized = result
         ended = Date()
         return result
