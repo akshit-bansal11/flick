@@ -183,7 +183,7 @@ final class Recording {
     }
 
     /// Registers Esc globally while recording. Returns `nil` when macOS refuses it; the hotkey and menu still stop.
-    private static func holdEsc(_ onEsc: @escaping @Sendable () -> Void) -> (@Sendable () -> Void)? {
+    nonisolated private static func holdEsc(_ onEsc: @escaping @Sendable () -> Void) -> (@Sendable () -> Void)? {
         let slot = EscapeSlot()
         guard slot.install(onEsc) else {
             Log.error("record: could not register Esc; the Record hotkey and status menu still stop")
