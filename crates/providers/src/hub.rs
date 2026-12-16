@@ -60,6 +60,8 @@ pub struct ProviderHub {
 
 /// Longest wait for the request to be answered with a first delta.
 pub const FIRST_TOKEN_TIMEOUT: Duration = Duration::from_secs(10);
+/// Longest silence allowed between deltas once a stream has started.
+const STREAM_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 
 fn err(code: &str, message: String) -> HubEvent {
     HubEvent::Error {
@@ -230,7 +232,12 @@ async fn run(
                     }
                 }
             } else {
-                stream.next().await
+                match tokio::time::timeout(STREAM_IDLE_TIMEOUT, stream.next()).await {
+                    Ok(item) => item,
+                    Err(_) => {
+                        break ProviderError::Timeout { phase: "stream" };
+                    }
+                }
             };
             first = false;
             match item {

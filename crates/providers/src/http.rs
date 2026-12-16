@@ -56,14 +56,15 @@ pub fn check_url(url: &Url, bound_host: &str) -> Result<(), ProviderError> {
 }
 
 /// Call when a provider's base URL changes. If the host changed, the key bound
-/// to the old host is deleted (ADR-011 rule 6). Returns true when the user
+/// to the old host or port is deleted (ADR-011 rule 6). Returns true when the user
 /// must enter a key again.
 pub fn on_base_url_change(
     vault: &SecretVault,
     old_cfg: &ProviderConfig,
     new_cfg: &ProviderConfig,
 ) -> Result<bool, ProviderError> {
-    if old_cfg.base_url.host_str() == new_cfg.base_url.host_str() {
+    let (o, n) = (&old_cfg.base_url, &new_cfg.base_url);
+    if o.host_str() == n.host_str() && o.port_or_known_default() == n.port_or_known_default() {
         return Ok(false);
     }
     let Some(old_host) = old_cfg.key_host.as_deref() else {

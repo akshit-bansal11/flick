@@ -6,6 +6,10 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 
 ### Fixed
 
+- Natural-language Find no longer opens a file on an AI model's say-so; the candidates are shown instead.
+- Ports: ending a process now checks the process still has the listed name, so a reused process id cannot end an unrelated program.
+- Ask: a reply that stalls mid-stream now times out after 30 seconds instead of hanging.
+- Changing a provider's port (not only its host) now removes the stored key.
 - Frecency, clipboard history and other local data are no longer wiped when an older Flick opens a store written by a newer one; Flick now refuses to open it instead.
 - A failed write-behind commit to the local store no longer stops all later writes from being saved.
 
