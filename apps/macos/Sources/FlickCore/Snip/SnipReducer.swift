@@ -275,9 +275,14 @@ public enum SnipCard {
         guard s.phase == .result else { return nil }
         switch s.result {
         case .text(let lines): return "Copied \(lines) \(lines == 1 ? "line" : "lines")."
-        case .shot: return "Screenshot copied."
+        case .shot(let path): return saved(URL(fileURLWithPath: path).lastPathComponent)
         default: return nil
         }
+    }
+
+    /// The Screenshot toast: copied, and the name of the file it was saved as.
+    public static func saved(_ file: String) -> String {
+        "Screenshot copied and saved: \(file)"
     }
 
     /// The disclosure under a translation (UX-09): AI generated, the provider and the model.

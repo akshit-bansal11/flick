@@ -45,6 +45,7 @@ final class SnipPanel: NSPanel {
 final class SnipOverlay {
     private let panel = SnipPanel()
     private let canvas: SnipCanvas
+    private let toast: Toast
     private let jobs: SnipJobs
     private let opener = SystemOpener()
     private var state = SnipState()
@@ -63,6 +64,7 @@ final class SnipOverlay {
     init(palette: Palette, jobs: SnipJobs) {
         self.jobs = jobs
         canvas = SnipCanvas(palette: palette)
+        toast = Toast(palette: palette)
         panel.contentView = canvas
         panel.keyHandler = { [weak self] event in self?.key(event) }
         canvas.onMouse = { [weak self] event, point in self?.mouse(event, point) }
@@ -71,10 +73,12 @@ final class SnipOverlay {
     /// Repaints in `palette`.
     func apply(_ palette: Palette) {
         canvas.palette = palette
+        toast.apply(palette)
     }
 
-    /// Captures the display under the pointer and opens the overlay for `fn`. A snip already open is replaced.
-    /// Without Screen Recording, macOS is asked once and the bar says where to turn it on; nothing is captured.
+    /// Captures the display under the pointer and opens the overlay for `fn`; a Screenshot of the screen area is
+    /// taken at once, without the overlay. A snip already open is replaced. Without Screen Recording, macOS is asked
+    /// once and the bar says where to turn it on; nothing is captured.
     func start(_ fn: SnipFn) {
         close()
         guard let screen = ScreenCapture.screenUnderPointer(), let display = ScreenCapture.displayId(screen) else {
@@ -88,17 +92,40 @@ final class SnipOverlay {
         let frame = screen.frame
         let scale = Double(screen.backingScaleFactor)
         let size = SnipSize(w: Double(frame.width), h: Double(frame.height))
+        let whole = fn == .shot && SnipOptions(jobs.config.current).shotArea == .screen
         capturing = Task { [weak self] in
             do {
                 let shot = try await ScreenCapture.capture(display: display, screen: size, scale: scale)
                 guard !Task.isCancelled else { return }
+                if whole {
+                    await self?.screenShot(shot, on: screen)
+                    return
+                }
                 self?.shot = shot
                 self?.open(frame, fn: fn, size: size, failure: nil)
             } catch {
                 guard !Task.isCancelled else { return }
                 let failure = ScreenCapture.allowed ? SnipError.capture(String(describing: error)) : .permission
+                if whole {
+                    self?.toast.show(failure.message, on: screen, error: true)
+                    return
+                }
                 self?.open(frame, fn: fn, size: size, failure: failure)
             }
+        }
+    }
+
+    /// Screenshot of the whole display without the overlay (`screen_shot` of the Windows shell): copied, saved, and a
+    /// toast names the file or says what went wrong.
+    private func screenShot(_ shot: SnipShot, on screen: NSScreen) async {
+        let whole = SnipRect(x: 0, y: 0, w: shot.screen.w, h: shot.screen.h)
+        guard let image = shot.crop(whole), Imaging.copy(image) else {
+            toast.show(SnipError.noCapture.message, on: screen, error: true)
+            return
+        }
+        switch await jobs.save(whole, shot: shot) {
+        case .success(let file): toast.show(SnipCard.saved(file.lastPathComponent), on: screen)
+        case .failure(let error): toast.show(error.message, on: screen, error: true)
         }
     }
 
@@ -282,7 +309,12 @@ final class SnipOverlay {
                 dispatch(.fail(.noSelection, id: job.id))
                 return
             }
-            dispatch(.done(id: job.id, result: .shot(path: "")))
+            let jobs = self.jobs
+            running = Task { [weak self] in
+                let saved = await jobs.save(rect, shot: shot)
+                guard !Task.isCancelled else { return }
+                self?.end(job.id, saved.map { .shot(path: $0.path) })
+            }
         case .text:
             guard let rect = job.rect else {
                 dispatch(.fail(.noSelection, id: job.id))

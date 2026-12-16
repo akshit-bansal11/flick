@@ -1,8 +1,8 @@
 import FlickCore
 import Foundation
 
-/// The snip jobs that read pixels, run off the main thread (`snip_ocr` of the Windows shell). Pixels and text stay on
-/// this Mac.
+/// The snip jobs that read pixels or write files, run off the main thread (`snip_ocr` and `snip_shot` of the
+/// Windows shell). Pixels and text stay on this Mac.
 struct SnipJobs: Sendable {
     let config: ConfigBox
 
@@ -11,5 +11,27 @@ struct SnipJobs: Sendable {
         guard let crop = shot.crop(rect) else { return .failure(.noSelection) }
         guard let text = try? VisionOcr.read(crop) else { return .failure(.ocrFailed) }
         return text.isEmpty ? .failure(.noText) : .success(text)
+    }
+
+    /// Screenshot: `rect` at full size in the chosen format (PNG when this Mac cannot write it), saved as a new
+    /// `shot-YYYYMMDD-HHMMSS` file in the capture folder, which is made when missing. A half-written file is removed.
+    func save(_ rect: SnipRect, shot: SnipShot) async -> Result<URL, SnipError> {
+        guard let crop = shot.crop(rect) else { return .failure(.noSelection) }
+        let current = config.current
+        let options = SnipOptions(current)
+        let format = SnipFormat.effective(options.shotFormat, offered: SnipFormat.offered(types: Imaging.writableTypes))
+        guard let data = Imaging.encode(crop, format, quality: options.shotQuality) else {
+            return .failure(.save("the image could not be written as \(format.ext)"))
+        }
+        let dir = CaptureFolder.current(current)
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let stem = "shot-" + SnipFiles.stamp(Date())
+            return .success(try SnipFiles.write(data, in: dir, stem: stem, ext: format.ext))
+        } catch let error as SnipError {
+            return .failure(error)
+        } catch {
+            return .failure(.save(String(describing: error)))
+        }
     }
 }
