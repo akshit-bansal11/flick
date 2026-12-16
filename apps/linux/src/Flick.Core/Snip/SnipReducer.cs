@@ -22,33 +22,38 @@ internal enum SnipPhase
     Error,
 }
 
-/// <summary>What a finished job shows.</summary>
+/// <summary>What a finished job shows: a toast (<c>SnipResult</c> of <c>apps/desktop/src/snip/types.ts</c>).</summary>
 internal abstract record SnipResult
 {
     private SnipResult()
     {
     }
 
-    /// <summary>The image was copied.</summary>
-    public sealed record ImageCopied : SnipResult;
+    /// <summary>Copy text copied <paramref name="Lines"/> lines.</summary>
+    public sealed record Text(int Lines) : SnipResult;
 
-    /// <summary>The snip goes to Ask with this image; the overlay closes.</summary>
-    public sealed record Asked(PngImage Image) : SnipResult;
+    /// <summary>The screenshot was saved to <paramref name="Path"/>; <paramref name="ClipboardError"/> says why it was not copied, if it was not.</summary>
+    public sealed record Shot(string Path, string? ClipboardError) : SnipResult;
 
-    /// <summary>A translation.</summary>
-    public sealed record Translated(SnipTranslated Value) : SnipResult;
-
-    /// <summary>A picked colour (its hex is on the clipboard).</summary>
-    public sealed record Picked(SnipColour Colour) : SnipResult;
+    /// <summary>Copy colour copied <paramref name="Copied"/>, the colour <paramref name="Hex"/> in the chosen format.</summary>
+    public sealed record Colour(string Hex, string Copied) : SnipResult;
 }
+
+/// <summary>What the overlay opens with (<c>SnipSession</c>).</summary>
+/// <param name="Fn">The function.</param>
+/// <param name="Area">The area it starts with.</param>
+/// <param name="ColourFormat">The text Copy colour writes.</param>
+/// <param name="Screen">The overlay's size in logical pixels.</param>
+/// <param name="Windows">Capturable windows, front first, clipped to the monitor; empty where there is no window list (Wayland).</param>
+internal sealed record SnipSession(SnipFn Fn, SnipArea Area, string ColourFormat, SnipSize Screen, IReadOnlyList<SnipRect> Windows);
 
 /// <summary>One piece of work for the shell: the reducer makes it, the overlay runs it.</summary>
 /// <param name="Id">Counts jobs, so a late result of an old one is dropped.</param>
-/// <param name="Mode">What to do.</param>
-/// <param name="Rect">The selection, for every mode but colour.</param>
-/// <param name="Point">The pixel, in colour mode.</param>
-/// <param name="Force">Skip the protected-video stop ("Send anyway").</param>
-internal sealed record SnipJob(int Id, SnipMode Mode, SnipRect? Rect, SnipPoint? Point, bool Force);
+/// <param name="Fn">What to do.</param>
+/// <param name="Rect">The area to take (a selection, a window's frame or the screen); null for colour.</param>
+/// <param name="Point">The pixel, for colour.</param>
+/// <param name="ColourFormat">The text Copy colour writes.</param>
+internal sealed record SnipJob(int Id, SnipFn Fn, SnipRect? Rect, SnipPoint? Point, string ColourFormat);
 
 /// <summary>The overlay's pure state (<c>apps/desktop/src/snip/reducer.ts</c>).</summary>
 internal sealed record SnipState
@@ -59,11 +64,23 @@ internal sealed record SnipState
     /// <summary>Where the overlay is.</summary>
     public SnipPhase Phase { get; init; } = SnipPhase.Waiting;
 
-    /// <summary>The chosen mode.</summary>
-    public SnipMode Mode { get; init; } = SnipMode.Translate;
+    /// <summary>The function.</summary>
+    public SnipFn Fn { get; init; } = SnipFn.Shot;
+
+    /// <summary>The area being picked.</summary>
+    public SnipArea Area { get; init; }
+
+    /// <summary>The text Copy colour writes.</summary>
+    public string ColourFormat { get; init; } = "hex";
 
     /// <summary>The overlay's size in logical pixels.</summary>
     public SnipSize Screen { get; init; }
+
+    /// <summary>Capturable windows, front first.</summary>
+    public IReadOnlyList<SnipRect> Windows { get; init; } = [];
+
+    /// <summary>Window area: the window under the pointer.</summary>
+    public int? Hover { get; init; }
 
     /// <summary>The selection; null until a drag or a key makes one.</summary>
     public SnipRect? Rect { get; init; }
@@ -71,7 +88,7 @@ internal sealed record SnipState
     /// <summary>Where the current drag started.</summary>
     public SnipPoint? Anchor { get; init; }
 
-    /// <summary>Colour mode: the pixel under the pointer or the keyboard cursor.</summary>
+    /// <summary>Colour: the pixel under the pointer or the keyboard cursor.</summary>
     public SnipPoint? Point { get; init; }
 
     /// <summary>The job running or last run.</summary>
@@ -89,14 +106,8 @@ internal sealed record SnipState
     /// <summary>True while an area or a pixel is being chosen.</summary>
     public bool Picking => Phase is SnipPhase.Idle or SnipPhase.Selecting;
 
-    /// <summary>Whether a card (skeleton, result, toast or error) is on screen; Ask closes the overlay instead.</summary>
-    public bool ShowsCard => Phase switch
-    {
-        SnipPhase.Error => true,
-        SnipPhase.Result => Result is not SnipResult.Asked,
-        SnipPhase.Working => Job?.Mode == SnipMode.Translate,
-        _ => false,
-    };
+    /// <summary>Whether a card (a toast or an error) is on screen.</summary>
+    public bool ShowsCard => Phase is SnipPhase.Result or SnipPhase.Error;
 }
 
 /// <summary>What the overlay feeds the reducer.</summary>
@@ -106,8 +117,8 @@ internal abstract record SnipEvent
     {
     }
 
-    /// <summary>A capture of <paramref name="Screen"/> logical pixels is ready.</summary>
-    public sealed record Start(SnipMode Mode, SnipSize Screen) : SnipEvent;
+    /// <summary>A capture is ready.</summary>
+    public sealed record Start(SnipSession Session) : SnipEvent;
 
     /// <summary>Mouse pressed.</summary>
     public sealed record Down(SnipPoint At) : SnipEvent;
@@ -127,13 +138,7 @@ internal abstract record SnipEvent
     /// <summary>A job failed, or (with no id) the capture did.</summary>
     public sealed record Fail(SnipError Error, int? Id) : SnipEvent;
 
-    /// <summary>The error card's Try again or Send anyway.</summary>
-    public sealed record Retry(bool Force) : SnipEvent;
-
-    /// <summary>The card's Ask about this.</summary>
-    public sealed record Ask : SnipEvent;
-
-    /// <summary>The card's Snip again.</summary>
+    /// <summary>The error card's Snip again.</summary>
     public sealed record Again : SnipEvent;
 
     /// <summary>The card's Close.</summary>
@@ -141,9 +146,9 @@ internal abstract record SnipEvent
 }
 
 /// <summary>
-/// The snip overlay's reducer (as the Windows and Mac ones): idle, selecting, working, then result or error. Arrows move the selection 8
-/// pixels, 1 with Ctrl; Shift resizes; Tab changes mode; Enter snips (a centred half-screen rectangle with no selection); Esc closes from
-/// every phase.
+/// The snip overlay's reducer (as the Windows one): idle, selecting, working, then a toast or an error. Arrows move the selection 8 pixels,
+/// 1 with Ctrl; Shift resizes; Tab switches between rectangle and window; Enter snips (a centred half-screen rectangle with no selection,
+/// the window under the pointer, or the whole screen); Esc closes from every phase.
 /// </summary>
 internal static class SnipReducer
 {
@@ -153,42 +158,37 @@ internal static class SnipReducer
         switch (ev)
         {
             case SnipEvent.Start start:
+                var session = start.Session;
+
+                // Copy colour has no areas; without a window list (Wayland) a window area starts as a rectangle.
+                var area = session.Fn == SnipFn.Colour || (session.Area == SnipArea.Window && session.Windows.Count == 0) ? SnipArea.Rectangle : session.Area;
                 return new SnipState
                 {
                     Epoch = s.Epoch + 1,
                     Phase = SnipPhase.Idle,
-                    Mode = start.Mode,
-                    Screen = start.Screen,
-                    Point = start.Mode == SnipMode.Colour ? Middle(start.Screen) : null,
+                    Fn = session.Fn,
+                    Area = area,
+                    ColourFormat = session.ColourFormat,
+                    Screen = session.Screen,
+                    Windows = session.Windows,
+                    Point = session.Fn == SnipFn.Colour ? Middle(session.Screen) : null,
                 };
-            case SnipEvent.Down down when s.Picking:
-                return s.Mode == SnipMode.Colour
-                    ? Work(s with { Point = SnipGeometry.ClampPoint(down.At, s.Screen) })
-                    : s with { Phase = SnipPhase.Selecting, Anchor = down.At, Rect = null };
+            case SnipEvent.Down down:
+                return Down(s, down.At);
             case SnipEvent.Move move:
-                if (s.Anchor is { } anchor)
-                {
-                    return s with { Rect = SnipGeometry.RectBetween(anchor, move.At, s.Screen) };
-                }
-
-                return s.Mode == SnipMode.Colour && s.Picking ? s with { Point = SnipGeometry.ClampPoint(move.At, s.Screen) } : s;
+                return Move(s, move.At);
             case SnipEvent.Up when s.Anchor is not null:
-                return s.Rect is { } rect && SnipGeometry.IsUsable(rect) ? Work(s) : s with { Phase = SnipPhase.Idle, Anchor = null, Rect = null };
+                return s.Rect is { } rect && SnipGeometry.IsUsable(rect) ? Work(s, rect) : s with { Phase = SnipPhase.Idle, Anchor = null, Rect = null };
             case SnipEvent.Key key:
                 return OnKey(s, key.Input);
             case SnipEvent.Done done when s.Job?.Id == done.Id && s.Phase == SnipPhase.Working:
-                // Ask hands the snip to the bar, so the overlay closes.
-                return s with { Phase = SnipPhase.Result, Result = done.Result, Closing = done.Result is SnipResult.Asked };
+                return s with { Phase = SnipPhase.Result, Result = done.Result };
             case SnipEvent.Fail fail:
                 return fail.Error.Code == SnipError.Cancelled.Code || (fail.Id is { } id && id != s.Job?.Id)
                     ? s
                     : s with { Phase = SnipPhase.Error, Anchor = null, Error = fail.Error };
-            case SnipEvent.Retry retry when s.Phase == SnipPhase.Error && s.Job is { } job:
-                return Work(s, job.Mode, retry.Force);
-            case SnipEvent.Ask when s.Phase == SnipPhase.Result && s.Rect is not null:
-                return Work(s, SnipMode.Ask);
             case SnipEvent.Again:
-                return s with { Phase = SnipPhase.Idle, Anchor = null, Rect = null, Result = null, Error = null };
+                return s with { Phase = SnipPhase.Idle, Anchor = null, Rect = null, Hover = null, Result = null, Error = null };
             case SnipEvent.Close:
                 return s with { Closing = true };
             default:
@@ -198,15 +198,62 @@ internal static class SnipReducer
 
     private static SnipPoint Middle(SnipSize screen) => new(Math.Floor(screen.W / 2), Math.Floor(screen.H / 2));
 
-    // Starts a job from the current selection or colour point.
-    private static SnipState Work(SnipState s, SnipMode? mode = null, bool force = false) => s with
+    // Starts a job on `rect` (the area shown and taken), or on the colour point when `rect` is null.
+    private static SnipState Work(SnipState s, SnipRect? rect) => s with
     {
         Phase = SnipPhase.Working,
         Anchor = null,
+        Rect = rect,
         Result = null,
         Error = null,
-        Job = new SnipJob((s.Job?.Id ?? 0) + 1, mode ?? s.Mode, s.Rect, s.Point, force),
+        Job = new SnipJob((s.Job?.Id ?? 0) + 1, s.Fn, rect, rect is null ? s.Point : null, s.ColourFormat),
     };
+
+    private static SnipState OnWindow(SnipState s, int i) => i < s.Windows.Count ? Work(s, s.Windows[i]) : s;
+
+    private static SnipState OnScreen(SnipState s) => Work(s, new SnipRect(0, 0, s.Screen.W, s.Screen.H));
+
+    private static SnipState OnPoint(SnipState s, SnipPoint point) => Work(s with { Point = point }, null);
+
+    private static SnipState Down(SnipState s, SnipPoint p)
+    {
+        if (!s.Picking)
+        {
+            return s;
+        }
+
+        if (s.Fn == SnipFn.Colour)
+        {
+            return OnPoint(s, SnipGeometry.ClampPoint(p, s.Screen));
+        }
+
+        return s.Area switch
+        {
+            SnipArea.Screen => OnScreen(s),
+            SnipArea.Window => SnipGeometry.WindowAt(s.Windows, p) is { } i ? OnWindow(s, i) : s,
+            _ => s with { Phase = SnipPhase.Selecting, Anchor = p, Rect = null },
+        };
+    }
+
+    private static SnipState Move(SnipState s, SnipPoint p)
+    {
+        if (s.Anchor is { } anchor)
+        {
+            return s with { Rect = SnipGeometry.RectBetween(anchor, p, s.Screen) };
+        }
+
+        if (!s.Picking)
+        {
+            return s;
+        }
+
+        if (s.Fn == SnipFn.Colour)
+        {
+            return s with { Point = SnipGeometry.ClampPoint(p, s.Screen) };
+        }
+
+        return s.Area == SnipArea.Window ? s with { Hover = SnipGeometry.WindowAt(s.Windows, p) } : s;
+    }
 
     private static SnipState OnKey(SnipState s, KeyInput k)
     {
@@ -222,13 +269,25 @@ internal static class SnipReducer
 
         if (k.Key == "Tab")
         {
-            var mode = s.Mode.Cycled(k.Shift);
-            return s with { Mode = mode, Point = mode == SnipMode.Colour ? s.Point ?? Middle(s.Screen) : s.Point };
+            // Rectangle and window take turns; colour has no areas, and without a window list there is only the rectangle.
+            return s.Fn == SnipFn.Colour || s.Windows.Count == 0
+                ? s
+                : s with { Phase = SnipPhase.Idle, Area = s.Area == SnipArea.Window ? SnipArea.Rectangle : SnipArea.Window, Rect = null, Anchor = null, Hover = null };
         }
 
         if (k.Key == "Enter")
         {
-            return Work(s.Mode == SnipMode.Colour ? s with { Point = s.Point ?? Middle(s.Screen) } : s with { Rect = s.Rect ?? SnipGeometry.Centred(s.Screen) });
+            if (s.Fn == SnipFn.Colour)
+            {
+                return OnPoint(s, s.Point ?? Middle(s.Screen));
+            }
+
+            return s.Area switch
+            {
+                SnipArea.Screen => OnScreen(s),
+                SnipArea.Window => s.Hover is { } hover ? OnWindow(s, hover) : s,
+                _ => Work(s, s.Rect ?? SnipGeometry.Centred(s.Screen)),
+            };
         }
 
         (double X, double Y)? arrow = k.Key switch
@@ -239,14 +298,14 @@ internal static class SnipReducer
             "Down" => (0, 1),
             _ => null,
         };
-        if (arrow is not { } direction)
+        if (arrow is not { } direction || s.Area != SnipArea.Rectangle)
         {
             return s;
         }
 
         var step = k.Ctrl ? SnipGeometry.StepFine : SnipGeometry.Step;
         var (dx, dy) = (direction.X * step, direction.Y * step);
-        if (s.Mode == SnipMode.Colour)
+        if (s.Fn == SnipFn.Colour)
         {
             var p = s.Point ?? Middle(s.Screen);
             return s with { Point = SnipGeometry.ClampPoint(new SnipPoint(p.X + dx, p.Y + dy), s.Screen) };
@@ -272,100 +331,51 @@ internal abstract record SnipCardAction
     /// <summary>The button's name.</summary>
     public abstract string Label { get; }
 
-    /// <summary>Copy this text.</summary>
-    public sealed record Copy(string Name, string Text) : SnipCardAction
-    {
-        /// <inheritdoc />
-        public override string Label => Name;
-    }
-
-    /// <summary>Copy the selected pixels.</summary>
-    public sealed record CopyImage : SnipCardAction
-    {
-        /// <inheritdoc />
-        public override string Label => "Copy image";
-    }
-
-    /// <summary>Save the selected pixels as a PNG.</summary>
-    public sealed record SavePng : SnipCardAction
-    {
-        /// <inheritdoc />
-        public override string Label => "Save PNG";
-    }
-
-    /// <summary>Ask about the snip.</summary>
-    public sealed record AskAbout : SnipCardAction
-    {
-        /// <inheritdoc />
-        public override string Label => "Ask about this";
-    }
-
     /// <summary>An error's fix.</summary>
     public sealed record FixIt(SnipFix Fix) : SnipCardAction
     {
         /// <inheritdoc />
         public override string Label => SnipError.FixLabel(Fix);
     }
+
+    /// <summary>Close the card.</summary>
+    public sealed record Dismiss : SnipCardAction
+    {
+        /// <inheritdoc />
+        public override string Label => "Close";
+    }
 }
 
-/// <summary>What the result card shows (<c>ResultCard.tsx</c>): its title, the toast line and its actions. Linux wording, no Copy text.</summary>
+/// <summary>What the overlay's hint line and card say (<c>copy.ts</c>).</summary>
 internal static class SnipCard
 {
-    /// <summary>The hint while choosing an area.</summary>
-    public const string AreaHint = "Drag to select · Arrows move · Shift+Arrows resize · Enter snips · Tab changes mode · Esc cancels";
-
-    /// <summary>The hint while choosing a pixel.</summary>
-    public const string ColourHint = "Move to a pixel · Click or Enter copies its colour · Arrows nudge · Tab changes mode · Esc cancels";
-
-    /// <summary>The status line while a translation runs.</summary>
-    public const string Translating = "Translating…";
-
-    /// <summary>Where the original goes when the model gave no transcription.</summary>
-    public const string ReadFromImage = "Read from the image.";
-
-    /// <summary>The card's actions; the first is Enter's.</summary>
-    public static IReadOnlyList<SnipCardAction> Actions(SnipState s)
+    /// <summary>The hint line while picking: what the pointer and keys do for this function and area (<c>hintFor</c>).</summary>
+    public static string Hint(SnipFn fn, SnipArea area, bool windows) => (fn, area) switch
     {
-        if (s.Error is { } error)
-        {
-            return error.Fix is { } fix ? [new SnipCardAction.FixIt(fix)] : [];
-        }
-
-        return s.Result switch
-        {
-            SnipResult.Picked picked =>
-            [
-                new SnipCardAction.Copy("Copy hex", picked.Colour.Hex),
-                new SnipCardAction.Copy("Copy rgb", picked.Colour.RgbText),
-                new SnipCardAction.Copy("Copy oklch", picked.Colour.OklchText),
-            ],
-            SnipResult.Translated t when s.Rect is not null =>
-            [
-                new SnipCardAction.Copy("Copy natural", t.Value.Conversational),
-                new SnipCardAction.Copy("Copy literal", t.Value.Strict),
-                new SnipCardAction.CopyImage(),
-                new SnipCardAction.SavePng(),
-                new SnipCardAction.AskAbout(),
-            ],
-            _ => [],
-        };
-    }
-
-    /// <summary>The card's heading.</summary>
-    public static string Title(SnipState s) => s switch
-    {
-        { Error: not null } => "Snip did not finish",
-        { Phase: SnipPhase.Working } => "Translate",
-        { Result: SnipResult.Picked picked } => "Picked " + picked.Colour.Hex,
-        _ => "Translation",
+        (SnipFn.Colour, _) => "Move to a pixel · Click or Enter copies its colour · Arrows nudge · Esc cancels",
+        (_, SnipArea.Window) => "Point at a window · Click or Enter snips it · Tab: rectangle · Esc cancels",
+        (_, SnipArea.Screen) => "Enter snips the whole screen · Esc cancels",
+        _ => "Drag to select · Arrows move · Shift+Arrows resize · Enter snips" + (windows ? " · Tab: window" : string.Empty) + " · Esc cancels",
     };
 
-    /// <summary>The toast line for Copy image, which shows no dialog; null for every other card.</summary>
-    public static string? Toast(SnipState s) => s.Phase == SnipPhase.Result && s.Result is SnipResult.ImageCopied ? "Image copied." : null;
+    /// <summary>What a finished snip's toast says (<c>toastText</c>).</summary>
+    public static string Toast(SnipResult result) => result switch
+    {
+        SnipResult.Text { Lines: 1 } => "Copied 1 line.",
+        SnipResult.Text text => "Copied " + text.Lines.ToString(System.Globalization.CultureInfo.InvariantCulture) + " lines.",
+        SnipResult.Shot { ClipboardError: { } why } shot => "Screenshot saved: " + Path.GetFileName(shot.Path) + ". Not copied: " + why + ".",
+        SnipResult.Shot shot => "Screenshot copied and saved: " + Path.GetFileName(shot.Path),
+        SnipResult.Colour colour => "Copied " + colour.Copied,
+        _ => string.Empty,
+    };
 
-    /// <summary>The disclosure under a translation (UX-09): AI generated, the provider and the model.</summary>
-    public static string Disclosure(SnipTranslated t) => t.Model.Length == 0 ? "AI generated · " + t.Provider : "AI generated · " + t.Provider + " · " + t.Model;
+    /// <summary>The card's actions; the first is Enter's.</summary>
+    public static IReadOnlyList<SnipCardAction> Actions(SnipState s) =>
+        s.Error?.Fix is { } fix ? [new SnipCardAction.FixIt(fix), new SnipCardAction.Dismiss()] : [new SnipCardAction.Dismiss()];
 
-    /// <summary>The Original section's heading.</summary>
-    public static string OriginalTitle(SnipTranslated t) => t.SourceLanguage.Length == 0 ? "Original" : "Original · " + t.SourceLanguage;
+    /// <summary>The card's heading: the error's, or none for a toast.</summary>
+    public static string? Title(SnipState s) => s.Error is null ? null : "Snip did not finish";
+
+    /// <summary>The card's text.</summary>
+    public static string Body(SnipState s) => s.Error is { } error ? error.Message : s.Result is { } result ? Toast(result) : string.Empty;
 }
