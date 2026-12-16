@@ -13,14 +13,14 @@ namespace Flick.Ui.Snip;
 
 /// <summary>
 /// The snip overlay: an undecorated, always-on-top window over the captured monitor with the frozen capture drawn dimmed, the
-/// selection, the loupe in colour mode and the result card. It holds no logic: pointer and keys go through <see cref="SnipReducer"/>,
+/// selection or the window under the pointer, the loupe for Copy colour and the toast or error card. It holds no logic: pointer and keys go through <see cref="SnipReducer"/>,
 /// a new job goes to <c>run</c> and a card button to <c>act</c>. Closing it is final; the next snip builds a new one.
 /// </summary>
 internal sealed class Overlay : Window
 {
     private readonly Action<SnipJob> run;
     private readonly Action<SnipCardAction> act;
-    private readonly SnipMode mode;
+    private readonly SnipStart start;
     private readonly Selection selection;
     private readonly Loupe loupe;
     private readonly ResultCard card;
@@ -28,11 +28,11 @@ internal sealed class Overlay : Window
     private readonly Image frozen = new() { Stretch = Stretch.Fill, IsHitTestVisible = false };
     private SnipState state = new();
 
-    /// <summary>An overlay over <paramref name="shot"/>, opening in <paramref name="mode"/>.</summary>
-    public Overlay(Look look, SnipShot shot, SnipMode mode, Action<SnipJob> run, Action<SnipCardAction> act)
+    /// <summary>An overlay over <paramref name="shot"/>, opening as <paramref name="start"/> says.</summary>
+    public Overlay(Look look, SnipShot shot, SnipStart start, Action<SnipJob> run, Action<SnipCardAction> act)
     {
         Shot = shot;
-        this.mode = mode;
+        this.start = start;
         this.run = run;
         this.act = act;
         var bitmap = ToBitmap(shot);
@@ -86,7 +86,8 @@ internal sealed class Overlay : Window
             run(job);
         }
 
-        if (state.Result is SnipResult.ImageCopied && before.Result is not SnipResult.ImageCopied)
+        // A toast closes by itself; an error or an answer waits for Esc or a button.
+        if (state.Phase == SnipPhase.Result && before.Phase != SnipPhase.Result && state.Result is not SnipResult.Ai)
         {
             DispatcherTimer.RunOnce(() => Dispatch(new SnipEvent.Close()), TimeSpan.FromMilliseconds(SnipLook.ToastMs));
         }
@@ -104,7 +105,8 @@ internal sealed class Overlay : Window
         Fit(Shot.Logical);
         Activate();
         Focus();
-        Dispatch(new SnipEvent.Start(mode, Shot.Logical));
+        var windows = SnipGeometry.WindowsOnScreen(start.Frames, Shot.Origin, Shot.Width, Shot.Height, Shot.Scale);
+        Dispatch(new SnipEvent.Start(new SnipSession(start.Fn, start.Area, start.ColourFormat, Shot.Logical, windows)));
     }
 
     private static WriteableBitmap ToBitmap(SnipShot shot)
@@ -167,7 +169,7 @@ internal sealed class Overlay : Window
     private void Redraw()
     {
         selection.Update(state);
-        loupe.IsVisible = state.Mode == SnipMode.Colour && state.Picking && state.Point is not null;
+        loupe.IsVisible = state.Fn == SnipFn.Colour && state.Picking && state.Point is not null;
         if (loupe.IsVisible && state.Point is { } point)
         {
             loupe.Update(Shot, point);
@@ -185,8 +187,15 @@ internal sealed class Overlay : Window
         card.Update(state);
         card.Measure(Size.Infinity);
         var anchor = state.Rect ?? (state.Point is { } p ? new SnipRect(p.X, p.Y, 1, 1) : SnipGeometry.Centred(state.Screen));
-        var spot = SnipGeometry.CardPosition(anchor, new SnipSize(SnipLook.CardWidth, card.DesiredSize.Height), state.Screen);
+        var spot = SnipGeometry.CardPosition(anchor, new SnipSize(card.Width, card.DesiredSize.Height), state.Screen);
         Canvas.SetLeft(card, spot.X);
         Canvas.SetTop(card, spot.Y);
     }
 }
+
+/// <summary>What an overlay opens with: the function, its area, the colour format and the window frames (desktop pixels, front first).</summary>
+/// <param name="Fn">The function.</param>
+/// <param name="Area">The area it starts with.</param>
+/// <param name="ColourFormat">The text Copy colour writes.</param>
+/// <param name="Frames">Window frames from the X11 window list; empty on Wayland and for Copy colour.</param>
+internal sealed record SnipStart(SnipFn Fn, SnipArea Area, string ColourFormat, IReadOnlyList<SnipPixelRect> Frames);

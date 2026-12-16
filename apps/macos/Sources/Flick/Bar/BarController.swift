@@ -42,13 +42,15 @@ final class BarController {
         self.opener = opener
         self.paths = paths
         self.providers = providers
-        asks = AskService(config: { config.current }, hub: { providers.hub($0) })
+        asks = AskService(
+            config: { config.current }, hub: { providers.hub($0) }, models: { providers.models.index })
     }
 
     // MARK: events in
 
     /// The bar was shown. A launch notice waiting (the config could not be used) shows in the foot the first time.
     func shown() {
+        Shortcuts.setBindings(config.current.keys)
         dispatch(.shown)
         if let message = launchNotice {
             launchNotice = nil
@@ -61,11 +63,12 @@ final class BarController {
         dispatch(.hidden)
     }
 
-    /// The features finished starting: tell the reducer which prefixes to offer. Ask is a mode, not a feature: it
-    /// is offered while the config has it on, as on Windows.
+    /// The features finished starting, or the providers changed: tell the reducer which prefixes to offer. Ask is a
+    /// mode, not a feature: it is offered while the config has it on and a provider is added; Translate also needs a
+    /// provider (`live_sources` on Windows).
     func featuresStarted() {
-        let ask = config.current.modes.query.enabled ? ["ask"] : []
-        dispatch(.enabledSources(sources: registry.runningIds() + ask, webTitle: webTitle()))
+        let sources = Mode.liveSources(config.current, running: registry.runningIds())
+        dispatch(.enabledSources(sources: sources, webTitle: webTitle()))
     }
 
     /// The Explain this hotkey: reads the selected text off the main thread, then opens Ask with it attached, so it
@@ -212,8 +215,9 @@ final class BarController {
         let running = registry.get("translate") != nil
         let target = SnipOptions(current.features["snip"] ?? TomlTable()).targetLanguage
         let hub = providers.hub(current.providers)
+        let route = ModelRoute.forRole(current, providers.models.index, .translate)
         translation = Task { [weak self] in
-            let result = await TranslateText.run(text, running: running, target: target, hub: hub)
+            let result = await TranslateText.run(text, running: running, target: target, hub: hub, route: route)
             guard !Task.isCancelled else { return }
             switch result {
             case .success(let translated): self?.dispatch(.translated(token: token, translated))
@@ -226,8 +230,9 @@ final class BarController {
     /// The thinking modes of the enabled providers, the remembered one and the remembered effort.
     private func loadThinkingModes() {
         let current = config.current
-        let modes = Thinking.modes(current.providers)
-        let selected = Thinking.selected(current.modes.query.thinkingMode, modes)
+        let index = providers.models.index
+        let modes = Thinking.modes(current, index)
+        let selected = Thinking.selected(current, index, modes)
         let effort = ProviderRules.parseEffort(current.modes.query.effort) ?? Thinking.auto
         dispatch(.thinkingModesLoaded(modes: modes, selected: selected, effort: effort))
     }

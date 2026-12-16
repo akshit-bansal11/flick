@@ -103,8 +103,49 @@ internal sealed partial class X11Windows : IWindowSystem
         }
     }
 
+    /// <summary>
+    /// The frames Snip's window area offers, front first, in root-window pixels: each listable window (as <see cref="Snapshot"/>) that is
+    /// not minimised, widened by its <c>_NET_FRAME_EXTENTS</c> (left, right, top, bottom) so the decorations are in the shot.
+    /// <paramref name="geometry"/> reads a window's client area.
+    /// </summary>
+    public static List<SnipPixelRect> Frames(IWindowProperties properties, Func<nuint, (int X, int Y, int W, int H)?> geometry, int ownPid)
+    {
+        List<SnipPixelRect> frames = [];
+        foreach (var window in Snapshot(properties, ownPid, _ => string.Empty))
+        {
+            if (window.Minimised || geometry((nuint)window.Handle) is not { } g)
+            {
+                continue;
+            }
+
+            var (left, right, top, bottom) = properties.Values((nuint)window.Handle, "_NET_FRAME_EXTENTS") is [var l, var r, var t, var b, ..]
+                ? (Extent(l), Extent(r), Extent(t), Extent(b))
+                : (0, 0, 0, 0);
+            frames.Add(new SnipPixelRect(g.X - left, g.Y - top, g.W + left + right, g.H + top + bottom));
+        }
+
+        return frames;
+    }
+
+    /// <summary>The window frames of the running X11 session, read as above; empty when there is no display.</summary>
+    public static List<SnipPixelRect> Frames()
+    {
+        try
+        {
+            return WithDisplay(display => Frames(new X11Properties(display), window => X11.Geometry(display, window), Environment.ProcessId));
+        }
+        catch (FeatureException e)
+        {
+            Log.Write("No window list for Snip: " + e.Message);
+            return [];
+        }
+    }
+
     /// <inheritdoc />
     public IReadOnlyList<WinInfo> List() => WithDisplay(display => Snapshot(new X11Properties(display), Environment.ProcessId, ProgramOf));
+
+    // A frame extent, kept sane: a window manager that writes nonsense adds nothing.
+    private static int Extent(nuint value) => value <= 512 ? (int)value : 0;
 
     /// <inheritdoc />
     public void Focus(ulong handle) => Request(handle, X11.Activate, "The window manager would not bring that window to the front.");

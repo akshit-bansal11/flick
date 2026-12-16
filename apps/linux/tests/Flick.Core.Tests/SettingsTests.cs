@@ -149,6 +149,22 @@ public class SettingsTests
     }
 
     [Fact]
+    public void LongTextHoldsAtMost4000Characters()
+    {
+        var schema = new SettingsSchema([new Field("prompt", "Prompt", new FieldKind.LongText("default")) { Default = JsonValue.Create(string.Empty) }]);
+        var form = new SchemaForm(schema, new TomlTable());
+        form.SetText("prompt", "line one\nline two" + new string('a', FieldKind.LongText.MaxLength - 17));
+        Assert.Null(form.Validate());
+        SchemaCheck.Validate(schema, form.Draft);
+
+        form.SetText("prompt", new string('a', FieldKind.LongText.MaxLength + 1));
+        Assert.Equal("Prompt: at most 4000 characters", form.Validate());
+        var e = Assert.Throws<FeatureException>(() => SchemaCheck.Validate(schema, form.Draft));
+        Assert.Contains("prompt: at most 4000 characters", e.Message, StringComparison.Ordinal);
+        Assert.Throws<FeatureException>(() => SchemaCheck.Validate(schema, new TomlTable { ["prompt"] = 3L }));
+    }
+
+    [Fact]
     public void NumbersAreCheckedWithWindowsWording()
     {
         var form = new SchemaForm(new SettingsSchema(AllKinds), new TomlTable());
@@ -174,10 +190,10 @@ public class SettingsTests
     {
         var config = new AppConfig();
 
-        var why = HotkeySettings.Validate("ctrl+alt+a", HotkeySettings.Launcher, config);
+        var why = HotkeySettings.Validate("alt+shift+s", HotkeySettings.Launcher, config);
 
-        Assert.Equal("This shortcut is used for Snip Ask about this snip.", why);
-        Assert.Throws<FeatureException>(() => HotkeySettings.Set("Ctrl+Alt+A", HotkeySettings.Launcher, config));
+        Assert.Equal("This shortcut is used for Snip Screenshot.", why);
+        Assert.Throws<FeatureException>(() => HotkeySettings.Set("Alt+Shift+S", HotkeySettings.Launcher, config));
         Assert.Equal(Hotkeys.LinuxDefault, config.General.Hotkey);
     }
 
@@ -186,10 +202,10 @@ public class SettingsTests
     {
         var config = new AppConfig();
 
-        HotkeySettings.Set(string.Empty, "ask_hotkey", config);
+        HotkeySettings.Set(string.Empty, "shot_hotkey", config);
         HotkeySettings.Set("Ctrl+Alt+J", HotkeySettings.Launcher, config);
 
-        Assert.Equal(string.Empty, config.Features["snip"]["ask_hotkey"]);
+        Assert.Equal(string.Empty, config.Features["snip"]["shot_hotkey"]);
         Assert.Equal("Ctrl+Alt+J", config.General.Hotkey);
         Assert.Throws<FeatureException>(() => HotkeySettings.Set(string.Empty, HotkeySettings.Launcher, config));
         Assert.Equal("Ctrl+Alt+Space", HotkeySettings.Display("ctrl+alt+space"));

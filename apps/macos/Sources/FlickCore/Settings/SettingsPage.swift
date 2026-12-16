@@ -2,7 +2,7 @@ import Foundation
 
 /// One page of the Settings window, in sidebar order (`PAGES` in `apps/desktop/src/settings/Nav.tsx`).
 public enum SettingsPage: String, CaseIterable, Sendable {
-    case general, appearance, prefixes, snip, providers, engine, integrations, about
+    case general, appearance, prefixes, snip, providers, models, engine, integrations, about
 
     /// The sidebar label.
     public var label: String {
@@ -12,6 +12,7 @@ public enum SettingsPage: String, CaseIterable, Sendable {
         case .prefixes: return "Prefixes"
         case .snip: return "Snip"
         case .providers: return "Providers"
+        case .models: return "Models"
         case .engine: return "Decision engine"
         case .integrations: return "Integrations"
         case .about: return "About"
@@ -22,7 +23,7 @@ public enum SettingsPage: String, CaseIterable, Sendable {
     public var group: String? {
         switch self {
         case .general, .appearance, .prefixes, .snip: return "Launcher"
-        case .providers, .engine: return "AI"
+        case .providers, .models, .engine: return "AI"
         case .integrations: return "Connect"
         case .about: return nil
         }

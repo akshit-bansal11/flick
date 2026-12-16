@@ -72,6 +72,9 @@ internal sealed class Shell : IDisposable
             case Command.Quit:
                 lifetime?.Shutdown();
                 break;
+            case var other when InstanceSocket.SnipOf(other) is { } fn:
+                snip?.Start(fn);
+                break;
             default:
                 break;
         }
@@ -106,7 +109,7 @@ internal sealed class Shell : IDisposable
         controller.ModelsChanged = () => Dispatcher.UIThread.Post(() => settingsWindow?.Reload());
         controller.Start(catalog);
         window.Prewarm();
-        tray = new Tray(app, look, window.Present, () => OpenSettings(SettingsPage.General.Id()), OnUpdateRow, () => lifetime?.Shutdown());
+        tray = new Tray(app, look, window.Present, () => OpenSettings(SettingsPage.General.Id()), OnUpdateRow, () => snip?.StopRecording(), () => lifetime?.Shutdown());
         StartHotkey(config.Current.General.Hotkey, showWithout: true);
         StartExplainHotkey(config.Current.General.ExplainHotkey);
         StartSnip(controller);
@@ -222,36 +225,38 @@ internal sealed class Shell : IDisposable
         }
     }
 
-    // Snip: the Commands rows always, the hotkeys on X11 only. The jobs ignore both while the feature is off.
+    // Snip: the Commands rows and flick --snip always, the hotkeys on X11 only. The jobs ignore all of them while the feature is off.
     private void StartSnip(BarController owner)
     {
-        var jobs = new SnipJobs(owner, () => LookFor(dark));
+        var jobs = new SnipJobs(owner, () => LookFor(dark), message => Notifier.Show(bus, Brand.DisplayName, message), tip => Dispatcher.UIThread.Post(() => tray?.Recording(tip)));
         snip = jobs;
         owner.StartSnip = jobs.StartFromBar;
         StartSnipHotkeys(owner, jobs);
     }
 
+    // One grab per function that is on, has a hotkey and runs here (Copy text only with tesseract, Record only with its encoder); none
+    // while Snip is off.
     private void StartSnipHotkeys(BarController owner, SnipJobs jobs)
     {
-        if (!Session.Hotkey(Session.Current).IsAvailable)
+        if (!Session.Hotkey(Session.Current).IsAvailable || !owner.SnipOn)
         {
             return;
         }
 
-        foreach (var (mode, accelerator) in owner.SnipOptions.Hotkeys)
+        foreach (var (fn, accelerator) in owner.SnipOptions.Hotkeys())
         {
-            if (accelerator.Length == 0 || Hotkeys.Parse(accelerator) is not { } chord)
+            if (!SnipFeature.Linux.Contains(fn) || Session.SnipUnavailable(fn) is not null || Hotkeys.Parse(accelerator) is not { } chord)
             {
                 continue;
             }
 
-            if (HotkeyService.Start(chord, () => jobs.Start(mode), out var error) is { } service)
+            if (HotkeyService.Start(chord, () => jobs.Start(fn), out var error) is { } service)
             {
                 snipHotkeys.Add(service);
             }
             else
             {
-                Log.Write("No " + mode.Label() + " hotkey: " + error);
+                Log.Write("No " + fn.Label() + " hotkey: " + error);
                 grabError ??= error;
             }
         }
@@ -336,6 +341,9 @@ internal sealed class Shell : IDisposable
                 break;
             case SettingsChange.Sources:
                 controller?.RefreshSources();
+
+                // A Snip function, or Snip itself, may have been switched: its hotkeys follow.
+                Dispatcher.UIThread.Post(RebindHotkeys);
                 break;
             case SettingsChange.Find when controller is { } owner:
                 _ = Task.Run(async () =>
@@ -377,6 +385,9 @@ internal sealed class Shell : IDisposable
         StartHotkey(general.Hotkey, showWithout: false);
         StartExplainHotkey(general.ExplainHotkey);
         StartSnipHotkeys(controller, snip);
+
+        // Snip or a recording function switched off stops its recording.
+        snip.SyncRecording();
         if (grabError is { } why && settingsWindow is { } open)
         {
             open.Error = why;

@@ -39,6 +39,14 @@ internal readonly record struct SnipColour(byte R, byte G, byte B)
         }
     }
 
+    /// <summary>The text Copy colour writes in <paramref name="format"/> (<c>colour_format</c>: hex, rgb or oklch; anything else is hex).</summary>
+    public string Text(string format) => format switch
+    {
+        "rgb" => RgbText,
+        "oklch" => OklchText,
+        _ => Hex,
+    };
+
     /// <summary><paramref name="v"/> rounded to <paramref name="digits"/> places and printed without trailing zeros, as <c>Number(v.toFixed(digits))</c> prints.</summary>
     internal static string Short(double v, int digits)
     {

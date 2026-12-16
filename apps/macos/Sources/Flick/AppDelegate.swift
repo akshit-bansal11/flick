@@ -77,7 +77,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } catch {
             Log.error("the store could not be opened; usage history is off: \(error)")
         }
-        let providers = ProviderSetup(store: store)
+        let providers = ProviderSetup(store: store, models: ModelStore(file: paths.models))
+        let configFile = paths.config
+        let refresher = providers.refresher(
+            config: config,
+            persist: { saved in
+                saved.saveInOrder(to: configFile) { error in
+                    if let error {
+                        Log.error("could not save the config: \(error)")
+                    }
+                }
+            },
+            finished: { [weak self] id, error in
+                Task { @MainActor in self?.settingsModel?.modelsRefreshed(id, error) }
+            })
         // Spotify and YouTube calls run only from the media feature's Enter and the Settings buttons.
         let spotify = SpotifyClient(transport: HttpTransport(), secrets: providers.secrets, config: config)
         let features = Registry()
@@ -100,6 +113,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.applied = { [weak self] saved in self?.apply(saved) }
         model.bindHotkey = { [weak self] id, combo in self?.bindHotkey(id, combo) }
         model.spotify = spotify
+        model.models = providers.models
+        model.refresher = refresher
         settings = SettingsWindowController(model: model, palette: palette)
         settingsModel = model
         let onboarding = OnboardingController(model: model, palette: palette) { [weak self] in self?.bar?.toggle() }
@@ -111,6 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 in: features, paths: paths, providers: providers, spotify: spotify, snip: starter)
             await features.applyConfig(config.current, context)
             controller.featuresStarted()
+            refresher.refreshStale()
         }
         return controller
     }

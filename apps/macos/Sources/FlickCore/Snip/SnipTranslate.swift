@@ -172,7 +172,6 @@ public enum SnipTranslate {
             case .fallback(_, let to, let reason):
                 (out.provider, out.model) = (to, "")
                 lastReason = reason
-            case .textOnly: out.textOnly = true
             case .thinking: break
             case .delta(let text): reply += text
             case .done(let provider):

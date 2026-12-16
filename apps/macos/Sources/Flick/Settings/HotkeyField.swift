@@ -7,6 +7,7 @@ final class HotkeyField: NSButton {
     private let name: String
     private let palette: Palette
     private let recorded: (String) -> Void
+    private let encode: (NSEvent) -> String?
     private var recording = false {
         didSet { relabel() }
     }
@@ -14,9 +15,15 @@ final class HotkeyField: NSButton {
     /// True while the next key press is being recorded.
     var isRecording: Bool { recording }
 
-    init(label: String, palette: Palette, _ recorded: @escaping (String) -> Void) {
+    /// `encode` turns a key press into the text `recorded` gets, or `nil` to ignore the key; the default spells a
+    /// global hotkey.
+    init(
+        label: String, palette: Palette, encode: @escaping (NSEvent) -> String? = HotkeyField.hotkey,
+        _ recorded: @escaping (String) -> Void
+    ) {
         name = label
         self.palette = palette
+        self.encode = encode
         self.recorded = recorded
         super.init(frame: .zero)
         bezelStyle = .rounded
@@ -28,6 +35,22 @@ final class HotkeyField: NSButton {
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not used")
+    }
+
+    /// A global hotkey's accelerator: Control, Option, Shift and Command, then a key of the hotkey table.
+    static func hotkey(_ event: NSEvent) -> String? {
+        let flags = event.modifierFlags
+        return HotkeyRules.combo(
+            keyCode: UInt32(event.keyCode), control: flags.contains(.control), option: flags.contains(.option),
+            shift: flags.contains(.shift), command: flags.contains(.command))
+    }
+
+    /// An Ask key: the chord in the shortcut table's words, with or without a modifier.
+    static func askKey(_ event: NSEvent) -> String? {
+        let flags = event.modifierFlags
+        return AskKeyRules.recorded(
+            keyCode: event.keyCode, characters: event.charactersIgnoringModifiers, command: flags.contains(.command),
+            control: flags.contains(.control), option: flags.contains(.option), shift: flags.contains(.shift))
     }
 
     override var acceptsFirstResponder: Bool { true }
@@ -51,12 +74,7 @@ final class HotkeyField: NSButton {
             recording = false
             return
         }
-        let flags = event.modifierFlags
-        guard
-            let combo = HotkeyRules.combo(
-                keyCode: UInt32(event.keyCode), control: flags.contains(.control), option: flags.contains(.option),
-                shift: flags.contains(.shift), command: flags.contains(.command))
-        else { return }
+        guard let combo = encode(event) else { return }
         recording = false
         recorded(combo)
     }

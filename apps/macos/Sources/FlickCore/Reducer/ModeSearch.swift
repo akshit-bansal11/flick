@@ -57,3 +57,13 @@ public enum PlainSearch {
     /// Source ids.
     public static let sources = ["apps", "features"]
 }
+
+extension Mode {
+    /// The source ids the bar can offer (`live_sources` on Windows): every running feature, `ask` while Ask is on and a
+    /// provider is enabled, and no `translate` without a provider. `?` and `?=` stay plain text without them.
+    public static func liveSources(_ config: Config, running: [String]) -> [String] {
+        let hasProvider = config.providers.entries.values.contains { $0.enabled }
+        let ask = config.modes.query.enabled && hasProvider ? ["ask"] : []
+        return running.filter { hasProvider || $0 != "translate" } + ask
+    }
+}

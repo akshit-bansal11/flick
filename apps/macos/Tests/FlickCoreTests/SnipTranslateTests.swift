@@ -90,7 +90,7 @@ final class SnipTranslateTests: XCTestCase {
 
     func testFinishParsesAFinishedReply() throws {
         let events: [HubEvent] = [
-            .started(provider: "a", model: "m1"), .textOnly(provider: "a"),
+            .started(provider: "a", model: "m1"),
             .delta(#"{"strict":"Lit","conversational":"Nat","#), .delta(#""original":"x","source_language":"Thai"}"#),
             .done(provider: "a"),
         ]
@@ -101,7 +101,7 @@ final class SnipTranslateTests: XCTestCase {
         XCTAssertEqual(out.sourceLanguage, "Thai")
         XCTAssertEqual(out.provider, "a")
         XCTAssertEqual(out.model, "m1")
-        XCTAssertTrue(out.textOnly)
+        XCTAssertFalse(out.textOnly)
         let kept = try SnipTranslate.finish(events, source: "ocr", target: "English", textOnly: false).get()
         XCTAssertEqual(kept.source, "ocr")
     }

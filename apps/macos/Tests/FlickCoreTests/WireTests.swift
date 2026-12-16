@@ -17,7 +17,9 @@ final class WireTests: XCTestCase {
             default: role = .assistant
             }
             let images = (node["images"] as? [String] ?? []).map { PngImage(base64: $0) }
-            return ChatMessage(role: role, content: try XCTUnwrap(node["content"] as? String), images: images)
+            let videos = (node["videos"] as? [String] ?? []).map { VideoClip(base64: $0) }
+            return ChatMessage(
+                role: role, content: try XCTUnwrap(node["content"] as? String), images: images, videos: videos)
         }
     }
 
@@ -26,8 +28,6 @@ final class WireTests: XCTestCase {
         XCTAssertFalse(rows.isEmpty)
         for row in rows {
             XCTAssertEqual(row[0], "W")
-            // Video turns arrive with the Mac AI cards (parity MA20); the Rust side already pins them.
-            if row[7].contains("\"videos\"") { continue }
             let wire: WireKind = row[1] == "anthropic" ? .anthropic : .openAi
             let spec = ProviderSpec(
                 id: "vector", wire: wire, baseUrl: try XCTUnwrap(URL(string: "https://example.test/v1")),
@@ -69,6 +69,22 @@ final class WireTests: XCTestCase {
         XCTAssertFalse(efforts.isEmpty)
         for row in efforts {
             XCTAssertEqual(ProviderRules.parseEffort(row[1]), row[2] == "-" ? nil : row[2], "effort: \(row[1])")
+        }
+    }
+
+    func testVideoClipDescriptionHidesTheData() {
+        XCTAssertEqual(VideoClip(base64: "AAAA").description, "VideoClip(4 bytes b64)")
+        XCTAssertFalse("\(VideoClip(base64: "SECRETDATA"))".contains("SECRETDATA"))
+    }
+
+    func testAnthropicRefusesVideo() throws {
+        let spec = ProviderSpec(
+            id: "a", wire: .anthropic, baseUrl: try XCTUnwrap(URL(string: "https://example.test/v1")), model: "m",
+            keyHost: nil, supportsEffort: false)
+        let request = ChatRequest(
+            messages: [ChatMessage(role: .user, content: "see", videos: [VideoClip(base64: "AAAA")])])
+        XCTAssertThrowsError(try AnthropicWire.body(spec, request)) {
+            XCTAssertEqual($0 as? ProviderError, .decode("video input is not supported"))
         }
     }
 

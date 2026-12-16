@@ -509,9 +509,6 @@ private enum Step {
         case .delta(let text):
             next.query.thinking = false
             next.query.text += text
-        case .textOnly:
-            // Ask on the Mac sends no images; a snip (milestone 7) brings this notice.
-            break
         case .done(let provider):
             next.query.status = .done
             next.query.provider = provider
