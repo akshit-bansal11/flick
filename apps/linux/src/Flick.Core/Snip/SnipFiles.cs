@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.Globalization;
-using Tomlyn.Model;
 
 namespace Flick;
 
@@ -108,12 +107,7 @@ internal static class SnipFiles
     }
 
     /// <summary>Stores <paramref name="folder"/> as <c>[features.snip] folder</c>, keeping the table's other keys.</summary>
-    public static void SetFolder(AppConfig config, string folder)
-    {
-        var table = config.Features.TryGetValue("snip", out var existing) ? existing : new TomlTable();
-        table["folder"] = folder.Trim();
-        config.Features["snip"] = table;
-    }
+    public static void SetFolder(AppConfig config, string folder) => SnipOptions.Store(config, "folder", folder.Trim());
 
     private static string[] Parts(string path)
     {

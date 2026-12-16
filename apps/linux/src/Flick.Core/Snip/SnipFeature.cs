@@ -142,6 +142,14 @@ internal sealed record SnipOptions
     /// <summary>The target language; any text is kept.</summary>
     public string TargetLanguage { get; init; } = DefaultLanguage;
 
+    /// <summary>Stores one <c>[features.snip]</c> key in <paramref name="config"/>, keeping the table's other keys.</summary>
+    public static void Store(AppConfig config, string key, object value)
+    {
+        var table = config.Features.TryGetValue("snip", out var existing) ? existing : new TomlTable();
+        table[key] = value;
+        config.Features["snip"] = table;
+    }
+
     /// <summary>The options in a <c>[features.snip]</c> table.</summary>
     public static SnipOptions From(TomlTable table)
     {

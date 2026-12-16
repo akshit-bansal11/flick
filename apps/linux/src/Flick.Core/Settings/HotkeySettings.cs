@@ -92,9 +92,7 @@ internal static class HotkeySettings
                     throw FeatureException.Other("no such hotkey");
                 }
 
-                var table = config.Features.TryGetValue("snip", out var existing) ? existing : new TomlTable();
-                table[id] = combo;
-                config.Features["snip"] = table;
+                SnipOptions.Store(config, id, combo);
                 break;
         }
     }

@@ -3,14 +3,17 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Flick.Platform;
 using Flick.Ui.Settings;
+using Tomlyn.Model;
 
 namespace Flick.Ui;
 
 /// <summary>
 /// First run and the tour (<c>FirstRun.tsx</c>, <c>firstrun/Welcome.tsx</c>, <c>firstrun/Detect.tsx</c>, <c>tour/Tour.tsx</c>): the welcome
-/// with the tour question, the tour, the hotkey, and the Ask step that offers the local servers detection found. Picking one enables that
+/// with the tour question, the tour, the hotkey, the capture folder, and the Ask step that offers the local servers detection found. Picking one enables that
 /// provider only; Ask itself is never switched on here. Finish marks first run done and shows the bar. Opened with <c>tourOnly</c> (Settings
 /// &gt; General &gt; Take the tour) it shows the tour alone. The tour is keyboard-driven: PageDown or Right for the next card, PageUp or Left
 /// for the previous, Esc to leave. The decisions live in <see cref="Onboarding"/>; this window only draws them.
@@ -55,6 +58,7 @@ internal sealed class OnboardingWindow : Window
         Note,
         Tour,
         Hotkey,
+        Folder,
         Ask,
     }
 
@@ -116,6 +120,9 @@ internal sealed class OnboardingWindow : Window
             case Stage.Hotkey:
                 primary = HotkeyStep(body);
                 break;
+            case Stage.Folder:
+                primary = FolderStep(body);
+                break;
             default:
                 primary = AskStep(body);
                 break;
@@ -168,7 +175,7 @@ internal sealed class OnboardingWindow : Window
     private Button HotkeyStep(StackPanel body)
     {
         var general = settings.Box.Current.General;
-        body.Children.Add(Kit.Caption("Step 3 of 4", look));
+        body.Children.Add(Kit.Caption("Step 3 of 5", look));
         body.Children.Add(Kit.Text("Your " + Brand.DisplayName + " shortcut", look, Tokens.FsTitle, FontWeight.SemiBold));
         body.Children.Add(Kit.Line(Kit.Text("The bar opens with", look), Kit.Mono(HotkeySettings.Display(general.Hotkey), look)));
         var availability = Session.Hotkey(Session.Current);
@@ -178,14 +185,42 @@ internal sealed class OnboardingWindow : Window
             body.Children.Add(Kit.Caption("Tour skipped.", look));
         }
 
-        var next = Kit.Button(look, "Next", () => Go(Stage.Ask), kind: ButtonKind.Primary);
+        var next = Kit.Button(look, "Next", () => Go(Stage.Folder), kind: ButtonKind.Primary);
         body.Children.Add(next);
         return next;
     }
 
+    // Where screenshots go: Pictures/<App> unless the user picks another folder, checked before it is saved.
+    private Button FolderStep(StackPanel body)
+    {
+        var options = SnipOptions.From(settings.Box.Current.Features.TryGetValue("snip", out var table) ? table : new TomlTable());
+        body.Children.Add(Kit.Caption("Step 4 of 5", look));
+        body.Children.Add(Kit.Text("Where should screenshots go?", look, Tokens.FsTitle, FontWeight.SemiBold));
+        body.Children.Add(Kit.Mono(UserDirs.CaptureFolder(options), look));
+        body.Children.Add(Kit.Caption("Change it any time in Settings > Snip.", look));
+        var next = Kit.Button(look, "Next", () => Go(Stage.Ask), kind: ButtonKind.Primary);
+        body.Children.Add(Kit.Line(Kit.Button(look, "Change", () => _ = PickFolder()), next));
+        return next;
+    }
+
+    private async Task PickFolder()
+    {
+        var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Capture folder" }).ConfigureAwait(true);
+        if (picked.Count > 0 && picked[0].TryGetLocalPath() is { } path)
+        {
+            error = SnipFiles.Check(path);
+            if (error is null)
+            {
+                Save(c => SnipFiles.SetFolder(c, path));
+            }
+        }
+
+        Render();
+    }
+
     private Button AskStep(StackPanel body)
     {
-        body.Children.Add(Kit.Caption("Step 4 of 4", look));
+        body.Children.Add(Kit.Caption("Step 5 of 5", look));
         body.Children.Add(Kit.Text("How should Ask answer?", look, Tokens.FsTitle, FontWeight.SemiBold));
         if (offers is null)
         {
