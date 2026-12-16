@@ -244,16 +244,21 @@ internal sealed class PortalScreenCast : IDisposable
     {
         try
         {
-            using var writer = connection.GetMessageWriter();
-            writer.WriteMethodCallHeader(destination: Portal, path: PortalPath, @interface: "org.freedesktop.DBus.Properties", member: "Get", signature: "ss");
-            writer.WriteString(ScreenCast);
-            writer.WriteString(name);
-            var value = await connection.CallMethodAsync(writer.CreateMessage(), static (Message m, object? _) => m.GetBodyReader().ReadVariantValue()).ConfigureAwait(false);
+            var value = await connection.CallMethodAsync(GetProperty(connection, name), static (Message m, object? _) => m.GetBodyReader().ReadVariantValue()).ConfigureAwait(false);
             return value.Type == VariantValueType.UInt32 ? value.GetUInt32() : null;
         }
         catch (DBusErrorReplyException)
         {
             return null;
         }
+    }
+
+    private static MessageBuffer GetProperty(DBusConnection connection, string name)
+    {
+        using var writer = connection.GetMessageWriter();
+        writer.WriteMethodCallHeader(destination: Portal, path: PortalPath, @interface: "org.freedesktop.DBus.Properties", member: "Get", signature: "ss");
+        writer.WriteString(ScreenCast);
+        writer.WriteString(name);
+        return writer.CreateMessage();
     }
 }
