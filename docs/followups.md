@@ -82,3 +82,5 @@ Reviewer NITs, deferred on purpose. Each line: source, location, note.
 - capture `ask_provider` / `parse_fill` repeat decision's llm `collect` / `parse_reply` (CODE-04); same cross-crate API change.
 - features/src/math/mod.rs keeps its own `now_ms`; fold into `launcher_core::store::now_ms` once the compliance PR (#35) that edits that file is merged.
 - snip/src/error.rs hard-codes the brand name in `PermissionDenied`; crates/snip does not depend on launcher-core, so using `brand::APP_DISPLAY_NAME` needs a new dependency.
+- Settings review NITs, held for after Snip 2: HotkeyField does not pause global hotkeys while capturing (firstrun does); SchemaForm has no "Saved." state; Prefixes page error is never cleared; Decision sync overwrites unsaved drafts; settings/api.ts duplicates ipc.ts; `un.then((f) => f())` lacks `.catch`; SettingsApp listens to `settings://navigate` directly.
+- Tour: the step card's `aria-live` sits on a keyed element, so it remounts each step; move it to a stable wrapper without changing layout.

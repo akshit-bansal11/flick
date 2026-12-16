@@ -30,6 +30,7 @@ export function useTour(onDone: (completed: boolean) => void) {
   const [theme, setTheme] = useState<string>(TOUR_THEMES[0] ?? "");
   const [themes, setThemes] = useState<ThemeView[]>([]);
   const [themeSaved, setThemeSaved] = useState(false);
+  const [themeError, setThemeError] = useState(false);
   const [hotkeys, setHotkeys] = useState({ launcher: "Alt+Space", explain: "Alt+Shift+Space" });
   const sample = useRef<HTMLParagraphElement>(null);
   const cancelGhost = useRef<(() => void) | null>(null);
@@ -139,6 +140,7 @@ export function useTour(onDone: (completed: boolean) => void) {
     (t: string) => {
       setTheme(t);
       setThemeSaved(false);
+      setThemeError(false);
       mark("theme");
     },
     [mark],
@@ -150,7 +152,10 @@ export function useTour(onDone: (completed: boolean) => void) {
     api
       .setAppearance(view.dark ? { darkTheme: view.id } : { lightTheme: view.id })
       .then(() => setThemeSaved(true))
-      .catch(warn);
+      .catch((e: unknown) => {
+        warn(e);
+        setThemeError(true);
+      });
   }, [theme, themes]);
 
   const showMe = useCallback(() => {
@@ -231,6 +236,7 @@ export function useTour(onDone: (completed: boolean) => void) {
     themes,
     themeView: themes.find((x) => x.id === theme) ?? null,
     themeSaved,
+    themeError,
     completed,
     open: step !== 0 || seen.has("hotkey"),
     keys: def?.hotkey ? acceleratorCaps(hotkeys[def.hotkey]) : (def?.keys ?? []),

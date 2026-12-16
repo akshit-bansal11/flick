@@ -19,6 +19,7 @@ vi.mock("../settings/api", () => ({
   getSettings: vi.fn(() => Promise.resolve({ hotkeyExplain: "Ctrl+Shift+E" })),
   setGeneral: vi.fn(),
   probeProviders: vi.fn(),
+  setHotkeysPaused: vi.fn(() => Promise.resolve()),
   setProvider: vi.fn(() => Promise.resolve({})),
 }));
 
@@ -104,6 +105,17 @@ describe("Hotkey", () => {
       "Ctrl+K is already used by another app. PowerToys Run is a common one. Pick another shortcut.",
     );
     expect(host.textContent).toContain("Press a shortcut");
+  });
+
+  it("pauses global hotkeys while capturing and resumes on unmount", async () => {
+    await mount(
+      <Hotkey initial="Alt+Space" initialConflict={false} explainHotkey="" onValid={() => {}} />,
+    );
+    await click(host.querySelector("button"));
+    expect(api.setHotkeysPaused).toHaveBeenLastCalledWith(true);
+    act(() => root?.unmount());
+    root = null;
+    expect(api.setHotkeysPaused).toHaveBeenLastCalledWith(false);
   });
 });
 

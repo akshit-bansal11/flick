@@ -14,6 +14,9 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 - A failed write-behind commit to the local store no longer stops all later writes from being saved.
 - Launcher: clicking an attachment button, a link in an answer, the AI providers button or the migration Dismiss no longer takes focus from the input.
 - Launcher: the Copied flag no longer fires after the launcher closes.
+- Tray menu: a failed action now closes the menu instead of leaving it open.
+- Tour: a failed theme save now shows an error.
+- First-run: global hotkeys no longer fire while the launcher shortcut is being captured.
 - Settings opened from the tray now restores the window if it was minimised.
 
 ## [1.0.0] - 2026-12-14
