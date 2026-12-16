@@ -12,6 +12,7 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 - macOS: a recording that cannot start no longer leaves an empty file, and says what to do when there is no screen, no window or the microphone is off.
 - macOS: a screenshot that cannot be saved says why in plain words, and screenshot messages are read out by VoiceOver.
 - macOS: a video the first AI provider cannot take now goes to the next provider.
+- macOS: Lock now locks the Mac (Ctrl+Cmd+Q) instead of only sleeping the display. Without the Accessibility permission it still sleeps the display and says the Mac is not locked and how to allow it.
 - Natural-language Find no longer opens a file on an AI model's say-so; the candidates are shown instead.
 - Ports: ending a process now checks the process still has the listed name, so a reused process id cannot end an unrelated program.
 - Ask: a reply that stalls mid-stream now times out after 30 seconds instead of hanging.
