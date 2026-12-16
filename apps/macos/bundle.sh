@@ -82,13 +82,17 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>LSUIElement</key>
   <true/>
   <key>NSDesktopFolderUsageDescription</key>
-  <string>Flick indexes the names of the files on your Desktop so you can find and open them.</string>
+  <string>Flick indexes the names of the files on your Desktop so you can find and open them. It also saves your screenshots and recordings there when you pick it as the capture folder.</string>
   <key>NSDocumentsFolderUsageDescription</key>
-  <string>Flick indexes the names of the files in Documents so you can find and open them.</string>
+  <string>Flick indexes the names of the files in Documents so you can find and open them. It also saves your screenshots and recordings there when you pick it as the capture folder.</string>
   <key>NSDownloadsFolderUsageDescription</key>
-  <string>Flick indexes the names of the files in Downloads so you can find and open them.</string>
+  <string>Flick indexes the names of the files in Downloads so you can find and open them. It also saves your screenshots and recordings there when you pick it as the capture folder.</string>
   <key>NSRemovableVolumesUsageDescription</key>
-  <string>Flick indexes the names of the files on external drives so you can find and open them.</string>
+  <string>Flick indexes the names of the files on external drives so you can find and open them. It also saves your screenshots and recordings there when you pick it as the capture folder.</string>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>Flick asks System Events and Finder to restart, shut down, sign out and empty the Trash.</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Flick records your microphone only when you choose a recording sound option that uses it.</string>
   <key>NSHighResolutionCapable</key>
   <true/>
 </dict>

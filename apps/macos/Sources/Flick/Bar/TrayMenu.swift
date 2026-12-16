@@ -1,14 +1,24 @@
 import AppKit
 import FlickCore
 
-/// The tray menu card (ADR-013): a status row and four items on a flat panel, 280 x 187 pt.
+/// The tray menu card (ADR-013): a status row and four items (five while recording) on a flat panel.
 final class TrayMenuView: ThemedView {
-    /// The rows; setting them redraws the card.
+    /// The rows; setting them resizes and redraws the card.
     var items: [TrayItem] {
-        didSet { needsDisplay = true }
+        didSet {
+            selected = min(selected, max(0, items.count - 1))
+            frame.size.height = TrayMenuView.height(for: items.count)
+            needsDisplay = true
+        }
     }
     private let version: String
     private var selected = 0
+
+    /// Height for `count` rows: status header, outer padding, rows and the separator before Quit.
+    static func height(for count: Int) -> CGFloat {
+        let separator = Tokens.Space.sp2 * 2 + Tokens.Size.hairline
+        return Tokens.Size.menuHead + Tokens.Space.sp3 * 2 + CGFloat(count) * Tokens.Size.menuItem + separator
+    }
 
     /// Called with the action of the row that was clicked or chosen with Enter.
     var onAction: (TrayAction) -> Void = { _ in }
@@ -17,7 +27,7 @@ final class TrayMenuView: ThemedView {
         self.items = items
         self.version = version
         super.init(palette: palette)
-        frame = NSRect(x: 0, y: 0, width: Tokens.Size.menuWidth, height: Tokens.Size.menuHeight)
+        frame = NSRect(x: 0, y: 0, width: Tokens.Size.menuWidth, height: TrayMenuView.height(for: items.count))
         addTrackingArea(
             NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeAlways, .inVisibleRect], owner: self))
     }
@@ -28,6 +38,21 @@ final class TrayMenuView: ThemedView {
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    // The card is drawn by hand, so VoiceOver gets the menu and one press-able item per row from here.
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .menu }
+    override func accessibilityLabel() -> String? { Brand.displayName }
+    override func accessibilityChildren() -> [Any]? {
+        items.enumerated().map { index, item in
+            let row = TrayRowElement { [weak self] in self?.onAction(item.action) }
+            row.setAccessibilityRole(.menuItem)
+            row.setAccessibilityLabel(item.label)
+            row.setAccessibilityParent(self)
+            row.setAccessibilityFrameInParentSpace(rect(of: index))
+            return row
+        }
+    }
 
     /// Row rectangles: 38 pt status, 6 pt list padding, 32 pt items, a 9 pt separator before the last item.
     private func rect(of index: Int) -> NSRect {
@@ -101,11 +126,28 @@ final class TrayMenuView: ThemedView {
     }
 }
 
+/// One tray row as VoiceOver sees it; a press runs the row's action.
+private final class TrayRowElement: NSAccessibilityElement {
+    private let press: () -> Void
+
+    init(press: @escaping () -> Void) {
+        self.press = press
+        super.init()
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        press()
+        return true
+    }
+}
+
 /// The tray menu window, shown under the menu bar item.
 final class TrayPanel {
     private let panel: PopupPanel
     private let menu: TrayMenuView
-    private let hotkey: String
+    private var hotkey: String
+    private var updateVersion: String?
+    private var recording = false
 
     init(palette: Palette, hotkey: String, version: String, onAction: @escaping (TrayAction) -> Void) {
         self.hotkey = hotkey
@@ -127,7 +169,26 @@ final class TrayPanel {
 
     /// Names the update that was found in the update row, which then opens its release page.
     func showUpdate(_ version: String) {
-        menu.items = TrayMenuModel.items(hotkey: hotkey, update: version)
+        updateVersion = version
+        refresh()
+    }
+
+    /// Shows or hides the Stop recording row at the top of the menu.
+    func setRecording(_ active: Bool) {
+        guard recording != active else { return }
+        recording = active
+        refresh()
+    }
+
+    private func refresh() {
+        menu.items = TrayMenuModel.items(hotkey: hotkey, update: updateVersion, recording: recording)
+        panel.setContentSize(menu.frame.size)
+    }
+
+    /// Shows the launcher hotkey that is bound now.
+    func setHotkey(_ accelerator: String) {
+        hotkey = accelerator
+        refresh()
     }
 
     /// Repaints the menu in `palette`.

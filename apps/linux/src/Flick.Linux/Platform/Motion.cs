@@ -22,7 +22,13 @@ internal static class Motion
                 start.ArgumentList.Add(argument);
             }
 
-            using var process = Process.Start(start);
+            Process? started;
+            lock (Fd.Spawn)
+            {
+                started = Process.Start(start);
+            }
+
+            using var process = started;
             if (process is null)
             {
                 return true;

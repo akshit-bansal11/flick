@@ -177,6 +177,19 @@ fn host_change_deletes_key() {
 }
 
 #[test]
+fn port_change_deletes_key() {
+    let v = vault();
+    let name = n("provider.openrouter@openrouter.ai");
+    v.set(&name, sec(FAKE)).unwrap();
+    let old = cfg("https://openrouter.ai/api/v1", Some("openrouter.ai"));
+    let default_port = cfg("https://openrouter.ai:443/api/v1", Some("openrouter.ai"));
+    assert!(!on_base_url_change(&v, &old, &default_port).unwrap());
+    let other_port = cfg("https://openrouter.ai:8443/api/v1", Some("openrouter.ai"));
+    assert!(on_base_url_change(&v, &old, &other_port).unwrap());
+    assert!(!v.info(&name).unwrap().present);
+}
+
+#[test]
 #[ignore = "touches the real Windows Credential Manager"]
 fn live_keyring_roundtrip() {
     let v = SecretVault::new(Arc::new(KeyringBackend), Arc::new(MemoryMeta::default()));

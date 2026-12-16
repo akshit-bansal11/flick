@@ -236,7 +236,13 @@ async fn resolve(
             match e.choose(&q).await {
                 Ok(a) => {
                     let p = f64::from(a.p);
-                    if p >= threshold && a.index < n && may_auto_open(ext_of(&hits[a.index])) {
+                    // Model output is untrusted (CLAUDE.md): an llm answer never auto-opens.
+                    let trusted = a.engine != "llm";
+                    if trusted
+                        && p >= threshold
+                        && a.index < n
+                        && may_auto_open(ext_of(&hits[a.index]))
+                    {
                         chosen = Some((a.index, a.engine, Some(p)));
                     }
                     break; // an answer, accepted or not, ends the chain

@@ -14,6 +14,9 @@
     "allow-snip-colour",
     "allow-snip-loupe",
     "allow-snip-copy-text",
-    "allow-snip-close"
+    "allow-snip-close",
+    "allow-snip-record-start",
+    "allow-snip-ai-text",
+    "allow-snip-ai-shot"
   ]
 }

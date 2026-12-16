@@ -82,7 +82,9 @@ describe("tour steps", () => {
     expect(body("around")).toContain("ctrl tab");
     expect(body("around")).toContain("ctrl shift tab");
     expect(body("plain")).toContain("recent");
-    expect(body("snip")).toContain("Ctrl+Alt+C");
+    for (const k of ["Alt+Shift+T", "Alt+Shift+S", "Alt+Shift+C", "Alt+Shift+R"]) {
+      expect(body("snip")).toContain(k);
+    }
     expect(goalMet(at("snip"), view({ seen: ["captured"], attachment: true }))).toBe(false);
     expect(TOUR_STEPS[at("ask")]?.keys).toContain("Tab");
     expect(TOUR_STEPS[at("ask")]?.keys).toContain("Shift");

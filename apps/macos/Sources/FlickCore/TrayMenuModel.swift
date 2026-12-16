@@ -2,7 +2,7 @@ import Foundation
 
 /// What a tray menu row does.
 public enum TrayAction: String, CaseIterable {
-    case open, settings, update, quit
+    case stopRecording, open, settings, update, quit
 }
 
 /// One row of the tray menu.
@@ -21,15 +21,21 @@ public enum TrayMenuModel {
         return canonical.split(separator: "+").map { $0 == "Super" ? "cmd" : $0.lowercased() }.joined(separator: " ")
     }
 
-    /// The rows in display order; Quit is last and the menu draws a separator before it. `update` is the
-    /// version of an update that was found, if any: the Mac only notifies, so that row opens the release page.
-    public static func items(hotkey: String, update: String?) -> [TrayItem] {
+    /// The rows in display order; Quit is last and the menu draws a separator before it. While `recording` is true,
+    /// Stop recording sits at the top. `update` is the version of an update that was found, if any: the Mac only
+    /// notifies, so that row opens the release page.
+    public static func items(hotkey: String, update: String?, recording: Bool = false) -> [TrayItem] {
         let updateLabel = update.map { "update available: \($0)" } ?? "check for updates"
-        return [
+        var rows: [TrayItem] = []
+        if recording {
+            rows.append(TrayItem(action: .stopRecording, label: "Stop recording", keys: ""))
+        }
+        rows += [
             TrayItem(action: .open, label: "open", keys: keyText(hotkey)),
             TrayItem(action: .settings, label: "settings", keys: "cmd ,"),
             TrayItem(action: .update, label: updateLabel, keys: ""),
             TrayItem(action: .quit, label: "quit", keys: ""),
         ]
+        return rows
     }
 }

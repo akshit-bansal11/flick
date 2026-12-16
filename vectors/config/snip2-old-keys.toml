@@ -1,0 +1,7 @@
+[features.snip]
+enabled = true
+copy_hotkey = "Ctrl+Alt+C"
+translate_hotkey = "Ctrl+Alt+T"
+ask_hotkey = "Ctrl+Alt+A"
+colour_hotkey = "Ctrl+Alt+P"
+text_only = true

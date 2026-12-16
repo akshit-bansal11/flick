@@ -18,7 +18,13 @@ internal static class ImageClipboard
         start.UseShellExecute = false;
         try
         {
-            using var process = Process.Start(start);
+            Process? started;
+            lock (Fd.Spawn)
+            {
+                started = Process.Start(start);
+            }
+
+            using var process = started;
             if (process is null)
             {
                 return start.FileName + " did not start";
@@ -28,7 +34,25 @@ internal static class ImageClipboard
             process.StandardInput.Close();
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(Wait);
-            await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            try
+            {
+                await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // A tool that hangs on a dead selection owner is ended, not left behind.
+                try
+                {
+                    process.Kill();
+                }
+                catch (InvalidOperationException)
+                {
+                    // It exited between the timeout and the kill.
+                }
+
+                throw;
+            }
+
             return process.ExitCode == 0 ? null : start.FileName + " failed";
         }
         catch (Win32Exception)

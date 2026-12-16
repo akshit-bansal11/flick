@@ -72,6 +72,9 @@ internal sealed class Shell : IDisposable
             case Command.Quit:
                 lifetime?.Shutdown();
                 break;
+            case var other when InstanceSocket.SnipOf(other) is { } fn:
+                snip?.Start(fn);
+                break;
             default:
                 break;
         }
@@ -101,11 +104,14 @@ internal sealed class Shell : IDisposable
         var window = new BarWindow(look, Motion.ReadEnabled(), catalog.DataDirs);
         bar = window;
         var config = settings.Box;
-        controller = new BarController(window, config) { OpenSettings = OpenSettings, ThemeName = ThemeFor(dark).Seed.Name };
+        controller = new BarController(window, settings) { OpenSettings = OpenSettings, ThemeName = ThemeFor(dark).Seed.Name };
+        Shortcuts.SetBindings(config.Current.Keys);
+        controller.ModelsChanged = () => Dispatcher.UIThread.Post(() => settingsWindow?.Reload());
         controller.Start(catalog);
         window.Prewarm();
-        tray = new Tray(app, look, window.Present, () => OpenSettings(SettingsPage.General.Id()), OnUpdateRow, () => lifetime?.Shutdown());
-        StartHotkey(config.Current.General.Hotkey, showWithout: true);
+        tray = new Tray(app, look, window.Present, () => OpenSettings(SettingsPage.General.Id()), OnUpdateRow, () => snip?.StopRecording(), () => lifetime?.Shutdown());
+        // After the prewarm's own hide is queued, so a show-once with no hotkey is not hidden again at once.
+        Dispatcher.UIThread.Post(() => StartHotkey(config.Current.General.Hotkey, showWithout: true), DispatcherPriority.Background);
         StartExplainHotkey(config.Current.General.ExplainHotkey);
         StartSnip(controller);
 
@@ -114,7 +120,7 @@ internal sealed class Shell : IDisposable
 
         updateTransport = new HttpUpdateTransport(Program.Version);
         updates = new UpdateCheck(() => config.Current, updateTransport, Path.Combine(Xdg.DataFolder, "update.json"), Program.Version);
-        updateTimer = new Timer(_ => CheckUpdates(false), null, UpdateDelay, UpdateEvery);
+        SyncUpdateTimer();
 
         // First run: the welcome, the tour question, the hotkey and the Ask step; Finish shows the bar.
         if (!config.Current.General.FirstRunDone)
@@ -149,25 +155,51 @@ internal sealed class Shell : IDisposable
 
         _ = Task.Run(async () =>
         {
-            var result = await check.Run(manual, CancellationToken.None).ConfigureAwait(false);
-            (string Title, string Body)? message = result switch
+            try
             {
-                UpdateResult.Available { Notify: true } found => ($"{Brand.DisplayName} {found.NewVersion} is available", "Open the tray menu and choose Download to see the release."),
-                UpdateResult.Latest when manual => (Brand.DisplayName, "You're on the latest version"),
-                UpdateResult.Failed when manual => (Brand.DisplayName, "Couldn't check for updates"),
-                _ => null,
-            };
-            if (result is UpdateResult.Available available)
-            {
-                Dispatcher.UIThread.Post(() => tray?.OfferUpdate(available.NewVersion));
+                await Announce(check, manual).ConfigureAwait(false);
             }
-
-            // Without a notification server, an answer the user asked for from the tray shows in the bar instead.
-            if (message is { } shown && !Notifier.Show(bus, shown.Title, shown.Body) && manual)
+            catch (Exception e)
             {
-                Dispatcher.UIThread.Post(() => controller?.Notify(shown.Body));
+                // A background task: an unlogged fault here would be unobserved.
+                Log.Write("The update check failed: " + e.Message);
             }
         });
+    }
+
+    private async Task Announce(UpdateCheck check, bool manual)
+    {
+        var result = await check.Run(manual, CancellationToken.None).ConfigureAwait(false);
+        (string Title, string Body)? message = result switch
+        {
+            UpdateResult.Available { Notify: true } found => ($"{Brand.DisplayName} {found.NewVersion} is available", "Open the tray menu and choose Download to see the release."),
+            UpdateResult.Latest when manual => (Brand.DisplayName, "You're on the latest version"),
+            UpdateResult.Failed when manual => (Brand.DisplayName, "Couldn't check for updates"),
+            _ => null,
+        };
+        if (result is UpdateResult.Available available)
+        {
+            Dispatcher.UIThread.Post(() => tray?.OfferUpdate(available.NewVersion));
+        }
+
+        // Without a notification server, an answer the user asked for from the tray shows in the bar instead.
+        if (message is { } shown && !Notifier.Show(bus, shown.Title, shown.Body) && manual)
+        {
+            Dispatcher.UIThread.Post(() => controller?.Notify(shown.Body));
+        }
+    }
+
+    // The hourly update timer exists only while check_updates is on: off means no timer left running.
+    private void SyncUpdateTimer()
+    {
+        if (settings?.Box.Current.General.CheckUpdates != true)
+        {
+            updateTimer?.Dispose();
+            updateTimer = null;
+            return;
+        }
+
+        updateTimer ??= new Timer(_ => CheckUpdates(false), null, UpdateDelay, UpdateEvery);
     }
 
     // The user's config, or the defaults. A file that cannot be read is left as it is, said so in the log, and never saved over.
@@ -220,36 +252,38 @@ internal sealed class Shell : IDisposable
         }
     }
 
-    // Snip: the Commands rows always, the hotkeys on X11 only. The jobs ignore both while the feature is off.
+    // Snip: the Commands rows and flick --snip always, the hotkeys on X11 only. The jobs ignore all of them while the feature is off.
     private void StartSnip(BarController owner)
     {
-        var jobs = new SnipJobs(owner, () => LookFor(dark));
+        var jobs = new SnipJobs(owner, () => LookFor(dark), message => Notifier.Show(bus, Brand.DisplayName, message), tip => Dispatcher.UIThread.Post(() => tray?.Recording(tip)));
         snip = jobs;
         owner.StartSnip = jobs.StartFromBar;
         StartSnipHotkeys(owner, jobs);
     }
 
+    // One grab per function that is on, has a hotkey and runs here (Copy text only with tesseract, Record only with its encoder); none
+    // while Snip is off.
     private void StartSnipHotkeys(BarController owner, SnipJobs jobs)
     {
-        if (!Session.Hotkey(Session.Current).IsAvailable)
+        if (!Session.Hotkey(Session.Current).IsAvailable || !owner.SnipOn)
         {
             return;
         }
 
-        foreach (var (mode, accelerator) in owner.SnipOptions.Hotkeys)
+        foreach (var (fn, accelerator) in owner.SnipOptions.Hotkeys())
         {
-            if (accelerator.Length == 0 || Hotkeys.Parse(accelerator) is not { } chord)
+            if (!SnipFeature.Linux.Contains(fn) || Session.SnipUnavailable(fn) is not null || Hotkeys.Parse(accelerator) is not { } chord)
             {
                 continue;
             }
 
-            if (HotkeyService.Start(chord, () => jobs.Start(mode), out var error) is { } service)
+            if (HotkeyService.Start(chord, () => jobs.Start(fn), out var error) is { } service)
             {
                 snipHotkeys.Add(service);
             }
             else
             {
-                Log.Write("No " + mode.Label() + " hotkey: " + error);
+                Log.Write("No " + fn.Label() + " hotkey: " + error);
                 grabError ??= error;
             }
         }
@@ -257,9 +291,11 @@ internal sealed class Shell : IDisposable
 
     private void CheckScheme(Application app)
     {
-        var prefersDark = ColorScheme.PrefersDark(bus);
+        var read = ColorScheme.PrefersDark(bus);
         Dispatcher.UIThread.Post(() =>
         {
+            // An unreadable portal keeps the scheme in force instead of forcing light.
+            var prefersDark = read ?? dark;
             if (schemeApplied && prefersDark == dark)
             {
                 return;
@@ -322,11 +358,24 @@ internal sealed class Shell : IDisposable
             case SettingsChange.Look:
                 Dispatcher.UIThread.Post(() => ApplyLook(app));
                 break;
+            case SettingsChange.Updates:
+                Dispatcher.UIThread.Post(SyncUpdateTimer);
+                break;
             case SettingsChange.Hotkeys:
                 Dispatcher.UIThread.Post(RebindHotkeys);
                 break;
+            case SettingsChange.Keys:
+                if (settings is { } saved)
+                {
+                    Shortcuts.SetBindings(saved.Box.Current.Keys);
+                }
+
+                break;
             case SettingsChange.Sources:
                 controller?.RefreshSources();
+
+                // A Snip function, or Snip itself, may have been switched: its hotkeys follow.
+                Dispatcher.UIThread.Post(RebindHotkeys);
                 break;
             case SettingsChange.Find when controller is { } owner:
                 _ = Task.Run(async () =>
@@ -368,6 +417,9 @@ internal sealed class Shell : IDisposable
         StartHotkey(general.Hotkey, showWithout: false);
         StartExplainHotkey(general.ExplainHotkey);
         StartSnipHotkeys(controller, snip);
+
+        // Snip or a recording function switched off stops its recording.
+        snip.SyncRecording();
         if (grabError is { } why && settingsWindow is { } open)
         {
             open.Error = why;

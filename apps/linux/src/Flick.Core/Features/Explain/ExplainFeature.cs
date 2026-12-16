@@ -8,11 +8,7 @@ namespace Flick;
 /// <param name="SourceApp">Name of the app the text came from; empty when unknown.</param>
 /// <param name="Blocked">True when the text must not be sent.</param>
 /// <param name="Reason">Why it is blocked.</param>
-internal sealed record ExplainCapture(string Preview, int Length, string SourceApp, bool Blocked, string? Reason)
-{
-    /// <summary>A snip sent with the question (Ask about this snip); then <see cref="SourceApp"/> names it and <see cref="Preview"/> is empty.</summary>
-    public PngImage? Image { get; init; }
-}
+internal sealed record ExplainCapture(string Preview, int Length, string SourceApp, bool Blocked, string? Reason);
 
 /// <summary>
 /// Explain this (<c>explain.rs</c>): a second hotkey reads the selected text and opens Ask with it attached. The feature holds no rows;

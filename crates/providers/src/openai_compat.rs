@@ -87,15 +87,20 @@ fn role_str(r: Role) -> &'static str {
     }
 }
 
-/// A turn's content: the plain string, or the text part then one `image_url` per image.
+/// A turn's content: the plain string, or the text part, one `image_url` per image, then one `video_url` per clip
+/// (`video_url` is the de facto extension of vLLM, OpenRouter and Qwen-style servers; the provider answers if it refuses).
 fn content_of(m: &Message) -> Value {
-    if m.images.is_empty() {
+    if m.images.is_empty() && m.videos.is_empty() {
         return json!(m.content);
     }
     let mut parts = vec![json!({"type": "text", "text": m.content})];
     parts.extend(m.images.iter().map(|i| {
         json!({"type": "image_url",
             "image_url": {"url": format!("data:image/png;base64,{}", i.0)}})
+    }));
+    parts.extend(m.videos.iter().map(|v| {
+        json!({"type": "video_url",
+            "video_url": {"url": format!("data:video/mp4;base64,{}", v.0)}})
     }));
     json!(parts)
 }

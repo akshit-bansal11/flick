@@ -1,0 +1,90 @@
+# Model index and pick rule vectors. Hand-written; the Rust test models_vectors of crates/launcher-core/tests/vectors.rs
+# asserts every row against launcher-core models.rs (resolve, ModelIndex::from_json, Role::parse).
+# N                      : clear the index (rows run in order against one index)
+# I | provider | model | image | video | price_in | price_out | efforts
+#                        : add a model; prices are numbers or - (unknown); efforts are separated by ; or -. Order is kept.
+# Q | enabled providers separated by ; (- for none, in provider order) | role | pick (provider/model, or -) | expected
+#                        : resolve; expected is <provider>/<model>/auto|pinned, or none. A model id may hold /: the pick splits
+#                          at the first one.
+# R | role name | parsed role name, or -
+# J | index file text | number of providers read (garbage or a version other than 1 is an empty index)
+# Rank key = price_in + price_out; a missing price on either side ranks last (equal to every other unknown).
+N
+I | a | unknown | false | false | - | - | -
+I | a | pricey | true | false | 5.0 | 15.0 | -
+I | a | cheap | true | false | 0.1 | 0.4 | -
+I | local | l | false | false | 0.0 | 0.0 | -
+Q | a | ask | - | a/cheap/auto
+Q | a | translate | - | a/cheap/auto
+Q | a | snip_text | - | a/cheap/auto
+Q | a;local | ask | - | local/l/auto
+Q | local;a | ask | - | local/l/auto
+Q | a;local | snip_text | - | local/l/auto
+Q | a;local | snip_image | - | a/cheap/auto
+Q | a;local | snip_video | - | none
+Q | a;local | snip_image | a/unknown | a/unknown/pinned
+Q | a;local | snip_video | a/unknown | a/unknown/pinned
+Q | a;local | ask | local/l | local/l/pinned
+Q | a | ask | local/l | a/cheap/auto
+Q | a | ask | a/gone | a/cheap/auto
+Q | a | ask | nope | a/cheap/auto
+Q | a | ask | a/ | a/cheap/auto
+Q | ghost;a | ask | - | a/cheap/auto
+Q | ghost | ask | - | none
+Q | ghost | ask | ghost/x | none
+Q | - | ask | - | none
+Q | - | ask | a/cheap | none
+N
+I | a | unknown | false | false | - | - | -
+Q | a | ask | - | a/unknown/auto
+Q | a | snip_image | - | none
+N
+I | x | b | false | false | 1.0 | 1.0 | -
+I | y | a | false | false | 1.0 | 1.0 | -
+Q | y;x | ask | - | y/a/auto
+Q | x;y | ask | - | x/b/auto
+N
+I | z | b | false | false | 1.0 | 1.0 | -
+I | z | a | false | false | 1.0 | 1.0 | -
+Q | z | ask | - | z/a/auto
+N
+I | p | p1 | false | false | 1.0 | 10.0 | -
+I | p | p2 | false | false | 5.0 | 5.0 | -
+I | p | p3 | false | false | 0.0 | - | -
+I | p | p4 | false | false | - | 0.0 | -
+Q | p | ask | - | p/p2/auto
+N
+I | p | u2 | false | false | 2.0 | - | -
+I | p | u1 | false | false | - | - | -
+Q | p | ask | - | p/u1/auto
+I | p | priced | false | false | 99.0 | 99.0 | -
+Q | p | ask | - | p/priced/auto
+N
+I | v | txt | false | false | 0.0 | 0.0 | -
+I | v | img | true | false | 1.0 | 1.0 | -
+I | v | vid | false | true | 3.0 | 3.0 | -
+I | v | both | true | true | 2.0 | 2.0 | low;high
+Q | v | ask | - | v/txt/auto
+Q | v | snip_image | - | v/img/auto
+Q | v | snip_video | - | v/both/auto
+N
+I | x | openai/gpt-4o | true | false | 2.5 | 10.0 | -
+Q | x | ask | x/openai/gpt-4o | x/openai/gpt-4o/pinned
+Q | x | snip_video | x/openai/gpt-4o | x/openai/gpt-4o/pinned
+Q | x | ask | - | x/openai/gpt-4o/auto
+R | ask | ask
+R | translate | translate
+R | snip_text | snip_text
+R | snip_image | snip_image
+R | snip_video | snip_video
+R | Ask | -
+R | snip | -
+R | - | -
+J | nope | 0
+J | {"version":99} | 0
+J | {"version":0} | 0
+J | {} | 0
+J | [] | 0
+J | {"version":1} | 0
+J | {"version":1,"providers":{"a":[{"id":"m"}],"b":[]},"fetched":{}} | 2
+J | {"version":1,"providers":{"a":[{"id":"m","image":true,"price_in":1.5}]},"unknown":1} | 1

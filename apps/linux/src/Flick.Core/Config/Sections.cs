@@ -305,3 +305,42 @@ internal sealed class ModesConfig
         return raw;
     }
 }
+
+/// <summary><c>[models]</c>: explicit <c>&lt;provider&gt;/&lt;model&gt;</c> picks. Absent means the cheapest capable model. Ask's pick stays in <c>modes.query.thinking_mode</c>.</summary>
+internal sealed class ModelPicks
+{
+    private TomlTable raw = new();
+
+    /// <summary>The Translate prefix.</summary>
+    public string? Translate { get; set; }
+
+    /// <summary>Snip text to AI.</summary>
+    public string? SnipText { get; set; }
+
+    /// <summary>Snip screenshot to AI.</summary>
+    public string? SnipImage { get; set; }
+
+    /// <summary>Snip recording to AI.</summary>
+    public string? SnipVideo { get; set; }
+
+    /// <summary>True when no role has an explicit pick; the table is then not written.</summary>
+    public bool IsEmpty => Translate is null && SnipText is null && SnipImage is null && SnipVideo is null;
+
+    internal static ModelPicks From(TomlReader reader) => new()
+    {
+        raw = reader.Source,
+        Translate = reader.OptionalString("translate"),
+        SnipText = reader.OptionalString("snip_text"),
+        SnipImage = reader.OptionalString("snip_image"),
+        SnipVideo = reader.OptionalString("snip_video"),
+    };
+
+    internal TomlTable ToTable()
+    {
+        raw.SetOrRemove("translate", Translate);
+        raw.SetOrRemove("snip_text", SnipText);
+        raw.SetOrRemove("snip_image", SnipImage);
+        raw.SetOrRemove("snip_video", SnipVideo);
+        return raw;
+    }
+}

@@ -36,6 +36,12 @@ final class SettingsModel {
     var spotify: SpotifyClient?
     /// A newer release the daily check found; About offers its page.
     var update: UpdateFound?
+    /// The model index the Models page reads.
+    var models = ModelStore()
+    /// Fetches provider model lists in the background; `nil` offscreen, where nothing may be contacted.
+    var refresher: ModelRefresher?
+    /// The failure code of each provider's last model fetch (`no_key`, `network`, `host_mismatch`, `no_models`).
+    var modelErrors: [String: String] = [:]
 
     /// Redraws the page after the data or the page state changed.
     var changed: (() -> Void)?
@@ -208,6 +214,20 @@ final class SettingsModel {
         edit("firstrun") { FirstRun.complete(&$0) }
     }
 
+    /// Saves one Snip option at once (`Snip.tsx`): the stored table with `key` set, through the registry's schema
+    /// check; a refusal shows under `snip.<key>`.
+    func setSnipOption(_ key: String, _ value: TomlValue) {
+        let (registry, context) = (self.registry, self.context)
+        let options = SnipGroups.saving(context.options("snip"), key, value)
+        work("snip.\(key)") { _ = try await registry.setOptions("snip", options, context) }
+    }
+
+    /// Stores the capture folder (empty for `~/Pictures/<App>`) once it passes the folder rules; a refusal shows
+    /// under `snip.folder`.
+    func setCaptureFolder(_ path: String) {
+        edit("snip.folder") { try CaptureFolderRules.set(path, in: &$0, creatable: CaptureFolder.creatable) }
+    }
+
     /// Marks the tour done (finished or ended early).
     func finishTour() {
         edit("tour") { Tour.finish(&$0) }
@@ -258,10 +278,19 @@ final class SettingsModel {
     // MARK: providers, engines, integrations
 
     func setProvider(_ id: String, _ patch: ProviderPatch) {
-        let (config, vault) = (self.config, self.vault)
+        let (config, vault, refresher) = (self.config, self.vault, self.refresher)
         work("provider.\(id)") {
             _ = try config.tryUpdate { try ProviderSettings.apply(patch, to: id, in: &$0, vault: vault) }
+            if patch.enabled == true {
+                refresher?.refreshIfReady(id)
+            }
         }
+    }
+
+    /// A model fetch for provider `id` ended: its failure code is kept for the Providers page, then the pages redraw.
+    func modelsRefreshed(_ id: String, _ error: String?) {
+        modelErrors[id] = error
+        reload()
     }
 
     func moveProvider(_ id: String, by step: Int) {
@@ -360,6 +389,9 @@ final class SettingsModel {
         }
         if failure == nil {
             committed()
+            if name.kind == "provider" {
+                refresher?.refreshIfReady(name.id)
+            }
         }
         return failure
     }

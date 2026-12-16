@@ -386,10 +386,17 @@ fn flush_pending(
     pending: &Mutex<HashMap<String, i64>>,
 ) -> Result<(), VaultError> {
     let drained: Vec<_> = lock(pending).drain().collect();
+    let mut first = Ok(());
     for (name, at) in drained {
-        meta.touch(&name, at)?;
+        // One failed touch must not drop the rest of the drained updates.
+        if let Err(e) = meta.touch(&name, at) {
+            tracing::warn!(%e, "last_used update failed");
+            if first.is_ok() {
+                first = Err(e);
+            }
+        }
     }
-    Ok(())
+    first
 }
 
 /// [`KeySource`] backed by the vault: `provider.<id>@<key_host>`.

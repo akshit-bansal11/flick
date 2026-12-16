@@ -118,6 +118,78 @@ final class EditField: NSTextField, NSTextFieldDelegate {
     }
 }
 
+/// A multi-line text box that disables macOS substitutions and reports every edit.
+final class TextAreaField: NSScrollView, NSTextViewDelegate {
+    private let textView = PlaceholderTextView(frame: .zero)
+    var onChange: ((String) -> Void)?
+
+    init(_ value: String, placeholder: String, label: String, palette: Palette, width: CGFloat? = nil) {
+        super.init(frame: .zero)
+        translatesAutoresizingMaskIntoConstraints = false
+        borderType = .bezelBorder
+        hasVerticalScroller = true
+        autohidesScrollers = true
+        drawsBackground = true
+        backgroundColor = palette.surface
+        textView.placeholder = placeholder
+        textView.placeholderColor = palette.muted
+        textView.string = value
+        textView.font = Fonts.prose(Tokens.Typography.body)
+        textView.textColor = palette.text
+        textView.insertionPointColor = palette.text
+        textView.backgroundColor = palette.surface
+        textView.isEditable = true
+        textView.isSelectable = true
+        textView.isRichText = false
+        textView.isAutomaticSpellingCorrectionEnabled = false
+        textView.isAutomaticTextReplacementEnabled = false
+        textView.isAutomaticQuoteSubstitutionEnabled = false
+        textView.isAutomaticDashSubstitutionEnabled = false
+        textView.isVerticallyResizable = true
+        textView.isHorizontallyResizable = false
+        textView.minSize = NSSize(width: 0, height: Tokens.Settings.controlHeight * 3)
+        textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        textView.autoresizingMask = [.width]
+        textView.textContainer?.widthTracksTextView = true
+        textView.textContainerInset = NSSize(width: Tokens.Space.sp3, height: Tokens.Space.sp3)
+        textView.setAccessibilityLabel(label)
+        textView.setAccessibilityPlaceholderValue(placeholder)
+        textView.delegate = self
+        documentView = textView
+        heightAnchor.constraint(equalToConstant: Tokens.Settings.controlHeight * 3).isActive = true
+        if let width {
+            widthAnchor.constraint(equalToConstant: width).isActive = true
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not used")
+    }
+
+    func textDidChange(_ notification: Notification) {
+        onChange?(textView.string)
+    }
+}
+
+/// An `NSTextView` that paints a muted placeholder while empty.
+private final class PlaceholderTextView: NSTextView {
+    var placeholder = ""
+    var placeholderColor: NSColor = .secondaryLabelColor
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        guard string.isEmpty, !placeholder.isEmpty else { return }
+        let font = self.font ?? Fonts.prose(Tokens.Typography.body)
+        let inset = textContainerInset
+        let pad = textContainer?.lineFragmentPadding ?? 0
+        let origin = NSPoint(x: inset.width + pad, y: inset.height)
+        let size = NSSize(width: max(0, bounds.width - 2 * origin.x), height: max(0, bounds.height - 2 * inset.height))
+        Draw.attributed(placeholder, font, placeholderColor).draw(
+            with: NSRect(origin: origin, size: size), options: [.usesLineFragmentOrigin, .usesFontLeading])
+    }
+}
+
 /// A pop-up menu of fixed choices that runs a closure with the chosen value.
 final class ChoiceButton: NSPopUpButton {
     private let values: [String]
@@ -337,6 +409,7 @@ struct SettingsKit {
         case .prefixes: return "slash.circle"
         case .snip: return "crop"
         case .providers: return "sparkle"
+        case .models: return "list.bullet.rectangle"
         case .engine: return "point.3.connected.trianglepath.dotted"
         case .integrations: return "powerplug"
         case .about: return "info.circle"

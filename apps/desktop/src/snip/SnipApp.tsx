@@ -25,7 +25,14 @@ export function SnipApp() {
       .appearance()
       .then((a) => applyTheme(document.documentElement, a.active))
       .catch((e: unknown) => console.warn("get_appearance failed", e));
-    const unlisten = [ipc.onStart(begin), ipc.onError(fail)];
+    // Recording to AI has no capture: its card is sized to the window the shell placed.
+    const screen = () => ({ w: window.innerWidth, h: window.innerHeight });
+    const unlisten = [
+      ipc.onStart(begin),
+      ipc.onError(fail),
+      ipc.onAiProgress((progress) => dispatch({ type: "video", progress, screen: screen() })),
+      ipc.onAiResult((done) => dispatch({ type: "videoDone", done, screen: screen() })),
+    ];
     // A page loaded after snip://start asks for the capture instead; a bare page has none yet.
     ipc
       .session()

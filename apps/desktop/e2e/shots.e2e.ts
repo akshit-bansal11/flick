@@ -113,7 +113,7 @@ const FEATURE_SNIP = {
   title: "Snip",
   versionTag: "",
   description:
-    "Hotkeys that copy text from the screen, take a screenshot or copy a colour. Everything works offline.",
+    "Hotkeys that copy text from the screen, take a screenshot, copy a colour or record the screen. Everything works offline.",
   enabled: true,
   status: "running",
   error: null,
@@ -143,6 +143,11 @@ const FEATURE_SNIP = {
       toggle("colour_enabled", "Copy colour", "Copies the colour of the pixel you click."),
       hotkey("colour_hotkey", "Hotkey", "Alt+Shift+C"),
       select("colour_format", "Colour format", "", ["hex", "rgb", "oklch"]),
+      toggle("record_enabled", "Record", "Records the screen to the capture folder."),
+      hotkey("record_hotkey", "Hotkey", "Alt+Shift+R"),
+      select("record_area", "Area", "", ["rectangle", "window", "screen"]),
+      select("record_sound", "Sound", "", ["none", "mic", "system", "both"]),
+      select("record_format", "Video format", "", ["mp4", "mp4-hevc", "wmv"]),
       field("folder", "Capture folder", "", { type: "path" }, ""),
       select("target_language", "Translate into", "Used by Translate (?=).", [
         "English",

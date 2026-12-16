@@ -8,6 +8,14 @@ on:
       - 'apps/desktop/**'
       - 'packages/tokens/**'
       - 'docs/features/**'
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'CONTRIBUTING.md'
+      - 'SECURITY.md'
+      - 'docs/adr/**'
+      - 'docs/architecture.md'
+      - 'docs/performance.md'
+      - 'docs/roadmap.md'
       - '.github/workflows/site.yml'
   pull_request:
     paths:
@@ -15,6 +23,14 @@ on:
       - 'apps/desktop/**'
       - 'packages/tokens/**'
       - 'docs/features/**'
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'CONTRIBUTING.md'
+      - 'SECURITY.md'
+      - 'docs/adr/**'
+      - 'docs/architecture.md'
+      - 'docs/performance.md'
+      - 'docs/roadmap.md'
       - '.github/workflows/site.yml'
   workflow_dispatch:
 

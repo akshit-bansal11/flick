@@ -14,6 +14,11 @@ final class InputBar: ThemedView, NSTextInputClient {
         didSet { needsDisplay = true }
     }
 
+    /// The prefixes the plain bar offers, listed in its placeholder.
+    var offered = Mode.allCases {
+        didSet { needsDisplay = true }
+    }
+
     /// Receives committed text: a typed character, a dead key's result or an input method's conversion.
     var onInsert: ((String) -> Void)?
 
@@ -60,7 +65,7 @@ final class InputBar: ThemedView, NSTextInputClient {
         caret = NSRect(x: caretX, y: midY - caretHeight / 2, width: caretWidth, height: caretHeight)
         Draw.fill(palette.accent, caret)
         if text.isEmpty && marked.isEmpty {
-            let hint = mode?.placeholder ?? Mode.plainPlaceholder
+            let hint = mode?.placeholder ?? Mode.plainPlaceholder(among: offered)
             Draw.text(Draw.attributed(hint, inputFont, palette.muted), x: x, midY: midY, maxWidth: room)
         } else {
             Draw.text(typed, x: x, midY: midY, maxWidth: room)

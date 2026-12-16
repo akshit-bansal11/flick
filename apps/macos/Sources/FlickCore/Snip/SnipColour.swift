@@ -42,6 +42,15 @@ public struct SnipColourPick: Equatable, Sendable {
         return "oklch(\(parts.joined(separator: " ")))"
     }
 
+    /// The colour as Copy colour writes it in `format` (`colourText` of `colour.ts`): `rgb`, `oklch`, else hex.
+    public func text(_ format: String) -> String {
+        switch format {
+        case "rgb": return rgbText
+        case "oklch": return oklchText
+        default: return hex
+        }
+    }
+
     /// `v` rounded to `digits` places and printed without trailing zeros, as `Number(v.toFixed(digits))` prints.
     static func short(_ v: Double, _ digits: Int) -> String {
         let scale = pow(10, Double(digits))

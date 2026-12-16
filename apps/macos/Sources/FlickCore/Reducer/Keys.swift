@@ -110,8 +110,51 @@ public enum Shortcuts {
         row("sheetAlt", "Cmd+/", "Shortcut list", launcher),
     ]
 
-    /// Every entry, in sheet order.
-    public static let table: [Shortcut] = first + goTo + last
+    private static let defaults: [Shortcut] = first + goTo + last
+
+    /// Ids the user may rebind in Settings > Models; every other entry is fixed.
+    public static let rebindable = ["model", "effort", "tabPrev"]
+
+    private static let live = Locked<[Shortcut]>(defaults)
+
+    /// The overrides that count: rebindable ids with a chord that is a key combination, written as a pressed key
+    /// writes it. Anything else leaves the default in place.
+    static func usable(_ map: [String: String]) -> [String: String] {
+        var next: [String: String] = [:]
+        for id in rebindable {
+            if let chord = map[id].flatMap(AskKeyRules.normalize) {
+                next[id] = chord
+            }
+        }
+        return next
+    }
+
+    /// Replaces the user's key overrides (id to chord, in the `Cmd` spelling of this table); see `usable`.
+    public static func setBindings(_ map: [String: String]) {
+        let next = resolved(map)
+        live.withLock { $0 = next }
+    }
+
+    /// The built-in chord of `id`.
+    public static func defaultKeys(_ id: String) -> String? {
+        defaults.first { $0.id == id }?.keys
+    }
+
+    /// The table with `map`'s overrides applied (`usable`), without touching the live bindings.
+    public static func resolved(_ map: [String: String]) -> [Shortcut] {
+        let map = usable(map)
+        guard !map.isEmpty else { return defaults }
+        return defaults.map { entry in
+            guard let keys = map[entry.id] else { return entry }
+            return Shortcut(
+                id: entry.id, keys: keys, label: entry.label, scopes: entry.scopes, when: entry.when, foot: entry.foot)
+        }
+    }
+
+    /// Every entry, in sheet order, with the user's overrides applied. Reducer, footer and sheet read this.
+    public static var table: [Shortcut] {
+        live.withLock { $0 }
+    }
 
     /// Entries declared for exactly this scope.
     public static func inScope(_ scope: String) -> [Shortcut] {

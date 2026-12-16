@@ -38,21 +38,29 @@ internal static class Onboarding
     /// <summary>What the Ask step says when no local server answered.</summary>
     public const string NoneFound = "No local server found. Commands, apps and files work without one. You can connect a model later in Settings.";
 
-    /// <summary>The tour, in order.</summary>
-    public static IReadOnlyList<TourStep> Steps { get; } =
-    [
-        new("open", "Open the bar", "Press your hotkey from anywhere and the bar appears. Try it once the tour is over.", [], TourHotkey.Launcher),
-        new("plain", "Type anything", "Type without a prefix to search apps and commands. An empty bar lists your recent picks. The last rows search files, the web or ask.", []),
-        new("find", "/ Open apps and files", "Find apps, files and folders. Enter opens one, Ctrl+Enter shows it in the file manager.", ["/", "Enter", "Ctrl+Enter"]),
-        new("commands", "> Commands", "Lock the screen, end a process, free a port. Type lock, then press Enter to run it.", [">", "Enter"]),
-        new("calc", "= Calc", "Math, units, currency and time zones. Type 5 km to mi, then press Enter to copy the answer.", ["=", "Enter"]),
-        new("ask", "? Ask", "Ask your own AI. Ctrl+T switches the model, Shift+Tab the effort, Enter asks. Nothing is sent from this tour.", ["?", "Ctrl+T", "Shift+Tab", "Enter"]),
-        new("explain", "Explain this", "Select text in any app, then press the Explain hotkey. You see the captured text before anything is sent. X11 only.", [], TourHotkey.Explain),
-        new("snip", "Snip the screen", "Drag over any part of the screen. Translate (Ctrl+Alt+Shift+T) and Ask about this snip (Ctrl+Alt+A) use your own provider. Change the keys in Settings > Snip.", []),
-        new("around", "Getting around", "Backspace on an empty bar leaves a mode. Ctrl+Tab and Ctrl+Shift+Tab switch mode tabs. Ctrl+1 jumps to Open. F1 lists every shortcut and Esc steps back: close, clear, hide.", ["Backspace", "Ctrl+1", "F1"]),
-        new("themes", "Themes", "In the bar, > theme opens a quick pick and the bar restyles on the spot. Settings > Appearance has more.", []),
-        new("done", "You are set", "Press the hotkey any time and pick a prefix. Find this tour again in Settings > General.", ["/", ">", "=", "?"]),
-    ];
+    /// <summary>The tour, in order. The Ask and mode-tab steps name the keys as they are bound now.</summary>
+    public static IReadOnlyList<TourStep> Steps => BuildSteps();
+
+    private static List<TourStep> BuildSteps()
+    {
+        var model = Shortcuts.KeysOf("model") ?? "Ctrl+T";
+        var effort = Shortcuts.KeysOf("effort") ?? "Shift+Tab";
+        var tabPrev = Shortcuts.KeysOf("tabPrev") ?? "Ctrl+Shift+Tab";
+        return
+        [
+            new("open", "Open the bar", "Press your hotkey from anywhere and the bar appears. Try it once the tour is over.", [], TourHotkey.Launcher),
+            new("plain", "Type anything", "Type without a prefix to search apps and commands. An empty bar lists your recent picks. The last rows search files, the web or ask.", []),
+            new("find", "/ Open apps and files", "Find apps, files and folders. Enter opens one, Ctrl+Enter shows it in the file manager.", ["/", "Enter", "Ctrl+Enter"]),
+            new("commands", "> Commands", "Lock the screen, end a process, free a port. Type lock, then press Enter to run it.", [">", "Enter"]),
+            new("calc", "= Calc", "Math, units, currency and time zones. Type 5 km to mi, then press Enter to copy the answer.", ["=", "Enter"]),
+            new("ask", "? Ask", $"Ask your own AI. {model} switches the model, {effort} the effort, Enter asks. Nothing is sent from this tour.", ["?", model, effort, "Enter"]),
+            new("explain", "Explain this", "Select text in any app, then press the Explain hotkey. You see the captured text before anything is sent. X11 only.", [], TourHotkey.Explain),
+            new("snip", "Snip the screen", "Copy text (Alt+Shift+T, with tesseract installed) reads text on screen, offline. Screenshot (Alt+Shift+S) copies and saves an image. Copy colour (Alt+Shift+C) copies a pixel's colour. Record (Alt+Shift+R, with ffmpeg on X11 or GStreamer on Wayland) records the screen. The AI functions are optional and off. Change the keys in Settings > Snip.", ["Alt+Shift+T", "Alt+Shift+S", "Alt+Shift+C", "Alt+Shift+R"]),
+            new("around", "Getting around", $"Backspace on an empty bar leaves a mode. Ctrl+Tab and {tabPrev} switch mode tabs. Ctrl+1 jumps to Open. F1 lists every shortcut and Esc steps back: close, clear, hide.", ["Backspace", "Ctrl+1", "F1"]),
+            new("themes", "Themes", "In the bar, > theme opens a quick pick and the bar restyles on the spot. Settings > Appearance has more.", []),
+            new("done", "You are set", "Press the hotkey any time and pick a prefix. Find this tour again in Settings > General.", ["/", ">", "=", "?"]),
+        ];
+    }
 
     /// <summary>The step after <paramref name="step"/>; null when it was the last (the tour ends).</summary>
     public static int? Next(int step) => step >= Steps.Count - 1 ? null : step + 1;

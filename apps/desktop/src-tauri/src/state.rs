@@ -1003,6 +1003,10 @@ pub fn start(app: &AppHandle) {
         }
         crate::commands::providers::refresh_stale(&models_state).await;
     });
+    let (identifier, folder_state) = (app.config().identifier.clone(), state.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::commands::snip_files::import_installer_folder(&folder_state, &identifier);
+    });
     let (themes_app, themes_state) = (app.clone(), state.clone());
     tauri::async_runtime::spawn(async move {
         crate::commands::themes::load_imported(&themes_app, themes_state).await;

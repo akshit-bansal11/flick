@@ -256,6 +256,17 @@ internal static class Kit
         return box;
     }
 
+    /// <summary>A multi-line text field named <paramref name="label"/>, such as a prompt; Enter adds a line.</summary>
+    public static TextBox Area(Look look, string text, string label, string? placeholder = null)
+    {
+        var box = Field(look, text, label, placeholder);
+        box.AcceptsReturn = true;
+        box.TextWrapping = TextWrapping.Wrap;
+        box.MinHeight = ControlHeight * 3;
+        box.VerticalContentAlignment = VerticalAlignment.Top;
+        return box;
+    }
+
     /// <summary>A labelled field with its own Save button, which shows only once the text differs (<c>Field</c> of Integrations.tsx).</summary>
     public static Control SavedField(Look look, string label, string value, Action<string> save, string? help = null, bool mono = true, string? placeholder = null)
     {
@@ -393,6 +404,7 @@ internal static class Kit
             SettingsPage.Prefixes => "M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM14.5 7l-5 10",
             SettingsPage.Snip => "M7 3v14h14M3 7h14v14",
             SettingsPage.Providers => "M12 3l2 7l7 2l-7 2l-2 7l-2-7l-7-2l7-2z",
+            SettingsPage.Models => "M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5",
             SettingsPage.Engine => "M6 3v18M6 12h6l6-6M12 12l6 6",
             SettingsPage.Integrations => "M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4",
             _ => "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 11v6M12 7v1",

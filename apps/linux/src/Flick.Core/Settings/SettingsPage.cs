@@ -18,6 +18,9 @@ internal enum SettingsPage
     /// <summary>AI providers and their keys.</summary>
     Providers,
 
+    /// <summary>The model of each job: Ask, Translate and Snip, with the Ask keys.</summary>
+    Models,
+
     /// <summary>Decision engines.</summary>
     Engine,
 
@@ -42,6 +45,7 @@ internal static class SettingsPages
         SettingsPage.Prefixes => "prefixes",
         SettingsPage.Snip => "snip",
         SettingsPage.Providers => "providers",
+        SettingsPage.Models => "models",
         SettingsPage.Engine => "engine",
         SettingsPage.Integrations => "integrations",
         _ => "about",
@@ -55,6 +59,7 @@ internal static class SettingsPages
         SettingsPage.Prefixes => "Prefixes",
         SettingsPage.Snip => "Snip",
         SettingsPage.Providers => "Providers",
+        SettingsPage.Models => "Models",
         SettingsPage.Engine => "Decision engine",
         SettingsPage.Integrations => "Integrations",
         _ => "About",
@@ -64,7 +69,7 @@ internal static class SettingsPages
     public static string? Group(this SettingsPage page) => page switch
     {
         SettingsPage.General or SettingsPage.Appearance or SettingsPage.Prefixes or SettingsPage.Snip => "Launcher",
-        SettingsPage.Providers or SettingsPage.Engine => "AI",
+        SettingsPage.Providers or SettingsPage.Models or SettingsPage.Engine => "AI",
         SettingsPage.Integrations => "Connect",
         _ => null,
     };

@@ -75,6 +75,11 @@ pub enum FieldKind {
         /// Columns of each row.
         columns: Vec<Column>,
     },
+    /// Multi-line text, such as a prompt; at most [`MAX_LONG_TEXT`] characters.
+    LongText {
+        /// Placeholder text.
+        placeholder: String,
+    },
     /// Folder or file path.
     Path,
     /// Secret entered through the Add-key flow; never stored in config.
@@ -84,6 +89,9 @@ pub enum FieldKind {
         name_template: String,
     },
 }
+
+/// Longest [`FieldKind::LongText`] value, in characters.
+pub const MAX_LONG_TEXT: usize = 4000;
 
 fn bad(key: &str, why: &str) -> FeatureError {
     FeatureError::Options(format!("{key}: {why}"))
@@ -105,6 +113,13 @@ fn check(f: &Field, v: &toml::Value) -> Result<(), FeatureError> {
             Ok(())
         }
         FieldKind::Text { .. } | FieldKind::Path if !v.is_str() => Err(bad(k, "expected text")),
+        FieldKind::LongText { .. } => match v.as_str() {
+            None => Err(bad(k, "expected text")),
+            Some(s) if s.chars().count() > MAX_LONG_TEXT => {
+                Err(bad(k, &format!("at most {MAX_LONG_TEXT} characters")))
+            }
+            Some(_) => Ok(()),
+        },
         FieldKind::Select { options } => match v.as_str() {
             Some(s) if options.iter().any(|o| o == s) => Ok(()),
             _ => Err(bad(k, "not one of the allowed values")),
@@ -185,6 +200,14 @@ mod tests {
         assert_eq!(v["fields"][0]["kind"]["min"], 1.0);
         assert_eq!(v["fields"][1]["kind"]["type"], "secret");
         assert_eq!(v["fields"][1]["kind"]["nameTemplate"], "x/{id}");
+        let long = serde_json::to_value(FieldKind::LongText {
+            placeholder: "p".into(),
+        })
+        .unwrap();
+        assert_eq!(
+            long,
+            serde_json::json!({ "type": "longText", "placeholder": "p" })
+        );
     }
 
     #[test]

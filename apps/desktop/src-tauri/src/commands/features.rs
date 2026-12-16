@@ -168,12 +168,15 @@ pub async fn set_feature_options(
     Ok(v)
 }
 
-/// Re-binds the Snip hotkeys to the saved options. The change is saved; a registration problem
-/// is already logged and emitted as `hotkey://conflict`.
+/// Re-binds the Snip hotkeys to the saved options and stops a recording whose function is off. The
+/// change is saved; a registration problem is already logged and emitted as `hotkey://conflict`.
 fn sync_snip(app: &AppHandle, state: &AppState) {
     let opts = SnipOptions::from_config(&state.config.load());
     if let Err(err) = crate::hotkey::sync_snip(app, &opts) {
         tracing::warn!(%err, "snip hotkey sync failed");
+    }
+    if crate::recording::recording_kind().is_some_and(|k| !opts.enabled(k)) {
+        crate::recording::stop_with(app, crate::recording::Stop::Off);
     }
 }
 

@@ -1,53 +1,84 @@
 # Snip
 
-Select an area of your screen and Flick reads it. Copy the text, translate it, ask a question about it, or pick a colour from it. Copy text is offline and on by default. Translate and Ask need an AI provider.
+Capture part of your screen and do something with it: copy its text, take a screenshot, copy a colour, or record the screen. Each of these is a function with its own on/off switch and hotkey. Three more functions send what you capture to an AI model. They are separate and off by default.
 
-## Modes and hotkeys
+## Functions and hotkeys
 
-| Mode | Default hotkey | What it does | Needs |
-| --- | --- | --- | --- |
-| Copy text | `Ctrl+Alt+C` | Reads the text in the area and copies it | Nothing. Works offline. |
-| Translate | `Ctrl+Alt+T` | Reads the text and shows the original with a natural and a literal translation into your target language (English by default), each with its own Copy | An AI provider |
-| Ask about this snip | `Ctrl+Alt+A` | Opens the bar in Ask with the snip attached | An AI provider |
-| Pick colour | none | A loupe shows the pixels under the cursor; Enter copies the hex. The card shows hex, rgb and oklch. | Nothing |
+| Function | Default hotkey | What it does |
+| --- | --- | --- |
+| Copy text | `Alt+Shift+T` | Reads the text in the area with the OCR built into Windows, offline, and copies it. |
+| Screenshot | `Alt+Shift+S` | Copies the area to the clipboard and saves it to the capture folder. |
+| Copy colour | `Alt+Shift+C` | Click a pixel to copy its colour. |
+| Record | `Alt+Shift+R` | Records the area to the capture folder. |
+| Screenshot to AI | `Alt+Shift+A` | Sends the image to an AI model. Off by default. |
+| Text to AI | none | Reads the text on this PC, then sends that text to an AI model. Off by default. |
+| Recording to AI | none | Records, then sends the recording to an AI model. Off by default. |
 
-Every hotkey can be changed in Settings, Snip. Settings shows a clash between two bindings (including the launcher and Explain this hotkeys) and refuses to save it. Pick colour has no default hotkey: open the bar, type `>` and choose it.
+Change or clear any hotkey in Settings > Snip. An empty hotkey means none; the function still has a row in Commands (`>`). Settings shows a clash between two bindings, including the launcher and Explain this hotkeys, and refuses to save it.
 
-## How to use it
+## Areas
 
-1. Press a Snip hotkey. Flick captures the monitor under your cursor and dims it.
-2. Select the area. Drag with the mouse, or use the keyboard:
-   - `Arrow keys` move the selection 8 px; with `Ctrl`, 1 px.
-   - `Shift+Arrow keys` resize it.
-   - `Tab` changes mode.
-   - `Enter` snips. With no selection yet it snips a centred rectangle covering half of the screen.
-   - `Esc` cancels and closes the overlay.
-3. A result card appears next to the selection. Press `Esc` to close it.
+Screenshot, Record and the AI functions each have an Area setting:
 
-Every card has Copy image and Save PNG. Save PNG writes to the folder set in Settings, Snip.
+- **Rectangle:** drag over the screen.
+- **Window:** pick a window. `Tab` switches between Rectangle and Window in the overlay.
+- **Screen:** the whole monitor under the cursor, with no overlay.
 
-## Offline text recognition
+A window screenshot shows whatever covers the window. A window recording shows only that window, even when something covers it.
 
-Copy text uses the text recognition built into Windows. It runs on your machine and sends nothing anywhere. It reads the languages you have installed in Windows. If none is installed, Flick says so and links to Settings, Time and language, Language and region, where you can add one.
+In the overlay, the arrow keys move the selection 8 px (`Ctrl` for 1 px), `Shift+Arrow keys` resize it, `Enter` captures and `Esc` cancels. With no selection, `Enter` takes a centred rectangle that covers half of the screen.
 
-If a snip finds no text, try a larger area or zoom the source in first.
+## Screenshot
+
+The image goes to the clipboard and to the capture folder as `shot-YYYYMMDD-HHMMSS.<ext>`. Formats: PNG (default), JPEG, WebP and BMP. JPEG quality is 1 to 100 (default 90). WebP is saved lossless, so the quality setting does not apply to it. The clipboard always gets the image itself.
+
+## Copy colour
+
+Formats: hex (default, for example `#1E90FF`), rgb and oklch.
+
+## Record
+
+- Area: Rectangle (default), Window or Screen. There is no length limit.
+- Sound: none (default), mic (the default microphone), system (what your speakers play) or both. Without the device, the recording does not start.
+- Format: MP4 with H.264 (default), MP4 with HEVC (smaller; needs an HEVC encoder on this PC) or WMV.
+- Stop with the hotkey, `Esc` or a left click on the tray icon.
+- The file is named `rec-YYYYMMDD-HHMMSS.<ext>` and is written while you record, so a crash or power cut keeps what was recorded up to then.
+
+## Capture folder
+
+Screenshots and recordings go to one folder. The installer asks for it. The default is `Pictures\Flick`. Change it any time in Settings > Snip. If the folder is inside the Flick install folder, the uninstaller can delete it with Flick, and Settings warns about this. Pick a folder outside it.
+
+## AI functions
+
+Turn them on in Settings > Snip. Each function has an editable prompt. `{language}` in a prompt becomes the "Translate into" language (English by default).
+
+- **Text and screenshot** default to translating what was captured. The result shows next to the original.
+- **Screenshot to AI** sends the image at full size.
+- **Text to AI** reads the text on your PC and sends only the text. Text that looks like a secret is never sent.
+- **Recording to AI** records like Record, always as MP4 with H.264, and sends the whole recording as recorded. It is sent only after you stop the recording yourself. A video cannot be checked for secrets.
+- Each function uses the model picked for its role (Text, Image, Video) in Settings > Models. Nothing is sent until you run the function.
+
+No model is bundled and no key is shipped. See [Security](../../SECURITY.md) for how keys are stored.
+
+## Models
+
+Settings > Providers adds a provider. Gemini and Groq are presets next to Anthropic, OpenAI, OpenRouter, Ollama, LM Studio and Custom. Flick asks each provider for its model list and fills in what the list does not report (images, video, effort levels, prices) from a built-in catalog. Where both know a fact, the provider's answer wins. A fact that could not be checked is left blank, not guessed.
+
+Settings > Models has one picker per role: Ask, Translate, Snip text, Snip image and Snip video. Auto uses the cheapest model that can do the job (a role that needs images only considers models that take images). A model you pick yourself stays pinned and has no fallback. `?` (Ask) and `?=` (Translate) appear in the bar only after you add a provider.
+
+The Ask keys are on the Models page and can be rebound: `Ctrl+T` next model, `Shift+Tab` next effort, `Ctrl+Shift+Tab` previous mode tab.
 
 ## What leaves your machine
 
-- Copy text and Pick colour never send anything.
-- Translate sends the recognised text to the provider you set up, or the image when that model can read images and "Send as text only" is off. Nothing is sent before you start it.
-- Ask about this snip shows the snip size and the recognised text in the bar first. Nothing is sent until you press `Enter`.
-- If the text looks like a secret or an API key, Flick blocks the send and says why. Snip a smaller area.
-- A model that cannot read images gets the recognised text instead of the image, and the card says so.
-- Keys are stored in Windows Credential Manager and are never shown in the interface. See [Security](../../SECURITY.md).
+- Copy text, Screenshot, Copy colour and Record never send anything.
+- The AI functions send only what is described above, only when you run them, to the provider you set up.
+- Keys are stored in Windows Credential Manager and never shown in the interface.
 
-The screen capture stays inside the Flick process. The overlay window draws a dim layer over your live desktop and only sends back the rectangle you chose.
-
-Protected video (some streaming apps) captures as black. Flick tells you; pause the video or use a screenshot instead.
+The screen capture stays inside the Flick process. Protected video (some streaming apps) captures as black.
 
 ## Turning it off
 
-Snip is a feature module. Turn it off in Settings, Snip and its hotkeys are released and nothing is held in memory.
+Snip is a feature module. Turn it off in Settings > Snip and its hotkeys are released and nothing is held in memory. Turn a single function off to release only its hotkey.
 
 ## Moving from Snipslate
 
@@ -55,6 +86,6 @@ Snip replaces the separate Snipslate app. On first run, Flick reads `%APPDATA%\S
 
 ## Limits
 
-- Windows only.
-- Recognition quality depends on the installed Windows language packs and on how legible the text is.
+- Windows only for now.
+- Recognition quality depends on the installed Windows language packs and on how legible the text is. If none is installed, Flick says so.
 - Secret detection is a heuristic. It can miss a secret or block harmless text.

@@ -74,6 +74,7 @@ export function Tour({ onDone }: Props) {
             <button type="button" className="tour-link" onClick={t.saveTheme}>
               {t.themeSaved ? "Saved" : "Use this theme"}
             </button>
+            {t.themeError && <p role="alert">Could not save the theme.</p>}
           </fieldset>
         )}
         {def.id === "done" && (

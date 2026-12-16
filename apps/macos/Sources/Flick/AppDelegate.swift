@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var tray: TrayPanel?
     private var hotkey: CarbonHotkey?
     private var explainHotkey: CarbonHotkey?
+    private var recording: Recording?
     private var snip: SnipOverlay?
     private var snipHotkeys: [CarbonHotkey] = []
     private var config: ConfigBox?
@@ -77,7 +78,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } catch {
             Log.error("the store could not be opened; usage history is off: \(error)")
         }
-        let providers = ProviderSetup(store: store)
+        let providers = ProviderSetup(store: store, models: ModelStore(file: paths.models))
+        let configFile = paths.config
+        let refresher = providers.refresher(
+            config: config,
+            persist: { saved in
+                saved.saveInOrder(to: configFile) { error in
+                    if let error {
+                        Log.error("could not save the config: \(error)")
+                    }
+                }
+            },
+            finished: { [weak self] id, error in
+                Task { @MainActor in self?.settingsModel?.modelsRefreshed(id, error) }
+            })
         // Spotify and YouTube calls run only from the media feature's Enter and the Settings buttons.
         let spotify = SpotifyClient(transport: HttpTransport(), secrets: providers.secrets, config: config)
         let features = Registry()
@@ -87,13 +101,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             providers: providers)
         self.controller = controller
         registerExplainHotkey(config.current.general.explainHotkey)
-        let overlay = SnipOverlay(palette: palette, jobs: SnipJobs(config: config, providers: providers))
-        overlay.attach = { [weak controller] attachment in controller?.attachSnip(attachment) }
+        let recording = Recording(config: config, palette: palette) { [weak self] tip in
+            self?.statusItem?.button?.toolTip = tip ?? Brand.displayName
+            self?.tray?.setRecording(tip != nil)
+        }
+        self.recording = recording
+        let ai = SnipAI(
+            config: config, providers: providers,
+            snipRunning: {
+                features.get("snip") != nil && (config.current.features["snip"]?["enabled"]?.bool ?? true)
+            })
+        let overlay = SnipOverlay(palette: palette, jobs: SnipJobs(config: config, ai: ai), recording: recording)
+        recording.onRecorded = { [weak overlay] file, upload in
+            overlay?.sendVideo(file, upload: upload)
+        }
         overlay.notice = { [weak controller] message in controller?.notice(message) }
-        overlay.openProviders = { [weak self] in self?.settings?.show(section: "providers") }
+        overlay.openSettings = { [weak self] section in self?.settings?.show(section: section) }
         snip = overlay
-        registerSnipHotkeys(SnipOptions(config.current.features["snip"] ?? TomlTable()), features: features)
-        let starter = SnipStart { [weak overlay] mode in await overlay?.start(mode) }
+        registerSnipHotkeys(config.current, features: features)
+        let starter = SnipStart { [weak overlay] fn in await overlay?.start(fn) }
         let context = FeatureCtx(config: config, store: store, events: DiscardEvents(), tasks: tasks)
         let model = SettingsModel(
             config: config, registry: features, context: context, vault: providers.secrets, themes: themes,
@@ -101,6 +127,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.applied = { [weak self] saved in self?.apply(saved) }
         model.bindHotkey = { [weak self] id, combo in self?.bindHotkey(id, combo) }
         model.spotify = spotify
+        model.models = providers.models
+        model.refresher = refresher
         settings = SettingsWindowController(model: model, palette: palette)
         settingsModel = model
         let onboarding = OnboardingController(model: model, palette: palette) { [weak self] in self?.bar?.toggle() }
@@ -112,23 +140,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 in: features, paths: paths, providers: providers, spotify: spotify, snip: starter)
             await features.applyConfig(config.current, context)
             controller.featuresStarted()
+            refresher.refreshStale()
         }
         return controller
     }
 
-    /// The Snip hotkeys, ids 3 to 7 in field order. Each acts only while the Snip feature runs.
-    private func registerSnipHotkeys(_ options: SnipOptions, features: Registry) {
+    /// The Snip hotkeys a config binds: none while Snip is off, else one per function that is on and has a key.
+    private static func snipBindings(_ config: Config) -> [(fn: SnipFn, accelerator: String)] {
+        config.features["snip"]?["enabled"]?.bool ?? true ? SnipOptions(config).hotkeys : []
+    }
+
+    /// `snipBindings` as text, to tell whether a save changed them.
+    private static func snipKeys(_ config: Config) -> [String] {
+        snipBindings(config).map { "\($0.fn.rawValue)=\($0.accelerator)" }
+    }
+
+    /// The Snip hotkeys, ids 3 and up in `SnipFn` order (a fixed id per function). The old ones are released first;
+    /// none is bound while Snip is off, and each acts only while the feature runs.
+    private func registerSnipHotkeys(_ config: Config, features: Registry) {
         snipHotkeys = []
-        for (index, hotkey) in options.hotkeys.enumerated() where !hotkey.accelerator.isEmpty {
-            let mode = hotkey.mode
-            let registered = CarbonHotkey(accelerator: hotkey.accelerator, id: UInt32(3 + index)) { [weak self] in
+        for hotkey in AppDelegate.snipBindings(config) {
+            let fn = hotkey.fn
+            let id = UInt32(3 + (SnipFn.allCases.firstIndex(of: fn) ?? 0))
+            let registered = CarbonHotkey(accelerator: hotkey.accelerator, id: id) { [weak self] in
                 guard features.get("snip") != nil else { return }
-                self?.snip?.start(mode)
+                self?.snip?.start(fn)
             }
             if let registered {
                 snipHotkeys.append(registered)
             } else {
-                Log.error("could not register \(hotkey.accelerator) for Snip \(mode.label)")
+                Log.error("could not register \(hotkey.accelerator) for Snip \(fn.label)")
             }
         }
     }
@@ -143,6 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return false
         }
         hotkey = next
+        tray?.setHotkey(accelerator)
         return true
     }
 
@@ -183,24 +225,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if before?.general.explainHotkey != saved.general.explainHotkey {
             registerExplainHotkey(saved.general.explainHotkey)
         }
-        let snipOptions = SnipOptions(saved.features["snip"] ?? TomlTable())
-        let keys: (Config) -> [String] = { config in
-            SnipOptions(config.features["snip"] ?? TomlTable()).hotkeys.map { $0.accelerator }
+        if before.map(AppDelegate.snipKeys) != AppDelegate.snipKeys(saved), let features {
+            registerSnipHotkeys(saved, features: features)
         }
-        if before.map(keys) != keys(saved), let features {
-            registerSnipHotkeys(snipOptions, features: features)
-        }
+        recording?.syncConfig(saved)
         if before?.appearance != saved.appearance {
             refreshTheme()
         }
         controller?.featuresStarted()
     }
 
-    /// Stops every feature and closes the store before the app quits, so nothing is left running or unwritten.
+    /// Stops any active recording, every feature and the store before quitting, so nothing is left unwritten.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let features else { return .terminateNow }
+        guard features != nil || recording?.isRecording == true else { return .terminateNow }
         Task {
-            await features.stopAll()
+            await recording?.stop(.off)
+            await features?.stopAll()
             await tasks.shutdown()
             store?.shutdown()
             NSApp.reply(toApplicationShouldTerminate: true)
@@ -211,6 +251,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func installStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.image = NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: Brand.displayName)
+        item.button?.setAccessibilityLabel(Brand.displayName)
+        item.button?.toolTip = Brand.displayName
         item.button?.target = self
         item.button?.action = #selector(statusItemClicked)
         statusItem = item
@@ -234,12 +276,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         bar?.apply(palette)
         tray?.apply(palette)
         snip?.apply(palette)
+        recording?.apply(palette)
         settings?.apply(palette)
         onboarding?.apply(palette)
     }
 
     private func run(_ action: TrayAction) {
         switch action {
+        case .stopRecording: recording?.stopFromUser()
         case .open: openBar()
         case .quit: NSApp.terminate(nil)
         case .settings: settings?.show(section: nil)

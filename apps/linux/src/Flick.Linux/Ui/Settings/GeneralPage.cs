@@ -27,7 +27,7 @@ internal static class GeneralPage
                 Kit.Row(look, "Launch at login", "Starts in the tray when you log in.", controls: [startup]),
                 Kit.Row(look, "Check for updates", "Once a day, asks GitHub whether a newer release exists. Nothing else is sent.", controls:
                 [
-                    Kit.Switch(look, "Check for updates", config.General.CheckUpdates, on => context.Edit(c => c.General.CheckUpdates = on)),
+                    Kit.Switch(look, "Check for updates", config.General.CheckUpdates, on => context.Edit(c => c.General.CheckUpdates = on, SettingsChange.Updates)),
                 ]),
             ]),
             Kit.Section(look, "Find", "Find watches these folders. Changes restart the file index.",
@@ -51,9 +51,9 @@ internal static class GeneralPage
 
     /// <summary>
     /// A hotkey row: the shortcut, Change (records keys, checks them, then saves), and on Wayland the reason the desktop must bind it.
-    /// Snip hotkeys may also be cleared.
+    /// Snip hotkeys may also be cleared, and name their own Wayland hint.
     /// </summary>
-    public static Control HotkeyRow(PageContext context, HotkeyBinding binding, string description, bool clearable = false)
+    public static Control HotkeyRow(PageContext context, HotkeyBinding binding, string description, bool clearable = false, string? onWayland = null)
     {
         var look = context.Look;
         var wayland = !Session.Hotkey(Session.Current).IsAvailable;
@@ -77,7 +77,7 @@ internal static class GeneralPage
         }
 
         var label = char.ToUpperInvariant(binding.Label[0]) + binding.Label[1..];
-        return Kit.Row(look, label, wayland ? description + " " + Session.HotkeyOnWayland : description, Kit.Mono(text, look), controls);
+        return Kit.Row(look, label, wayland ? description + " " + (onWayland ?? Session.HotkeyOnWayland) : description, Kit.Mono(text, look), controls);
     }
 
     private static void SetStartup(PageContext context, bool on)

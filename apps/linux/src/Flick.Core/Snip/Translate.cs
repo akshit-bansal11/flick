@@ -18,7 +18,7 @@ internal sealed record SnipTranslation(string Strict, string Conversational, str
 }
 
 /// <summary>What the translate card shows (<c>TranslateResult</c> of the Windows shell).</summary>
-/// <param name="Source">The model's transcription of the snip (Linux has no OCR text to show instead).</param>
+/// <param name="Source">The text that was translated.</param>
 /// <param name="SourceLanguage">English name of the source language; empty if unknown.</param>
 /// <param name="Target">The target language.</param>
 /// <param name="Strict">Literal rendering.</param>
@@ -28,9 +28,8 @@ internal sealed record SnipTranslation(string Strict, string Conversational, str
 internal sealed record SnipTranslated(string Source, string SourceLanguage, string Target, string Strict, string Conversational, string Provider, string Model);
 
 /// <summary>
-/// The translation prompt and a tolerant parser for the model's reply, copied from <c>crates/snip/src/translate.rs</c>, and the request
-/// and reply handling of <c>snip_translate</c> in the Windows shell. Linux sends the image only: there is no OCR text, so the user turn
-/// holds the empty <c>&lt;snip&gt;</c> block Windows sends when it sends the image alone.
+/// The translation prompt and a tolerant parser for the model's reply, copied from <c>crates/snip/src/translate.rs</c>, and the reply
+/// handling Windows shares between Snip and typed Translate. Linux uses it for typed Translate (<c>?=</c>).
 /// </summary>
 internal static class SnipTranslate
 {
@@ -69,9 +68,17 @@ internal static class SnipTranslate
     /// <summary>Text wrapped so the model treats it as content.</summary>
     public static string Block(string text) => "<snip>\n" + text + "\n</snip>";
 
-    /// <summary>The request: the instructions as the system prompt and one user turn with the image (and the empty text block).</summary>
-    public static ChatRequest Request(PngImage image, string lang) =>
-        new([new ChatMessage(ChatRole.User, Block(string.Empty), [image])], null, MaxTokens, Instructions(lang));
+    /// <summary>The status line while a translation runs.</summary>
+    public const string Translating = "Translating…";
+
+    /// <summary>Where the original goes when the model gave no transcription.</summary>
+    public const string ReadFromImage = "Read from the image.";
+
+    /// <summary>The disclosure under a translation (UX-09): AI generated, the provider and the model.</summary>
+    public static string Disclosure(SnipTranslated t) => t.Model.Length == 0 ? "AI generated · " + t.Provider : "AI generated · " + t.Provider + " · " + t.Model;
+
+    /// <summary>The Original section's heading.</summary>
+    public static string OriginalTitle(SnipTranslated t) => t.SourceLanguage.Length == 0 ? "Original" : "Original · " + t.SourceLanguage;
 
     /// <summary>Tolerant: models wrap JSON in fences or prose. Anything unparseable is shown as is, so the user still sees the reply.</summary>
     public static SnipTranslation Parse(string reply)
@@ -112,9 +119,8 @@ internal static class SnipTranslate
 
     /// <summary>
     /// The card's result from one request's hub events (<c>run_translate</c>, shared by Snip and typed Translate), or why there is none. A
-    /// stream with no <c>done</c> was stopped. For a snip, a <c>text_only</c> event means the model dropped the image, and Linux has no
-    /// text to send instead, so that is an error. <paramref name="typed"/> is the text of a typed translation: it sent no image, and it is
-    /// the result's source.
+    /// stream with no <c>done</c> was stopped. <paramref name="typed"/> is the text of a typed translation, and the
+    /// result's source.
     /// </summary>
     public static SnipError? Finish(IReadOnlyList<HubEvent> events, string target, out SnipTranslated? result, string? typed = null)
     {
@@ -133,8 +139,6 @@ internal static class SnipTranslate
                     (provider, model) = (fallback.To, string.Empty);
                     lastReason = fallback.Reason;
                     break;
-                case HubEvent.TextOnly when typed is null:
-                    return SnipError.NoVision;
                 case HubEvent.Delta delta:
                     reply.Append(delta.Text);
                     break;

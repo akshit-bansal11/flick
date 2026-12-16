@@ -44,8 +44,6 @@ public struct SnipTranslated: Equatable, Sendable {
     public var provider = ""
     /// Model that answered; empty after a fallback until known.
     public var model = ""
-    /// True when only text was sent (the setting, or a model that does not read images).
-    public var textOnly = false
 
     /// An empty result.
     public init() {}
@@ -154,34 +152,14 @@ public enum SnipTranslate {
             strict: strict, conversational: conversational, original: parts[2], sourceLanguage: parts[3])
     }
 
-    /// The text to send after OCR, or why nothing is sent (`snip_translate`): `ocr` is `nil` when recognition failed.
-    /// With the image attached the model can read what OCR could not, but then nothing checked it for secrets, so
-    /// that goes only with `force`. Secret-looking text is never sent.
-    public static func checked(ocr: String?, hasImage: Bool, force: Bool) -> Result<String, SnipError> {
-        guard let ocr else {
-            if hasImage && force {
-                return .success("")
-            }
-            return .failure(hasImage ? .unchecked : .ocrFailed)
-        }
-        if !hasImage && ocr.isEmpty {
-            return .failure(.noText)
-        }
-        if SecretDetector.looksSecret(ocr) != nil {
-            return .failure(.secretBlocked)
-        }
-        return .success(ocr)
-    }
-
     /// The card's result from one request's hub events (`run_translate`): `source` is the checked text sent (empty
     /// when only the image went), so the model's transcription fills it. A stream with no `done` was stopped.
     public static func finish(
-        _ events: [HubEvent], source: String, target: String, textOnly: Bool
+        _ events: [HubEvent], source: String, target: String
     ) -> Result<SnipTranslated, SnipError> {
         var out = SnipTranslated()
         out.source = source
         out.target = target
-        out.textOnly = textOnly
         var reply = ""
         var lastReason: String?
         var done = false
@@ -191,7 +169,6 @@ public enum SnipTranslate {
             case .fallback(_, let to, let reason):
                 (out.provider, out.model) = (to, "")
                 lastReason = reason
-            case .textOnly: out.textOnly = true
             case .thinking: break
             case .delta(let text): reply += text
             case .done(let provider):

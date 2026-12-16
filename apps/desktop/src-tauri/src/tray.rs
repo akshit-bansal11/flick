@@ -23,7 +23,7 @@ pub fn show_launcher(app: &AppHandle, reason: &str) {
 /// (rendered by the launcher window, see `window::show_menu`).
 pub fn setup(app: &tauri::App) -> anyhow::Result<()> {
     crate::update::init(app);
-    let mut builder = TrayIconBuilder::new()
+    let mut builder = TrayIconBuilder::with_id(crate::recording::TRAY_ID)
         .tooltip(app.package_info().name.clone())
         .on_tray_icon_event(|tray, event| {
             let TrayIconEvent::Click {
@@ -36,6 +36,9 @@ pub fn setup(app: &tauri::App) -> anyhow::Result<()> {
                 return;
             };
             match button {
+                MouseButton::Left if crate::recording::is_recording() => {
+                    crate::recording::stop(tray.app_handle());
+                }
                 MouseButton::Left => show_launcher(tray.app_handle(), "tray"),
                 MouseButton::Right => window::show_menu(tray.app_handle(), position),
                 MouseButton::Middle => {}
@@ -51,6 +54,7 @@ pub fn setup(app: &tauri::App) -> anyhow::Result<()> {
 /// Shows Settings (creating it on first use) and optionally navigates to a section.
 pub fn open_settings_window(app: &AppHandle, section: Option<&str>) -> anyhow::Result<()> {
     if let Some(win) = app.get_webview_window(SETTINGS_LABEL) {
+        win.unminimize()?;
         win.show()?;
         win.set_focus()?;
         app.emit_to(

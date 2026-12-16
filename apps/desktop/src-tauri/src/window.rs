@@ -248,9 +248,10 @@ fn show_window(app: &AppHandle, win: &WebviewWindow, reason: &str, t0: Instant) 
     strip_caption(win);
     sync_frame(app, win);
     let state: State<ShowState> = app.state();
-    let Ok(mut s) = state.inner.lock() else {
-        return;
-    };
+    let mut s = state
+        .inner
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     s.shown_id += 1;
     s.t0 = Some(t0);
     let shown_id = s.shown_id;

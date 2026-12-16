@@ -20,6 +20,7 @@ internal sealed class BarController : IDisposable
     private const string PasteHint = "Copied, press Ctrl+V";
 
     private readonly BarWindow bar;
+    private readonly SettingsStore settings;
     private readonly ConfigBox config;
     private readonly FeatureRegistry registry = new();
     private readonly TaskScope tasks = new();
@@ -33,6 +34,8 @@ internal sealed class BarController : IDisposable
     // Provider calls carry keys: no redirects (ADR-011). No overall timeout: the hub times the first token and Esc cancels.
     private readonly HttpClient providerHttp = new(ProviderHttp.KeyedHandler()) { Timeout = Timeout.InfiniteTimeSpan };
     private readonly AskService ask;
+    private readonly ModelStore models = new(ModelCache.Read, ModelCache.Write);
+    private readonly ModelRefresher refresher;
     private readonly TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private SecretServiceVault? keys;
     private SqliteStore? store;
@@ -51,8 +54,8 @@ internal sealed class BarController : IDisposable
     private CancellationTokenSource? translating;
     private LauncherState state = new();
 
-    /// <summary>Opens the snip overlay in a mode; set by the shell. A Commands row calls it as the bar hides.</summary>
-    public Action<SnipMode>? StartSnip { get; set; }
+    /// <summary>Starts a Snip function; set by the shell. A Commands row calls it as the bar hides.</summary>
+    public Action<SnipFn>? StartSnip { get; set; }
 
     /// <summary>Opens the Settings window at a section (<c>providers</c>, <c>integrations</c>...); set by the shell. Called on the UI thread.</summary>
     public Action<string>? OpenSettings { get; set; }
@@ -75,30 +78,45 @@ internal sealed class BarController : IDisposable
     /// <summary>The store (history), null until it opened.</summary>
     public IStore? Store => store;
 
-    /// <summary>Tells the bar which sources run now; call after a feature or a mode was switched. Ask is a mode, not a feature: it is offered while the config has it on, as on Windows.</summary>
+    /// <summary>The cached model index.</summary>
+    public ModelStore Models => models;
+
+    /// <summary>Called after a model list was fetched, or failed; any thread. Settings redraws on it.</summary>
+    public Action? ModelsChanged
+    {
+        get => refresher.Changed;
+        set => refresher.Changed = value;
+    }
+
+    /// <summary>The error code of each provider whose last list fetch failed.</summary>
+    public IReadOnlyDictionary<string, string> ModelErrors => refresher.Errors;
+
+    /// <summary>Fetches provider <paramref name="id"/>'s model list in the background (a provider just switched on, a key just saved); never twice at once.</summary>
+    public void RefreshModels(string id) => refresher.Spawn(id, stop.Token);
+
+    /// <summary>Tells the bar which sources run now; call after a feature or a mode was switched. Ask is a mode, not a feature: it is offered while the config has it on and a provider is on, as on Windows.</summary>
     public void RefreshSources()
     {
-        IReadOnlyList<string> sources = config.Current.Modes.Query.Enabled ? [.. registry.RunningIds(), "ask"] : registry.RunningIds();
+        var sources = LiveSources.Of(config.Current, registry.RunningIds());
         Post(new LauncherEvent.EnabledSources(sources, (registry.Get("web") as WebFeature)?.FallbackTitle));
     }
 
     /// <summary>Whether the snip hotkeys act: the Snip feature runs.</summary>
     public bool SnipOn => registry.Get("snip") is not null;
 
-    /// <summary>Whether Ask is on, so a snip can be handed to it.</summary>
-    public bool AskOn => config.Current.Modes.Query.Enabled;
-
     /// <summary>The <c>[features.snip]</c> options.</summary>
     public SnipOptions SnipOptions => SnipOptions.From(context.Options("snip"));
 
     /// <summary>Binds to <paramref name="bar"/>. Features start with <see cref="Start"/>.</summary>
-    public BarController(BarWindow bar, ConfigBox config)
+    public BarController(BarWindow bar, SettingsStore settings)
     {
         this.bar = bar;
-        this.config = config;
+        this.settings = settings;
+        config = settings.Box;
         barWindow = bar.TryGetPlatformHandle() is { } handle ? (nuint)handle.Handle : 0;
         context = new FeatureCtx(config, null, new DiscardEvents(), tasks);
-        ask = new AskService(() => config.Current, Hub);
+        refresher = new ModelRefresher(models, settings, FetchModels, Log.Write);
+        ask = new AskService(() => config.Current, Hub, () => models.Current);
         bar.Bind(new BarHandlers(OnText, OnKey, OnClick, OnShown, () => Dispatch(new LauncherEvent.Hidden())));
     }
 
@@ -143,7 +161,7 @@ internal sealed class BarController : IDisposable
             await registry.Register(new DevUtilsFeature()).ConfigureAwait(false);
             await registry.Register(new ExplainFeature(Session.Explain(Session.Current))).ConfigureAwait(false);
             await registry.Register(new FrecencyFeature()).ConfigureAwait(false);
-            await registry.Register(new SnipFeature(Session.Snip(Session.Current), mode => StartSnip?.Invoke(mode))).ConfigureAwait(false);
+            await registry.Register(new SnipFeature(Session.Snip(Session.Current), Session.SnipUnavailable, fn => StartSnip?.Invoke(fn))).ConfigureAwait(false);
             await registry.Register(new WindowsFeature(new X11Windows(), Session.Windows(Session.Current), Log.Write)).ConfigureAwait(false);
             await registry.Register(new ClipboardFeature(new X11ClipboardWatch(barWindow), Session.Clipboard(Session.Current), Log.Write)).ConfigureAwait(false);
             await registry.Register(new EmojiFeature()).ConfigureAwait(false);
@@ -152,6 +170,7 @@ internal sealed class BarController : IDisposable
             await registry.Register(new SnippetsFeature(snippets, ct => Task.Run(() => TextClipboard.Read(Session.Current), ct), log: Log.Write)).ConfigureAwait(false);
             await registry.ApplyConfig(config.Current, context).ConfigureAwait(false);
             RefreshSources();
+            refresher.RefreshStale(id => HasKey(vault, id), stop.Token);
         }
         catch (Exception e) when (e is FeatureException or ObjectDisposedException)
         {
@@ -186,13 +205,6 @@ internal sealed class BarController : IDisposable
         });
     }
 
-    /// <summary>Ask about this snip: the bar opens in Ask with the image attached; it is sent only when the user presses Enter.</summary>
-    public void AskAboutSnip(PngImage image)
-    {
-        bar.Present();
-        Dispatch(new LauncherEvent.Captured(new ExplainCapture(string.Empty, 0, "Snip", false, null) { Image = image }));
-    }
-
     /// <summary>Opens the bar with <paramref name="message"/> as its notice: a snip that could not capture the screen says so here.</summary>
     public void Notify(string message)
     {
@@ -200,7 +212,7 @@ internal sealed class BarController : IDisposable
         Dispatch(new LauncherEvent.ActionFailed(message));
     }
 
-    /// <summary>Sends a snip translation to the user's providers and streams the hub's events; no provider is an error event, nothing is sent.</summary>
+    /// <summary>Sends a typed translation to the user's providers and streams the hub's events; no provider is an error event, nothing is sent.</summary>
     public async Task Translate(ChatRequest request, Action<HubEvent> emit, CancellationToken cancellationToken)
     {
         var hub = Hub(config.Current.Providers);
@@ -211,7 +223,30 @@ internal sealed class BarController : IDisposable
         }
 
         using var both = CancellationTokenSource.CreateLinkedTokenSource(stop.Token, cancellationToken);
-        await hub.Ask(request, null, emit, both.Token).ConfigureAwait(false);
+        await hub.AskAlong(ModelRoute.For(config.Current, models.Current, ModelRole.Translate, null), request, emit, both.Token).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Sends a Snip AI request on <paramref name="role"/>'s model (<c>send</c> of snip_ai.rs) and streams the hub's events. Nothing is sent
+    /// when no provider is on or no model reads the role's media; that is the error returned. Auto is false only for the user's own pick.
+    /// </summary>
+    public async Task<(SnipError? Refused, bool Auto)> AskSnip(ModelRole role, ChatRequest request, Action<HubEvent> emit, CancellationToken cancellationToken)
+    {
+        var hub = Hub(config.Current.Providers);
+        if (hub.IsEmpty)
+        {
+            return (SnipError.NoProvider, false);
+        }
+
+        var route = ModelRoute.For(config.Current, models.Current, role, null);
+        if (SnipAi.Usable(route, role) is { } none)
+        {
+            return (none, false);
+        }
+
+        using var both = CancellationTokenSource.CreateLinkedTokenSource(stop.Token, cancellationToken);
+        await hub.AskAlong(route, request, emit, both.Token).ConfigureAwait(false);
+        return (null, route is not ModelRoute.Pinned);
     }
 
     /// <summary>Stops every feature and what they started.</summary>
@@ -358,8 +393,9 @@ internal sealed class BarController : IDisposable
                 break;
             case LauncherEffect.LoadThinkingModes:
                 var current = config.Current;
-                var modes = Thinking.Modes(current.Providers);
-                Post(new LauncherEvent.ThinkingModesLoaded(modes, Thinking.Selected(current.Modes.Query.ThinkingMode, modes), ProviderRules.ParseEffort(current.Modes.Query.Effort) ?? Thinking.Auto));
+                var index = models.Current;
+                var modes = Thinking.Modes(current, index);
+                Post(new LauncherEvent.ThinkingModesLoaded(modes, Thinking.Selected(current, index, modes), ProviderRules.ParseEffort(current.Modes.Query.Effort) ?? Thinking.Auto));
                 break;
             case LauncherEffect.SetThinkingMode mode:
                 // Kept for this run; the Settings window (M8) owns writing config.toml.
@@ -378,6 +414,20 @@ internal sealed class BarController : IDisposable
         }
     }
 
+    private bool HasKey(ISecretVault vault, string id) => ProviderSettings.HasKey(config.Current, vault, id);
+
+    // One provider's list, read with the key it is bound to; the keyring is needed first.
+    private async Task<IReadOnlyList<ModelInfo>> FetchModels(string id, CancellationToken cancellationToken)
+    {
+        if (Volatile.Read(ref keys) is not { } vault)
+        {
+            throw ProviderException.NoKey(id);
+        }
+
+        var provider = ProviderHub.Create(config.Current, id, vault, providerHttp) ?? throw ProviderException.Network("no valid base URL");
+        return await provider.FetchModels(cancellationToken).ConfigureAwait(false);
+    }
+
     // The enabled providers of the current config; none until the keyring vault exists.
     private ProviderHub Hub(ProvidersConfig providers) =>
         Volatile.Read(ref keys) is { } store ? ProviderHub.FromConfig(providers, store, providerHttp) : new ProviderHub([]);
@@ -390,7 +440,7 @@ internal sealed class BarController : IDisposable
     {
         try
         {
-            await ask.Ask(question.Token, question.Text, question.Attachment, question.Effort, question.ThinkingMode, ev => Post(new LauncherEvent.Ask(question.Token, ev)), stop.Token, question.Image).ConfigureAwait(false);
+            await ask.Ask(question.Token, question.Text, question.Attachment, question.Effort, question.ThinkingMode, ev => Post(new LauncherEvent.Ask(question.Token, ev)), stop.Token).ConfigureAwait(false);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {

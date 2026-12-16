@@ -1,9 +1,11 @@
+import CoreGraphics
 import FlickCore
 import Foundation
 
-/// Runs the system commands: `pmset` for Lock and Sleep, System Events and Finder AppleScript for Restart, Shut
-/// down, Sign out and Empty Trash (they need the Automation permission, which macOS asks for on the first run),
-/// `networksetup` for Wi-Fi, `killall` for Restart Finder.
+/// Runs the system commands: Ctrl+Cmd+Q for Lock (posted the way Paste posts Cmd+V, so it needs Accessibility and no
+/// Automation; without Accessibility the display sleeps and the user is told the Mac is not locked), `pmset` for Sleep,
+/// System Events and Finder AppleScript for Restart, Shut down, Sign out and Empty Trash (they need the Automation
+/// permission, which macOS asks for on the first run), `networksetup` for Wi-Fi, `killall` for Restart Finder.
 struct MacPower: SysExec {
     func available(_ id: String) -> Bool {
         switch id {
@@ -15,7 +17,7 @@ struct MacPower: SysExec {
 
     func run(_ id: String) async throws {
         switch id {
-        case "lock": try await tool("/usr/bin/pmset", ["displaysleepnow"])
+        case "lock": try await lock()
         case "sleep": try await tool("/usr/bin/pmset", ["sleepnow"])
         case "restart": try await script("restart", app: "System Events")
         case "shutdown": try await script("shut down", app: "System Events")
@@ -28,6 +30,20 @@ struct MacPower: SysExec {
         case "bluetooth_off": try Radios.setBluetooth(on: false)
         default: throw SysError.unavailable(id)
         }
+    }
+
+    /// `kVK_ANSI_Q`.
+    private static let keyQ: CGKeyCode = 12
+
+    /// Ctrl+Cmd+Q, the system Lock Screen shortcut. Check-only like Paste: Flick never raises the Accessibility prompt.
+    private func lock() async throws {
+        guard Paste.allowed else {
+            try await tool("/usr/bin/pmset", ["displaysleepnow"])
+            throw SysError.failed(
+                "The display is asleep, but the Mac isn't locked. To lock it, Flick needs Accessibility: "
+                    + "System Settings, Privacy & Security, Accessibility.")
+        }
+        Paste.press(Self.keyQ, flags: [.maskControl, .maskCommand], CGEventSource(stateID: .combinedSessionState))
     }
 
     private func tool(_ path: String, _ arguments: [String]) async throws {

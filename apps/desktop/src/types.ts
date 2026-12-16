@@ -126,8 +126,6 @@ export interface ThinkingModes {
 export type AskEvent =
   | { type: "started"; provider: string; model: string; reasoning?: boolean }
   | { type: "fallback"; from: string; to: string; reason: string }
-  /** Images were dropped: this provider's model does not read them. */
-  | { type: "textonly"; provider: string }
   | { type: "thinking" }
   | { type: "delta"; text: string }
   | { type: "done"; provider: string }

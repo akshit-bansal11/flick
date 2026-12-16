@@ -2,17 +2,45 @@
 
 The native Linux app: C# on .NET 10 with Avalonia 12 for the window and tray. It is built like Edgepad's Linux app and holds the same logic as the Windows app (Rust) and the Mac app (Swift), kept equal by the shared fixtures in `vectors/`.
 
-**Untested on real desktops.** Nobody has run this app on a Linux machine. CI builds it and runs the unit tests on Ubuntu (x64 and arm64); it cannot show a window. Expect rough edges until someone runs it.
+**Untested on real desktops.** Nobody has run this app on a Linux machine. CI builds it and runs the unit tests on Ubuntu (x64 and arm64). A manual workflow (e2e-linux.yml) also runs it on a virtual display. Expect rough edges until someone runs it.
 
 ## What works in this milestone
 
 - The bar window with Flick's look: 820 px wide, input row, mode tabs, foot, Dark Modern and Light Modern by default (Flick Dusk, Flick Day and the rest selectable) from the shared theme seeds, IBM Plex Mono. It follows the desktop's light or dark preference (the freedesktop portal).
-- Global hotkey **Ctrl+Alt+Space** on X11. The default is not configurable yet: the config, store and matcher libraries are in, but the shell does not read them until a later milestone.
+- Global hotkey **Ctrl+Alt+Space** on X11.
 - `flick --toggle` shows or hides the bar of the running copy. On Wayland no app can grab a global key, so bind this command to a key in your desktop's keyboard settings.
 - A tray icon (Open, Start at login, Quit). Stock GNOME needs the AppIndicator extension to show it.
 - One copy per user: a second `flick` wakes the first.
 
-Not there yet: search, results, settings, Snip. The bar shows the layout and takes typing.
+## Snip
+
+| Function | Default key | Needs |
+| --- | --- | --- |
+| Copy text | Alt+Shift+T | `tesseract` |
+| Screenshot | Alt+Shift+S | `xclip` (X11) or `wl-copy` (Wayland) to put the image on the clipboard; the file is saved without them |
+| Copy colour | Alt+Shift+C | nothing |
+| Record | Alt+Shift+R | `ffmpeg` (X11) or GStreamer `gst-launch-1.0` and `gst-inspect-1.0` (Wayland); `pactl` for system sound |
+| Text to AI | none | `tesseract` and a provider; off by default |
+| Screenshot to AI | Alt+Shift+A | a provider with a model that reads images; off by default |
+| Recording to AI | none | what Record needs, and a provider with a model that reads video; off by default |
+
+The same Record key, Esc (X11) or Stop recording in the tray menu stops a recording. Recording to AI sends the file only when you stop it that way; switching it off or a recording error only saves the file. A function whose tool is missing says what to install in Settings > Snip.
+
+What is not available where:
+
+| | X11 | Wayland |
+| --- | --- | --- |
+| Global Snip keys | yes | no app can grab a key: bind `flick --snip <fn>` (`text`, `shot`, `colour`, `record`, `ai_text`, `ai_shot`, `ai_video`) in the desktop's keyboard settings |
+| Window area | yes (a recording keeps the window's starting rectangle) | no window list, so rectangle and screen only |
+| Screenshot | direct | through the screenshot portal, which may ask each time |
+| Record | `ffmpeg` | the screen-cast portal: you pick the screen or window in its dialog |
+| Esc stops a recording | yes | no (no global key); use the Record key binding or the tray |
+
+Optional tools, from the distribution: `tesseract` (with the language data you read), `ffmpeg`, GStreamer (`gst-launch-1.0`, `gst-inspect-1.0` and the PipeWire plugin), `xclip` or `wl-copy`, `pactl`. None is bundled.
+
+The capture folder is asked at first run, not by `install.sh`: the installer runs as root and never writes a user's files. Empty means `$XDG_PICTURES_DIR/Flick`; change it in Settings > Snip.
+
+None of Snip has been run on a real Linux desktop yet. CI builds it and runs the unit tests only.
 
 ## Layout
 

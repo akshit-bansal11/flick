@@ -4,7 +4,7 @@ import { comboFromEvent } from "../firstrun/hotkeyRules";
 interface Props {
   /** Name of the shortcut, for the button's accessible name. */
   label: string;
-  /** Called with the captured combo, e.g. "Ctrl+Alt+C". Validation is the caller's job. */
+  /** Called with the captured combo, e.g. "Alt+Shift+T". Validation is the caller's job. */
   onCombo: (combo: string) => void;
   /** Allow unbinding: with a non-empty `value`, a Clear button (and Backspace/Delete) calls onCombo(""). */
   clearable?: boolean;

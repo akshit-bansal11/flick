@@ -137,6 +137,7 @@ public class UpdateCheckTests
         var check = new UpdateCheck(() => new AppConfig(), new Stub(body), folder.File("update.json"), "1.0.0", () => Start);
 
         Assert.IsType<UpdateResult.Failed>(await check.Run(false, Ct));
+        Assert.False(File.Exists(folder.File("update.json")));
         Assert.Null(check.Known);
     }
 

@@ -9,7 +9,9 @@ mod logging;
 mod meta_store;
 mod migrate_snipslate;
 mod nlhost;
+mod recording;
 mod snip;
+mod snip_ai;
 mod state;
 mod tray;
 mod update;
@@ -52,6 +54,7 @@ pub fn run() {
             window::setup(app)?;
             state::phase("launcher window ready");
             state::init(app)?;
+            hotkey::set_record_stop_hook(recording::stop);
             state::start(app.handle());
             tray::setup(app)?;
             state::phase("tray built");
@@ -168,12 +171,16 @@ pub fn run() {
             snip::snip_loupe,
             snip::snip_copy_text,
             snip::snip_close,
+            snip_ai::snip_ai_text,
+            snip_ai::snip_ai_shot,
+            recording::snip_record_start,
             migrate_snipslate::take_migration_notice
         ])
         .build(context);
     match result {
         Ok(app) => app.run(|handle, event| {
             if matches!(event, tauri::RunEvent::Exit) {
+                recording::stop_on_exit();
                 state::shutdown(handle);
             }
         }),

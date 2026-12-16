@@ -19,7 +19,6 @@ const done: TranslateState = {
     conversational: "hi, mate",
     provider: "ollama",
     model: "llama3.2",
-    textOnly: false,
   },
 };
 const render = (translate: TranslateState, copied = false, onCopy = vi.fn()) => {

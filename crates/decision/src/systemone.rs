@@ -119,6 +119,16 @@ pub struct SystemOneEngine {
 }
 
 impl SystemOneEngine {
+    /// `<base>/v1/systemone`, keeping any path the base URL already has.
+    fn endpoint(&self) -> Result<Url, url::ParseError> {
+        let mut base = self.base_url.clone();
+        if !base.path().ends_with('/') {
+            let p = format!("{}/", base.path());
+            base.set_path(&p);
+        }
+        base.join("v1/systemone")
+    }
+
     /// No redirects (a key must not follow one), 2 s connect timeout.
     fn client(total: Duration) -> Result<reqwest::Client, EngineError> {
         reqwest::Client::builder()
@@ -153,8 +163,7 @@ impl DecisionEngine for SystemOneEngine {
 
     async fn choose(&self, q: &ChoiceQuestion) -> Result<ChoiceAnswer, EngineError> {
         let url = self
-            .base_url
-            .join("/v1/systemone")
+            .endpoint()
             .map_err(|_| EngineError::Unreachable("bad base url".into()))?;
         let mut req = Self::client(self.timeout)?
             .post(url.clone())
@@ -310,6 +319,22 @@ mod tests {
         };
         let r = e.choose(&q()).await;
         assert!(matches!(r, Err(EngineError::Unreachable(m)) if m.contains("http")));
+    }
+    #[test]
+    fn endpoint_keeps_base_path() {
+        let at = |base: &str| {
+            let e = SystemOneEngine {
+                id: "custom",
+                base_url: Url::parse(base).unwrap(),
+                key_host: None,
+                bearer: None,
+                timeout: Duration::from_millis(400),
+            };
+            e.endpoint().unwrap().to_string()
+        };
+        assert_eq!(at("https://x.test"), "https://x.test/v1/systemone");
+        assert_eq!(at("https://x.test/api"), "https://x.test/api/v1/systemone");
+        assert_eq!(at("https://x.test/api/"), "https://x.test/api/v1/systemone");
     }
     #[tokio::test]
     async fn probe_reachable() {

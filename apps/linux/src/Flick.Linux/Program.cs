@@ -10,11 +10,14 @@ using Flick.Ui;
 
 namespace Flick;
 
-/// <summary>Entry point: <c>flick</c> starts (or wakes) the launcher, <c>flick --toggle</c> shows or hides the bar of the running copy.</summary>
+/// <summary>
+/// Entry point: <c>flick</c> starts (or wakes) the launcher, <c>flick --toggle</c> shows or hides the bar of the running copy, and
+/// <c>flick --snip &lt;function&gt;</c> starts a Snip function in it (the key to bind on Wayland, where no global hotkey can be grabbed).
+/// </summary>
 [SupportedOSPlatform("linux")]
 internal static class Program
 {
-    private const string Usage = "Usage: flick [--toggle | --version]";
+    private const string Usage = "Usage: flick [--toggle | --snip <text|shot|colour|record|ai_text|ai_shot|ai_video> | --version]";
 
     // How long a quit asked by a signal may take before the process is ended without the clean-up.
     private static readonly TimeSpan QuitGrace = TimeSpan.FromSeconds(5);
@@ -33,17 +36,25 @@ internal static class Program
                 Console.Out.WriteLine($"{Brand.DisplayName} {Version}");
                 return 0;
             case ["--toggle"]:
-                if (InstanceSocket.Send(InstanceSocket.DefaultPath, Command.Toggle))
-                {
-                    return 0;
-                }
-
-                Console.Error.WriteLine($"{Brand.DisplayName} is not running. Start it with: {Brand.AppName}");
-                return 1;
+                return Send(Command.Toggle);
+            case ["--snip", var id] when SnipFns.FromId(id) is { } fn:
+                return Send(InstanceSocket.Snip(fn));
             default:
                 Console.Error.WriteLine(Usage);
                 return 2;
         }
+    }
+
+    // Hands a command to the running copy; 1 with a hint when none runs.
+    private static int Send(Command command)
+    {
+        if (InstanceSocket.Send(InstanceSocket.DefaultPath, command))
+        {
+            return 0;
+        }
+
+        Console.Error.WriteLine($"{Brand.DisplayName} is not running. Start it with: {Brand.AppName}");
+        return 1;
     }
 
     private static int Launch()
@@ -51,9 +62,15 @@ internal static class Program
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Write($"Unhandled: {e.ExceptionObject}");
 
         using var shell = new Shell();
-        using var instance = InstanceSocket.Listen(InstanceSocket.DefaultPath, shell.Handle);
+        using var instance = InstanceSocket.Listen(InstanceSocket.DefaultPath, shell.Handle, out var alreadyRunning);
         if (instance is null)
         {
+            if (!alreadyRunning)
+            {
+                Console.Error.WriteLine($"{Brand.DisplayName} could not make its socket at {InstanceSocket.DefaultPath}; see the log.");
+                return 1;
+            }
+
             // Another copy is running: wake it instead of starting a second.
             return InstanceSocket.Send(InstanceSocket.DefaultPath, Command.Show) ? 0 : 1;
         }

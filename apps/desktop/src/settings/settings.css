@@ -352,6 +352,11 @@ body,
   color: var(--l-text);
   font: inherit;
 }
+.s-textarea {
+  width: 100%;
+  padding: var(--l-sp-6);
+  resize: vertical;
+}
 .s-roots {
   display: flex;
   flex-direction: column;

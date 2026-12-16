@@ -18,6 +18,8 @@ struct OnboardingActions {
     var choose: (String) -> Void = { _ in }
     var probe: () -> Void = {}
     var finish: () -> Void = {}
+    var toFolder: () -> Void = {}
+    var chooseFolder: () -> Void = {}
 }
 
 /// What one stage shows, besides the stage itself.
@@ -27,7 +29,9 @@ struct OnboardingShown {
     var found: [DetectedServer]?
     /// The picked provider id; empty for the skip.
     var chosen = ""
-    /// A refusal from switching a provider.
+    /// The capture folder, as the folder step shows it.
+    var folder = ""
+    /// A refusal from switching a provider or setting the folder.
     var error: String?
 }
 
@@ -43,6 +47,7 @@ enum OnboardingView {
         case .screen(.welcome): content = welcome(kit, actions)
         case .screen(.note): content = note(kit, actions)
         case .screen(.ask): content = ask(kit, shown, actions)
+        case .screen(.folder): content = folder(kit, shown, actions)
         case .tour(let index): content = tour(kit, shown.steps, index, actions)
         }
         let root = FillView(fill: palette.bg)
@@ -100,9 +105,27 @@ enum OnboardingView {
         if let error = shown.error {
             views.append(kit.error(error))
         }
+        let next = kit.button("Next", kind: .primary, actions.toFolder)
+        next.keyEquivalent = "\r"
+        views.append(kit.hstack([kit.button("Check again", actions.probe), next]))
+        return views
+    }
+
+    /// The capture folder: the default (or the chosen one), Choose, Skip and Finish. Skip keeps the default.
+    private static func folder(
+        _ kit: SettingsKit, _ shown: OnboardingShown, _ actions: OnboardingActions
+    ) -> [NSView] {
+        var views: [NSView] = [
+            title(kit, FirstRun.folderTitle), kit.mono(shown.folder),
+            kit.text(FirstRun.folderNote, color: kit.palette.muted, wraps: true),
+        ]
+        if let error = shown.error {
+            views.append(kit.error(error))
+        }
         let finish = kit.button("Finish", kind: .primary, actions.finish)
         finish.keyEquivalent = "\r"
-        views.append(kit.hstack([kit.button("Check again", actions.probe), finish]))
+        let choose = kit.button("Choose\u{2026}", actions.chooseFolder)
+        views.append(kit.hstack([kit.button("Skip", actions.finish), choose, finish]))
         return views
     }
 
@@ -151,8 +174,8 @@ final class OnboardingPanel: NSWindow {
     }
 }
 
-/// Runs the first run (welcome, the optional tour, the Ask step) and the tour on its own from Settings. Finishing
-/// the first run marks it done and opens the bar; it never turns Ask on.
+/// Runs the first run (welcome, the optional tour, the Ask step, the capture folder) and the tour on its own from
+/// Settings. Finishing the first run marks it done and opens the bar; it never turns Ask on.
 @MainActor
 final class OnboardingController {
     private let model: SettingsModel
@@ -222,6 +245,19 @@ final class OnboardingController {
         if stage == .screen(.ask) {
             probe()
         }
+        if stage == .screen(.folder) {
+            shown.error = nil
+            shown.folder = CaptureFolder.current(model.config.current).path
+        }
+        render()
+    }
+
+    /// Choose on the folder step: the picked folder is stored at once; a refusal shows on the step.
+    private func chooseFolder() {
+        guard let path = CaptureFolder.choose(starting: CaptureFolder.current(model.config.current)) else { return }
+        model.setCaptureFolder(path)
+        shown.error = model.errors["snip.folder"]
+        shown.folder = CaptureFolder.current(model.config.current).path
         render()
     }
 
@@ -292,6 +328,8 @@ final class OnboardingController {
             self?.render()
         }
         actions.finish = { [weak self] in self?.finish() }
+        actions.toFolder = { [weak self] in self?.go(.screen(FirstRun.after(.ask) ?? .folder)) }
+        actions.chooseFolder = { [weak self] in self?.chooseFolder() }
         window.backgroundColor = palette.bg
         window.contentView = OnboardingView.build(stage, shown, palette: palette, actions: actions)
     }

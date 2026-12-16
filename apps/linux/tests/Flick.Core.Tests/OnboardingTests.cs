@@ -14,6 +14,16 @@ public class OnboardingTests
     }
 
     [Fact]
+    public void TheSnipStepNamesTheDefaultKeysAndLeavesAiOff()
+    {
+        var snip = Onboarding.Steps.Single(step => step.Id == "snip");
+        var defaults = new[] { SnipFn.Text, SnipFn.Shot, SnipFn.Colour, SnipFn.Record }.Select(fn => SnipOptions.From(new Tomlyn.Model.TomlTable()).Hotkey(fn));
+        Assert.Equal(defaults, snip.Keys);
+        Assert.All(snip.Keys, key => Assert.Contains(key, snip.Body, StringComparison.Ordinal));
+        Assert.Contains("The AI functions are optional and off.", snip.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheKeysStepThroughAndEndAfterTheLast()
     {
         var last = Onboarding.Steps.Count - 1;

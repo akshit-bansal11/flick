@@ -1,7 +1,7 @@
 //! Provider hub: ordering, fallback and cancellation.
 
 use crate::presets::{build_provider, preset};
-use crate::{Delta, KeySource, Provider, ProviderError, Request, supports_vision};
+use crate::{Delta, KeySource, Provider, ProviderError, Request};
 use futures::StreamExt;
 use futures::channel::mpsc::{UnboundedSender, unbounded};
 use futures::stream::BoxStream;
@@ -28,12 +28,6 @@ pub enum HubEvent {
         to: String,
         /// Short reason, no secrets or bodies.
         reason: String,
-    },
-    /// The request carried images but this provider's model has no vision, so they
-    /// were dropped and only the text (including OCR text) is sent to it.
-    TextOnly {
-        /// Provider id.
-        provider: String,
     },
     /// The model is reasoning.
     Thinking,
@@ -66,6 +60,8 @@ pub struct ProviderHub {
 
 /// Longest wait for the request to be answered with a first delta.
 pub const FIRST_TOKEN_TIMEOUT: Duration = Duration::from_secs(10);
+/// Longest silence allowed between deltas once a stream has started.
+const STREAM_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 
 fn err(code: &str, message: String) -> HubEvent {
     HubEvent::Error {
@@ -220,14 +216,7 @@ async fn run(
     });
     for (i, p) in providers.iter().enumerate() {
         let id = p.config().id.clone();
-        let mut r = request_for(&req, i);
-        let has_images = r.messages.iter().any(|m| !m.images.is_empty());
-        if !pinned && has_images && !supports_vision(p.config().wire, &p.config().model) {
-            r.messages.iter_mut().for_each(|m| m.images.clear());
-            send(HubEvent::TextOnly {
-                provider: id.clone(),
-            });
-        }
+        let r = request_for(&req, i);
         let mut stream = p.stream(r, cancel.clone());
         let mut started = false;
         let mut first = true;
@@ -243,7 +232,12 @@ async fn run(
                     }
                 }
             } else {
-                stream.next().await
+                match tokio::time::timeout(STREAM_IDLE_TIMEOUT, stream.next()).await {
+                    Ok(item) => item,
+                    Err(_) => {
+                        break ProviderError::Timeout { phase: "stream" };
+                    }
+                }
             };
             first = false;
             match item {
