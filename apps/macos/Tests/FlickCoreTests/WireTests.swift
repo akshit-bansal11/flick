@@ -38,7 +38,7 @@ final class WireTests: XCTestCase {
             let body: JSONValue?
             do {
                 body = try wire == .anthropic ? AnthropicWire.body(spec, request) : OpenAiWire.body(spec, request)
-            } catch ProviderError.decode {
+            } catch ProviderError.decode, ProviderError.mediaUnsupported {
                 body = nil
             }
             guard row[8] != "-" else {
