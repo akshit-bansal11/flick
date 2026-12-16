@@ -48,7 +48,7 @@ jobs:
           out rust "$ci|^crates/|^vectors/|^apps/desktop/src-tauri/|^Cargo\.(toml|lock)$|^deny\.toml$|^rust-toolchain\.toml$"
           # Biome lints every JS/TS/JSON/CSS file in the repo.
           out js "$ci|$pkg|^biome\.json$|^apps/desktop/|\.(jsx?|tsx?|mjs|cjs|jsonc?|css|html)$"
-          out web "$ci|$pkg|^apps/web/|^packages/tokens/|^docs/features/"
+          out web "$ci|$pkg|^apps/web/|^packages/tokens/|^docs/features/|^README\.md$|^CHANGELOG\.md$|^CONTRIBUTING\.md$|^SECURITY\.md$|^docs/adr/|^docs/architecture\.md$|^docs/performance\.md$|^docs/roadmap\.md$"
           cat "$GITHUB_OUTPUT"
 
   # The repo is public: every push is scanned for committed secrets (keys, tokens, .env values).
