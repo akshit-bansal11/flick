@@ -96,9 +96,9 @@ internal sealed record SnipOptions
         (SnipFn.AiVideo, string.Empty),
     ];
 
-    private IReadOnlyDictionary<SnipFn, bool> On { get; init; } = new Dictionary<SnipFn, bool>();
+    private Dictionary<SnipFn, bool> On { get; init; } = new Dictionary<SnipFn, bool>();
 
-    private IReadOnlyDictionary<SnipFn, string> HotkeyMap { get; init; } = new Dictionary<SnipFn, string>();
+    private Dictionary<SnipFn, string> HotkeyMap { get; init; } = new Dictionary<SnipFn, string>();
 
     /// <summary>The area a screenshot starts with.</summary>
     public SnipArea ShotArea { get; init; }
