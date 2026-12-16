@@ -6,6 +6,7 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 
 ### Fixed
 
+- Linux: a recording that fails to start for any reason now says so and lets the next snip open, a failed Copy result keeps the AI answer on screen and reports the copy failure separately, Esc closes a snip opened during a recording before it stops the recording, and the AI result cards are announced to screen readers.
 - Linux: the bar shown once when no global hotkey exists no longer hides again at once, opens on the monitor under the pointer on X11, and a launch that cannot make its socket now says so; the update timer stops while update checks are off, a failed check retries instead of waiting a day, and an unreadable colour-scheme portal keeps the current theme.
 - macOS: the tray menu now reads out in VoiceOver, shows the launcher hotkey you set instead of the one from launch, and the app bundle carries the Automation prompt text for Restart, Shut down, Sign out and Empty Trash.
 - Natural-language Find no longer opens a file on an AI model's say-so; the candidates are shown instead.
