@@ -255,7 +255,7 @@ internal sealed class SnipFeature(Availability availability, Func<SnipFn, string
     public string VersionTag => "v0.0.1";
 
     /// <inheritdoc />
-    public string Summary => "Hotkeys that copy text from the screen, take a screenshot, copy a colour or record the screen, all offline. Optional AI functions send text, images or recordings to your model.";
+    public string Summary => "Copy text, Screenshot, Copy colour and Record work offline. The optional AI functions send text, images or recordings to your model.";
 
     /// <inheritdoc />
     public bool DefaultEnabled => true;
