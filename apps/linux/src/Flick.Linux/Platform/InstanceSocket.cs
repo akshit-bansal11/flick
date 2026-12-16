@@ -38,7 +38,7 @@ internal enum Command
 
     /// <summary>Start Recording to AI.</summary>
     SnipAiVideo,
-
+}
 
 /// <summary>
 /// One copy per user: a Unix socket in <see cref="Xdg.RuntimeFolder"/>, mode 0600. The running copy listens; a second launch, or
