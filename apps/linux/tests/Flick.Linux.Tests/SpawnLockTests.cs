@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Flick;
 
 /// <summary>
@@ -5,7 +7,7 @@ namespace Flick;
 /// Wayland recording begins, can leak into no other child. A source scan: a <c>Process.Start</c> with no <c>lock (Fd.Spawn)</c> on one
 /// of the four lines above it fails.
 /// </summary>
-public class SpawnLockTests
+public partial class SpawnLockTests
 {
     [Fact]
     public void EveryProcessStartHoldsTheSpawnLock()
@@ -17,7 +19,7 @@ public class SpawnLockTests
             var lines = File.ReadAllLines(file);
             for (var i = 0; i < lines.Length; i++)
             {
-                if (!lines[i].Contains("Process.Start(", StringComparison.Ordinal) || lines[i].TrimStart().StartsWith("//", StringComparison.Ordinal))
+                if (!DirectStart().IsMatch(lines[i]) || lines[i].TrimStart().StartsWith("//", StringComparison.Ordinal))
                 {
                     continue;
                 }
@@ -30,6 +32,10 @@ public class SpawnLockTests
 
         Assert.True(starts >= 7, "the scan found too few process starts; did the source move?");
     }
+
+    // Process.Start itself, not a wrapper such as RecordProcess.Start (which takes the lock inside).
+    [GeneratedRegex(@"(?<!\w)Process\.Start\(")]
+    private static partial Regex DirectStart();
 
     private static string Root()
     {
