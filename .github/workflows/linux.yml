@@ -1,28 +1,11 @@
 name: Linux
 
-# The native Linux app (apps/linux, C# on .NET). Its own workflow file so it never collides with ci.yml. Built and tested only: nothing
-# here can run the app, and the README says it is untested on real desktops. Branch protection must list `linux` (and `linux-arm64`
-# once that runner works) as required checks, since ci.yml's ci-ok does not wait for this file.
+# The native Linux app (apps/linux, C# on .NET). Built and tested only: nothing here can run the app (e2e-linux.yml does, by hand).
+# ci.yml calls this file when the Linux app, the shared vectors, theme seeds, rate fixtures or tokens change, and its ci-ok
+# waits for it, so a red Linux build blocks the merge with no extra required check in the ruleset.
 
 on:
-  push:
-    branches: ['**']
-    paths:
-      - 'apps/linux/**'
-      - 'vectors/**'
-      - 'crates/launcher-core/src/theme/seeds/**'
-      - 'crates/features/tests/fixtures/**'
-      - 'packages/tokens/**'
-      - '.github/workflows/linux.yml'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'apps/linux/**'
-      - 'vectors/**'
-      - 'crates/launcher-core/src/theme/seeds/**'
-      - 'crates/features/tests/fixtures/**'
-      - 'packages/tokens/**'
-      - '.github/workflows/linux.yml'
+  workflow_call:
   # Manual run (gh workflow run linux.yml): every job.
   workflow_dispatch:
 

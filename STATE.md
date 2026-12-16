@@ -11,7 +11,7 @@ Snapshot. Rewritten in place at the end of each task.
 
 - Windows: the bar with its prefixes, plain-text search, the eight tools (ADR-023), Settings, themes with Dark Modern and Light Modern as defaults, Calc time zones.
 - Windows, Snip 2 (milestones M1 to M10 merged): Copy text, Screenshot, Copy colour and Record, each with a switch and hotkey; crash-safe recording; capture folder set in the installer; the AI functions (Screenshot to AI, Text to AI, Recording to AI), off by default; model detection, catalog and per-role pickers on the Models page; rebindable Ask keys; Gemini and Groq presets. Mac and Linux do not have Snip 2 yet.
-- Mac and Linux: the same features, with their own workflows (`macos.yml`, `linux.yml`). `ci-ok` does not wait for them.
+- Mac and Linux: the same features, with their own workflows (`macos.yml`, `linux.yml`). `ci.yml` calls them when their files change, and `ci-ok` waits for them.
 - End-to-end tests of the real app on all three systems (`e2e.yml`, `e2e-linux.yml`, `e2e-macos.yml`), run by hand.
 - CI: `ci.yml` with path-split jobs and `ci-ok`. Other workflows: `release.yml`, `lock.yml`, `site.yml`, `bench.yml`, `perf.yml`, `icons.yml`, `gen-data.yml`. CodeQL default setup. Dependabot version updates.
 - Dependencies current as of 2026-12-14. All 16 Dependabot pull requests are merged, including Biome 2.6.10 (Markdown and YAML handling off in `biome.json`), sysinfo 0.40.5 and install-action 2.90.19.

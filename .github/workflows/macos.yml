@@ -1,25 +1,10 @@
 name: macOS
 
-# The native Mac app (apps/macos). Its own workflow so the Windows jobs of ci.yml never wait for a Mac runner.
-# Runs when the Mac app, the shared vectors or the theme seeds change; a manual run (gh workflow run macos.yml)
-# also regenerates the generated vector files (the `vectors` job).
+# The native Mac app (apps/macos). ci.yml calls this file when the Mac app, the shared vectors, the theme seeds or the rate
+# fixtures change, and its ci-ok waits for it. A manual run (gh workflow run macos.yml) also regenerates the generated vector
+# files (the `vectors` jobs).
 on:
-  push:
-    branches: ['**']
-    paths:
-      - 'apps/macos/**'
-      - 'vectors/**'
-      - 'crates/launcher-core/src/theme/seeds/**'
-      - 'crates/features/tests/fixtures/**'
-      - '.github/workflows/macos.yml'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'apps/macos/**'
-      - 'vectors/**'
-      - 'crates/launcher-core/src/theme/seeds/**'
-      - 'crates/features/tests/fixtures/**'
-      - '.github/workflows/macos.yml'
+  workflow_call:
   workflow_dispatch:
 
 permissions:
