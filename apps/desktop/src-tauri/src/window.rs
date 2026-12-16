@@ -248,9 +248,10 @@ fn show_window(app: &AppHandle, win: &WebviewWindow, reason: &str, t0: Instant) 
     strip_caption(win);
     sync_frame(app, win);
     let state: State<ShowState> = app.state();
-    let Ok(mut s) = state.inner.lock() else {
-        return;
-    };
+    let mut s = state
+        .inner
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     s.shown_id += 1;
     s.t0 = Some(t0);
     let shown_id = s.shown_id;
@@ -277,6 +278,7 @@ fn show_window(app: &AppHandle, win: &WebviewWindow, reason: &str, t0: Instant) 
             "appearance": appearance,
             "sources": sources,
             "webTitle": web_title,
+            "keys": config.keys,
         }),
     );
 }
@@ -380,17 +382,23 @@ fn place_menu(
 }
 
 /// Source ids the launcher can offer now: `apps` always, `files` while Find is on, `ask` while
-/// Query is on, then every running feature id. The UI shows a prefix only while one of its
-/// sources is live.
+/// Query is on and a provider is added, then every running feature id (`translate` also needs a
+/// provider). The UI shows a prefix only while one of its sources is live.
 fn live_sources(cfg: &launcher_core::Config, running: &[&'static str]) -> Vec<String> {
     let mut v = vec!["apps".to_string()];
     if cfg.modes.find.enabled {
         v.push("files".into());
     }
-    if cfg.modes.query.enabled {
+    let has_provider = cfg.providers.entries.values().any(|p| p.enabled);
+    if cfg.modes.query.enabled && has_provider {
         v.push("ask".into());
     }
-    v.extend(running.iter().map(|id| (*id).to_string()));
+    v.extend(
+        running
+            .iter()
+            .filter(|id| has_provider || **id != "translate")
+            .map(|id| (*id).to_string()),
+    );
     v
 }
 
@@ -556,6 +564,11 @@ mod tests {
         let run = ["math", "syscmd"];
         assert_eq!(
             live_sources(&cfg, &run),
+            ["apps", "files", "math", "syscmd"]
+        );
+        cfg.providers.entries.get_mut("ollama").unwrap().enabled = true;
+        assert_eq!(
+            live_sources(&cfg, &run),
             ["apps", "files", "ask", "math", "syscmd"]
         );
         cfg.modes.find.enabled = false;
@@ -567,6 +580,17 @@ mod tests {
             ["apps", "files", "math", "syscmd"]
         );
         assert_eq!(live_sources(&cfg, &[]), ["apps", "files"]);
+    }
+
+    #[test]
+    fn translate_needs_a_provider() {
+        let mut cfg = launcher_core::Config::default();
+        assert_eq!(live_sources(&cfg, &["translate"]), ["apps", "files"]);
+        cfg.providers.entries.get_mut("ollama").unwrap().enabled = true;
+        assert_eq!(
+            live_sources(&cfg, &["translate"]),
+            ["apps", "files", "ask", "translate"]
+        );
     }
 
     #[test]

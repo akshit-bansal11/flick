@@ -92,3 +92,12 @@ export const loupePosition = (p: Point, screen: Size): Point => ({
   x: beside(p.x, LOUPE_BOX.w, screen.w),
   y: beside(p.y, LOUPE_BOX.h, screen.h),
 });
+
+const contains = (r: Rect, p: Point) =>
+  p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
+
+/** Index of the first (frontmost) rectangle containing `p`, or null. */
+export function windowAt(windows: readonly Rect[], p: Point): number | null {
+  const i = windows.findIndex((r) => contains(r, p));
+  return i < 0 ? null : i;
+}

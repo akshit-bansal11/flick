@@ -224,6 +224,32 @@ final class ReducerTests: XCTestCase {
         XCTAssertEqual(second.state.input, "")
     }
 
+    func testWithoutAProviderQuestionMarkAndItsTabsStayOut() {
+        let sources = Mode.liveSources(Config(), running: ["apps", "math", "translate"])
+        let state = LauncherState(enabledSources: sources)
+        for text in ["?", "?=", "?why"] {
+            let result = reduce(state, .text(text))
+            XCTAssertNil(result.state.mode, text)
+            XCTAssertEqual(result.state.input, text)
+        }
+        XCTAssertNil(reduce(state, .tab(.query)).state.mode)
+        XCTAssertNil(reduce(state, .tab(.translate)).state.mode)
+        var cycled = state
+        for _ in 0..<Mode.available(sources).count + 1 {
+            cycled = reduce(cycled, key("Tab", control: true)).state
+            XCTAssertNotEqual(cycled.mode, .query)
+            XCTAssertNotEqual(cycled.mode, .translate)
+        }
+    }
+
+    func testWithAProviderAskAndTranslateComeBack() {
+        var config = Config()
+        config.providers.entries["ollama"]?.enabled = true
+        let sources = Mode.liveSources(config, running: ["apps", "translate"])
+        XCTAssertEqual(reduce(LauncherState(enabledSources: sources), .text("?")).state.mode, .query)
+        XCTAssertEqual(reduce(LauncherState(enabledSources: sources), .text("?=")).state.mode, .translate)
+    }
+
     func testAPrefixOfAModeThatIsOffStaysText() {
         let state = LauncherState(enabledSources: ["apps"])
         let result = reduce(state, .text(">lock"))

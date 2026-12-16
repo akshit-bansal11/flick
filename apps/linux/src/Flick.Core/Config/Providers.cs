@@ -29,22 +29,12 @@ internal sealed class ProviderEntry
     /// <summary>Optional per-provider effort override.</summary>
     public string? Effort { get; set; }
 
-    /// <summary>Supported effort levels per model id, low to max; filled by the model refresh. Not written when empty.</summary>
-    public SortedDictionary<string, List<string>> Efforts { get; set; } = new(StringComparer.Ordinal);
-
     /// <summary>A built-in entry.</summary>
     internal static ProviderEntry Make(string wire, string baseUrl, string? keyHost, string model) =>
         new() { Wire = wire, BaseUrl = baseUrl, KeyHost = keyHost, Model = model };
 
     internal static ProviderEntry From(TomlReader reader)
     {
-        var efforts = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
-        var table = reader.Sub("efforts");
-        foreach (var key in table.Source.Keys)
-        {
-            efforts[key] = table.Strings(key) ?? [];
-        }
-
         return new ProviderEntry
         {
             raw = reader.Source,
@@ -55,7 +45,6 @@ internal sealed class ProviderEntry
             Models = reader.Strings("models") ?? [],
             KeyHost = reader.OptionalString("key_host"),
             Effort = reader.OptionalString("effort"),
-            Efforts = efforts,
         };
     }
 
@@ -76,21 +65,7 @@ internal sealed class ProviderEntry
 
         raw.SetOrRemove("key_host", KeyHost);
         raw.SetOrRemove("effort", Effort);
-        if (Efforts.Count > 0)
-        {
-            var table = new TomlTable();
-            foreach (var (model, levels) in Efforts)
-            {
-                table[model] = TomlWrite.Strings(levels);
-            }
-
-            raw["efforts"] = table;
-        }
-        else
-        {
-            raw.Remove("efforts");
-        }
-
+        raw.Remove("efforts"); // a leftover per-model list is ignored and dropped on save, as in Rust
         return raw;
     }
 }

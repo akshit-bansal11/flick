@@ -36,6 +36,8 @@ public enum Tour {
         let launcher = macKeys(hotkey)
         let explain = macKeys(explainHotkey)
         let (open, location) = (keys("open"), keys("location"))
+        let snipKeys = [SnipFn.text, .shot, .colour, .record].map { macKeys($0.defaultHotkey) }
+        let (textKey, shotKey, colourKey, recordKey) = (snipKeys[0], snipKeys[1], snipKeys[2], snipKeys[3])
         return [
             TourStep(
                 id: "open", title: "Open the bar",
@@ -70,9 +72,10 @@ public enum Tour {
                 keys: [explain]),
             TourStep(
                 id: "snip", title: "Snip the screen",
-                body: "Drag over any text on screen. Copy text works offline. Translate and Ask about this snip use "
-                    + "your own provider. Set their keys in Settings > Snip.",
-                keys: []),
+                body: "Copy text (\(textKey)) reads text on screen, offline. Screenshot (\(shotKey)) copies and "
+                    + "saves an image. Copy colour (\(colourKey)) copies a pixel's colour. Record (\(recordKey)) "
+                    + "records the screen. The AI functions are optional and off. Change the keys in Settings > Snip.",
+                keys: snipKeys),
             TourStep(
                 id: "around", title: "Getting around",
                 body: "\(keys("leave")) on an empty bar leaves a mode. \(keys("tabNext")) and \(keys("tabPrev")) "

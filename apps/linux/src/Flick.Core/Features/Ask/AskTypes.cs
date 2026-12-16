@@ -59,23 +59,31 @@ internal static class Thinking
     /// <summary>No effort parameter is sent.</summary>
     public const string Auto = "auto";
 
-    // Levels offered when the model's own list is unknown.
-    private static readonly string[] DefaultEfforts = ["low", "medium", "high"];
-
-    /// <summary>One mode per model of each enabled provider, in fallback order; blank and repeated models are skipped.</summary>
-    public static List<ThinkingMode> Modes(ProvidersConfig config)
+    /// <summary>
+    /// One mode per model of each enabled provider, in fallback order: its model, its shortlist, then the model picked for Ask when it is this
+    /// provider's. Blank and repeated models are skipped. A model's efforts are what the index knows, only for a preset that can send effort.
+    /// </summary>
+    public static List<ThinkingMode> Modes(AppConfig config, ModelIndex index)
     {
         List<ThinkingMode> modes = [];
-        foreach (var id in config.Order)
+        string? pickedProvider = null;
+        string? pickedModel = null;
+        if (config.Pick(ModelRole.Ask)?.Split('/', 2) is [{ Length: > 0 } askProvider, { Length: > 0 } askModel])
         {
-            if (!config.Entries.TryGetValue(id, out var entry) || !entry.Enabled)
+            (pickedProvider, pickedModel) = (askProvider, askModel);
+        }
+
+        foreach (var id in config.Providers.Order)
+        {
+            if (!config.Providers.Entries.TryGetValue(id, out var entry) || !entry.Enabled)
             {
                 continue;
             }
 
             var preset = ProviderPresets.Find(id) ?? ProviderPresets.Find("custom")!;
             HashSet<string> seen = new(StringComparer.Ordinal);
-            foreach (var raw in entry.Models.Prepend(entry.Model))
+            var candidates = pickedProvider == id && pickedModel is not null ? entry.Models.Prepend(entry.Model).Append(pickedModel) : entry.Models.Prepend(entry.Model);
+            foreach (var raw in candidates)
             {
                 var model = raw.Trim();
                 if (model.Length == 0 || !seen.Add(model))
@@ -83,16 +91,7 @@ internal static class Thinking
                     continue;
                 }
 
-                IReadOnlyList<string> efforts = DefaultEfforts;
-                if (!preset.SupportsEffort)
-                {
-                    efforts = [];
-                }
-                else if (entry.Efforts.TryGetValue(model, out var listed))
-                {
-                    efforts = listed;
-                }
-
+                IReadOnlyList<string> efforts = preset.SupportsEffort ? index.Get(id, model)?.Efforts ?? [] : [];
                 modes.Add(new ThinkingMode($"{id}/{model}", id, preset.Title, model, preset.Group == ProviderGroup.Local, efforts));
             }
         }
@@ -100,9 +99,15 @@ internal static class Thinking
         return modes;
     }
 
-    /// <summary>The stored mode when it still exists, else the first; null when there are none.</summary>
-    public static string? Selected(string? stored, IReadOnlyList<ThinkingMode> modes) =>
-        (modes.FirstOrDefault(m => m.Id == stored) ?? (modes.Count > 0 ? modes[0] : null))?.Id;
+    /// <summary>The mode to show: the Ask pick when it is still a mode, else the cheapest capable model, else the first mode; null when there are none.</summary>
+    public static string? Selected(AppConfig config, ModelIndex index, IReadOnlyList<ThinkingMode> modes)
+    {
+        var stored = config.Pick(ModelRole.Ask);
+        var auto = ModelResolve.Resolve(index, ProviderSettings.EnabledIds(config), ModelRole.Ask, stored);
+        return new[] { stored, auto is null ? null : $"{auto.Provider}/{auto.Model}" }
+            .FirstOrDefault(id => id is not null && modes.Any(m => m.Id == id))
+            ?? (modes.Count > 0 ? modes[0].Id : null);
+    }
 
     /// <summary>The mode with <paramref name="id"/>, else the first one (the ask path falls back the same way).</summary>
     public static ThinkingMode? Pick(IReadOnlyList<ThinkingMode> modes, string? id) => modes.FirstOrDefault(m => m.Id == id) ?? (modes.Count > 0 ? modes[0] : null);

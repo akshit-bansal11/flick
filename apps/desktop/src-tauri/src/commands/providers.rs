@@ -3,6 +3,8 @@ use super::blocking;
 use crate::error::CommandError;
 use crate::state::AppState;
 use launcher_core::config::{Config, ProviderEntry};
+use launcher_core::models::{self, ModelIndex, ModelRecord, Role};
+use providers::catalog;
 use providers::presets::{Group, PRESETS, Preset, build_provider, preset};
 use providers::secret::{SecretInfo, SecretName, SecretVault};
 use providers::{ModelInfo, ProbeResult, ProviderConfig, ProviderError, Wire, http};
@@ -295,7 +297,9 @@ pub async fn set_provider(
     effort: Option<String>,
 ) -> Result<ProviderView, CommandError> {
     let s = Arc::clone(&state);
-    blocking(move || {
+    let detect = enabled == Some(true) && !preset_of(&id).key_required;
+    let provider = id.clone();
+    let view = blocking(move || {
         let patch = Patch {
             enabled,
             base_url,
@@ -309,27 +313,45 @@ pub async fn set_provider(
             .ok_or_else(|| CommandError::new("unknown_provider", "no such provider"))?;
         Ok(view(&s.vault, &cfg, &id, &e))
     })
-    .await
+    .await?;
+    if detect {
+        spawn_refresh(&state, provider);
+    }
+    Ok(view)
 }
 
-/// Writes a fetched model list to provider `id`: the first id becomes `model` when none is
-/// set, the rest replace `models` (capped), and `efforts` is replaced by the fetched map.
+/// Model records for provider `id` from a fetched list: ids trimmed and capped, empty and
+/// repeated ids dropped, API data merged over the catalog (`local` fills price 0.0).
+pub(crate) fn records_from(fetched: Vec<ModelInfo>, local: bool) -> Vec<ModelRecord> {
+    let mut out: Vec<ModelRecord> = Vec::new();
+    for m in fetched {
+        let id: String = m.id.trim().chars().take(MAX_MODEL_LEN).collect();
+        if id.is_empty() || out.iter().any(|r| r.id == id) {
+            continue;
+        }
+        out.push(ModelRecord {
+            caps: catalog::merge(
+                &ModelInfo {
+                    id: id.clone(),
+                    ..m
+                },
+                local,
+            ),
+            id,
+        });
+    }
+    out
+}
+
+/// Writes the Ctrl+T shortlist of provider `id`: the first listed id becomes `model` when none
+/// is set, `models` holds the cheapest others (unknown prices last, at most [`MAX_MODELS`]).
 /// `enabled` is unchanged. An empty list is an error and leaves `cfg` untouched.
 pub(crate) fn apply_models(
     cfg: &mut Config,
     id: &str,
-    fetched: Vec<ModelInfo>,
+    records: &[ModelRecord],
 ) -> Result<(), CommandError> {
-    let clean = |m: &str| m.trim().chars().take(MAX_MODEL_LEN).collect::<String>();
-    let fetched: Vec<ModelInfo> = fetched
-        .into_iter()
-        .map(|m| ModelInfo {
-            id: clean(&m.id),
-            efforts: m.efforts,
-        })
-        .filter(|m| !m.id.is_empty())
-        .collect();
-    let Some(first) = fetched.first() else {
+    let Some(first) = records.first() else {
         return Err(CommandError::new(
             "no_models",
             "the server listed no models",
@@ -340,15 +362,17 @@ pub(crate) fn apply_models(
     if e.model.trim().is_empty() {
         e.model = first.id.clone();
     }
-    let mut models: Vec<String> = Vec::new();
-    for m in &fetched {
-        if m.id != e.model.trim() && !models.contains(&m.id) {
-            models.push(m.id.clone());
-        }
-    }
-    models.truncate(MAX_MODELS);
-    e.models = models;
-    e.efforts = fetched.into_iter().map(|m| (m.id, m.efforts)).collect();
+    let chosen = e.model.trim().to_owned();
+    let mut cheapest: Vec<&ModelRecord> = records.iter().filter(|r| r.id != chosen).collect();
+    cheapest.sort_by(|a, b| {
+        let key = |r: &ModelRecord| r.caps.rank().unwrap_or(f64::INFINITY);
+        key(a).total_cmp(&key(b)).then_with(|| a.id.cmp(&b.id))
+    });
+    e.models = cheapest
+        .into_iter()
+        .take(MAX_MODELS)
+        .map(|r| r.id.clone())
+        .collect();
     cfg.providers.entries.insert(id.to_owned(), e);
     if !cfg.providers.order.iter().any(|i| i == id) {
         cfg.providers.order.push(id.to_owned());
@@ -366,29 +390,103 @@ fn fetch_err(e: ProviderError) -> CommandError {
     CommandError::new(code, e.to_string())
 }
 
-/// Reads provider `id`'s model list and effort levels from its server, then saves them.
-/// A failed fetch leaves the config untouched.
-#[tauri::command]
-pub async fn refresh_provider_models(
-    state: State<'_, Arc<AppState>>,
+/// Reads provider `id`'s model list from its server, merges it with the built-in catalog into
+/// the model index (saved to `models.json`), then rewrites the Ctrl+T shortlist.
+/// A failed fetch leaves the index and the config untouched.
+pub(crate) async fn refresh_models(
+    state: &Arc<AppState>,
     id: String,
 ) -> Result<ProviderView, CommandError> {
     let cfg = state.config.load_full();
     let mut entry = entry_of(&cfg, &id)
         .ok_or_else(|| CommandError::new("unknown_provider", "no such provider"))?;
     entry.key_host = entry.key_host.or_else(|| expected_host(&cfg, &id));
-    let p = build_provider(&id, &entry, preset_of(&id), state.keys.clone())
+    let pr = preset_of(&id);
+    let p = build_provider(&id, &entry, pr, state.keys.clone())
         .map_err(|e| CommandError::new("network", e.to_string()))?;
     let fetched = p.fetch_models().await.map_err(fetch_err)?;
-    let s = Arc::clone(&state);
-    blocking(move || {
-        s.update_config(|cfg| apply_models(cfg, &id, fetched))?;
+    let records = records_from(fetched, pr.group == Group::Local);
+    let s = Arc::clone(state);
+    let view = blocking(move || {
+        let mut index = (*s.models.load_full()).clone();
+        index.replace(&id, records.clone(), &chrono::Utc::now().to_rfc3339());
+        s.set_models(index);
+        s.update_config(|cfg| apply_models(cfg, &id, &records))?;
         let cfg = s.config.load();
         let e = entry_of(&cfg, &id)
             .ok_or_else(|| CommandError::new("unknown_provider", "no such provider"))?;
         Ok(view(&s.vault, &cfg, &id, &e))
     })
+    .await?;
+    for section in ["providers", "models"] {
+        state.ctx.events.emit(
+            "settings://changed",
+            serde_json::json!({ "section": section }),
+        );
+    }
+    Ok(view)
+}
+
+/// A model list older than this is fetched again at startup.
+const STALE_AFTER_SECS: i64 = 7 * 24 * 60 * 60;
+
+/// Whether a list fetched at `fetched` (RFC 3339) is missing, unreadable or older than a week.
+pub(crate) fn needs_refresh(fetched: Option<&str>, now: chrono::DateTime<chrono::Utc>) -> bool {
+    fetched
+        .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
+        .is_none_or(|t| (now - t.to_utc()).num_seconds() > STALE_AFTER_SECS)
+}
+
+/// Fetches `id`'s model list in the background; never awaited by the caller and never more
+/// than one fetch per provider at a time. A failure is logged by code only (no body, no key)
+/// and reported to Settings as `settings://changed {section: "models", provider, error}`.
+pub(crate) fn spawn_refresh(state: &Arc<AppState>, id: String) {
+    if !state.begin_refresh(&id) {
+        return;
+    }
+    let state = Arc::clone(state);
+    tauri::async_runtime::spawn(async move {
+        let result = refresh_models(&state, id.clone()).await;
+        state.end_refresh(&id);
+        if let Err(e) = result {
+            tracing::warn!(provider = %id, code = %e.code, "model detection failed");
+            let payload =
+                serde_json::json!({ "section": "models", "provider": id, "error": e.code });
+            state.ctx.events.emit("settings://changed", payload);
+        }
+    });
+}
+
+/// Startup pass: refreshes every ready provider (enabled, key present when one is needed)
+/// whose list is missing or stale.
+pub(crate) async fn refresh_stale(state: &Arc<AppState>) {
+    let s = Arc::clone(state);
+    let due = blocking(move || {
+        let cfg = s.config.load();
+        let index = s.models.load();
+        let now = chrono::Utc::now();
+        Ok(ordered_ids(&cfg)
+            .into_iter()
+            .filter(|id| {
+                entry_of(&cfg, id).is_some_and(|e| view(&s.vault, &cfg, id, &e).status == "ready")
+                    && needs_refresh(index.fetched.get(id).map(String::as_str), now)
+            })
+            .collect::<Vec<_>>())
+    })
     .await
+    .unwrap_or_default();
+    for id in due {
+        spawn_refresh(state, id);
+    }
+}
+
+/// Settings command over [`refresh_models`].
+#[tauri::command]
+pub async fn refresh_provider_models(
+    state: State<'_, Arc<AppState>>,
+    id: String,
+) -> Result<ProviderView, CommandError> {
+    refresh_models(&state, id).await
 }
 
 fn apply_order(cfg: &mut Config, ids: Vec<String>) -> Result<(), CommandError> {
@@ -446,28 +544,27 @@ pub struct ThinkingModes {
     pub effort: String,
 }
 
-const DEFAULT_EFFORTS: [&str; 3] = ["low", "medium", "high"];
-
-/// Levels `model` supports: none when the preset cannot send effort, the fetched list when
-/// present, else the default three.
-fn efforts_for(e: &ProviderEntry, pr: &Preset, model: &str) -> Vec<String> {
+/// Levels `model` supports: none when the preset cannot send effort, else what the model
+/// index knows (empty when the model is not indexed).
+fn efforts_for(index: &ModelIndex, pid: &str, pr: &Preset, model: &str) -> Vec<String> {
     if !pr.supports_effort {
         return Vec::new();
     }
-    match e.efforts.get(model) {
-        Some(list) => list.clone(),
-        None => DEFAULT_EFFORTS.iter().map(|l| (*l).to_owned()).collect(),
-    }
+    index
+        .get(pid, model)
+        .map(|c| c.efforts.clone())
+        .unwrap_or_default()
 }
 
 /// The effort to send: `effort` as a level, only if the chosen model (else the first) lists it.
 pub(crate) fn effective_effort(
     cfg: &Config,
+    index: &ModelIndex,
     thinking_mode: Option<&str>,
     effort: &str,
 ) -> Option<String> {
     let level = providers::parse_effort(effort)?;
-    let modes = thinking_modes(cfg);
+    let modes = thinking_modes(cfg, index);
     let mode = thinking_mode
         .and_then(|id| modes.iter().find(|m| m.id == id))
         .or_else(|| modes.first())?;
@@ -484,7 +581,7 @@ pub(crate) fn parse_mode_id(id: &str) -> Option<(&str, &str)> {
 }
 
 /// One mode per model of each enabled provider, in fallback order.
-pub(crate) fn thinking_modes(cfg: &Config) -> Vec<ThinkingMode> {
+pub(crate) fn thinking_modes(cfg: &Config, index: &ModelIndex) -> Vec<ThinkingMode> {
     let mut out = Vec::new();
     for pid in &cfg.providers.order {
         let Some(e) = cfg.providers.entries.get(pid).filter(|e| e.enabled) else {
@@ -492,7 +589,12 @@ pub(crate) fn thinking_modes(cfg: &Config) -> Vec<ThinkingMode> {
         };
         let pr = preset_of(pid);
         let mut seen: Vec<&str> = Vec::new();
-        for m in std::iter::once(&e.model).chain(&e.models) {
+        let picked = cfg
+            .pick(Role::Ask)
+            .and_then(parse_mode_id)
+            .filter(|(p, _)| p == pid)
+            .map(|(_, m)| m.to_owned());
+        for m in std::iter::once(&e.model).chain(&e.models).chain(&picked) {
             let m = m.trim();
             if m.is_empty() || seen.contains(&m) {
                 continue;
@@ -504,27 +606,39 @@ pub(crate) fn thinking_modes(cfg: &Config) -> Vec<ThinkingMode> {
                 provider_label: pr.title.to_owned(),
                 model: m.to_owned(),
                 local: pr.group == Group::Local,
-                efforts: efforts_for(e, pr, m),
+                efforts: efforts_for(index, pid, pr, m),
             });
         }
     }
     out
 }
 
-/// The stored id if still valid, else the first mode's id.
-fn selected_mode(cfg: &Config, modes: &[ThinkingMode]) -> Option<String> {
-    let stored = cfg.modes.query.thinking_mode.as_deref();
-    modes
+/// Provider ids that are enabled, in fallback order.
+pub(crate) fn enabled_ids(cfg: &Config) -> Vec<&str> {
+    cfg.providers
+        .order
         .iter()
-        .find(|m| Some(m.id.as_str()) == stored)
-        .or_else(|| modes.first())
-        .map(|m| m.id.clone())
+        .filter(|id| cfg.providers.entries.get(*id).is_some_and(|e| e.enabled))
+        .map(String::as_str)
+        .collect()
+}
+
+/// The stored pick if still a mode; else the cheapest capable model; else the first mode.
+fn selected_mode(cfg: &Config, index: &ModelIndex, modes: &[ThinkingMode]) -> Option<String> {
+    let stored = cfg.pick(Role::Ask);
+    let auto = models::resolve(index, &enabled_ids(cfg), Role::Ask, stored)
+        .map(|r| format!("{}/{}", r.provider, r.model));
+    [stored.map(str::to_owned), auto]
+        .into_iter()
+        .flatten()
+        .find(|id| modes.iter().any(|m| &m.id == id))
+        .or_else(|| modes.first().map(|m| m.id.clone()))
 }
 
 /// The valid (provider id, model) behind a mode id, if any.
-pub(crate) fn resolve_mode(cfg: &Config, id: &str) -> Option<(String, String)> {
+pub(crate) fn resolve_mode(cfg: &Config, index: &ModelIndex, id: &str) -> Option<(String, String)> {
     let (p, m) = parse_mode_id(id)?;
-    thinking_modes(cfg)
+    thinking_modes(cfg, index)
         .into_iter()
         .find(|t| t.provider_id == p && t.model == m)
         .map(|t| (t.provider_id, t.model))
@@ -534,8 +648,9 @@ pub(crate) fn resolve_mode(cfg: &Config, id: &str) -> Option<(String, String)> {
 #[tauri::command]
 pub fn list_thinking_modes(state: State<'_, Arc<AppState>>) -> ThinkingModes {
     let cfg = state.config.load();
-    let modes = thinking_modes(&cfg);
-    let selected = selected_mode(&cfg, &modes);
+    let index = state.models.load();
+    let modes = thinking_modes(&cfg, &index);
+    let selected = selected_mode(&cfg, &index, &modes);
     let effort = providers::parse_effort(&cfg.modes.query.effort)
         .unwrap_or("auto")
         .to_owned();
@@ -578,7 +693,7 @@ pub async fn set_thinking_mode(
     let s = Arc::clone(&state);
     blocking(move || {
         s.update_config(|cfg| {
-            resolve_mode(cfg, &id)
+            resolve_mode(cfg, &s.models.load(), &id)
                 .ok_or_else(|| CommandError::new("unknown_mode", "no such thinking mode"))?;
             cfg.modes.query.thinking_mode = Some(id);
             Ok(())
@@ -696,7 +811,7 @@ mod tests {
     #[test]
     fn thinking_modes_filter_order_dedupe() {
         let mut cfg = Config::default();
-        assert!(thinking_modes(&cfg).is_empty());
+        assert!(thinking_modes(&cfg, &ModelIndex::default()).is_empty());
         apply_order(
             &mut cfg,
             vec!["openai".into(), "ollama".into(), "anthropic".into()],
@@ -711,37 +826,69 @@ mod tests {
             e.model = model.into();
             e.models = extra.into_iter().map(String::from).collect();
         }
-        let ids: Vec<_> = thinking_modes(&cfg).into_iter().map(|m| m.id).collect();
+        let ids: Vec<_> = thinking_modes(&cfg, &ModelIndex::default())
+            .into_iter()
+            .map(|m| m.id)
+            .collect();
         assert_eq!(ids, ["openai/gpt-a", "openai/gpt-b", "ollama/llama"]);
-        assert!(thinking_modes(&cfg)[2].local);
+        assert!(thinking_modes(&cfg, &ModelIndex::default())[2].local);
         assert_eq!(parse_mode_id("a/b/c"), Some(("a", "b/c")));
         assert_eq!(parse_mode_id("nope"), None);
-        assert!(resolve_mode(&cfg, "openai/gpt-b").is_some());
-        assert!(resolve_mode(&cfg, "anthropic/x").is_none());
-        let modes = thinking_modes(&cfg);
-        assert_eq!(selected_mode(&cfg, &modes).as_deref(), Some("openai/gpt-a"));
+        assert!(resolve_mode(&cfg, &ModelIndex::default(), "openai/gpt-b").is_some());
+        assert!(resolve_mode(&cfg, &ModelIndex::default(), "anthropic/x").is_none());
+        let modes = thinking_modes(&cfg, &ModelIndex::default());
+        assert_eq!(
+            selected_mode(&cfg, &ModelIndex::default(), &modes).as_deref(),
+            Some("openai/gpt-a")
+        );
         cfg.modes.query.thinking_mode = Some("ollama/llama".into());
-        assert_eq!(selected_mode(&cfg, &modes).as_deref(), Some("ollama/llama"));
+        assert_eq!(
+            selected_mode(&cfg, &ModelIndex::default(), &modes).as_deref(),
+            Some("ollama/llama")
+        );
         cfg.modes.query.thinking_mode = Some("gone/x".into());
-        assert_eq!(selected_mode(&cfg, &modes).as_deref(), Some("openai/gpt-a"));
+        assert_eq!(
+            selected_mode(&cfg, &ModelIndex::default(), &modes).as_deref(),
+            Some("openai/gpt-a")
+        );
     }
 
     fn strs(v: &[&str]) -> Vec<String> {
         v.iter().map(|s| (*s).to_owned()).collect()
     }
 
+    fn eff_index() -> ModelIndex {
+        let caps = |l: &[&str]| launcher_core::models::ModelCaps {
+            efforts: strs(l),
+            ..Default::default()
+        };
+        let mut i = ModelIndex::default();
+        i.replace(
+            "openai",
+            vec![
+                ModelRecord {
+                    id: "a".into(),
+                    caps: caps(&["low", "high"]),
+                },
+                ModelRecord {
+                    id: "b".into(),
+                    caps: caps(&["medium"]),
+                },
+            ],
+            "t",
+        );
+        i
+    }
+
     #[test]
     fn efforts_for_cases() {
-        let mut e = ProviderEntry::default();
+        let i = eff_index();
         assert!(!preset_of("ollama").supports_effort);
-        assert!(efforts_for(&e, preset_of("ollama"), "m").is_empty());
+        assert!(efforts_for(&i, "openai", preset_of("ollama"), "a").is_empty());
         let pr = preset_of("openai");
         assert!(pr.supports_effort);
-        assert_eq!(efforts_for(&e, pr, "m"), strs(&["low", "medium", "high"]));
-        e.efforts.insert("m".into(), Vec::new());
-        assert!(efforts_for(&e, pr, "m").is_empty());
-        e.efforts.insert("m".into(), strs(&["low", "max"]));
-        assert_eq!(efforts_for(&e, pr, "m"), strs(&["low", "max"]));
+        assert_eq!(efforts_for(&i, "openai", pr, "a"), strs(&["low", "high"]));
+        assert!(efforts_for(&i, "openai", pr, "unknown").is_empty());
     }
 
     fn effort_cfg() -> Config {
@@ -751,8 +898,6 @@ mod tests {
         o.enabled = true;
         o.model = "a".into();
         o.models = vec!["b".into()];
-        o.efforts.insert("a".into(), strs(&["low", "high"]));
-        o.efforts.insert("b".into(), strs(&["medium"]));
         let l = cfg.providers.entries.get_mut("ollama").unwrap();
         l.enabled = true;
         l.model = "l".into();
@@ -761,55 +906,97 @@ mod tests {
 
     #[test]
     fn modes_carry_efforts_and_effective_effort_filters() {
-        let cfg = effort_cfg();
-        let modes = thinking_modes(&cfg);
+        let (cfg, i) = (effort_cfg(), eff_index());
+        let modes = thinking_modes(&cfg, &i);
         assert_eq!(modes[0].efforts, strs(&["low", "high"]));
         assert!(modes[2].efforts.is_empty());
-        assert_eq!(
-            effective_effort(&cfg, Some("openai/a"), "low").as_deref(),
-            Some("low")
-        );
-        assert_eq!(effective_effort(&cfg, Some("openai/a"), "max"), None);
-        assert_eq!(effective_effort(&cfg, Some("openai/a"), "fast"), None);
-        assert_eq!(
-            effective_effort(&cfg, Some("openai/a"), "think").as_deref(),
-            Some("high")
-        );
-        assert_eq!(effective_effort(&cfg, Some("ollama/l"), "low"), None);
-        assert_eq!(
-            effective_effort(&cfg, Some("gone/x"), "high").as_deref(),
-            Some("high")
-        );
-        assert_eq!(effective_effort(&cfg, None, "low").as_deref(), Some("low"));
+        let eff = |m: Option<&str>, l: &str| effective_effort(&cfg, &i, m, l);
+        assert_eq!(eff(Some("openai/a"), "low").as_deref(), Some("low"));
+        assert_eq!(eff(Some("openai/a"), "max"), None);
+        assert_eq!(eff(Some("openai/a"), "fast"), None);
+        assert_eq!(eff(Some("openai/a"), "think").as_deref(), Some("high"));
+        assert_eq!(eff(Some("ollama/l"), "low"), None);
+        assert_eq!(eff(Some("gone/x"), "high").as_deref(), Some("high"));
+        assert_eq!(eff(None, "low").as_deref(), Some("low"));
     }
 
-    fn info(id: &str, efforts: &[&str]) -> ModelInfo {
+    #[test]
+    fn default_ask_mode_is_the_cheapest_and_a_pick_wins() {
+        let mut cfg = effort_cfg();
+        let mut i = eff_index();
+        let priced = |p: f64| launcher_core::models::ModelCaps {
+            price_in: Some(p),
+            price_out: Some(p),
+            ..Default::default()
+        };
+        i.replace(
+            "openai",
+            vec![
+                ModelRecord {
+                    id: "a".into(),
+                    caps: priced(5.0),
+                },
+                ModelRecord {
+                    id: "b".into(),
+                    caps: priced(1.0),
+                },
+            ],
+            "t",
+        );
+        let modes = thinking_modes(&cfg, &i);
+        assert_eq!(selected_mode(&cfg, &i, &modes).as_deref(), Some("openai/b"));
+        cfg.modes.query.thinking_mode = Some("openai/a".into());
+        assert_eq!(selected_mode(&cfg, &i, &modes).as_deref(), Some("openai/a"));
+    }
+
+    fn rec(id: &str, price: Option<f64>) -> ModelRecord {
+        ModelRecord {
+            id: id.into(),
+            caps: launcher_core::models::ModelCaps {
+                price_in: price,
+                price_out: price,
+                ..Default::default()
+            },
+        }
+    }
+
+    fn info(id: &str) -> ModelInfo {
         ModelInfo {
             id: id.into(),
-            efforts: strs(efforts),
+            ..ModelInfo::default()
         }
     }
 
     #[test]
-    fn apply_models_fills_empty_model_and_writes_efforts() {
+    fn records_from_cleans_dedupes_and_merges_catalog() {
+        let got = records_from(
+            vec![info(" gpt-4o "), info(""), info("gpt-4o"), info("x")],
+            false,
+        );
+        let ids: Vec<_> = got.iter().map(|r| r.id.as_str()).collect();
+        assert_eq!(ids, ["gpt-4o", "x"]);
+        assert_eq!(got[0].caps.price_in, Some(2.5));
+        assert_eq!(got[1].caps.price_in, None);
+        assert_eq!(
+            records_from(vec![info("x")], true)[0].caps.price_in,
+            Some(0.0)
+        );
+    }
+
+    #[test]
+    fn apply_models_fills_empty_model_and_lists_cheapest_first() {
         let mut cfg = Config::default();
         cfg.providers.order.clear();
         assert!(cfg.providers.entries["openai"].model.is_empty());
         apply_models(
             &mut cfg,
             "openai",
-            vec![
-                info("a", &["low", "max"]),
-                info("b", &[]),
-                info("a", &["low"]),
-            ],
+            &[rec("a", Some(9.0)), rec("c", None), rec("b", Some(1.0))],
         )
         .unwrap();
         let e = &cfg.providers.entries["openai"];
         assert_eq!(e.model, "a");
-        assert_eq!(e.models, ["b"]);
-        assert_eq!(e.efforts["a"], strs(&["low"]));
-        assert!(e.efforts["b"].is_empty());
+        assert_eq!(e.models, ["b", "c"]);
         assert!(!e.enabled);
         assert_eq!(cfg.providers.order, ["openai"]);
     }
@@ -817,28 +1004,18 @@ mod tests {
     #[test]
     fn apply_models_keeps_set_model_and_enabled() {
         let mut cfg = effort_cfg();
-        apply_models(
-            &mut cfg,
-            "openai",
-            vec![info("x", &["low"]), info("a", &["high"])],
-        )
-        .unwrap();
+        apply_models(&mut cfg, "openai", &[rec("x", None), rec("a", None)]).unwrap();
         let e = &cfg.providers.entries["openai"];
         assert_eq!(e.model, "a");
         assert_eq!(e.models, ["x"]);
         assert!(e.enabled);
-        assert_eq!(e.efforts.len(), 2);
-        let modes = thinking_modes(&cfg);
-        assert_eq!(modes[0].id, "openai/a");
-        assert_eq!(modes[0].efforts, strs(&["high"]));
-        assert_eq!(modes[1].efforts, strs(&["low"]));
     }
 
     #[test]
-    fn apply_models_caps_extra_models() {
+    fn apply_models_caps_extra_models_and_keeps_the_chosen_one() {
         let mut cfg = Config::default();
-        let many: Vec<_> = (0..30).map(|i| info(&format!("m{i}"), &[])).collect();
-        apply_models(&mut cfg, "openai", many).unwrap();
+        let many: Vec<_> = (0..30).map(|i| rec(&format!("m{i}"), None)).collect();
+        apply_models(&mut cfg, "openai", &many).unwrap();
         let e = &cfg.providers.entries["openai"];
         assert_eq!(e.model, "m0");
         assert_eq!(e.models.len(), MAX_MODELS);
@@ -849,12 +1026,22 @@ mod tests {
     fn apply_models_empty_is_error_and_leaves_cfg() {
         let mut cfg = effort_cfg();
         let before = cfg.clone();
-        let e = apply_models(&mut cfg, "openai", vec![info(" ", &["low"])]).unwrap_err();
+        let e = apply_models(&mut cfg, "openai", &[]).unwrap_err();
         assert_eq!(e.code, "no_models");
         assert_eq!(cfg, before);
-        let e = apply_models(&mut cfg, "nope", vec![info("a", &[])]).unwrap_err();
+        let e = apply_models(&mut cfg, "nope", &[rec("a", None)]).unwrap_err();
         assert_eq!(e.code, "unknown_provider");
         assert_eq!(cfg, before);
+    }
+
+    #[test]
+    fn stale_rule() {
+        use chrono::{TimeZone, Utc};
+        let now = Utc.with_ymd_and_hms(2026, 12, 15, 0, 0, 0).unwrap();
+        assert!(needs_refresh(None, now));
+        assert!(needs_refresh(Some("garbage"), now));
+        assert!(!needs_refresh(Some("2026-12-10T00:00:00Z"), now));
+        assert!(needs_refresh(Some("2026-12-01T00:00:00Z"), now));
     }
 
     #[test]

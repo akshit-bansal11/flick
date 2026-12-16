@@ -32,7 +32,7 @@ internal sealed class TranslateView : Border
                 Note(TextTranslate.Hint);
                 break;
             case TranslateStatus.Busy:
-                Note(SnipCard.Translating);
+                Note(SnipTranslate.Translating);
                 break;
             case TranslateStatus.Error:
                 Body(t.Error ?? string.Empty);
@@ -47,13 +47,13 @@ internal sealed class TranslateView : Border
         }
 
         Note("Into " + r.Target);
-        Note(SnipCard.OriginalTitle(r));
-        Body(r.Source.Length > 0 ? r.Source : SnipCard.ReadFromImage);
+        Note(SnipTranslate.OriginalTitle(r));
+        Body(r.Source.Length > 0 ? r.Source : SnipTranslate.ReadFromImage);
         Note("Natural");
         Body(r.Conversational);
         Note("Literal");
         Body(r.Strict);
-        Note(SnipCard.Disclosure(r));
+        Note(SnipTranslate.Disclosure(r));
     }
 
     private void Note(string text) => column.Children.Add(new TextBlock

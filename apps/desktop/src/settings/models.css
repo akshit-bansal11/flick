@@ -1,0 +1,11 @@
+/* Models page: wide pickers and the capability warning. Tokens only. */
+.m-select {
+  max-width: 100%;
+  min-width: 18rem;
+}
+.m-warn {
+  margin: var(--l-sp-2) 0 0;
+  color: var(--l-warn);
+  font-size: var(--l-fs-caption);
+  line-height: var(--l-lh-caption);
+}

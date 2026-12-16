@@ -1,7 +1,7 @@
 //! Provider hub: ordering, fallback and cancellation.
 
 use crate::presets::{build_provider, preset};
-use crate::{Delta, KeySource, Provider, ProviderError, Request, supports_vision};
+use crate::{Delta, KeySource, Provider, ProviderError, Request};
 use futures::StreamExt;
 use futures::channel::mpsc::{UnboundedSender, unbounded};
 use futures::stream::BoxStream;
@@ -28,12 +28,6 @@ pub enum HubEvent {
         to: String,
         /// Short reason, no secrets or bodies.
         reason: String,
-    },
-    /// The request carried images but this provider's model has no vision, so they
-    /// were dropped and only the text (including OCR text) is sent to it.
-    TextOnly {
-        /// Provider id.
-        provider: String,
     },
     /// The model is reasoning.
     Thinking,
@@ -66,6 +60,8 @@ pub struct ProviderHub {
 
 /// Longest wait for the request to be answered with a first delta.
 pub const FIRST_TOKEN_TIMEOUT: Duration = Duration::from_secs(10);
+/// Longest silence allowed between deltas once a stream has started.
+const STREAM_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 
 fn err(code: &str, message: String) -> HubEvent {
     HubEvent::Error {
@@ -142,16 +138,38 @@ impl ProviderHub {
         cancel: CancellationToken,
         first: Option<Arc<dyn Provider>>,
     ) -> BoxStream<'static, HubEvent> {
-        let (tx, rx) = unbounded();
         let providers = order_with(&self.providers, first);
+        self.spawn_run(providers, req, cancel, false)
+    }
+
+    fn spawn_run(
+        &self,
+        providers: Vec<Arc<dyn Provider>>,
+        req: Request,
+        cancel: CancellationToken,
+        pinned: bool,
+    ) -> BoxStream<'static, HubEvent> {
+        let (tx, rx) = unbounded();
         let first_token = self.first_token;
         tokio::spawn(async move {
             tokio::select! {
                 () = cancel.cancelled() => {}
-                () = run(providers, req, cancel.clone(), first_token, &tx) => {}
+                () = run(providers, req, cancel.clone(), first_token, pinned, &tx) => {}
             }
         });
         rx.boxed()
+    }
+
+    /// Ask exactly `provider`, with the request's effort: no fallback, images sent as given.
+    /// Every failure, before or after text, ends the stream with `provider_error` carrying the
+    /// provider's own message (status or timeout phase); never `all_failed`.
+    pub fn ask_pinned(
+        &self,
+        req: Request,
+        cancel: CancellationToken,
+        provider: Arc<dyn Provider>,
+    ) -> BoxStream<'static, HubEvent> {
+        self.spawn_run(vec![provider], req, cancel, true)
     }
 }
 
@@ -182,6 +200,7 @@ async fn run(
     req: Request,
     cancel: CancellationToken,
     first_token: Duration,
+    pinned: bool,
     tx: &UnboundedSender<HubEvent>,
 ) {
     let send = |e: HubEvent| {
@@ -197,14 +216,7 @@ async fn run(
     });
     for (i, p) in providers.iter().enumerate() {
         let id = p.config().id.clone();
-        let mut r = request_for(&req, i);
-        let has_images = r.messages.iter().any(|m| !m.images.is_empty());
-        if has_images && !supports_vision(p.config().wire, &p.config().model) {
-            r.messages.iter_mut().for_each(|m| m.images.clear());
-            send(HubEvent::TextOnly {
-                provider: id.clone(),
-            });
-        }
+        let r = request_for(&req, i);
         let mut stream = p.stream(r, cancel.clone());
         let mut started = false;
         let mut first = true;
@@ -220,7 +232,12 @@ async fn run(
                     }
                 }
             } else {
-                stream.next().await
+                match tokio::time::timeout(STREAM_IDLE_TIMEOUT, stream.next()).await {
+                    Ok(item) => item,
+                    Err(_) => {
+                        break ProviderError::Timeout { phase: "stream" };
+                    }
+                }
             };
             first = false;
             match item {
@@ -237,6 +254,10 @@ async fn run(
                 Some(Err(e)) => break e,
             }
         };
+        if pinned {
+            send(err("provider_error", failure.to_string()));
+            return;
+        }
         if started {
             send(err("stream_failed", failure.to_string()));
             return;

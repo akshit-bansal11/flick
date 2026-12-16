@@ -1,7 +1,7 @@
 import AppKit
 import FlickCore
 
-/// `Flick --gallery <dir>`: draws the bar, the tray menu, two Snip frames (a translation card, the colour
+/// `Flick --gallery <dir>`: draws the bar, the tray menu, two Snip frames (the Copy text toast, the colour
 /// loupe), the first run, one tour step and three Settings pages offscreen in the default themes (Dark Modern,
 /// Light Modern) and writes PNGs, so CI can show what the Mac app looks like without anyone running it.
 @MainActor
@@ -21,15 +21,14 @@ enum Gallery {
                 let bar = BarView(palette: palette)
                 let snipFrame = NSRect(x: 0, y: 0, width: snipScreen.w, height: snipScreen.h)
                 bar.render(sample)
-                let translate = SnipCanvas(palette: palette)
+                let text = SnipCanvas(palette: palette)
                 let colour = SnipCanvas(palette: palette)
-                translate.frame = snipFrame
+                text.frame = snipFrame
                 colour.frame = snipFrame
-                let card = snipTranslated
-                translate.render(card, card: SnipCardUi(), actions: SnipCard.actions(card), loupe: [])
+                text.render(snipText, card: SnipCardUi(), actions: [], loupe: [])
                 colour.render(snipColour, card: SnipCardUi(), actions: [], loupe: snipLoupe)
                 var views: [(String, NSView)] = [
-                    ("bar", bar), ("tray", tray), ("snip-translate", translate), ("snip-colour", colour),
+                    ("bar", bar), ("tray", tray), ("snip-text", text), ("snip-colour", colour),
                 ]
                 let steps = Tour.steps(hotkey: Brand.defaultHotkey, explainHotkey: Config().general.explainHotkey)
                 let shown = OnboardingShown(steps: steps)
@@ -74,26 +73,18 @@ enum Gallery {
     /// The screen the Snip frames are drawn on.
     private static let snipScreen = SnipSize(w: 1280, h: 800)
 
-    /// A finished translation of a selected area.
-    private static var snipTranslated: SnipState {
-        var t = SnipTranslated()
-        t.source = "Fermé le lundi. Réservation conseillée."
-        t.sourceLanguage = "French"
-        t.target = "English"
-        t.strict = "Closed the Monday. Reservation advised."
-        t.conversational = "Closed on Mondays. Booking recommended."
-        t.provider = "anthropic"
-        t.model = "model"
+    /// Copy text finished on a selected area: its toast.
+    private static var snipText: SnipState {
         let events: [SnipEvent] = [
-            .start(mode: .translate, screen: snipScreen), .down(SnipPoint(x: 360, y: 220)),
-            .move(SnipPoint(x: 720, y: 300)), .up, .done(id: 1, result: .translate(t)),
+            .start(fn: .text, screen: snipScreen), .down(SnipPoint(x: 360, y: 220)),
+            .move(SnipPoint(x: 720, y: 300)), .up, .done(id: 1, result: .text(lines: 3)),
         ]
         return events.reduce(SnipState(), SnipReducer.reduce)
     }
 
     /// Colour mode with the pointer near the middle.
     private static var snipColour: SnipState {
-        let events: [SnipEvent] = [.start(mode: .colour, screen: snipScreen), .move(SnipPoint(x: 600, y: 360))]
+        let events: [SnipEvent] = [.start(fn: .colour, screen: snipScreen), .move(SnipPoint(x: 600, y: 360))]
         return events.reduce(SnipState(), SnipReducer.reduce)
     }
 

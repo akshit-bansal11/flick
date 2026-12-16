@@ -81,6 +81,10 @@ public enum Tokens {
     public enum Snip {
         /// Card width (`--snip-card-w`).
         public static let cardWidth: CGFloat = 520
+        /// AI card width, narrow-display threshold where Original and Result stack, and max thumbnail height.
+        public static let aiCardWidth: CGFloat = cardWidth * 1.6
+        public static let aiStackBelow: CGFloat = cardWidth * 1.3
+        public static let thumbMaxHeight: CGFloat = 320
         /// Gap between the selection and its card.
         public static let cardGap: CGFloat = 8
         /// Opacity of the background tint while selecting, and behind a card (`--snip-scrim`).

@@ -1,20 +1,23 @@
-//! Top-level application windows: list them in z-order, bring one to the front, or ask it to close.
+//! Top-level application windows: list them in z-order, bring one to the front, ask one to close,
+//! or read their frames for a window capture.
 //!
-//! Used by the window switcher. These calls are cheap but touch every window; run them from
-//! `spawn_blocking`.
+//! Used by the window switcher and Snip. These calls are cheap but touch every window; run them
+//! from `spawn_blocking`.
 
 use crate::error::WinError;
 use crate::foreground::{exe_of_pid, window_pid};
 use std::ffi::c_void;
-use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
+use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
+use windows::Win32::Graphics::Dwm::{
+    DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute,
+};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_MOUSE, MOUSE_EVENT_FLAGS, MOUSEINPUT, SendInput,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GWL_EXSTYLE, GWL_STYLE, GetWindowLongW, GetWindowTextLengthW, GetWindowTextW,
-    IsIconic, IsWindow, PostMessageW, SW_RESTORE, SetForegroundWindow, ShowWindow, WM_CLOSE,
-    WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_VISIBLE,
+    EnumWindows, GWL_EXSTYLE, GWL_STYLE, GetWindowLongW, GetWindowRect, GetWindowTextLengthW,
+    GetWindowTextW, IsIconic, IsWindow, PostMessageW, SW_RESTORE, SetForegroundWindow, ShowWindow,
+    WM_CLOSE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW, WS_VISIBLE,
 };
 use windows::core::BOOL;
 
@@ -167,6 +170,108 @@ pub fn close(hwnd: isize) -> Result<(), WinError> {
         .map_err(|e| WinError::os(e, "PostMessageW(WM_CLOSE)"))
 }
 
+/// A capturable top-level window and its frame in physical screen pixels.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Frame {
+    /// Raw window handle.
+    pub hwnd: isize,
+    /// Window title.
+    pub title: String,
+    /// Left edge.
+    pub x: i32,
+    /// Top edge.
+    pub y: i32,
+    /// Width, never 0.
+    pub w: u32,
+    /// Height, never 0.
+    pub h: u32,
+}
+
+/// `(x, y, w, h)` of a `RECT`'s edges; `None` when it has no area.
+fn rect_size(left: i32, top: i32, right: i32, bottom: i32) -> Option<(i32, i32, u32, u32)> {
+    let w = u32::try_from(right.checked_sub(left)?)
+        .ok()
+        .filter(|&w| w > 0)?;
+    let h = u32::try_from(bottom.checked_sub(top)?)
+        .ok()
+        .filter(|&h| h > 0)?;
+    Some((left, top, w, h))
+}
+
+/// The visible frame: `DWMWA_EXTENDED_FRAME_BOUNDS` (physical pixels, no invisible resize border),
+/// else `GetWindowRect`.
+fn frame_rect(h: HWND) -> Option<RECT> {
+    let mut r = RECT::default();
+    // SAFETY: `r` is a live RECT and the size passed matches it.
+    let dwm = unsafe {
+        DwmGetWindowAttribute(
+            h,
+            DWMWA_EXTENDED_FRAME_BOUNDS,
+            (&raw mut r).cast(),
+            size_of::<RECT>() as u32,
+        )
+    };
+    if dwm.is_ok() {
+        return Some(r);
+    }
+    // SAFETY: `r` is a live, writable RECT; a stale handle makes the call fail.
+    unsafe { GetWindowRect(h, &raw mut r) }.ok().map(|()| r)
+}
+
+/// Capturable top-level windows in z-order (front first): visible, not minimised, not cloaked,
+/// listable (see [`is_listable`]) and with a non-empty frame. Handles in `exclude` (the overlay)
+/// are skipped. Cheap, but run it from `spawn_blocking`.
+pub fn visible_frames(exclude: &[isize]) -> Result<Vec<Frame>, WinError> {
+    let mut hwnds: Vec<HWND> = Vec::new();
+    // SAFETY: `collect` matches WNDENUMPROC and only pushes into `hwnds`, which outlives the call.
+    unsafe { EnumWindows(Some(collect), LPARAM((&raw mut hwnds) as isize)) }
+        .map_err(|e| WinError::os(e, "EnumWindows"))?;
+    let mut out = Vec::new();
+    for h in hwnds {
+        if exclude.contains(&(h.0 as isize)) {
+            continue;
+        }
+        // SAFETY: style reads and IsIconic on a handle from EnumWindows; a window closed
+        // meanwhile reads 0 / false.
+        let (style, ex, minimised) = unsafe {
+            (
+                GetWindowLongW(h, GWL_STYLE) as u32,
+                GetWindowLongW(h, GWL_EXSTYLE) as u32,
+                IsIconic(h).as_bool(),
+            )
+        };
+        if minimised || style & WS_VISIBLE.0 == 0 {
+            continue;
+        }
+        let title = title_of(h);
+        if !is_listable(style, ex, cloaked(h), &title) {
+            continue;
+        }
+        let Some((x, y, w, ht)) =
+            frame_rect(h).and_then(|r| rect_size(r.left, r.top, r.right, r.bottom))
+        else {
+            continue;
+        };
+        out.push(Frame {
+            hwnd: h.0 as isize,
+            title,
+            x,
+            y,
+            w,
+            h: ht,
+        });
+    }
+    Ok(out)
+}
+
+/// Index of the first (frontmost) frame containing the physical point `(x, y)`.
+pub fn window_at(frames: &[Frame], x: i32, y: i32) -> Option<usize> {
+    frames.iter().position(|f| {
+        let (dx, dy) = (i64::from(x) - i64::from(f.x), i64::from(y) - i64::from(f.y));
+        (0..i64::from(f.w)).contains(&dx) && (0..i64::from(f.h)).contains(&dy)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -188,6 +293,38 @@ mod tests {
         ));
     }
 
+    fn frame(x: i32, y: i32, w: u32, h: u32) -> Frame {
+        Frame {
+            hwnd: 1,
+            title: "t".into(),
+            x,
+            y,
+            w,
+            h,
+        }
+    }
+
+    #[test]
+    fn window_at_picks_the_frontmost_containing_frame() {
+        let frames = [frame(100, 100, 50, 50), frame(0, 0, 400, 300)];
+        assert_eq!(window_at(&frames, 120, 120), Some(0));
+        assert_eq!(window_at(&frames, 10, 10), Some(1));
+        assert_eq!(
+            window_at(&frames, 150, 100),
+            Some(1),
+            "right edge is exclusive"
+        );
+        assert_eq!(window_at(&frames, 400, 10), None);
+        assert_eq!(window_at(&[frame(-1920, 0, 1920, 1080)], -1, 5), Some(0));
+    }
+
+    #[test]
+    fn zero_area_frames_are_dropped() {
+        assert_eq!(rect_size(10, 20, 110, 70), Some((10, 20, 100, 50)));
+        assert_eq!(rect_size(10, 20, 10, 70), None);
+        assert_eq!(rect_size(10, 20, 110, 20), None);
+        assert_eq!(rect_size(10, 20, 5, 70), None);
+    }
     #[test]
     fn stale_handle_is_gone() {
         assert!(matches!(focus(0), Err(WinError::Failed(_))));

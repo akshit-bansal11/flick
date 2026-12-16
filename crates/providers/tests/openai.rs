@@ -3,7 +3,7 @@
 use futures::StreamExt;
 use providers::{
     Delta, KeySource, Message, NoKeys, OpenAiCompat, PngImage, Provider, ProviderConfig,
-    ProviderError, Request, Wire,
+    ProviderError, Request, VideoClip, Wire,
 };
 use secrecy::SecretString;
 use std::sync::Arc;
@@ -205,7 +205,7 @@ async fn probe_body_over_cap_is_decode_error() {
     let s = MockServer::start().await;
     Mock::given(method("GET"))
         .and(path("/v1/models"))
-        .respond_with(ResponseTemplate::new(200).set_body_string("a".repeat((1 << 20) + 1)))
+        .respond_with(ResponseTemplate::new(200).set_body_string("a".repeat((8 << 20) + 1)))
         .mount(&s)
         .await;
     let r = client(&s, false, Arc::new(NoKeys)).probe().await;
@@ -285,10 +285,28 @@ async fn fetch_models_uses_bearer_key() {
         .unwrap();
     let ids: Vec<_> = got.iter().map(|m| m.id.as_str()).collect();
     assert_eq!(ids, ["a", "b"]);
-    assert_eq!(got[0].efforts, ["low", "medium", "high"]);
+    assert_eq!(got[0].efforts, None);
     let r = last_request(&s).await;
     assert_eq!(
         r.headers.get("authorization").unwrap().to_str().unwrap(),
         "Bearer sk-fake-0000"
     );
+}
+
+#[tokio::test]
+async fn video_url_follows_the_images() {
+    let s = MockServer::start().await;
+    mount(&s, sse(include_str!("fixtures/openai_basic.sse"))).await;
+    let mut m = Message::user("what happens");
+    m.images.push(PngImage("QUJD".into()));
+    m.videos.push(VideoClip("REVG".into()));
+    let _ = client(&s, false, Arc::new(NoKeys))
+        .stream(Request::new(vec![m], None), CancellationToken::new())
+        .collect::<Vec<_>>()
+        .await;
+    let body: serde_json::Value = serde_json::from_slice(&last_request(&s).await.body).unwrap();
+    let c = &body["messages"][1]["content"];
+    assert_eq!(c[1]["type"], "image_url");
+    assert_eq!(c[2]["type"], "video_url");
+    assert_eq!(c[2]["video_url"]["url"], "data:video/mp4;base64,REVG");
 }

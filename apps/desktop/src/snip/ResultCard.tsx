@@ -1,103 +1,67 @@
 import { type Dispatch, useEffect, useLayoutEffect, useRef, useState } from "react";
 import * as launcher from "../ipc";
 import { Keycaps } from "../Keycaps";
-import { ColourRows, CopyFace, Disclosure, Skeleton, Translated } from "./CardBody";
-import { oklchText, rgbText } from "./colour";
-import { errorCopy, type FixKind } from "./copy";
+import { AiBody, Disclosure } from "./CardBody";
+import { errorCopy, type FixKind, toastText } from "./copy";
 import { cardPosition, centred, morphFrom } from "./geometry";
-import { COPIED_MS, type Event, type State, TOAST_MS } from "./reducer";
-import * as ipc from "./snipIpc";
-import type { SnipResult } from "./types";
-
-interface Action {
-  label: string;
-  run: () => void;
-}
+import { type Event, type State, TOAST_MS } from "./reducer";
+import { copyText } from "./snipIpc";
+import { isAi, KIND_LABEL } from "./types";
 
 const warn = (e: unknown) => console.error(e);
+/** How long a Copy button shows "Copied". */
+const COPIED_MS = 1200;
 
-/** The card's actions; the first is Enter's. `say` puts an outcome in the live region. */
-type Say = (p: Promise<string>, copied?: string) => void;
-
-function actionsFor(state: State, dispatch: Dispatch<Event>, say: Say) {
-  const { result, error, rect } = state;
-  const copy = (label: string, text: string): Action => ({
-    label,
-    run: () =>
-      say(
-        ipc.copyText(text).then(() => "Copied."),
-        label,
-      ),
-  });
-  const fix = (kind: FixKind) => {
-    if (kind === "provider") {
-      launcher.openSettings("providers").then(() => dispatch({ type: "close" }), warn);
-    } else if (kind === "again") {
-      dispatch({ type: "again" });
-    } else {
-      dispatch({ type: "retry", force: kind === "force" });
-    }
-  };
-
-  if (error) {
-    const f = errorCopy(error).fix;
-    return f ? [{ label: f.label, run: () => fix(f.kind) }] : [];
+/** What the error card's button does: open a Settings page, send again, or snip again. */
+function fix(kind: FixKind, dispatch: Dispatch<Event>) {
+  if (kind === "provider" || kind === "models") {
+    const page = kind === "models" ? "models" : "providers";
+    launcher.openSettings(page).then(() => dispatch({ type: "close" }), warn);
+  } else if (kind === "force" || kind === "retry") {
+    dispatch({ type: "rerun", force: kind === "force" });
+  } else {
+    dispatch({ type: "again" });
   }
-  if (result?.kind === "colour") {
-    const { hex, rgb } = result;
-    return [
-      copy("Copy hex", hex),
-      copy("Copy rgb", rgbText(rgb)),
-      copy("Copy oklch", oklchText(rgb)),
-    ];
-  }
-  if (result?.kind !== "translate" || !rect) return [];
-  return [
-    copy("Copy natural", result.conversational),
-    copy("Copy literal", result.strict),
-    {
-      label: "Copy image",
-      run: () =>
-        say(
-          ipc.copyImage(rect).then(() => "Image copied."),
-          "Copy image",
-        ),
-    },
-    { label: "Save PNG", run: () => say(ipc.savePng(rect).then((p) => `Saved to ${p}`)) },
-    { label: "Ask about this", run: () => dispatch({ type: "ask" }) },
-  ];
 }
 
-function toastText(result: SnipResult | null) {
-  if (result?.kind !== "copy") return "Image copied.";
-  return `Copied ${result.lines} ${result.lines === 1 ? "line" : "lines"}.`;
+interface CloseProps {
+  dispatch: Dispatch<Event>;
+  label?: string;
 }
 
-function titleOf({ phase, result, error }: State) {
-  if (error) return "Snip did not finish";
-  if (phase === "working") return "Translate";
-  return result?.kind === "colour" ? `Picked ${result.hex}` : "Translation";
+function CloseButton({ dispatch, label = "Close" }: CloseProps) {
+  return (
+    <button
+      type="button"
+      className="snip-btn snip-btn--ghost"
+      aria-keyshortcuts="Escape"
+      onClick={() => dispatch({ type: "close" })}
+    >
+      {label} <Keycaps caps={["esc"]} decorative />
+    </button>
+  );
 }
 
-/** The card the selection frame grows into: a toast for Copy text and Copy image, else a dialog. */
+/** The card the selection grows into: a toast for a finished snip, the original next to the
+ * answer for an AI function, a dialog for an error. */
 export function ResultCard({ state, dispatch }: { state: State; dispatch: Dispatch<Event> }) {
-  const { phase, result, error, rect, screen } = state;
+  const { phase, kind, result, error, rect, screen, video, stage } = state;
   const ref = useRef<HTMLElement>(null);
   const [held, setHeld] = useState(false);
-  const [note, setNote] = useState("");
-  const [copied, setCopied] = useState<string | null>(null);
-  const toast = phase === "result" && (result?.kind === "copy" || result?.kind === "image");
-  const say: Say = (p, label) =>
-    p.then(
-      (n) => {
-        setNote(n);
-        if (label) setCopied(label);
-      },
-      (e) => setNote(ipc.asError(e).message),
-    );
-  const actions = actionsFor(state, dispatch, say);
-  const primary = useRef(actions[0]);
-  primary.current = actions[0];
+  const [copied, setCopied] = useState(false);
+  const ai = result?.kind === "ai" ? result.ai : null;
+  const working = phase === "working" && (isAi(kind) || video !== null);
+  const aiCard = working || ai !== null;
+  const toast = phase === "result" && result !== null && ai === null;
+  const fixed = error ? errorCopy(error).fix : undefined;
+  // A recording's card has no job to run again; only its Settings buttons stay.
+  const opensSettings = fixed?.kind === "provider" || fixed?.kind === "models";
+  const button = video && !opensSettings ? undefined : fixed;
+  const copyResult = () => {
+    if (ai) copyText(ai.result).then(() => setCopied(true), warn);
+  };
+  const primary = useRef<(() => void) | null>(null);
+  primary.current = button ? () => fix(button.kind, dispatch) : ai ? copyResult : null;
 
   // A toast closes itself unless the pointer or focus is on it.
   useEffect(() => {
@@ -106,10 +70,9 @@ export function ResultCard({ state, dispatch }: { state: State; dispatch: Dispat
     return () => clearTimeout(timer);
   }, [toast, held, dispatch]);
 
-  // The "Copied" face reverts on its own.
   useEffect(() => {
     if (!copied) return;
-    const timer = setTimeout(() => setCopied(null), COPIED_MS);
+    const timer = setTimeout(() => setCopied(false), COPIED_MS);
     return () => clearTimeout(timer);
   }, [copied]);
 
@@ -135,12 +98,12 @@ export function ResultCard({ state, dispatch }: { state: State; dispatch: Dispat
     return () => watch.disconnect();
   }, [rect, screen]);
 
-  // Enter runs the first action; a focused button keeps its own Enter.
+  // Enter runs the card's main button; a focused button keeps its own Enter.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Enter" || e.target instanceof HTMLButtonElement || !primary.current) return;
       e.preventDefault();
-      primary.current.run();
+      primary.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -166,64 +129,57 @@ export function ResultCard({ state, dispatch }: { state: State; dispatch: Dispat
   if (toast) {
     return (
       <section {...shared} className="snip-card snip-card--toast">
-        <p id="card-title" role="status">
+        <p id="card-title" role="status" className="snip-toast">
+          {result.kind === "colour" && (
+            <span className="snip-swatch" aria-hidden="true" style={{ background: result.hex }} />
+          )}
           {toastText(result)}
         </p>
       </section>
     );
   }
 
-  const t = result?.kind === "translate" ? result : null;
-  // A translation puts its two copies inside the sections; the footer keeps the rest.
-  const footer = t ? actions.slice(2) : actions;
-  const copyOf = (i: number) => ({
-    name: actions[i].label,
-    run: actions[i].run,
-    copied: copied === actions[i].label,
-  });
+  if (aiCard) {
+    const copy = { name: "Copy result", run: copyResult, copied };
+    return (
+      <section {...shared} className="snip-card snip-card--ai" aria-busy={ai === null}>
+        <header className="snip-card-head">
+          <h2 id="card-title">{KIND_LABEL[kind]}</h2>
+          <CloseButton dispatch={dispatch} label={video && working ? "Cancel" : "Close"} />
+        </header>
+        <div className="snip-card-body" aria-live="polite">
+          <AiBody kind={kind} ai={ai} copy={copy} video={video} stage={stage} />
+        </div>
+        {ai && (
+          <footer className="snip-card-foot">
+            <Disclosure t={ai} />
+          </footer>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section {...shared} className="snip-card">
       <header className="snip-card-head">
-        <div className="snip-card-title">
-          <h2 id="card-title">{titleOf(state)}</h2>
-          {t?.target && <span className="snip-pill">Into {t.target}</span>}
-        </div>
-        <button
-          type="button"
-          className="snip-btn snip-btn--ghost"
-          aria-keyshortcuts="Escape"
-          onClick={() => dispatch({ type: "close" })}
-        >
-          Close <Keycaps caps={["esc"]} decorative />
-        </button>
+        <h2 id="card-title">Snip did not finish</h2>
+        <CloseButton dispatch={dispatch} />
       </header>
       <div className="snip-card-body" aria-live="polite">
-        {phase === "working" && <Skeleton label="Translating…" />}
         {error && <p className="snip-card-text">{errorCopy(error).text}</p>}
-        {t && <Translated t={t} natural={copyOf(0)} literal={copyOf(1)} />}
-        {result?.kind === "colour" && <ColourRows hex={result.hex} rgb={result.rgb} />}
-        {note && <p className="snip-card-note">{note}</p>}
       </div>
-      {(t || footer.length > 0) && (
+      {button && (
         <footer className="snip-card-foot">
-          {t && <Disclosure t={t} />}
           <div className="snip-card-actions">
-            {footer.map((a, i) => (
-              <button
-                key={a.label}
-                type="button"
-                className={!t && i === 0 ? "snip-btn snip-btn--primary" : "snip-btn"}
-                aria-keyshortcuts={!t && i === 0 ? "Enter" : undefined}
-                aria-label={a.label}
-                onClick={a.run}
-              >
-                <CopyFace copied={copied === a.label}>
-                  {a.label}
-                  {!t && i === 0 && <Keycaps caps={["enter"]} decorative />}
-                </CopyFace>
-              </button>
-            ))}
+            <button
+              type="button"
+              className="snip-btn snip-btn--primary"
+              aria-keyshortcuts="Enter"
+              onClick={() => fix(button.kind, dispatch)}
+            >
+              {button.label}
+              <Keycaps caps={["enter"]} decorative />
+            </button>
           </div>
         </footer>
       )}

@@ -9,7 +9,6 @@ import type { AppearancePatch } from "./settings/types";
 import type { Translation } from "./snip/types";
 import type { Appearance, ThemeView } from "./theme";
 import type {
-  AskAttachment,
   AskEvent,
   AskRequest,
   ExplainCaptured,
@@ -64,7 +63,6 @@ export function askStream(req: AskRequest, onEvent: (e: AskEvent) => void): Prom
   return invoke<string>("ask_stream", {
     text: req.text,
     attachment: req.attachment,
-    snip: req.snip === true,
     effort: req.effort,
     thinkingMode: req.thinkingMode,
     onEvent: onEventChannel,
@@ -98,6 +96,8 @@ export type ShownEvent = ShownPayload & {
   appearance?: Appearance;
   /** Live source ids (apps, files, ask, running feature ids); absent from older shells. */
   sources?: string[];
+  /** Ask key overrides (id to chord); absent from older shells. */
+  keys?: Record<string, string>;
   /** Title of the first web shortcut when the web feature runs. */
   webTitle?: string | null;
 };
@@ -134,17 +134,11 @@ export const onExplainCaptured = (cb: (c: ExplainCaptured) => void): Promise<Unl
 export const onHidden = (cb: () => void): Promise<UnlistenFn> =>
   listen("launcher://hidden", () => cb());
 
-export const onAskAttachment = (cb: (a: AskAttachment) => void): Promise<UnlistenFn> =>
-  listen<AskAttachment>("ask://attachment", (e) => cb(e.payload));
-
 /** The Snipslate migration notice, once; null when there is none or it was already taken. */
 export const takeMigrationNotice = () => invoke<MigrationNotice | null>("take_migration_notice");
 
 export const onMigrationNotice = (cb: (n: MigrationNotice) => void): Promise<UnlistenFn> =>
   listen<MigrationNotice>("migrate://snipslate", (e) => cb(e.payload));
-
-/** Drops the snip Rust holds for the next ask. */
-export const askClearAttachment = () => invoke<void>("ask_clear_attachment");
 
 /** Translates typed text (`?=`, on Enter only); rejects with `{ code, message }`. */
 export const translateText = (text: string) => invoke<Translation>("translate_text", { text });

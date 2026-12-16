@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Text.Json.Nodes;
 
 namespace Flick;
 
@@ -37,6 +38,146 @@ internal sealed class HttpChatProvider(ProviderSpec spec, ISecretStore keys, Htt
 {
     /// <inheritdoc />
     public ProviderSpec Spec => spec;
+
+    /// <summary>The whole list call is given this long; past it the call times out.</summary>
+    public static readonly TimeSpan ListDeadline = TimeSpan.FromSeconds(10);
+
+    // The Ollama detail calls: at most this many at once, this long each, this long all together. Models not answered stay "said nothing".
+    private const int ShowInFlight = 8;
+    private static readonly TimeSpan ShowEach = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan ShowAll = TimeSpan.FromSeconds(6);
+    internal const int MaxListBytes = 8 << 20;
+
+    /// <summary>
+    /// Reads this provider's model list (<c>fetch_models</c> of the Rust providers): Ollama and LM Studio from their own endpoints at the
+    /// server root, Anthropic from <c>/v1/models</c>, the rest from <c>/models</c> with the key when the provider has one. Failures throw
+    /// <see cref="ProviderException"/> without a body or a key.
+    /// </summary>
+    public async Task<IReadOnlyList<ModelInfo>> FetchModels(CancellationToken cancellationToken)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(ListDeadline);
+        try
+        {
+            if (spec.Id == "ollama")
+            {
+                return await FetchOllama(limit.Token).ConfigureAwait(false);
+            }
+
+            if (spec.Id == "lmstudio")
+            {
+                return ModelLists.LmStudio(await GetJson(new Uri(spec.BaseUrl, "/api/v1/models"), false, limit.Token).ConfigureAwait(false));
+            }
+
+            if (spec.Wire == WireKind.Anthropic)
+            {
+                return ModelLists.Anthropic(await GetJson(WireCommon.Join(spec.BaseUrl, "v1/models?limit=1000"), true, limit.Token).ConfigureAwait(false));
+            }
+
+            return ModelLists.Parse(spec.Id, await GetJson(WireCommon.Join(spec.BaseUrl, "models"), true, limit.Token).ConfigureAwait(false));
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw ProviderException.Timeout("response");
+        }
+    }
+
+    private async Task<IReadOnlyList<ModelInfo>> FetchOllama(CancellationToken cancellationToken)
+    {
+        var names = ModelLists.OllamaTags(await GetJson(new Uri(spec.BaseUrl, "/api/tags"), false, cancellationToken).ConfigureAwait(false));
+        var show = new Uri(spec.BaseUrl, "/api/show");
+        var shown = new JsonNode?[names.Count];
+        using var all = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        all.CancelAfter(ShowAll);
+        using var gate = new SemaphoreSlim(ShowInFlight);
+
+        async Task One(int index)
+        {
+            try
+            {
+                await gate.WaitAsync(all.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            try
+            {
+                using var each = CancellationTokenSource.CreateLinkedTokenSource(all.Token);
+                each.CancelAfter(ShowEach);
+                shown[index] = await GetJson(show, false, each.Token, new JsonObject { ["model"] = names[index] }).ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is ProviderException or OperationCanceledException)
+            {
+                // This model stays "said nothing".
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }
+
+        await Task.WhenAll(Enumerable.Range(0, names.Count).Select(One)).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        return [.. names.Select((name, index) => ModelLists.OllamaModel(name, shown[index])).OfType<ModelInfo>()];
+    }
+
+    // One JSON call (a GET, or a POST with <paramref name="post"/>), with the key when asked, a 2xx answer required and the body capped.
+    private async Task<JsonNode?> GetJson(Uri url, bool authorize, CancellationToken cancellationToken, JsonObject? post = null)
+    {
+        using var message = new HttpRequestMessage(post is null ? HttpMethod.Get : HttpMethod.Post, url);
+        if (post is not null)
+        {
+            message.Content = new StringContent(post.ToJsonString(), Encoding.UTF8, "application/json");
+        }
+
+        if (authorize)
+        {
+            if (spec.Wire == WireKind.Anthropic)
+            {
+                message.Headers.Add("anthropic-version", AnthropicWire.Version);
+            }
+
+            await Authorize(message, cancellationToken).ConfigureAwait(false);
+        }
+
+        using var response = await Open(message, cancellationToken).ConfigureAwait(false);
+        if (response.Content.Headers.ContentLength > MaxListBytes)
+        {
+            throw ProviderException.Decode("models json");
+        }
+
+        var stream = await Read(() => response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
+        await using (stream.ConfigureAwait(false))
+        {
+            // Bounded read: a body with no Content-Length (chunked) is never buffered past the cap.
+            using var body = new MemoryStream();
+            var buffer = new byte[8192];
+            while (true)
+            {
+                var read = await Read(() => stream.ReadAsync(buffer, cancellationToken).AsTask(), cancellationToken).ConfigureAwait(false);
+                if (read == 0)
+                {
+                    break;
+                }
+
+                if (body.Length + read > MaxListBytes)
+                {
+                    throw ProviderException.Decode("models json");
+                }
+
+                body.Write(buffer, 0, read);
+            }
+
+            if (WireCommon.Parse(Encoding.UTF8.GetString(body.GetBuffer(), 0, (int)body.Length)) is not { } json)
+            {
+                throw ProviderException.Decode("models json");
+            }
+
+            return json;
+        }
+    }
 
     /// <inheritdoc />
     public async IAsyncEnumerable<ProviderDelta> Stream(ChatRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)

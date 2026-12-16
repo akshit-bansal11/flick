@@ -3,9 +3,17 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { Appearance } from "../theme";
-import type { Rgb } from "./colour";
-import type { Point, Rect } from "./geometry";
-import type { Job, SnipError, SnipResult, SnipSession, Translation } from "./types";
+import { colourText, type Rgb } from "./colour";
+import type { Point } from "./geometry";
+import type {
+  AiResult,
+  Job,
+  SnipError,
+  SnipResult,
+  SnipSession,
+  VideoProgress,
+  VideoResult,
+} from "./types";
 
 export const session = () => invoke<SnipSession>("snip_session");
 
@@ -18,13 +26,15 @@ export const onStart = (cb: (s: SnipSession) => void): Promise<UnlistenFn> =>
 export const onError = (cb: (e: SnipError) => void): Promise<UnlistenFn> =>
   listen<SnipError>("snip://error", (e) => cb(e.payload));
 
+export const onAiProgress = (cb: (p: VideoProgress) => void): Promise<UnlistenFn> =>
+  listen<VideoProgress>("snip://ai-progress", (e) => cb(e.payload));
+
+export const onAiResult = (cb: (r: VideoResult) => void): Promise<UnlistenFn> =>
+  listen<VideoResult>("snip://ai-result", (e) => cb(e.payload));
+
 export const close = () => invoke<void>("snip_close");
 
 export const copyText = (text: string) => invoke<void>("snip_copy_text", { text });
-
-export const copyImage = (rect: Rect) => invoke<void>("snip_copy_image", { rect });
-
-export const savePng = (rect: Rect) => invoke<string>("snip_save_png", { rect });
 
 /** The 81 hex colours around a point, row by row; "" outside the image. */
 export const loupe = ({ x, y }: Point) => invoke<string[]>("snip_loupe", { x, y });
@@ -44,31 +54,39 @@ const need = <T>(v: T | null): T => {
   return v;
 };
 
-/** Runs one job against the shell and returns what the card shows. */
+/** Runs one job against the shell and returns what the toast shows. */
 export async function run(job: Job): Promise<SnipResult> {
-  switch (job.mode) {
-    case "copy": {
-      const { lines } = await invoke<{ lines: number }>("snip_ocr", { rect: need(job.rect) });
-      return { kind: "copy", lines };
+  switch (job.kind) {
+    case "text": {
+      const { lines } = await invoke<{ lines: number }>("snip_text", { rect: need(job.rect) });
+      return { kind: "text", lines };
     }
-    case "translate": {
-      const t = await invoke<Translation>("snip_translate", {
-        rect: need(job.rect),
-        force: job.force,
-      });
-      return { kind: "translate", ...t };
+    case "shot": {
+      const { path } = await invoke<{ path: string }>("snip_shot", { target: need(job.target) });
+      return { kind: "shot", path };
     }
-    case "ask":
-      await invoke<void>("snip_ask", { rect: need(job.rect) });
-      return { kind: "asked" };
-    case "image":
-      await copyImage(need(job.rect));
-      return { kind: "image" };
     case "colour": {
       const { x, y } = need(job.point);
-      const c = await invoke<{ hex: string; rgb: Rgb }>("snip_colour", { x, y });
-      await copyText(c.hex);
-      return { kind: "colour", ...c };
+      const { hex, rgb } = await invoke<{ hex: string; rgb: Rgb }>("snip_colour", { x, y });
+      const text = colourText(job.colourFormat, hex, rgb);
+      await copyText(text);
+      return { kind: "colour", hex, text };
+    }
+    case "record":
+    case "ai_video": {
+      // Resolves once recording runs; the shell has hidden the overlay by then. Recording to AI
+      // sends the file when it stops (snip://ai-progress, snip://ai-result).
+      await invoke<void>("snip_record_start", { target: need(job.target) });
+      return { kind: "record" };
+    }
+    case "ai_text": {
+      const ai = await invoke<AiResult>("snip_ai_text", { rect: need(job.rect) });
+      return { kind: "ai", ai };
+    }
+    case "ai_shot": {
+      const target = need(job.target);
+      const ai = await invoke<AiResult>("snip_ai_shot", { target, force: job.force });
+      return { kind: "ai", ai };
     }
   }
 }

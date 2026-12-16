@@ -129,8 +129,8 @@ pub trait Os: Send + Sync {
     async fn by_port(&self, port: Option<u16>) -> Result<Vec<ProcRow>, String>;
     /// Processes whose name contains `needle` (lowercase).
     async fn by_name(&self, needle: &str) -> Result<Vec<ProcRow>, String>;
-    /// Ends a process.
-    async fn kill(&self, pid: u32) -> Result<(), WinError>;
+    /// Ends process `pid` only if it still has image name `name` (the pid may have been reused).
+    async fn kill(&self, pid: u32, name: &str) -> Result<(), WinError>;
 }
 
 /// Real OS access.
@@ -224,10 +224,29 @@ impl Os for WinOs {
             .await
             .map_err(|e| e.to_string())?
     }
-    async fn kill(&self, pid: u32) -> Result<(), WinError> {
-        tokio::task::spawn_blocking(move || win::ports::kill_process(pid))
-            .await
-            .unwrap_or(Err(WinError::Cancelled))
+    async fn kill(&self, pid: u32, name: &str) -> Result<(), WinError> {
+        let name = name.to_owned();
+        tokio::task::spawn_blocking(move || {
+            use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
+            let p = Pid::from_u32(pid);
+            let mut sys = System::new().map_err(|e| WinError::Unavailable(e.to_string()))?;
+            sys.refresh_processes_specifics(
+                ProcessesToUpdate::Some(&[p]),
+                true,
+                ProcessRefreshKind::nothing(),
+            );
+            let same = sys
+                .process(p)
+                .is_some_and(|x| x.name().to_string_lossy().eq_ignore_ascii_case(&name));
+            if !same {
+                return Err(WinError::Unavailable(format!(
+                    "process {pid} is no longer {name}"
+                )));
+            }
+            win::ports::kill_process(pid)
+        })
+        .await
+        .unwrap_or(Err(WinError::Cancelled))
     }
 }
 
@@ -329,7 +348,7 @@ impl Ports {
             .get("name")
             .and_then(|v| v.as_str())
             .unwrap_or("the process");
-        self.os.kill(pid).await.map_err(|e| {
+        self.os.kill(pid, name).await.map_err(|e| {
             FeatureError::Other(match e {
                 WinError::AccessDenied => {
                     format!("Could not end {name}. It may need admin rights.")
@@ -466,7 +485,7 @@ mod tests {
         async fn by_name(&self, _: &str) -> Result<Vec<ProcRow>, String> {
             Ok(vec![row(1, "chrome.exe")])
         }
-        async fn kill(&self, pid: u32) -> Result<(), WinError> {
+        async fn kill(&self, pid: u32, _name: &str) -> Result<(), WinError> {
             if self.deny {
                 return Err(WinError::AccessDenied);
             }

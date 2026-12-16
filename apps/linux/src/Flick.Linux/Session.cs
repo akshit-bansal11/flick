@@ -75,6 +75,19 @@ internal static class Session
     /// <summary>Whether Snip can capture the screen: X11 reads it directly, Wayland asks the screenshot portal; with no display nothing can.</summary>
     public static Availability Snip(SessionKind kind) => kind == SessionKind.Unknown ? Availability.No(HotkeyNoDisplay) : Availability.Yes;
 
+    /// <summary>Why Snip's window area is not offered on Wayland.</summary>
+    public const string WindowAreaOnWayland = "Wayland does not share the window list, so the window area is not available. Rectangle and screen work.";
+
+    /// <summary>Why this session cannot run Snip function <paramref name="fn"/> (tesseract or the recorder missing), or null when it can.</summary>
+    public static string? SnipUnavailable(SnipFn fn) => TextOcr.Unavailable(fn, Platform.TesseractOcr.Installed, Platform.Recorders.Missing);
+
+    /// <summary>Whether Snip's window area works in a session of <paramref name="kind"/>: X11 lists windows, Wayland does not.</summary>
+    public static Availability SnipWindowArea(SessionKind kind) => kind == SessionKind.Wayland ? Availability.No(WindowAreaOnWayland) : Availability.Yes;
+
+    /// <summary>What a Snip hotkey row says on Wayland: the command to bind in the desktop's keyboard settings instead.</summary>
+    public static string SnipOnWayland(SnipFn fn) =>
+        "Global hotkeys are not available on Wayland. Bind the command \"" + Brand.AppName + " --snip " + fn.Id() + "\" to a key in your desktop's keyboard settings.";
+
     /// <summary>Whether the app can grab a global hotkey in a session of <paramref name="kind"/>.</summary>
     public static Availability Hotkey(SessionKind kind) => kind switch
     {

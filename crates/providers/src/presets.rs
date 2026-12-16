@@ -64,7 +64,7 @@ const fn p(
 }
 
 /// All presets in display and default fallback order.
-pub const PRESETS: [Preset; 8] = [
+pub const PRESETS: [Preset; 10] = [
     p(
         "ollama",
         "Ollama",
@@ -129,6 +129,24 @@ pub const PRESETS: [Preset; 8] = [
         true,
     ),
     p(
+        "gemini",
+        "Gemini",
+        Group::OwnKey,
+        Wire::OpenAi,
+        "https://generativelanguage.googleapis.com/v1beta/openai",
+        true,
+        true,
+    ),
+    p(
+        "groq",
+        "Groq",
+        Group::OwnKey,
+        Wire::OpenAi,
+        "https://api.groq.com/openai/v1",
+        true,
+        true,
+    ),
+    p(
         "custom",
         "Custom",
         Group::OwnKey,
@@ -186,11 +204,27 @@ mod tests {
                 "openrouter",
                 "anthropic",
                 "openai",
+                "gemini",
+                "groq",
                 "custom"
             ]
         );
         assert!(PRESETS.iter().all(|p| !p.default_enabled()));
         assert_eq!(preset("custom").map(|p| p.default_base_url), Some(""));
+    }
+
+    #[test]
+    fn key_hosts_match_base_urls() {
+        for id in ["gemini", "groq"] {
+            let pr = preset(id).expect("preset");
+            let url: Url = pr.default_base_url.parse().expect("url");
+            assert_eq!(url.scheme(), "https");
+            assert!(pr.key_required && pr.supports_effort && pr.group == Group::OwnKey);
+        }
+        assert_eq!(
+            preset("gemini").map(|p| p.default_base_url),
+            Some("https://generativelanguage.googleapis.com/v1beta/openai")
+        );
     }
 
     #[test]

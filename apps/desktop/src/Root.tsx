@@ -31,12 +31,19 @@ export function Root() {
     };
   }, []);
 
-  const onRun = useCallback((action: MenuAction) => {
-    ipc.trayAction(action).catch(warn);
-  }, []);
   const onClose = useCallback(() => {
     ipc.hideLauncher().catch(warn);
   }, []);
+  // A failed action must not leave the menu stuck open with no sign of why.
+  const onRun = useCallback(
+    (action: MenuAction) => {
+      ipc.trayAction(action).catch((e: unknown) => {
+        warn(e);
+        onClose();
+      });
+    },
+    [onClose],
+  );
 
   return menu ? (
     <TrayMenu event={menu} onRun={onRun} onClose={onClose} />

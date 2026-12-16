@@ -11,6 +11,9 @@ public class InstanceSocketTests
     [InlineData("quit", "Quit")]
     [InlineData("", "None")]
     [InlineData("rm -rf", "None")]
+    [InlineData("snip shot", "SnipShot")]
+    [InlineData("snip colour\n", "SnipColour")]
+    [InlineData("snip moon", "None")]
     [InlineData(null, "None")]
     public void ParseReadsOneLine(string? line, string expected) => Assert.Equal(Enum.Parse<Command>(expected), InstanceSocket.Parse(line));
 
@@ -18,6 +21,8 @@ public class InstanceSocketTests
     [InlineData("Toggle")]
     [InlineData("Show")]
     [InlineData("Quit")]
+    [InlineData("SnipText")]
+    [InlineData("SnipAiVideo")]
     public void LineRoundTrips(string name)
     {
         var command = Enum.Parse<Command>(name);
@@ -66,7 +71,8 @@ public class InstanceSocketTests
         using var first = InstanceSocket.Listen(path, _ => { });
 
         Assert.NotNull(first);
-        Assert.Null(InstanceSocket.Listen(path, _ => { }));
+        Assert.Null(InstanceSocket.Listen(path, _ => { }, out var alreadyRunning));
+        Assert.True(alreadyRunning);
     }
 
     [Fact]

@@ -152,13 +152,18 @@ internal sealed class SchemaForm
     }
 
     /// <summary>
-    /// The first problem with the draft, worded as Windows words it; null when it can be saved. Only numbers are checked here;
+    /// The first problem with the draft, worded as Windows words it; null when it can be saved. Only numbers and long text are checked here;
     /// <see cref="FeatureRegistry.SetOptions"/> runs the full schema check.
     /// </summary>
     public string? Validate()
     {
         foreach (var field in Fields)
         {
+            if (field.Kind is FieldKind.LongText && Text(field.Key).EnumerateRunes().Count() > FieldKind.LongText.MaxLength)
+            {
+                return $"{field.Label}: at most {FieldKind.LongText.MaxLength} characters";
+            }
+
             if (field.Kind is not FieldKind.Number(var min, var max, _))
             {
                 continue;

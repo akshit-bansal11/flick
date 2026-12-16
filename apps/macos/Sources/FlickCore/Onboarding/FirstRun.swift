@@ -11,7 +11,7 @@ public struct FirstRunOption: Equatable, Sendable {
 }
 
 /// The screens of the first run (`apps/desktop/src/firstrun/FirstRun.tsx`): the welcome with the tour question, the
-/// note shown after "Not now", then the Ask step.
+/// note shown after "Not now", the Ask step, then the capture folder (the Mac has no installer page to ask it).
 public enum FirstRunScreen: Equatable, Sendable {
     /// Logo, the prefixes, "Take a 2-minute interactive tour?".
     case welcome
@@ -19,6 +19,8 @@ public enum FirstRunScreen: Equatable, Sendable {
     case note
     /// "How should Ask answer?": the local servers that answered.
     case ask
+    /// "Where should screenshots and recordings go?": the default, Choose and Skip.
+    case folder
 }
 
 /// The first-run decisions, pure so they are tested. The flow only offers: choosing a server switches that
@@ -38,6 +40,21 @@ public enum FirstRun {
     public static let noneFound =
         "No local server found. Commands, apps and files work without one. You can connect a model later in "
         + "Settings."
+
+    /// The capture folder step's title.
+    public static let folderTitle = "Where should screenshots and recordings go?"
+    /// Under it.
+    public static let folderNote = "You can change it any time in Settings > Snip."
+
+    /// The screen after `screen` when its main button is pressed: the welcome's tour and the note's Continue lead
+    /// to Ask, Ask's Next to the folder, and the folder's Finish or Skip ends the first run (`nil`).
+    public static func after(_ screen: FirstRunScreen) -> FirstRunScreen? {
+        switch screen {
+        case .welcome, .note: return .ask
+        case .ask: return .folder
+        case .folder: return nil
+        }
+    }
 
     /// Whether the first run still has to be shown.
     public static func shouldShow(_ config: Config) -> Bool {

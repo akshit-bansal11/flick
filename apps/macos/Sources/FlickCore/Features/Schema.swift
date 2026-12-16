@@ -39,6 +39,8 @@ public enum FieldKind: Equatable, Sendable {
     case stringList
     /// List of rows with string columns (for example web shortcuts).
     case keyedList(columns: [Column])
+    /// Multi-line text, such as a prompt; at most `SchemaCheck.maxLongText` characters.
+    case longText(placeholder: String)
     /// Folder or file path.
     case path
     /// Secret entered through the Add-key flow; never stored in config.
@@ -76,6 +78,9 @@ public struct Field: Equatable, Sendable {
 
 /// Checks `[features.<id>]` tables against a schema, as `crates/features/src/schema.rs` does.
 public enum SchemaCheck {
+    /// Longest `FieldKind.longText` value, in characters (`MAX_LONG_TEXT` of `crates/features/src/schema.rs`).
+    public static let maxLongText = 4000
+
     /// Checks every key of `table` that the schema knows. Unknown keys (such as `enabled`) pass.
     public static func validate(_ schema: SettingsSchema, _ table: TomlTable) throws {
         for field in schema.fields {
@@ -109,6 +114,11 @@ public enum SchemaCheck {
             }
         case .text, .path:
             if value.string == nil { throw bad(key, "expected text") }
+        case .longText:
+            guard let text = value.string else { throw bad(key, "expected text") }
+            if text.unicodeScalars.count > maxLongText {
+                throw bad(key, "at most \(maxLongText) characters")
+            }
         case .select(let options):
             guard let text = value.string, options.contains(text) else {
                 throw bad(key, "not one of the allowed values")

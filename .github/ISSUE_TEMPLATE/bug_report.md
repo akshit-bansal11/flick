@@ -17,4 +17,4 @@ labels: bug
 - System (Windows, Mac or Linux) and its version:
 
 **Log**
-The last lines of `app.log`, with anything private removed: `%LOCALAPPDATA%\Flick\logs\app.log` on Windows, `~/Library/Logs/Flick/app.log` on a Mac, `$XDG_STATE_HOME/flick/app.log` (usually `~/.local/state/flick/app.log`) on Linux. Flick redacts keys from its log, but check before pasting.
+The last lines of `app.log`, with anything private removed: `%LOCALAPPDATA%\Flick\logs\app.log` on Windows, `$XDG_STATE_HOME/flick/app.log` (usually `~/.local/state/flick/app.log`) on Linux. On a Mac there is no log file: run `/Applications/Flick.app/Contents/MacOS/Flick` in Terminal and paste its output. Flick redacts keys from its log, but check before pasting.

@@ -41,7 +41,7 @@ enum Paste {
     }
 
     /// Key down then key up with exactly `flags`, so a held Shift never turns the Left presses into a selection.
-    private static func press(_ key: CGKeyCode, flags: CGEventFlags, _ source: CGEventSource?) {
+    static func press(_ key: CGKeyCode, flags: CGEventFlags, _ source: CGEventSource?) {
         for down in [true, false] {
             let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down)
             event?.flags = flags

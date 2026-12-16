@@ -30,6 +30,7 @@ export function MigrationNotice({ notice, press }: Props) {
       <button
         type="button"
         className="migrate-dismiss"
+        onMouseDown={(e) => e.preventDefault()}
         onClick={() => press(shortcut("back").keys)}
       >
         Dismiss

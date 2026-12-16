@@ -7,6 +7,14 @@ public protocol ChatProvider: Sendable {
     /// Streams a completion into `onDelta` and returns after `.done`. Failures throw `ProviderError`; cancelling the
     /// task drops the connection.
     func stream(_ request: ChatRequest, onDelta: (ProviderDelta) -> Void) async throws
+    /// Reads the server's model list, at most `ModelLists.maxFetched` models. The default says it is not supported.
+    func fetchModels() async throws -> [ModelInfo]
+}
+
+extension ChatProvider {
+    public func fetchModels() async throws -> [ModelInfo] {
+        throw ProviderError.decode("model list not supported")
+    }
 }
 
 /// The `URLSession` provider calls go through (ADR-011 rule 6): ephemeral, no cookies or cache, and redirects never
@@ -51,6 +59,26 @@ public final class ProviderHttp: @unchecked Sendable {
             return nil
         }
         return body
+    }
+
+    /// Largest model list read, in bytes.
+    static let maxListBody = 8 << 20
+
+    /// The JSON value of a 2xx answer to `request`, at most `maxBody` bytes. A failure names its kind only: never the
+    /// URL, the key or the body.
+    func json(_ request: URLRequest, maxBody: Int = ProviderHttp.maxListBody) async throws -> Any {
+        let bytes = try await open(request)
+        var body = Data()
+        try await ProviderHttp.mapped {
+            for try await byte in bytes {
+                body.append(byte)
+                if body.count > maxBody {
+                    throw ProviderError.decode("models json")
+                }
+            }
+        }
+        guard let value = ModelLists.json(body) else { throw ProviderError.decode("models json") }
+        return value
     }
 
     /// Runs one transport step, naming a failure by kind only (never the URL or the body).
@@ -123,10 +151,38 @@ public final class HttpChatProvider: ChatProvider, @unchecked Sendable {
         }
     }
 
+    public func fetchModels() async throws -> [ModelInfo] {
+        try await withDeadline(seconds: 10) { try await self.readModelList() }
+    }
+
+    /// One model-list fetch: the local servers' own endpoints, else `GET <base>/models` (Anthropic: `v1/models`, key
+    /// required), parsed per preset.
+    private func readModelList() async throws -> [ModelInfo] {
+        switch spec.id {
+        case "ollama": return try await OllamaList.fetch(http, spec.baseUrl)
+        case "lmstudio": return try await LmStudioList.fetch(http, spec.baseUrl)
+        default: break
+        }
+        let anthropic = spec.wire == .anthropic
+        let url = try WireCommon.join(spec.baseUrl, anthropic ? "v1/models?limit=1000" : "models")
+        var message = URLRequest(url: url, timeoutInterval: ProviderHttp.idleTimeout)
+        if anthropic {
+            message.setValue(AnthropicWire.version, forHTTPHeaderField: "anthropic-version")
+        }
+        try await authorize(&message, requireKey: anthropic)
+        let root = try await http.json(message)
+        return anthropic ? AnthropicList.parse(root) : ModelLists.parse(preset: spec.id, root)
+    }
+
     /// Sets the key header when the provider has a key: bound to `spec.keyHost`, which must be the base URL's host,
     /// sent only over https (http only to this machine). Mirrors `VaultKeys::key_for` and `http::authorize`.
-    private func authorize(_ message: inout URLRequest) async throws {
-        guard let bound = spec.keyHost, !bound.isEmpty else { return }
+    private func authorize(_ message: inout URLRequest, requireKey: Bool = false) async throws {
+        guard let bound = spec.keyHost, !bound.isEmpty else {
+            if requireKey {
+                throw ProviderError.noKey(host: HostBinding.hostName(of: spec.baseUrl))
+            }
+            return
+        }
         let actual = HostBinding.hostName(of: spec.baseUrl)
         guard bound.lowercased() == actual.lowercased() else {
             throw ProviderError.hostMismatch(bound: bound, actual: actual)

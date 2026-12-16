@@ -199,7 +199,8 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|p| p.into_inner())
 }
 
-fn now_ms() -> i64 {
+/// Milliseconds since the Unix epoch (0 if the clock is before it).
+pub fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0))
@@ -228,6 +229,9 @@ fn init_write(uri_or_path: &str, flags: OpenFlags) -> Result<Connection, CoreErr
         return Err(CoreError::StoreReset);
     }
     let v: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    if v > SCHEMA_VERSION {
+        return Err(CoreError::StoreTooNew(v));
+    }
     if v != 0 && v != SCHEMA_VERSION {
         return Err(CoreError::StoreReset);
     }
@@ -449,6 +453,8 @@ impl Store {
                 {
                     e2.fetch_add(1, Ordering::Relaxed);
                     *lock(&l2) = Some(e.to_string());
+                    // A failed COMMIT leaves the transaction open; drop it so the next BEGIN works.
+                    let _ = w.execute_batch("ROLLBACK");
                 }
             };
             loop {
@@ -730,6 +736,25 @@ mod tests {
             s.clip_put(&format!("t{i}"), "", i, 3);
         }
         assert_eq!(texts(&s, 10), ["t4", "t3", "t2"]);
+    }
+
+    #[test]
+    fn newer_schema_is_refused_not_reset() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("store.db");
+        Connection::open(&path)
+            .unwrap()
+            .execute_batch(&format!("PRAGMA user_version = {};", SCHEMA_VERSION + 1))
+            .unwrap();
+        assert!(matches!(
+            Store::open(&path),
+            Err(CoreError::StoreTooNew(v)) if v == SCHEMA_VERSION + 1
+        ));
+        let renamed = std::fs::read_dir(dir.path())
+            .unwrap()
+            .filter_map(Result::ok)
+            .any(|e| e.file_name().to_string_lossy().contains("corrupt"));
+        assert!(!renamed);
     }
 
     #[test]

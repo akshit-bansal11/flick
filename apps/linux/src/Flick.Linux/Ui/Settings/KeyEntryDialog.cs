@@ -106,6 +106,7 @@ internal sealed class KeyEntryDialog : Window
                 }
 
                 settings.Edit(c => SecretSettings.Bind(key, c));
+                context.Host.Bar.RefreshModels(key.Id);
             }
             catch (FeatureException e)
             {

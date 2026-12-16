@@ -1,12 +1,12 @@
 //! OpenAI-compatible chat completions client (`/chat/completions`, SSE).
 
-use crate::http;
 use crate::sse::SseEvent;
 use crate::stream::{self, WireState};
 use crate::{
-    Delta, KeySource, MAX_FETCHED_MODELS, Message, ModelInfo, ProbeResult, Provider,
-    ProviderConfig, ProviderError, Request, Role, Usage,
+    Delta, KeySource, Message, ModelInfo, ProbeResult, Provider, ProviderConfig, ProviderError,
+    Request, Role, Usage,
 };
+use crate::{http, lists};
 use async_trait::async_trait;
 use futures::StreamExt;
 use futures::stream::BoxStream;
@@ -55,34 +55,15 @@ impl OpenAiCompat {
     }
 
     async fn fetch_model_list(&self) -> Result<Vec<ModelInfo>, ProviderError> {
+        match self.cfg.id.as_str() {
+            "ollama" => return lists::ollama::fetch(&self.http, &self.cfg.base_url).await,
+            "lmstudio" => return lists::lmstudio::fetch(&self.http, &self.cfg.base_url).await,
+            _ => {}
+        }
         let rb = authorize(&self.cfg, &self.keys, self.http.get(self.url("models"))).await?;
         let v = stream::get_json(rb).await?;
-        Ok(parse_models(&v, self.cfg.supports_effort))
+        Ok(lists::parse(&self.cfg.id, &v))
     }
-}
-
-/// Model ids from a `GET /models` body in API order. The wire reports no effort support,
-/// so every model gets low/medium/high when the preset can send effort, else none.
-// ponytail: cap, a picker if users need more
-pub(crate) fn parse_models(v: &Value, supports_effort: bool) -> Vec<ModelInfo> {
-    let efforts: Vec<String> = if supports_effort {
-        ["low", "medium", "high"].map(str::to_owned).to_vec()
-    } else {
-        Vec::new()
-    };
-    v["data"]
-        .as_array()
-        .map(|a| {
-            a.iter()
-                .filter_map(|m| m["id"].as_str())
-                .take(MAX_FETCHED_MODELS)
-                .map(|id| ModelInfo {
-                    id: id.to_owned(),
-                    efforts: efforts.clone(),
-                })
-                .collect()
-        })
-        .unwrap_or_default()
 }
 
 /// Set the sensitive bearer header when a key exists.
@@ -106,15 +87,20 @@ fn role_str(r: Role) -> &'static str {
     }
 }
 
-/// A turn's content: the plain string, or the text part then one `image_url` per image.
+/// A turn's content: the plain string, or the text part, one `image_url` per image, then one `video_url` per clip
+/// (`video_url` is the de facto extension of vLLM, OpenRouter and Qwen-style servers; the provider answers if it refuses).
 fn content_of(m: &Message) -> Value {
-    if m.images.is_empty() {
+    if m.images.is_empty() && m.videos.is_empty() {
         return json!(m.content);
     }
     let mut parts = vec![json!({"type": "text", "text": m.content})];
     parts.extend(m.images.iter().map(|i| {
         json!({"type": "image_url",
             "image_url": {"url": format!("data:image/png;base64,{}", i.0)}})
+    }));
+    parts.extend(m.videos.iter().map(|v| {
+        json!({"type": "video_url",
+            "video_url": {"url": format!("data:video/mp4;base64,{}", v.0)}})
     }));
     json!(parts)
 }
@@ -205,27 +191,5 @@ impl Provider for OpenAiCompat {
 
     async fn fetch_models(&self) -> Result<Vec<ModelInfo>, ProviderError> {
         stream::with_deadline(self.fetch_model_list()).await
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::parse_models;
-    use serde_json::json;
-
-    #[test]
-    fn ids_efforts_and_cap() {
-        let v = json!({ "data": [{ "id": "a" }, { "object": "x" }, { "id": "b" }] });
-        let got = parse_models(&v, true);
-        assert_eq!(got.len(), 2);
-        assert_eq!(got[1].id, "b");
-        assert_eq!(got[0].efforts, ["low", "medium", "high"]);
-        assert!(parse_models(&v, false).iter().all(|m| m.efforts.is_empty()));
-        let data: Vec<_> = (0..30).map(|i| json!({ "id": format!("m{i}") })).collect();
-        assert_eq!(
-            parse_models(&json!({ "data": data }), false).len(),
-            crate::MAX_FETCHED_MODELS
-        );
-        assert!(parse_models(&json!({}), true).is_empty());
     }
 }

@@ -9,7 +9,9 @@ mod logging;
 mod meta_store;
 mod migrate_snipslate;
 mod nlhost;
+mod recording;
 mod snip;
+mod snip_ai;
 mod state;
 mod tray;
 mod update;
@@ -52,6 +54,7 @@ pub fn run() {
             window::setup(app)?;
             state::phase("launcher window ready");
             state::init(app)?;
+            hotkey::set_record_stop_hook(recording::stop);
             state::start(app.handle());
             tray::setup(app)?;
             state::phase("tray built");
@@ -111,6 +114,10 @@ pub fn run() {
             commands::providers::set_provider,
             commands::providers::set_provider_order,
             commands::providers::refresh_provider_models,
+            commands::models::list_models,
+            commands::models::set_model_pick,
+            commands::keys::get_key_bindings,
+            commands::keys::set_key_bindings,
             commands::providers::list_thinking_modes,
             commands::providers::set_thinking_mode,
             commands::providers::set_effort,
@@ -147,6 +154,9 @@ pub fn run() {
             commands::themes::preview_vscode_theme,
             commands::themes::save_imported_theme,
             commands::themes::delete_imported_theme,
+            commands::snip_files::capture_folder_info,
+            commands::snip_files::pick_capture_folder,
+            commands::snip_files::open_capture_folder,
             commands::snippets::snippets_get,
             commands::snippets::snippets_save,
             commands::snippets::snippets_reveal,
@@ -155,22 +165,22 @@ pub fn run() {
             commands::translate::translate_cancel,
             hotkey::set_hotkeys_paused,
             snip::snip_session,
-            snip::snip_ocr,
-            snip::snip_translate,
-            snip::snip_ask,
+            snip::snip_text,
+            snip::snip_shot,
             snip::snip_colour,
             snip::snip_loupe,
             snip::snip_copy_text,
-            snip::snip_copy_image,
-            snip::snip_save_png,
             snip::snip_close,
-            snip::ask_clear_attachment,
+            snip_ai::snip_ai_text,
+            snip_ai::snip_ai_shot,
+            recording::snip_record_start,
             migrate_snipslate::take_migration_notice
         ])
         .build(context);
     match result {
         Ok(app) => app.run(|handle, event| {
             if matches!(event, tauri::RunEvent::Exit) {
+                recording::stop_on_exit();
                 state::shutdown(handle);
             }
         }),

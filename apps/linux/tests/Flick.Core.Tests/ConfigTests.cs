@@ -99,7 +99,6 @@ public class ConfigTests
         config.Modes.Find.ExtraRoots = ["/srv/data"];
         config.Modes.Query.ThinkingMode = "ollama/x";
         config.Providers.Entries["ollama"].Models = ["y", "z"];
-        config.Providers.Entries["ollama"].Efforts["y"] = ["low", "max"];
         config.Providers.Entries["ollama"].Effort = "high";
         config.Decision.Threshold = 0.75;
         config.Decision.Engines["laya"].Enabled = true;
@@ -115,7 +114,6 @@ public class ConfigTests
         Assert.Equal("Ctrl+Shift+K", back.General.Hotkey);
         Assert.Equal("midnight", back.Appearance.DarkTheme);
         Assert.Equal(["y", "z"], back.Providers.Entries["ollama"].Models);
-        Assert.Equal(["low", "max"], back.Providers.Entries["ollama"].Efforts["y"]);
         Assert.Equal("ollama/x", back.Modes.Query.ThinkingMode);
         Assert.True(back.Decision.Engines["laya"].Enabled);
         Assert.Equal("example.com", Assert.Single(back.Integrations.Webhooks).Host);
@@ -306,17 +304,16 @@ public class ConfigTests
     }
 
     [Fact]
-    public void EffortsRoundTripAndAnOldEffortStillLoads()
+    public void EffortRoundTripsAndAnOldEffortsTableIsDropped()
     {
         var config = new AppConfig();
         config.Modes.Query.Effort = "think";
-        config.Providers.Entries["ollama"].Efforts["m"] = ["low", "max"];
 
         var back = RoundTrip(config);
 
+        var old = AppConfig.Parse("[providers]\norder = [\"ollama\"]\n[providers.ollama.efforts]\nm = [\"low\"]\n");
+        Assert.DoesNotContain("efforts", old.ToToml(), StringComparison.Ordinal);
         Assert.Equal("think", back.Modes.Query.Effort);
-        Assert.Equal(["low", "max"], back.Providers.Entries["ollama"].Efforts["m"]);
-        Assert.Empty(RoundTrip(new AppConfig()).Providers.Entries["ollama"].Efforts);
     }
 
     [Theory]

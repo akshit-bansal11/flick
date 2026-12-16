@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as ipc from "../ipc";
 import { errorText } from "../settings/types";
-import { fromEvent, idFor, parseChord, shortcut } from "../shortcuts";
+import { fromEvent, idFor, parseChord, setBindings, shortcut } from "../shortcuts";
 import { asError } from "../snip/snipIpc";
 import { type ActiveTheme, applyTheme } from "../theme";
 import type { LaunchMode, Outcome } from "../types";
@@ -99,7 +99,6 @@ export function useLauncher(
               {
                 text: e.text,
                 attachment: e.attachment,
-                snip: e.snip,
                 effort: e.effort,
                 thinkingMode: e.thinkingMode,
               },
@@ -129,9 +128,6 @@ export function useLauncher(
           break;
         case "cancelTranslate":
           ipc.translateCancel().catch(warn);
-          break;
-        case "clearSnip":
-          ipc.askClearAttachment().catch(warn);
           break;
         case "loadThinkingModes":
           ipc
@@ -209,12 +205,15 @@ export function useLauncher(
     }
   }, []);
 
+  useEffect(() => () => window.clearTimeout(copiedTimer.current), []);
+
   const first = useRef(initialShown);
   useEffect(() => {
     // Set by a show event, so a slower get_appearance from the mount path cannot undo its theme.
     let showSeen = false;
     const onShown = (p: ipc.ShownEvent) => {
       showSeen = true;
+      setBindings(p.keys ?? {});
       saved.current = p.appearance?.active ?? null;
       applyTheme(document.documentElement, saved.current);
       dispatch({ type: "shown" });
@@ -233,20 +232,6 @@ export function useLauncher(
       ipc.onHidden(() => {
         dispatch({ type: "hidden" });
       }),
-      ipc.onAskAttachment((a) =>
-        dispatch({
-          type: "captured",
-          attachment: {
-            preview: a.preview,
-            length: a.preview.length,
-            sourceApp: "",
-            blocked: a.blocked,
-            reason: a.reason ?? null,
-            image: { width: a.width, height: a.height, lines: a.lines },
-            unchecked: a.unchecked,
-          },
-        }),
-      ),
       ipc.onExplainCaptured((c) =>
         dispatch({
           type: "captured",

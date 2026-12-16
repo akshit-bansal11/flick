@@ -1,37 +1,38 @@
 import { useEffect, useReducer, useRef } from "react";
 import { applyTheme } from "../theme";
+import { hintFor } from "./copy";
 import { Loupe } from "./Loupe";
 import { ResultCard } from "./ResultCard";
 import { initialState, reduce, showsCard } from "./reducer";
 import { Frame, Scrim } from "./Selection";
 import * as ipc from "./snipIpc";
-import { MODE_LABEL, type SnipError, type SnipSession } from "./types";
+import { KIND_LABEL, type SnipError, type SnipSession } from "./types";
 
 const warn = (e: unknown) => console.error(e);
-
-const AREA_HINT =
-  "Drag to select · Arrows move · Shift+Arrows resize · Enter snips · Tab changes mode · Esc cancels";
-const COLOUR_HINT =
-  "Move to a pixel · Click or Enter copies its colour · Arrows nudge · Tab changes mode · Esc cancels";
 
 /** The transparent full-monitor overlay: a scrim over the live desktop, a selection, then a card. */
 export function SnipApp() {
   const [state, dispatch] = useReducer(reduce, initialState);
   const latest = useRef(state);
   latest.current = state;
-  const { phase, mode, rect, point, screen, job, closing } = state;
+  const { phase, kind, area, rect, point, screen, windows, hover, job, closing } = state;
   const picking = phase === "idle" || phase === "selecting";
 
   useEffect(() => {
-    const begin = (s: SnipSession) => {
-      dispatch({ type: "start", mode: s.mode, screen: { w: s.width, h: s.height } });
-    };
+    const begin = (session: SnipSession) => dispatch({ type: "start", session });
     const fail = (error: SnipError) => dispatch({ type: "fail", error });
     ipc
       .appearance()
       .then((a) => applyTheme(document.documentElement, a.active))
       .catch((e: unknown) => console.warn("get_appearance failed", e));
-    const unlisten = [ipc.onStart(begin), ipc.onError(fail)];
+    // Recording to AI has no capture: its card is sized to the window the shell placed.
+    const screen = () => ({ w: window.innerWidth, h: window.innerHeight });
+    const unlisten = [
+      ipc.onStart(begin),
+      ipc.onError(fail),
+      ipc.onAiProgress((progress) => dispatch({ type: "video", progress, screen: screen() })),
+      ipc.onAiResult((done) => dispatch({ type: "videoDone", done, screen: screen() })),
+    ];
     // A page loaded after snip://start asks for the capture instead; a bare page has none yet.
     ipc
       .session()
@@ -88,16 +89,18 @@ export function SnipApp() {
   }, [job]);
 
   const card = showsCard(state);
-  const hint = mode === "colour" ? COLOUR_HINT : AREA_HINT;
-  if (closing) return <main className="snip" aria-label={`Snip: ${MODE_LABEL[mode]}`} />;
+  const label = `Snip: ${KIND_LABEL[kind]}`;
+  if (closing) return <main className="snip" aria-label={label} />;
+  // Window area: the window under the pointer is lit like a selection until one is picked.
+  const lit = rect ?? (picking && area === "window" && hover !== null ? windows[hover] : null);
   return (
-    <main className={card ? "snip snip--card" : "snip"} aria-label={`Snip: ${MODE_LABEL[mode]}`}>
-      <Scrim key={state.epoch} rect={rect} screen={screen} />
+    <main className={card ? "snip snip--card" : "snip"} aria-label={label}>
+      <Scrim key={state.epoch} rect={lit ?? null} screen={screen} />
       <p role="status" className="snip-hint">
-        {picking ? hint : ""}
+        {picking ? hintFor(kind, area) : ""}
       </p>
-      {rect && phase !== "waiting" && <Frame rect={rect} />}
-      {picking && mode === "colour" && point && <Loupe point={point} screen={screen} />}
+      {lit && phase !== "waiting" && <Frame rect={lit} />}
+      {picking && kind === "colour" && point && <Loupe point={point} screen={screen} />}
       {card && <ResultCard key={state.epoch} state={state} dispatch={dispatch} />}
     </main>
   );

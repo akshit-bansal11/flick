@@ -5,7 +5,14 @@ import { MaskedKey, StatusPill } from "./MaskedKey";
 import { OnOff } from "./OnOff";
 import { SettingRow } from "./Row";
 import { PageHeader, Section } from "./Section";
-import { errorText, type ProbeResult, type ProviderGroup, type ProviderView } from "./types";
+import {
+  errorText,
+  type ModelView,
+  type ProbeResult,
+  type ProviderGroup,
+  type ProviderModels,
+  type ProviderView,
+} from "./types";
 import "./providers.css";
 
 const GROUPS: [ProviderGroup, string][] = [
@@ -38,8 +45,30 @@ function describe(p: ProviderView): string {
   return `Free gateway at ${host}. No key needed.`;
 }
 
+/** Plain words for a failed model fetch. */
+const FETCH_ERROR: Record<string, string> = {
+  no_key: "Models could not be read: add the key first.",
+  network: "Models could not be read: the server did not answer.",
+  host_mismatch: "Models could not be read: the key is saved for a different host.",
+};
+
+const fetchErrorText = (code: string): string =>
+  FETCH_ERROR[code] ?? `Models could not be read (${code}).`;
+
+/** "N models detected, X read images, Y read video" from the model index; null before any fetch. */
+export function detectionText(models: ModelView[] | undefined): string | null {
+  if (!models || models.length === 0) return null;
+  const image = models.filter((m) => m.image).length;
+  const video = models.filter((m) => m.video).length;
+  return `${models.length} models detected, ${image} read images, ${video} read video.`;
+}
+
 interface RowProps {
   p: ProviderView;
+  /** The provider's indexed models, once listed. */
+  indexed?: ModelView[];
+  /** Code of the last failed model fetch. */
+  fetchError?: string;
   probe?: ProbeResult;
   canUp: boolean;
   canDown: boolean;
@@ -47,7 +76,7 @@ interface RowProps {
   reload: () => void;
 }
 
-function Row({ p, probe, canUp, canDown, onMove, reload }: RowProps) {
+function Row({ p, indexed, fetchError, probe, canUp, canDown, onMove, reload }: RowProps) {
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState(p.base_url);
   const [model, setModel] = useState(p.model);
@@ -93,7 +122,7 @@ function Row({ p, probe, canUp, canDown, onMove, reload }: RowProps) {
   const detected = !p.key_required && probe?.reachable ? probe.models[0] : undefined;
   const shownModel = p.model || detected;
 
-  const body = (open || err) && (
+  const body = (open || err || fetchError) && (
     <>
       {open && (
         <div className="pv-form">
@@ -175,10 +204,16 @@ function Row({ p, probe, canUp, canDown, onMove, reload }: RowProps) {
               </span>
             )}
             <span className="s-help">
-              Reads the model and effort list from the server. Replaces Extra models.
+              Extra models is the Ctrl+T shortlist; it is refreshed automatically when models are
+              detected.
             </span>
           </div>
         </div>
+      )}
+      {fetchError && (
+        <p className="s-help" role="status">
+          {fetchErrorText(fetchError)}
+        </p>
       )}
       {err && (
         <p className="s-error" role="alert">
@@ -192,7 +227,7 @@ function Row({ p, probe, canUp, canDown, onMove, reload }: RowProps) {
     <>
       <SettingRow
         label={p.title}
-        description={describe(p)}
+        description={[describe(p), detectionText(indexed)].filter(Boolean).join(" ")}
         value={
           <>
             {shownModel && <span className="s-mono">{shownModel}</span>}
@@ -260,6 +295,8 @@ export function Providers() {
   const [list, setList] = useState<ProviderView[]>([]);
   const [probes, setProbes] = useState<Record<string, ProbeResult>>({});
   const [err, setErr] = useState<string | null>(null);
+  const [index, setIndex] = useState<ProviderModels[]>([]);
+  const [fetchErrors, setFetchErrors] = useState<Record<string, string>>({});
 
   const reload = useCallback(() => {
     api.listProviders().then(
@@ -269,8 +306,28 @@ export function Providers() {
       },
       (e) => setErr(errorText(e)),
     );
+    api
+      .listModels()
+      .then((m) => setIndex(m.providers))
+      .catch((e: unknown) => console.warn("list_models failed", e));
   }, []);
   useEffect(reload, [reload]);
+  // Detection runs in the background: a changed index reloads, a failed fetch names its code.
+  useEffect(() => {
+    const un = api.onSettingsChanged((p) => {
+      if (p.section !== "models" && p.section !== "providers") return;
+      if (p.section === "models") {
+        setFetchErrors((prev) => {
+          if (p.provider && p.error) return { ...prev, [p.provider]: p.error };
+          return p.provider ? prev : {};
+        });
+      }
+      reload();
+    });
+    return () => {
+      un.then((f) => f());
+    };
+  }, [reload]);
 
   const probe = async () => {
     try {
@@ -327,6 +384,8 @@ export function Providers() {
                 <Row
                   key={p.id}
                   p={p}
+                  indexed={index.find((x) => x.id === p.id)?.models}
+                  fetchError={fetchErrors[p.id]}
                   probe={probes[p.id]}
                   canUp={list.slice(0, i).some((x) => x.group === g)}
                   canDown={list.slice(i + 1).some((x) => x.group === g)}

@@ -141,16 +141,18 @@ pub async fn set_feature_options(
     id: String,
     options: serde_json::Value,
 ) -> Result<FeatureView, CommandError> {
-    let table = json_to_table(options)?;
+    let mut table = json_to_table(options)?;
     if id == "snip" {
         let snip = SnipOptions::from_table(&table);
+        // Keys of removed functions (copy_hotkey, text_only...) are not written back.
+        let schema = features::Feature::settings_schema(&features::snip::Snip);
+        table.retain(|k, _| schema.fields.iter().any(|f| f.key == k));
         for (_, a) in snip.hotkeys() {
-            if !a.is_empty() {
-                crate::hotkey::validate(a)?;
-            }
+            crate::hotkey::validate(&a)?;
         }
         let g = state.config.load().general.clone();
         crate::hotkey::check_clashes(&g.hotkey, &g.explain_hotkey, &snip)?;
+        blocking(move || super::snip_files::check_folder(&snip.folder)).await?;
     }
     let cfg = state
         .registry
@@ -166,12 +168,15 @@ pub async fn set_feature_options(
     Ok(v)
 }
 
-/// Re-binds the Snip hotkeys to the saved options. The change is saved; a registration problem
-/// is already logged and emitted as `hotkey://conflict`.
+/// Re-binds the Snip hotkeys to the saved options and stops a recording whose function is off. The
+/// change is saved; a registration problem is already logged and emitted as `hotkey://conflict`.
 fn sync_snip(app: &AppHandle, state: &AppState) {
     let opts = SnipOptions::from_config(&state.config.load());
     if let Err(err) = crate::hotkey::sync_snip(app, &opts) {
         tracing::warn!(%err, "snip hotkey sync failed");
+    }
+    if crate::recording::recording_kind().is_some_and(|k| !opts.enabled(k)) {
+        crate::recording::stop_with(app, crate::recording::Stop::Off);
     }
 }
 

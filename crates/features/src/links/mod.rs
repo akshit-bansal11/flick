@@ -44,10 +44,10 @@ const BAD_PATH_CHARS: [char; 6] = ['<', '>', '"', '|', '?', '*'];
 /// Document, media and archive types a typed path may open directly. Every other file opens its
 /// parent folder instead, so programs, scripts, shortcuts and unknown types never run.
 const SAFE_EXTS: &[&str] = &[
-    "pdf", "txt", "md", "rtf", "csv", "log", "json", "xml", "yaml", "yml", "toml", "ini", "doc",
-    "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "epub", "png", "jpg", "jpeg", "gif",
-    "webp", "bmp", "svg", "ico", "tif", "tiff", "heic", "mp3", "wav", "flac", "ogg", "m4a", "aac",
-    "mp4", "mkv", "mov", "avi", "webm", "wmv", "zip", "7z", "rar", "tar", "gz",
+    "pdf", "txt", "md", "rtf", "csv", "log", "json", "xml", "yaml", "yml", "toml", "ini", "docx",
+    "xlsx", "pptx", "odt", "ods", "odp", "epub", "png", "jpg", "jpeg", "gif", "webp", "bmp", "ico",
+    "tif", "tiff", "heic", "mp3", "wav", "flac", "ogg", "m4a", "aac", "mp4", "mkv", "mov", "avi",
+    "webm", "wmv", "zip", "7z", "rar", "tar", "gz",
 ];
 
 /// Shown when a typed path cannot be resolved (missing, unreadable, or not on a drive).
@@ -481,6 +481,10 @@ mod tests {
             r"C:\x\setup.msi",
             r"C:\x\noext",
             r"C:\x\a.pdf.exe",
+            r"C:\x\a.svg",
+            r"C:\x\a.doc",
+            r"C:\x\a.xls",
+            r"C:\x\a.ppt",
         ] {
             assert_eq!(open_target(p, false), Some(r"C:\x"), "{p}");
             assert!(

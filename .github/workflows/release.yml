@@ -214,10 +214,6 @@ jobs:
       # pack.sh writes the licence notices from packages.lock.json; a release must not ship without them.
       - name: Read the app version
         run: |
-          if [ ! -f src/Flick.Linux/packages.lock.json ]; then
-            echo "::error::apps/linux/src/Flick.Linux/packages.lock.json is not committed (linux.yml lockfiles job), so the licence notices cannot be written."
-            exit 1
-          fi
           echo "VERSION=$(jq -r .version ../desktop/src-tauri/tauri.conf.json)" >> "$GITHUB_ENV"
       - name: Quality gate
         run: |
@@ -236,7 +232,7 @@ jobs:
           -p:Version="$VERSION" -o publish-arm64
       - name: Validate the desktop entry
         run: |
-          sudo apt-get install -y --no-install-recommends desktop-file-utils
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends desktop-file-utils
           desktop-file-validate packaging/flick.desktop
       # Root-owned, sorted, dated to the commit, no gzip timestamp: one commit always packs to the same bytes.
       - name: Build the archives

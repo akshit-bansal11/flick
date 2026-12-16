@@ -22,10 +22,12 @@ pub struct Message {
     pub role: Role,
     /// Message text.
     pub content: String,
-    /// Screenshots attached to this turn. Callers also put the image's OCR text in
-    /// `content`, so a model without vision still gets the text.
+    /// Screenshots attached to this turn, sent to the model as given.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub images: Vec<PngImage>,
+    /// Screen recordings attached to this turn, sent to the model as given.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub videos: Vec<VideoClip>,
 }
 
 impl Message {
@@ -35,6 +37,7 @@ impl Message {
             role: Role::User,
             content: content.into(),
             images: Vec::new(),
+            videos: Vec::new(),
         }
     }
 }
@@ -46,6 +49,16 @@ pub struct PngImage(pub String);
 impl std::fmt::Debug for PngImage {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "PngImage({} bytes b64)", self.0.len())
+    }
+}
+
+/// A base64-encoded MP4. `Debug` prints the length only, never the data.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VideoClip(pub String);
+
+impl std::fmt::Debug for VideoClip {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "VideoClip({} bytes b64)", self.0.len())
     }
 }
 
@@ -63,15 +76,23 @@ pub fn parse_effort(raw: &str) -> Option<&'static str> {
 }
 
 /// Most models kept from one model-list fetch.
-pub const MAX_FETCHED_MODELS: usize = 20;
+pub const MAX_FETCHED_MODELS: usize = 2000;
 
-/// One model read from a provider's model list.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// One model read from a provider's model list. `None` means the API said nothing.
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct ModelInfo {
     /// Model id as the API names it.
     pub id: String,
-    /// Effort levels the model accepts, low to max; empty when none.
-    pub efforts: Vec<String>,
+    /// Effort levels the model accepts, low to max; `Some(empty)` = none.
+    pub efforts: Option<Vec<String>>,
+    /// Accepts image input.
+    pub image: Option<bool>,
+    /// Accepts video input.
+    pub video: Option<bool>,
+    /// USD per 1M input tokens.
+    pub price_in: Option<f64>,
+    /// USD per 1M output tokens.
+    pub price_out: Option<f64>,
 }
 
 /// A completion request.
@@ -130,30 +151,6 @@ pub enum Wire {
     Anthropic,
 }
 
-/// Model-name fragments (lowercase) of OpenAI-compatible models known to accept images.
-const VISION_MODELS: [&str; 13] = [
-    "gpt-4o",
-    "gpt-4.1",
-    "gpt-5",
-    "o3",
-    "o4",
-    "vision",
-    "-vl",
-    "llava",
-    "gemma3",
-    "pixtral",
-    "minicpm-v",
-    "claude",
-    "gemini",
-];
-
-/// Whether `model` on `wire` is expected to accept images.
-// ponytail: name heuristic; upgrade: read input modalities from the model list
-pub fn supports_vision(wire: Wire, model: &str) -> bool {
-    let model = model.to_lowercase();
-    wire == Wire::Anthropic || VISION_MODELS.iter().any(|m| model.contains(m))
-}
-
 /// Static description of one provider.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProviderConfig {
@@ -188,21 +185,18 @@ pub struct ProbeResult {
 
 #[cfg(test)]
 mod tests {
-    use super::{PngImage, Wire, parse_effort, supports_vision};
-
-    #[test]
-    fn vision_by_wire_and_model_name() {
-        assert!(supports_vision(Wire::Anthropic, "anything"));
-        assert!(supports_vision(Wire::OpenAi, "GPT-4o-mini"));
-        assert!(supports_vision(Wire::OpenAi, "llama3.2-vision"));
-        assert!(supports_vision(Wire::OpenAi, "qwen2.5-VL-7b"));
-        assert!(!supports_vision(Wire::OpenAi, "llama3.1"));
-        assert!(!supports_vision(Wire::OpenAi, "gpt-3.5-turbo"));
-    }
+    use super::{PngImage, VideoClip, parse_effort};
 
     #[test]
     fn png_debug_hides_data() {
         let s = format!("{:?}", PngImage("QUJD".into()));
+        assert!(!s.contains("QUJD"));
+        assert!(s.contains('4'));
+    }
+
+    #[test]
+    fn video_debug_hides_data() {
+        let s = format!("{:?}", VideoClip("QUJD".into()));
         assert!(!s.contains("QUJD"));
         assert!(s.contains('4'));
     }

@@ -55,6 +55,13 @@ public enum ProviderPresets {
             id: "openai", title: "OpenAI", group: .ownKey, wire: .openAi, defaultBaseUrl: "https://api.openai.com/v1",
             keyRequired: true, supportsEffort: true),
         ProviderPreset(
+            id: "gemini", title: "Gemini", group: .ownKey, wire: .openAi,
+            defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", keyRequired: true,
+            supportsEffort: true),
+        ProviderPreset(
+            id: "groq", title: "Groq", group: .ownKey, wire: .openAi,
+            defaultBaseUrl: "https://api.groq.com/openai/v1", keyRequired: true, supportsEffort: true),
+        ProviderPreset(
             id: "custom", title: "Custom", group: .ownKey, wire: .openAi, defaultBaseUrl: "", keyRequired: false,
             supportsEffort: false),
     ]

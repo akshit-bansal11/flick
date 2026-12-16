@@ -10,8 +10,8 @@ use std::future::Future;
 use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
 
-/// Cap for the `/models` probe body.
-const MAX_PROBE_BYTES: usize = 1 << 20;
+/// Cap for a `/models` body (OpenRouter lists hundreds of models).
+const MAX_PROBE_BYTES: usize = 8 << 20;
 
 /// Per-wire event handling state.
 pub(crate) trait WireState: Send + 'static {

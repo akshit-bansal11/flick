@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Keycaps } from "../Keycaps";
-import { oklchText, type Rgb, rgbText } from "./colour";
-import type { Translation } from "./types";
+import { videoFacts } from "./copy";
+import type { AiResult, SnipKind, Translation, VideoFile, VideoProgress } from "./types";
 
 const SKELETON_LINES = ["a", "b", "c", "d", "e", "f"];
 
@@ -113,8 +113,8 @@ export function Translated({ t, natural, literal }: TranslatedProps) {
   );
 }
 
-/** The disclosure (UX-09) and the text-only notice (decision 8). */
-export function Disclosure({ t }: { t: Translation }) {
+/** The disclosure (UX-09): who answered. */
+export function Disclosure({ t }: { t: { provider: string; model: string } }) {
   return (
     <div className="snip-card-meta">
       <p className="snip-card-note">
@@ -126,31 +126,59 @@ export function Disclosure({ t }: { t: Translation }) {
           </>
         )}
       </p>
-      {t.textOnly && (
-        <p className="snip-card-note">Sent as text: this model does not read images.</p>
-      )}
     </div>
   );
 }
 
-/** The picked colour in the three notations designers paste. */
-export function ColourRows({ hex, rgb }: { hex: string; rgb: Rgb }) {
-  const rows: [string, string][] = [
-    ["Hex", hex],
-    ["RGB", rgbText(rgb)],
-    ["OKLCH", oklchText(rgb)],
-  ];
+interface AiProps {
+  kind: SnipKind;
+  /** Null while the model works. */
+  ai: AiResult | null;
+  copy: Copyable;
+  /** Recording to AI: the file, and whether it is being read or sent. */
+  video: VideoFile | null;
+  stage: VideoProgress["stage"] | null;
+}
+
+/** What the answer column says while the model works. */
+function waiting(stage: AiProps["stage"]): string {
+  if (stage === "reading") return "Reading the recording…";
+  if (stage === "sending") return "Sending the recording to your model…";
+  return "Waiting for the answer…";
+}
+
+/** An AI function's card body: the original on the left, the model's answer on the right. */
+export function AiBody({ kind, ai, copy, video, stage }: AiProps) {
+  let original: ReactNode;
+  if (video) {
+    original = (
+      <>
+        <p className="snip-card-text">{video.name}</p>
+        <p className="snip-card-note">{videoFacts(video)}</p>
+        <p className="snip-card-note snip-mono">{video.path}</p>
+      </>
+    );
+  } else if (!ai) {
+    const doing = kind === "ai_shot" ? "Sending the image…" : "Reading the text…";
+    original = <Skeleton label={doing} />;
+  } else if (ai.thumbnail) {
+    original = <img className="snip-ai-thumb" src={ai.thumbnail} alt="The area that was sent" />;
+  } else {
+    original = <p className="snip-source">{ai.original}</p>;
+  }
   return (
-    <div className="snip-colour">
-      <span className="snip-swatch" aria-hidden="true" style={{ background: hex }} />
-      <dl className="snip-colour-rows">
-        {rows.map(([name, value]) => (
-          <div key={name}>
-            <dt>{name}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+    <div className="snip-ai">
+      <section className="snip-sec snip-ai-col">
+        <h3 className="snip-card-label">Original</h3>
+        {original}
+      </section>
+      <div className="snip-ai-col">
+        {ai ? (
+          <Section title="Result" text={ai.result} copy={copy} primary />
+        ) : (
+          <Skeleton label={waiting(stage)} />
+        )}
+      </div>
     </div>
   );
 }

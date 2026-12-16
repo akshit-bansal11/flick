@@ -6,8 +6,6 @@ public enum HubEvent: Equatable, Sendable {
     case started(provider: String, model: String)
     /// Moved on to the next provider before any text arrived.
     case fallback(from: String, to: String, reason: String)
-    /// The request carried images but this provider's model has no vision, so they were dropped.
-    case textOnly(provider: String)
     /// The model is reasoning.
     case thinking
     /// Answer text.
@@ -18,10 +16,11 @@ public enum HubEvent: Equatable, Sendable {
     case error(code: String, message: String)
 }
 
-/// The enabled providers in fallback order (`hub.rs`): the first gets the chosen effort and later ones auto; images
-/// are dropped for a model without vision; a provider that fails before any text with a connect error, a timeout, 429
-/// or 5xx hands over to the next; no first delta within `firstTokenMs` is a timeout; cancelling the asking task stops
-/// everything and emits nothing more. Model output is only ever shown: no event triggers an action.
+/// The enabled providers in fallback order (`hub.rs`): the first gets the chosen effort and later ones auto; media goes
+/// as given to every provider (one that cannot take it shows its own error); a provider that fails before any text with
+/// a connect error, a timeout, 429 or 5xx hands over to the next; no first delta within `firstTokenMs` is a timeout;
+/// cancelling the asking task stops everything and emits nothing more. Model output is only ever shown: no event
+/// triggers an action.
 public final class ProviderHub: @unchecked Sendable {
     /// Longest wait for the first delta of a provider, in milliseconds.
     public static let firstTokenTimeoutMs: UInt64 = 10_000
@@ -78,6 +77,20 @@ public final class ProviderHub: @unchecked Sendable {
         _ request: ChatRequest, first: ChatProvider? = nil, emit: @escaping @Sendable (HubEvent) -> Void
     ) async {
         let order = first.map { lead in [lead] + providers.filter { $0.spec.id != lead.spec.id } } ?? providers
+        await drive(order, request, pinned: false, emit: emit)
+    }
+
+    /// Asks exactly `provider` with the request's effort: no fallback, media sent as given. Every failure, before or
+    /// after text, ends with `provider_error` carrying the provider's own message, never `all_failed`.
+    public func askPinned(
+        _ request: ChatRequest, _ provider: ChatProvider, emit: @escaping @Sendable (HubEvent) -> Void
+    ) async {
+        await drive([provider], request, pinned: true, emit: emit)
+    }
+
+    private func drive(
+        _ order: [ChatProvider], _ request: ChatRequest, pinned: Bool, emit: @escaping @Sendable (HubEvent) -> Void
+    ) async {
         guard let lead = order.first else {
             emit(.error(code: "no_provider", message: "no provider is enabled"))
             return
@@ -88,12 +101,6 @@ public final class ProviderHub: @unchecked Sendable {
             var attempt = request
             if index > 0 {
                 attempt.effort = nil
-            }
-            if attempt.messages.contains(where: { !$0.images.isEmpty })
-                && !ProviderRules.supportsVision(provider.spec.wire, provider.spec.model)
-            {
-                attempt.messages = attempt.messages.map { ChatMessage(role: $0.role, content: $0.content) }
-                emit(.textOnly(provider: id))
             }
             let progress = Locked((first: false, text: false))
             let failure: ProviderError
@@ -109,6 +116,10 @@ public final class ProviderHub: @unchecked Sendable {
                 failure = .network("request failed")
             }
             if Task.isCancelled {
+                return
+            }
+            if pinned {
+                emit(.error(code: "provider_error", message: failure.description))
                 return
             }
             if progress.withLock({ $0.text }) {

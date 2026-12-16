@@ -64,6 +64,7 @@ export type FieldKind =
   | { type: "bool" }
   | { type: "number"; min: number; max: number; step: number }
   | { type: "text"; placeholder: string }
+  | { type: "longText"; placeholder: string }
   | { type: "select"; options: string[] }
   | { type: "stringList" }
   | { type: "keyedList"; columns: Column[] }
@@ -91,6 +92,15 @@ export interface FeatureView {
   options: Record<string, unknown>;
 }
 
+/** The Snip capture folder and its checks (`capture_folder_info`). */
+export interface CaptureFolderInfo {
+  path: string;
+  exists: boolean;
+  writable: boolean;
+  /** Inside the install folder, which the uninstaller deletes. */
+  insideInstall: boolean;
+}
+
 export interface FeatureList {
   features: FeatureView[];
   onCount: number;
@@ -104,6 +114,10 @@ export interface FeatureChanged {
 
 export interface SettingsChanged {
   section: string;
+  /** Provider id of a background model fetch (section "models"). */
+  provider?: string;
+  /** Error code of that fetch when it failed. */
+  error?: string;
 }
 
 export type ProviderGroup = "local" | "free" | "own_key";
@@ -278,4 +292,39 @@ export interface SnippetEntry {
 export interface SnippetsView {
   path: string;
   snippets: SnippetEntry[];
+}
+
+/** One indexed model (list_models, camelCase on the wire). */
+export interface ModelView {
+  id: string;
+  efforts: string[];
+  image: boolean;
+  video: boolean;
+  /** USD per 1M input tokens; null when unknown. */
+  priceIn: number | null;
+  /** USD per 1M output tokens; null when unknown. */
+  priceOut: number | null;
+}
+
+export interface ProviderModels {
+  id: string;
+  title: string;
+  local: boolean;
+  fetchedAt: string | null;
+  models: ModelView[];
+}
+
+export type ModelRole = "ask" | "translate" | "snip_text" | "snip_image" | "snip_video";
+
+export interface PickView {
+  role: ModelRole;
+  /** The stored `<provider>/<model>`; null while Auto. */
+  id: string | null;
+  /** What the role would use now; null when nothing qualifies. */
+  resolved: { providerId: string; model: string; auto: boolean } | null;
+}
+
+export interface ModelList {
+  providers: ProviderModels[];
+  picks: PickView[];
 }

@@ -8,6 +8,43 @@ internal sealed record KeyInput(string Key, bool Ctrl = false, bool Alt = false,
 {
     /// <summary>The normalized chord, modifiers in the order Ctrl, Alt, Shift, then the key: <c>Ctrl+Shift+C</c>.</summary>
     public string Chord => (Ctrl ? "Ctrl+" : string.Empty) + (Alt ? "Alt+" : string.Empty) + (Shift ? "Shift+" : string.Empty) + Key;
+
+    private static readonly HashSet<string> KeyNames = new(StringComparer.Ordinal)
+    {
+        "Enter", "Esc", "Tab", "Up", "Down", "Left", "Right", "Backspace", "Delete", "Space", ",", "/",
+        "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",
+        "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z",
+        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+    };
+
+    /// <summary>The key press that <paramref name="chord"/> names, or null when it is not a normalized chord (modifiers in the order Ctrl, Alt, Shift; a key the bar can receive).</summary>
+    public static KeyInput? Parse(string chord)
+    {
+        bool ctrl = false, alt = false, shift = false;
+        var rest = chord;
+        while (true)
+        {
+            if (rest.StartsWith("Ctrl+", StringComparison.Ordinal) && rest.Length > 5)
+            {
+                (ctrl, rest) = (true, rest[5..]);
+            }
+            else if (rest.StartsWith("Alt+", StringComparison.Ordinal) && rest.Length > 4)
+            {
+                (alt, rest) = (true, rest[4..]);
+            }
+            else if (rest.StartsWith("Shift+", StringComparison.Ordinal) && rest.Length > 6)
+            {
+                (shift, rest) = (true, rest[6..]);
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        var input = new KeyInput(rest, ctrl, alt, shift);
+        return KeyNames.Contains(rest) && input.Chord == chord ? input : null;
+    }
 }
 
 /// <summary>A runtime fact a shortcut can depend on; the footer hides the hint without it.</summary>
@@ -43,7 +80,7 @@ internal enum Condition
 
 /// <summary>One entry of the shortcut table.</summary>
 /// <param name="Id">Id the reducer switches on.</param>
-/// <param name="Keys">Normalized chord.</param>
+/// <param name="Keys">Normalized chord; the user's own when the entry is rebindable and the config sets one.</param>
 /// <param name="Label">Label for the shortcut sheet.</param>
 /// <param name="Scopes"><c>launcher</c> (every mode), <c>none</c> (the all tab) or a mode id.</param>
 /// <param name="When">Fact that must hold for the footer to show the hint.</param>
@@ -60,8 +97,29 @@ internal static class Shortcuts
     private static readonly string[] ListScopes = ["none", "find", "commands", "calc"];
     private static readonly string[] Launcher = ["launcher"];
 
-    /// <summary>Every entry, in sheet order.</summary>
-    public static IReadOnlyList<Shortcut> Table { get; } =
+    /// <summary>The ids the user may rebind (Settings > Models > Ask keys): the next model, the next effort and the previous mode tab.</summary>
+    public static IReadOnlyList<string> Rebindable { get; } = ["model", "effort", "tabPrev"];
+
+    /// <summary>The shortcut table with the user's key overrides applied, in sheet order.</summary>
+    public static IReadOnlyList<Shortcut> Table => Volatile.Read(ref resolved);
+
+    /// <summary>The entries of the built-in table with <paramref name="overrides"/> (id to chord) applied; ids that are not rebindable and empty chords are ignored.</summary>
+    public static IReadOnlyList<Shortcut> Resolve(IReadOnlyDictionary<string, string> overrides) =>
+    [
+        .. Defaults.Select(s => Rebindable.Contains(s.Id) && overrides.TryGetValue(s.Id, out var chord) && chord.Length > 0 ? s with { Keys = chord } : s),
+    ];
+
+    /// <summary>Replaces the user's key overrides (<c>[keys]</c> in the config).</summary>
+    public static void SetBindings(IReadOnlyDictionary<string, string> overrides) => Volatile.Write(ref resolved, Resolve(overrides));
+
+    /// <summary>The chord now bound to <paramref name="id"/>; null for an unknown id.</summary>
+    public static string? KeysOf(string id) => Table.FirstOrDefault(s => s.Id == id)?.Keys;
+
+    /// <summary>The built-in chord of <paramref name="id"/>, whatever the user has set; null for an unknown id.</summary>
+    public static string? DefaultKeys(string id) => Defaults.FirstOrDefault(s => s.Id == id)?.Keys;
+
+    /// <summary>Every built-in entry, in sheet order.</summary>
+    private static readonly Shortcut[] Defaults =
     [
         new("kill", "Delete", "End process", ["none", "commands"], Condition.ArmedProcess, "kill"),
         new("open", "Enter", "Open", ListScopes, null, "open"),
@@ -90,6 +148,9 @@ internal static class Shortcuts
         new("sheet", "F1", "Shortcut list", Launcher, null, "shortcuts"),
         new("sheetAlt", "Ctrl+/", "Shortcut list", Launcher),
     ];
+
+    // The table with the user's overrides applied; swapped whole, so a reader never sees half of one.
+    private static IReadOnlyList<Shortcut> resolved = Defaults;
 
     /// <summary>The id of a mode as scopes and shortcut ids write it: its name in lower case.</summary>
     public static string GoId(Mode mode) => mode.ToString().ToLowerInvariant();

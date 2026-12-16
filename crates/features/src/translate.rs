@@ -33,7 +33,7 @@ impl Feature for Translate {
         "v0.0.1"
     }
     fn description(&self) -> &'static str {
-        "Type `?=` and some text, then press Enter to translate it with your AI provider. Nothing is sent while you type."
+        "Type `?=` and some text, then press Enter to translate it with your AI provider, on the model you picked in Settings or else the cheapest one that qualifies. Nothing is sent while you type."
     }
     fn default_enabled(&self) -> bool {
         true

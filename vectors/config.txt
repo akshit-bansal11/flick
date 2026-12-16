@@ -177,6 +177,14 @@ C | legacy-appearance-light.toml | appearance.scheme | "light"
 C | legacy-appearance-slot-set.toml | appearance.light_theme | "flick-default-light"
 C | legacy-general-theme-kept-scheme.toml | appearance.scheme | "dark"
 C | legacy-general-theme.toml | appearance.scheme | "light"
+C | models-keys.toml | keys.effort | "Ctrl+E"
+C | models-keys.toml | keys.model | "Ctrl+M"
+C | models-keys.toml | keys.tabPrev | "Ctrl+Shift+Tab"
+C | models-keys.toml | models.snip_image | "anthropic/claude-sonnet-5-5"
+C | models-keys.toml | models.snip_text | "openrouter/openai/gpt-oss-20b:free"
+C | models-keys.toml | models.snip_video | "gemini/gemini-4-neon"
+C | models-keys.toml | models.translate | "openai/gpt-4o-mini"
+C | models-keys.toml | modes.query.thinking_mode | "ollama/qwen3"
 C | pins-over-cap.toml | home.pins | ["app:0", "app:1", "app:2", "app:3", "app:4", "app:5", "app:6", "app:7", "app:8", "app:9", "app:10", "app:11", "app:12", "app:13", "app:14", "app:15", "app:16", "app:17", "app:18", "app:19", "app:20", "app:21", "app:22", "app:23"]
 C | pins.toml | home.pins | ["app:a", "file:b", "app:c"]
 E | providers-missing-order.toml
@@ -187,7 +195,6 @@ C | providers-partial.toml | providers.mine.key_host | "example.com"
 C | providers-partial.toml | providers.mine.model | ""
 C | providers-partial.toml | providers.mine.wire | "anthropic"
 C | providers-partial.toml | providers.ollama.base_url | ""
-C | providers-partial.toml | providers.ollama.efforts.llama3 | ["low", "high"]
 C | providers-partial.toml | providers.ollama.enabled | true
 C | providers-partial.toml | providers.ollama.model | "llama3"
 C | providers-partial.toml | providers.ollama.models | ["llama3", "qwen"]
@@ -227,6 +234,73 @@ X | providers-partial.toml | providers.openrouter.wire
 E | providers-scalar-key.toml
 C | skip-empty.toml | apps.skip | []
 C | skip-sanitized.toml | apps.skip | ["Good", "E:\", "Node_Modules", "a\b"]
+C | snip2-defaults.toml | features.snip.ai_shot_area | "rectangle"
+C | snip2-defaults.toml | features.snip.ai_shot_enabled | false
+C | snip2-defaults.toml | features.snip.ai_shot_hotkey | "Alt+Shift+A"
+C | snip2-defaults.toml | features.snip.ai_shot_prompt | ""
+C | snip2-defaults.toml | features.snip.ai_text_enabled | false
+C | snip2-defaults.toml | features.snip.ai_text_hotkey | ""
+C | snip2-defaults.toml | features.snip.ai_text_prompt | ""
+C | snip2-defaults.toml | features.snip.ai_video_area | "rectangle"
+C | snip2-defaults.toml | features.snip.ai_video_enabled | false
+C | snip2-defaults.toml | features.snip.ai_video_hotkey | ""
+C | snip2-defaults.toml | features.snip.ai_video_prompt | ""
+C | snip2-defaults.toml | features.snip.colour_enabled | true
+C | snip2-defaults.toml | features.snip.colour_format | "hex"
+C | snip2-defaults.toml | features.snip.colour_hotkey | "Alt+Shift+C"
+C | snip2-defaults.toml | features.snip.enabled | true
+C | snip2-defaults.toml | features.snip.folder | ""
+C | snip2-defaults.toml | features.snip.record_area | "rectangle"
+C | snip2-defaults.toml | features.snip.record_enabled | true
+C | snip2-defaults.toml | features.snip.record_format | "mp4"
+C | snip2-defaults.toml | features.snip.record_hotkey | "Alt+Shift+R"
+C | snip2-defaults.toml | features.snip.record_sound | "none"
+C | snip2-defaults.toml | features.snip.shot_area | "rectangle"
+C | snip2-defaults.toml | features.snip.shot_enabled | true
+C | snip2-defaults.toml | features.snip.shot_format | "png"
+C | snip2-defaults.toml | features.snip.shot_hotkey | "Alt+Shift+S"
+C | snip2-defaults.toml | features.snip.shot_quality | 90
+C | snip2-defaults.toml | features.snip.target_language | "English"
+C | snip2-defaults.toml | features.snip.text_enabled | true
+C | snip2-defaults.toml | features.snip.text_hotkey | "Alt+Shift+T"
+X | snip2-defaults.toml | features.capture.default_target
+X | snip2-defaults.toml | features.capture.enabled
+X | snip2-defaults.toml | features.explain.enabled
+X | snip2-defaults.toml | features.explain.max_chars
+X | snip2-defaults.toml | features.frecency.enabled
+X | snip2-defaults.toml | features.frecency.half_life_days
+X | snip2-defaults.toml | features.frecency.learn_prefixes
+X | snip2-defaults.toml | features.math.currency_refresh
+X | snip2-defaults.toml | features.math.enabled
+X | snip2-defaults.toml | features.media.enabled
+X | snip2-defaults.toml | features.nlfind.enabled
+X | snip2-defaults.toml | features.ports.enabled
+X | snip2-defaults.toml | features.syscmd.confirm_window_ms
+X | snip2-defaults.toml | features.syscmd.enabled
+X | snip2-defaults.toml | features.web.enabled
+X | snip2-defaults.toml | features.web.shortcuts
+C | snip2-old-keys.toml | features.snip.ask_hotkey | "Ctrl+Alt+A"
+C | snip2-old-keys.toml | features.snip.colour_hotkey | "Ctrl+Alt+P"
+C | snip2-old-keys.toml | features.snip.copy_hotkey | "Ctrl+Alt+C"
+C | snip2-old-keys.toml | features.snip.enabled | true
+C | snip2-old-keys.toml | features.snip.text_only | true
+C | snip2-old-keys.toml | features.snip.translate_hotkey | "Ctrl+Alt+T"
+X | snip2-old-keys.toml | features.capture.default_target
+X | snip2-old-keys.toml | features.capture.enabled
+X | snip2-old-keys.toml | features.explain.enabled
+X | snip2-old-keys.toml | features.explain.max_chars
+X | snip2-old-keys.toml | features.frecency.enabled
+X | snip2-old-keys.toml | features.frecency.half_life_days
+X | snip2-old-keys.toml | features.frecency.learn_prefixes
+X | snip2-old-keys.toml | features.math.currency_refresh
+X | snip2-old-keys.toml | features.math.enabled
+X | snip2-old-keys.toml | features.media.enabled
+X | snip2-old-keys.toml | features.nlfind.enabled
+X | snip2-old-keys.toml | features.ports.enabled
+X | snip2-old-keys.toml | features.syscmd.confirm_window_ms
+X | snip2-old-keys.toml | features.syscmd.enabled
+X | snip2-old-keys.toml | features.web.enabled
+X | snip2-old-keys.toml | features.web.shortcuts
 C | unknown-keys.toml | window.max_results | 9
 C | windows-saved.toml | appearance.dark_theme | "midnight"
 C | windows-saved.toml | appearance.scheme | "dark"

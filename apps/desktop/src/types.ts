@@ -95,8 +95,6 @@ export interface CommandError {
 export interface AskRequest {
   text: string;
   attachment?: string;
-  /** True when the bar shows a snip; only then does Rust send the snip it holds. */
-  snip?: boolean;
   effort: Effort;
   thinkingMode?: string;
 }
@@ -128,8 +126,6 @@ export interface ThinkingModes {
 export type AskEvent =
   | { type: "started"; provider: string; model: string; reasoning?: boolean }
   | { type: "fallback"; from: string; to: string; reason: string }
-  /** Images were dropped: this provider's model does not read them. */
-  | { type: "textonly"; provider: string }
   | { type: "thinking" }
   | { type: "delta"; text: string }
   | { type: "done"; provider: string }
@@ -147,16 +143,4 @@ export interface ExplainCaptured {
   source_app: string;
   blocked: boolean;
   reason?: string | null;
-}
-
-/** `ask://attachment` payload: a snip held in Rust; `preview` is OCR text (at most 2,000 characters), empty when blocked. */
-export interface AskAttachment {
-  width: number;
-  height: number;
-  lines: number;
-  preview: string;
-  blocked: boolean;
-  reason?: string | null;
-  /** OCR failed, so the snip was not checked for secrets. */
-  unchecked: boolean;
 }

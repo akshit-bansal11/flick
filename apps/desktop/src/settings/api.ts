@@ -6,6 +6,7 @@ import type {
   About,
   AppearancePatch,
   AppearanceView,
+  CaptureFolderInfo,
   CaptureTest,
   ClearScope,
   EnginePatch,
@@ -19,6 +20,8 @@ import type {
   IntegrationPatch,
   IntegrationsView,
   IntegrationTarget,
+  ModelList,
+  ModelRole,
   ModeToggle,
   ProbeResult,
   ProviderPatch,
@@ -69,6 +72,10 @@ export const getAbout = () => invoke<About>("get_about");
 export const openLink = (url: string) => invoke<void>("open_link", { url });
 
 export const listFeatures = () => invoke<FeatureList>("list_features");
+export const captureFolderInfo = () => invoke<CaptureFolderInfo>("capture_folder_info");
+/** The folder picker over Settings; null when cancelled. Saving is the caller's job. */
+export const pickCaptureFolder = () => invoke<string | null>("pick_capture_folder");
+export const openCaptureFolder = () => invoke<void>("open_capture_folder");
 export const setFeatureEnabled = (id: string, enabled: boolean) =>
   invoke<FeatureView>("set_feature_enabled", { id, enabled });
 export const setFeatureOptions = (id: string, options: Record<string, unknown>) =>
@@ -87,6 +94,9 @@ export const setProvider = (id: string, patch: ProviderPatch) =>
     models: patch.models,
     effort: patch.effort,
   });
+export const listModels = () => invoke<ModelList>("list_models");
+export const setModelPick = (role: ModelRole, id: string | null) =>
+  invoke<void>("set_model_pick", { role, id });
 export const refreshProviderModels = (id: string) =>
   invoke<ProviderView>("refresh_provider_models", { id });
 export const setProviderOrder = (ids: string[]) => invoke<void>("set_provider_order", { ids });
@@ -133,3 +143,7 @@ export const setIntegration = (target: IntegrationTarget, patch: IntegrationPatc
 export const snippetsGet = () => invoke<SnippetsView>("snippets_get");
 export const snippetsSave = (list: SnippetEntry[]) => invoke<void>("snippets_save", { list });
 export const snippetsReveal = () => invoke<void>("snippets_reveal");
+
+export const getKeyBindings = () => invoke<Record<string, string>>("get_key_bindings");
+export const setKeyBindings = (map: Record<string, string>) =>
+  invoke<Record<string, string>>("set_key_bindings", { map });

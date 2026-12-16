@@ -17,8 +17,6 @@ final class BarController {
     /// The translation in flight; a new Enter, Esc or a hide cancels it.
     private var translation: Task<Void, Never>?
     private var state = LauncherState()
-    /// The snip handed to Ask, sent with each question while its capture stays attached.
-    private var snip: SnipAttachment?
 
     /// Draws a new state.
     var render: ((LauncherState) -> Void)?
@@ -44,13 +42,15 @@ final class BarController {
         self.opener = opener
         self.paths = paths
         self.providers = providers
-        asks = AskService(config: { config.current }, hub: { providers.hub($0) })
+        asks = AskService(
+            config: { config.current }, hub: { providers.hub($0) }, models: { providers.models.index })
     }
 
     // MARK: events in
 
     /// The bar was shown. A launch notice waiting (the config could not be used) shows in the foot the first time.
     func shown() {
+        Shortcuts.setBindings(config.current.keys)
         dispatch(.shown)
         if let message = launchNotice {
             launchNotice = nil
@@ -63,11 +63,12 @@ final class BarController {
         dispatch(.hidden)
     }
 
-    /// The features finished starting: tell the reducer which prefixes to offer. Ask is a mode, not a feature: it
-    /// is offered while the config has it on, as on Windows.
+    /// The features finished starting, or the providers changed: tell the reducer which prefixes to offer. Ask is a
+    /// mode, not a feature: it is offered while the config has it on and a provider is added; Translate also needs a
+    /// provider (`live_sources` on Windows).
     func featuresStarted() {
-        let ask = config.current.modes.query.enabled ? ["ask"] : []
-        dispatch(.enabledSources(sources: registry.runningIds() + ask, webTitle: webTitle()))
+        let sources = Mode.liveSources(config.current, running: registry.runningIds())
+        dispatch(.enabledSources(sources: sources, webTitle: webTitle()))
     }
 
     /// The Explain this hotkey: reads the selected text off the main thread, then opens Ask with it attached, so it
@@ -85,12 +86,6 @@ final class BarController {
             let capture = (text ?? "").isEmpty ? nil : ExplainFeature.analyze(text, sourceApp: source)
             await self?.captured(capture)
         }
-    }
-
-    /// Ask about this snip: the bar opens with the snip's text attached, and its image goes with the question.
-    func attachSnip(_ attachment: SnipAttachment) {
-        snip = attachment
-        captured(attachment.capture)
     }
 
     /// Opens the bar with `message` as its notice: why a snip could not start.
@@ -185,9 +180,9 @@ final class BarController {
         case .webSearch(let text): webSearch(text)
         case .hide: hide?()
         case .ask(let token, let text, let attachment, let effort, let thinkingMode):
-            let question = askQuestion(
-                token: token, text: text, attachment: attachment, effort: effort, thinkingMode: thinkingMode)
-            ask(question)
+            ask(
+                AskQuestion(
+                    token: token, text: text, attachment: attachment, effort: effort, thinkingMode: thinkingMode))
         case .cancelAsk(let token): asks.cancel(token)
         case .loadThinkingModes: loadThinkingModes()
         case .setThinkingMode(let id): persist(config.update { $0.modes.query.thinkingMode = id })
@@ -200,23 +195,6 @@ final class BarController {
             hide?()
             openSettings?(section)
         }
-    }
-
-    /// The question for an ask; a snip still attached adds its image and fences its text in `<snip>` tags.
-    private func askQuestion(
-        token: Int, text: String, attachment: String?, effort: String?, thinkingMode: String?
-    ) -> AskQuestion {
-        if snip?.capture != state.attachment || state.attachment == nil {
-            snip = nil
-        }
-        guard let snip else {
-            return AskQuestion(
-                token: token, text: text, attachment: attachment, effort: effort, thinkingMode: thinkingMode)
-        }
-        let fenced = attachment.map { $0.isEmpty ? $0 : SnipTranslate.block($0) }
-        return AskQuestion(
-            token: token, text: text, attachment: fenced, effort: effort, thinkingMode: thinkingMode,
-            images: [snip.image])
     }
 
     /// Streams the answer; each event comes back on the main queue in the order the hub emitted it.
@@ -237,8 +215,9 @@ final class BarController {
         let running = registry.get("translate") != nil
         let target = SnipOptions(current.features["snip"] ?? TomlTable()).targetLanguage
         let hub = providers.hub(current.providers)
+        let route = ModelRoute.forRole(current, providers.models.index, .translate)
         translation = Task { [weak self] in
-            let result = await TranslateText.run(text, running: running, target: target, hub: hub)
+            let result = await TranslateText.run(text, running: running, target: target, hub: hub, route: route)
             guard !Task.isCancelled else { return }
             switch result {
             case .success(let translated): self?.dispatch(.translated(token: token, translated))
@@ -251,8 +230,9 @@ final class BarController {
     /// The thinking modes of the enabled providers, the remembered one and the remembered effort.
     private func loadThinkingModes() {
         let current = config.current
-        let modes = Thinking.modes(current.providers)
-        let selected = Thinking.selected(current.modes.query.thinkingMode, modes)
+        let index = providers.models.index
+        let modes = Thinking.modes(current, index)
+        let selected = Thinking.selected(current, index, modes)
         let effort = ProviderRules.parseEffort(current.modes.query.effort) ?? Thinking.auto
         dispatch(.thinkingModesLoaded(modes: modes, selected: selected, effort: effort))
     }

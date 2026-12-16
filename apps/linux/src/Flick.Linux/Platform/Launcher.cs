@@ -28,7 +28,13 @@ internal sealed class Launcher : IProcessLauncher
         try
         {
             // The child is not waited for; the runtime reaps it when it ends.
-            using var process = Process.Start(info);
+            Process? started;
+            lock (Fd.Spawn)
+            {
+                started = Process.Start(info);
+            }
+
+            using var process = started;
             return process is null ? $"{Path.GetFileName(argv[0])} did not start" : null;
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException)

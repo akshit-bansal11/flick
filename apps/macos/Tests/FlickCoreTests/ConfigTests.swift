@@ -375,7 +375,6 @@ final class ConfigTests: XCTestCase {
         config.appearance.darkTheme = "midnight"
         config.modes.query.thinkingMode = "ollama/x"
         config.providers.entries["ollama"]?.models = ["y"]
-        config.providers.entries["ollama"]?.efforts = ["m": ["low", "max"]]
         config.providers.entries["ollama"]?.effort = "high"
         config.decision.engines["jev"]?.enabled = true
         config.home.pins = ["app:a", "file:/x.txt"]

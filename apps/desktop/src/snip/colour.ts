@@ -1,3 +1,5 @@
+import type { ColourFormat } from "./types";
+
 export type Rgb = readonly [number, number, number];
 
 const linear = (c: number) => {
@@ -6,7 +8,7 @@ const linear = (c: number) => {
 };
 const round = (v: number, digits: number) => Number(v.toFixed(digits));
 
-/** `rgb(r, g, b)` for a colour card. */
+/** `rgb(r, g, b)`. */
 export const rgbText = ([r, g, b]: Rgb) => `rgb(${r}, ${g}, ${b})`;
 
 /** An sRGB colour as a CSS `oklch(L C H)` string (Ottosson's OKLab, H in degrees). */
@@ -21,4 +23,11 @@ export function oklchText([r, g, b]: Rgb): string {
   const chroma = Math.hypot(a, bAxis);
   const hue = chroma < 0.0004 ? 0 : ((Math.atan2(bAxis, a) * 180) / Math.PI + 360) % 360;
   return `oklch(${round(lightness, 3)} ${round(chroma, 3)} ${round(hue, 1)})`;
+}
+
+/** The colour as Copy colour writes it in `format`: `#RRGGBB`, `rgb(r, g, b)` or `oklch(L C H)`. */
+export function colourText(format: ColourFormat, hex: string, rgb: Rgb): string {
+  if (format === "rgb") return rgbText(rgb);
+  if (format === "oklch") return oklchText(rgb);
+  return hex;
 }

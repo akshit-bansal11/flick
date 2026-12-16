@@ -55,9 +55,16 @@ fn launcher_lacks_settings_commands() {
         "delete-secret",
         "list-secrets",
         "set-provider",
+        "list-models",
+        "set-model-pick",
+        "get-key-bindings",
+        "set-key-bindings",
         "preview-vscode-theme",
         "save-imported-theme",
         "delete-imported-theme",
+        "capture-folder-info",
+        "pick-capture-folder",
+        "open-capture-folder",
         "snippets-get",
         "snippets-save",
         "snippets-reveal",
@@ -106,5 +113,29 @@ fn launcher_and_settings_both_set_appearance() {
             perms(name).contains(&"allow-set-appearance".to_owned()),
             "{name} lacks set-appearance"
         );
+    }
+}
+
+#[test]
+fn snip_shot_and_text_are_overlay_only() {
+    for c in [
+        "allow-snip-text",
+        "allow-snip-shot",
+        "allow-snip-ai-text",
+        "allow-snip-ai-shot",
+    ] {
+        assert!(perms("snip").contains(&c.to_owned()), "overlay lacks {c}");
+        for name in ["default", "settings"] {
+            assert!(!perms(name).contains(&c.to_owned()), "{name} has {c}");
+        }
+    }
+}
+
+#[test]
+fn snip_record_start_is_overlay_only() {
+    let c = "allow-snip-record-start";
+    assert!(perms("snip").contains(&c.to_owned()), "overlay lacks {c}");
+    for name in ["default", "settings"] {
+        assert!(!perms(name).contains(&c.to_owned()), "{name} has {c}");
     }
 }

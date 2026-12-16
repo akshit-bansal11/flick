@@ -17,7 +17,9 @@ final class WireTests: XCTestCase {
             default: role = .assistant
             }
             let images = (node["images"] as? [String] ?? []).map { PngImage(base64: $0) }
-            return ChatMessage(role: role, content: try XCTUnwrap(node["content"] as? String), images: images)
+            let videos = (node["videos"] as? [String] ?? []).map { VideoClip(base64: $0) }
+            return ChatMessage(
+                role: role, content: try XCTUnwrap(node["content"] as? String), images: images, videos: videos)
         }
     }
 
@@ -36,7 +38,7 @@ final class WireTests: XCTestCase {
             let body: JSONValue?
             do {
                 body = try wire == .anthropic ? AnthropicWire.body(spec, request) : OpenAiWire.body(spec, request)
-            } catch ProviderError.decode {
+            } catch ProviderError.decode, ProviderError.mediaUnsupported {
                 body = nil
             }
             guard row[8] != "-" else {
@@ -63,17 +65,26 @@ final class WireTests: XCTestCase {
             XCTAssertEqual(row[6] == "true", preset.keyRequired)
             XCTAssertEqual(row[7] == "true", preset.supportsEffort)
         }
-        let vision = rows.filter { $0[0] == "V" }
         let efforts = rows.filter { $0[0] == "E" }
-        XCTAssertFalse(vision.isEmpty)
         XCTAssertFalse(efforts.isEmpty)
-        for row in vision {
-            let wire: WireKind = row[1] == "anthropic" ? .anthropic : .openAi
-            let found = ProviderRules.supportsVision(wire, row[2])
-            XCTAssertEqual(found, row[3] == "true", "presets.txt vision: \(row[2])")
-        }
         for row in efforts {
             XCTAssertEqual(ProviderRules.parseEffort(row[1]), row[2] == "-" ? nil : row[2], "effort: \(row[1])")
+        }
+    }
+
+    func testVideoClipDescriptionHidesTheData() {
+        XCTAssertEqual(VideoClip(base64: "AAAA").description, "VideoClip(4 bytes b64)")
+        XCTAssertFalse("\(VideoClip(base64: "SECRETDATA"))".contains("SECRETDATA"))
+    }
+
+    func testAnthropicRefusesVideo() throws {
+        let spec = ProviderSpec(
+            id: "a", wire: .anthropic, baseUrl: try XCTUnwrap(URL(string: "https://example.test/v1")), model: "m",
+            keyHost: nil, supportsEffort: false)
+        let request = ChatRequest(
+            messages: [ChatMessage(role: .user, content: "see", videos: [VideoClip(base64: "AAAA")])])
+        XCTAssertThrowsError(try AnthropicWire.body(spec, request)) {
+            XCTAssertEqual($0 as? ProviderError, .mediaUnsupported(media: "video", provider: "a"))
         }
     }
 

@@ -1,11 +1,11 @@
 //! Global hotkey registration (Rust-side only).
 use features::explain;
-use features::snip::{SnipMode, SnipOptions};
+use features::snip::{SnipFn, SnipOptions};
 use serde_json::json;
 use tauri::{AppHandle, Emitter};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 use crate::error::CommandError;
 use crate::window;
@@ -13,8 +13,8 @@ use crate::window;
 /// Default launcher accelerator.
 pub const DEFAULT: &str = "Alt+Space";
 
-/// Builds the global-shortcut plugin: the Explain and Snip hotkeys run their features; any other
-/// registered shortcut toggles the launcher.
+/// Builds the global-shortcut plugin: Esc while recording stops the recording, the Explain and
+/// Snip hotkeys run their features; any other registered shortcut toggles the launcher.
 pub fn plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
     tauri_plugin_global_shortcut::Builder::new()
         .with_handler(|app, shortcut, event| {
@@ -25,11 +25,16 @@ pub fn plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
             let snip = snip_active()
                 .into_iter()
                 .find(|(_, a)| pressed(a))
-                .map(|(m, _)| m);
-            if explain_active().is_some_and(|a| pressed(&a)) {
+                .map(|(f, _)| f);
+            if record_stop_held() && pressed(RECORD_STOP_KEY) {
+                match STOP_HOOK.get() {
+                    Some(stop) => stop(app),
+                    None => tracing::warn!("Esc pressed while recording but no stop hook is set"),
+                }
+            } else if explain_active().is_some_and(|a| pressed(&a)) {
                 crate::explain::on_hotkey(app);
-            } else if let Some(mode) = snip {
-                crate::snip::start(app, mode);
+            } else if let Some(kind) = snip {
+                crate::snip::start(app, kind);
             } else {
                 window::toggle(app, "hotkey");
             }
@@ -125,23 +130,19 @@ pub fn sync_explain(app: &AppHandle, accelerator: &str) -> Result<(), CommandErr
     Ok(())
 }
 
-/// The Snip accelerators this app holds right now, by mode; empty while the feature is off.
-static SNIP: Mutex<Vec<(SnipMode, String)>> = Mutex::new(Vec::new());
+/// The Snip accelerators this app holds right now, by function; empty while the feature is off.
+static SNIP: Mutex<Vec<(SnipFn, String)>> = Mutex::new(Vec::new());
 
-fn snip_active() -> Vec<(SnipMode, String)> {
+fn snip_active() -> Vec<(SnipFn, String)> {
     SNIP.lock().unwrap_or_else(|p| p.into_inner()).clone()
 }
 
-/// Makes the Snip bindings match the feature: every non-empty hotkey in `opts` while it runs, none
-/// when it is off. Keys no longer wanted are released first; a key that fails to register is left
-/// out and its error returned after the rest are bound.
+/// Makes the Snip bindings match the feature: the hotkey of every function that is on while it
+/// runs, none when it is off. Keys no longer wanted are released first; a key that fails to
+/// register is left out and its error returned after the rest are bound.
 pub fn sync_snip(app: &AppHandle, opts: &SnipOptions) -> Result<(), CommandError> {
-    let want: Vec<(SnipMode, String)> = if features::snip::is_running() {
+    let want: Vec<(SnipFn, String)> = if features::snip::is_running() {
         opts.hotkeys()
-            .into_iter()
-            .filter(|(_, a)| !a.is_empty())
-            .map(|(m, a)| (m, a.to_owned()))
-            .collect()
     } else {
         Vec::new()
     };
@@ -178,15 +179,17 @@ pub fn sync_snip(app: &AppHandle, opts: &SnipOptions) -> Result<(), CommandError
     }
 }
 
-/// Refuses bindings where two of launcher, Explain and the Snip modes share one accelerator, e.g.
-/// "Ctrl+Alt+T is used by Explain this and Translate. Pick another key for one of them."
+/// Refuses bindings where two of launcher, Explain and the Snip functions that are on share one
+/// accelerator, e.g. "Alt+Shift+T is used by Explain this and Copy text. Pick another key for one
+/// of them."
 pub fn check_clashes(
     launcher: &str,
     explain: &str,
     snip: &SnipOptions,
 ) -> Result<(), CommandError> {
+    let snip = snip.hotkeys();
     let mut all = vec![("Launcher", launcher), ("Explain this", explain)];
-    all.extend(snip.hotkeys().map(|(m, a)| (m.label(), a)));
+    all.extend(snip.iter().map(|(f, a)| (f.label(), a.as_str())));
     match launcher_core::hotkeys::conflicts(&all).into_iter().next() {
         Some((a, b, accel)) => Err(CommandError::new(
             "hotkey_clash",
@@ -194,6 +197,44 @@ pub fn check_clashes(
         )),
         None => Ok(()),
     }
+}
+
+/// The key that stops a recording. Held globally only while recording, so it takes Esc from
+/// every app for that time; it has no modifier, so it bypasses [`validate`] on purpose.
+pub const RECORD_STOP_KEY: &str = "Escape";
+
+/// What Esc runs while recording; the recorder sets it once at startup.
+static STOP_HOOK: OnceLock<fn(&AppHandle)> = OnceLock::new();
+
+/// Sets the routine Esc runs while recording. Only the first call counts.
+pub fn set_record_stop_hook(stop: fn(&AppHandle)) {
+    if STOP_HOOK.set(stop).is_err() {
+        tracing::warn!("record stop hook already set");
+    }
+}
+
+/// True while this app holds [`RECORD_STOP_KEY`].
+static RECORD_STOP: Mutex<bool> = Mutex::new(false);
+
+fn record_stop_held() -> bool {
+    *RECORD_STOP.lock().unwrap_or_else(|p| p.into_inner())
+}
+
+/// Holds Esc as a global shortcut while `on` (a recording runs) and releases it otherwise.
+/// A no-op when already right; on failure nothing is held.
+pub fn sync_record_stop(app: &AppHandle, on: bool) -> Result<(), CommandError> {
+    let mut held = RECORD_STOP.lock().unwrap_or_else(|p| p.into_inner());
+    if *held == on {
+        return Ok(());
+    }
+    if on {
+        register(app, "record-stop", RECORD_STOP_KEY)
+            .map_err(|e| CommandError::new("hotkey_conflict", format!("{e:#}")))?;
+    } else if let Err(err) = app.global_shortcut().unregister(RECORD_STOP_KEY) {
+        tracing::warn!(%err, "releasing Esc after recording failed");
+    }
+    *held = on;
+    Ok(())
 }
 
 /// Registers `accelerator`; on failure emits `hotkey://conflict` and returns the error.
@@ -256,18 +297,28 @@ pub fn set_hotkeys_paused(app: AppHandle, paused: bool) -> Result<(), CommandErr
 
 #[cfg(test)]
 mod tests {
-    use super::{SnipOptions, check_clashes, validate};
+    use super::{RECORD_STOP_KEY, Shortcut, SnipOptions, check_clashes, validate};
 
     #[test]
     fn clash_names_both_bindings() {
         let snip = SnipOptions::default();
-        let e = check_clashes("Alt+Space", "control+alt+t", &snip).unwrap_err();
+        let e = check_clashes("Alt+Space", "shift+alt+t", &snip).unwrap_err();
         assert_eq!(e.code, "hotkey_clash");
         assert_eq!(
             e.message,
-            "Ctrl+Alt+T is used by Explain this and Translate. Pick another key for one of them."
+            "Alt+Shift+T is used by Explain this and Copy text. Pick another key for one of them."
         );
         assert!(check_clashes("Alt+Space", "Alt+Shift+Space", &snip).is_ok());
+        // A function that is off holds no key, so it cannot clash.
+        let off = SnipOptions {
+            text_enabled: false,
+            ..SnipOptions::default()
+        };
+        assert!(check_clashes("Alt+Space", "Alt+Shift+T", &off).is_ok());
+        let e = check_clashes("Alt+Shift+S", "Alt+Shift+Space", &snip).unwrap_err();
+        assert!(e.message.contains("Launcher and Screenshot"));
+        let e = check_clashes("Alt+Space", "Alt+Shift+R", &snip).unwrap_err();
+        assert!(e.message.contains("Explain this and Record"));
     }
 
     #[test]
@@ -278,5 +329,14 @@ mod tests {
         assert!(validate("Alt+Space").is_ok());
         assert!(validate("Ctrl+Shift+K").is_ok());
         assert!(validate("Super+L").is_ok());
+    }
+
+    #[test]
+    fn esc_stop_key_parses_but_is_never_a_user_hotkey() {
+        assert!(RECORD_STOP_KEY.parse::<Shortcut>().is_ok());
+        assert_eq!(
+            validate(RECORD_STOP_KEY).unwrap_err().code,
+            "hotkey_invalid"
+        );
     }
 }

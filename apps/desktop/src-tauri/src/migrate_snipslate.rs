@@ -60,8 +60,6 @@ struct Snipslate {
     model: String,
     custom_base_url: String,
     target_language: String,
-    text_only: bool,
-    translate_hotkey: String,
     copy_hotkey: String,
 }
 
@@ -72,7 +70,6 @@ impl Snipslate {
             ("model", &mut self.model),
             ("custom base URL", &mut self.custom_base_url),
             ("target language", &mut self.target_language),
-            ("translate hotkey", &mut self.translate_hotkey),
             ("copy hotkey", &mut self.copy_hotkey),
         ] {
             if field.chars().count() > MAX_FIELD {
@@ -167,21 +164,16 @@ fn apply_snip(cfg: &mut Config, s: &Snipslate, n: &mut Notice) {
             ));
         }
     }
+    // Snipslate's copy hotkey becomes Copy text's; its translate and text-only settings have no
+    // counterpart and are dropped.
     let norm = launcher_core::hotkeys::normalize;
-    for (key, want) in [
-        ("copy_hotkey", s.copy_hotkey.trim()),
-        ("translate_hotkey", s.translate_hotkey.trim()),
-    ] {
-        let mut next = opts.clone();
-        let (field, default) = if key == "copy_hotkey" {
-            (&mut next.copy_hotkey, &def.copy_hotkey)
-        } else {
-            (&mut next.translate_hotkey, &def.translate_hotkey)
+    let want = s.copy_hotkey.trim();
+    let default = &def.text_hotkey;
+    if !want.is_empty() && norm(want) != norm(default) && opts.text_hotkey == *default {
+        let next = SnipOptions {
+            text_hotkey: want.to_owned(),
+            ..opts
         };
-        if want.is_empty() || norm(want) == norm(default) || *field != *default {
-            continue;
-        }
-        *field = want.to_owned();
         let ok = norm(want).is_some()
             && crate::hotkey::validate(want).is_ok()
             && crate::hotkey::check_clashes(
@@ -191,25 +183,20 @@ fn apply_snip(cfg: &mut Config, s: &Snipslate, n: &mut Notice) {
             )
             .is_ok();
         if ok {
-            opts = next;
-            changed.push((key, want.to_owned()));
+            changed.push(("text_hotkey", want.to_owned()));
         } else {
             n.notes.push(format!(
                 "Snipslate's hotkey {want} clashes or is invalid, so Flick's {default} stays."
             ));
         }
     }
-    let text_only = s.text_only && !opts.text_only;
-    if changed.is_empty() && !text_only {
+    if changed.is_empty() {
         return;
     }
     n.settings = true;
     let table = cfg.features.entry("snip".into()).or_default();
     for (key, value) in changed {
         table.insert(key.into(), value.into());
-    }
-    if text_only {
-        table.insert("text_only".into(), true.into());
     }
 }
 
@@ -433,9 +420,10 @@ mod tests {
         assert!(present(&v, "anthropic", "api.anthropic.com"));
         let o = SnipOptions::from_config(&cfg);
         assert_eq!(o.target_language, "German");
-        assert!(o.text_only);
-        assert_eq!(o.translate_hotkey, "Ctrl+Alt+Y");
-        assert_eq!(o.copy_hotkey, "Ctrl+Alt+C");
+        assert_eq!(o.text_hotkey, "Ctrl+Alt+C");
+        // Translate and text-only have no counterpart and are not written.
+        let table = &cfg.features["snip"];
+        assert!(!table.contains_key("translate_hotkey") && !table.contains_key("text_only"));
         // Snipslate's entry is untouched, and a second run does nothing.
         assert_eq!(snip, store(&["Anthropic"]));
         let before = cfg.clone();
@@ -553,7 +541,7 @@ mod tests {
         let n = migrate(&mut cfg, &v, Some(clash.as_str()), reader(&store(&[]))).unwrap();
         assert!(!n.settings);
         assert!(n.notes[0].contains("clashes"));
-        assert_eq!(SnipOptions::from_config(&cfg).copy_hotkey, "Ctrl+Alt+C");
+        assert_eq!(SnipOptions::from_config(&cfg).text_hotkey, "Alt+Shift+T");
     }
 
     #[test]

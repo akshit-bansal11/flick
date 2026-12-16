@@ -82,4 +82,15 @@ public class SnipGeometryTests
         Assert.Equal(new SnipPoint(124, 124), SnipGeometry.LoupePosition(new SnipPoint(100, 100), Small));
         Assert.Equal(new SnipPoint(806, 382), SnipGeometry.LoupePosition(new SnipPoint(990, 590), Small));
     }
+
+    [Fact]
+    public void WindowsAreClippedToTheMonitorAndScaled()
+    {
+        SnipPixelRect[] frames = [new(1900, 100, 400, 200), new(-50, -50, 250, 150), new(3000, 0, 100, 100)];
+        var windows = SnipGeometry.WindowsOnScreen(frames, (0, 0), 1920, 1080, 2);
+        SnipRect[] expected = [new(950, 50, 10, 100), new(0, 0, 100, 50)];
+        Assert.Equal(expected, windows);
+        Assert.Equal(1, SnipGeometry.WindowAt(windows, new SnipPoint(10, 10)));
+        Assert.Null(SnipGeometry.WindowAt(windows, new SnipPoint(100, 10)));
+    }
 }
