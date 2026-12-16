@@ -13,6 +13,14 @@ internal enum ChatRole
     Assistant,
 }
 
+/// <summary>A base64-encoded MP4 clip. <see cref="ToString"/> prints the length only, never the data.</summary>
+/// <param name="Base64">The MP4, base64.</param>
+internal sealed record VideoClip(string Base64)
+{
+    /// <summary>The length, never the data.</summary>
+    public override string ToString() => $"VideoClip({Base64.Length} bytes b64)";
+}
+
 /// <summary>A base64-encoded PNG. <see cref="ToString"/> prints the length only, never the data.</summary>
 /// <param name="Base64">The PNG, base64.</param>
 internal sealed record PngImage(string Base64)
@@ -29,6 +37,9 @@ internal sealed record ChatMessage(ChatRole Role, string Content, IReadOnlyList<
 {
     /// <summary>A user turn with text only.</summary>
     public static ChatMessage User(string content) => new(ChatRole.User, content, []);
+
+    /// <summary>Recordings attached to this turn.</summary>
+    public IReadOnlyList<VideoClip> Videos { get; init; } = [];
 }
 
 /// <summary>A completion request.</summary>

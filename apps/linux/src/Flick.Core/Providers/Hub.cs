@@ -106,7 +106,7 @@ internal sealed class ProviderHub
         Run(first is null ? providers : [first, .. providers.Where(p => p.Spec.Id != first.Spec.Id)], request, emit, pinned: false, cancellationToken);
 
     /// <summary>
-    /// Asks exactly <paramref name="provider"/>, with the request's effort: no fallback, images sent as given. Every failure, before or after
+    /// Asks exactly <paramref name="provider"/>, with the request's effort: no fallback, media sent as given. Every failure, before or after
     /// text, ends with <c>provider_error</c> carrying the provider's own message; never <c>all_failed</c>.
     /// </summary>
     public Task AskPinned(ChatRequest request, IChatProvider provider, Action<HubEvent> emit, CancellationToken cancellationToken) =>
