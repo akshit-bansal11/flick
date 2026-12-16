@@ -23,6 +23,19 @@ public struct PngImage: Equatable, Sendable, CustomStringConvertible {
     public var description: String { "PngImage(\(base64.count) bytes b64)" }
 }
 
+/// A base64-encoded MP4 clip. Its description prints the length only, never the data.
+public struct VideoClip: Equatable, Sendable, CustomStringConvertible {
+    /// The MP4, base64.
+    public let base64: String
+
+    /// A clip from base64 text.
+    public init(base64: String) {
+        self.base64 = base64
+    }
+
+    public var description: String { "VideoClip(\(base64.count) bytes b64)" }
+}
+
 /// One chat message.
 public struct ChatMessage: Equatable, Sendable {
     /// Who said it.
@@ -31,12 +44,15 @@ public struct ChatMessage: Equatable, Sendable {
     public var content: String
     /// Screenshots attached to this turn.
     public var images: [PngImage]
+    /// Recordings attached to this turn.
+    public var videos: [VideoClip]
 
     /// A message with these values.
-    public init(role: ChatRole, content: String, images: [PngImage] = []) {
+    public init(role: ChatRole, content: String, images: [PngImage] = [], videos: [VideoClip] = []) {
         self.role = role
         self.content = content
         self.images = images
+        self.videos = videos
     }
 }
 
@@ -112,27 +128,15 @@ public enum ProviderDelta: Equatable, Sendable {
     case done(ProviderUsage)
 }
 
-/// Effort levels and the vision heuristic of `types.rs`.
+/// Effort levels of `types.rs`.
 public enum ProviderRules {
     /// Effort levels a request may carry, low to max.
     public static let effortLevels = ["low", "medium", "high", "xhigh", "max"]
-
-    /// Model-name fragments (lowercase) of OpenAI-compatible models known to accept images.
-    private static let visionModels = [
-        "gpt-4o", "gpt-4.1", "gpt-5", "o3", "o4", "vision", "-vl", "llava", "gemma3", "pixtral", "minicpm-v",
-        "claude", "gemini",
-    ]
 
     /// The level for a stored effort value: the old `think` is `high`; `fast`, `auto`, empty and unknown values are
     /// `nil` (the parameter is omitted).
     public static func parseEffort(_ raw: String) -> String? {
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
         return trimmed == "think" ? "high" : effortLevels.first { $0 == trimmed }
-    }
-
-    /// Whether `model` on `wire` is expected to accept images (a name heuristic, as on Windows).
-    public static func supportsVision(_ wire: WireKind, _ model: String) -> Bool {
-        let lower = model.lowercased()
-        return wire == .anthropic || visionModels.contains { lower.contains($0) }
     }
 }
