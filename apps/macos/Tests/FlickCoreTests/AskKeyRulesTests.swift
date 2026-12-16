@@ -15,7 +15,7 @@ final class AskKeyRulesTests: XCTestCase {
     func testAnOverrideMovesTheShortcutAndTheOldChordStopsMatching() {
         XCTAssertEqual(Shortcuts.id(for: .query, press("T", command: true)), "model")
         Shortcuts.setBindings(["model": "Cmd+K"])
-        XCTAssertEqual(Shortcuts.id(for: .query, press("M", command: true)), "model")
+        XCTAssertEqual(Shortcuts.id(for: .query, press("K", command: true)), "model")
         XCTAssertNil(Shortcuts.id(for: .query, press("T", command: true)))
         XCTAssertEqual(Shortcuts.table.first { $0.id == "model" }?.keys, "Cmd+K")
         XCTAssertEqual(Shortcuts.inScope("query").first { $0.id == "model" }?.keys, "Cmd+K")
