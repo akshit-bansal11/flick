@@ -19,7 +19,7 @@ public enum ModelLists {
 
     /// The JSON value of `data`, or `nil` when it is not JSON.
     static func json(_ data: Data) -> Any? {
-        try? JSONSerialization.jsonObject(with: data)
+        try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
     }
 
     /// The entries of the array under `key` of `root`; empty when there is none.

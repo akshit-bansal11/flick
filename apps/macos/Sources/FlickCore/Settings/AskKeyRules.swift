@@ -40,10 +40,11 @@ public enum AskKeyRules {
     /// The chord written the way a pressed key writes itself: modifiers in the order Cmd, Ctrl, Alt, Shift, then the
     /// key (a character in upper case, a named key in its own spelling). `nil` when it is not a key combination.
     public static func normalize(_ chord: String) -> String? {
-        let text = chord.trimmingCharacters(in: .whitespaces)
-        guard validShape(text) else { return nil }
-        var parts = text.split(separator: "+", omittingEmptySubsequences: false).map(String.init)
+        var parts = chord.trimmingCharacters(in: .whitespaces)
+            .split(separator: "+", omittingEmptySubsequences: false).map(String.init)
         guard let raw = parts.popLast() else { return nil }
+        parts = parts.map { part in modifiers.first { $0.caseInsensitiveCompare(part) == .orderedSame } ?? part }
+        guard validShape((parts + [raw]).joined(separator: "+")) else { return nil }
         let key: String
         if raw.count == 1 {
             key = raw.uppercased()

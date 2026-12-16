@@ -14,11 +14,11 @@ final class AskKeyRulesTests: XCTestCase {
 
     func testAnOverrideMovesTheShortcutAndTheOldChordStopsMatching() {
         XCTAssertEqual(Shortcuts.id(for: .query, press("T", command: true)), "model")
-        Shortcuts.setBindings(["model": "Cmd+M"])
+        Shortcuts.setBindings(["model": "Cmd+K"])
         XCTAssertEqual(Shortcuts.id(for: .query, press("M", command: true)), "model")
         XCTAssertNil(Shortcuts.id(for: .query, press("T", command: true)))
-        XCTAssertEqual(Shortcuts.table.first { $0.id == "model" }?.keys, "Cmd+M")
-        XCTAssertEqual(Shortcuts.inScope("query").first { $0.id == "model" }?.keys, "Cmd+M")
+        XCTAssertEqual(Shortcuts.table.first { $0.id == "model" }?.keys, "Cmd+K")
+        XCTAssertEqual(Shortcuts.inScope("query").first { $0.id == "model" }?.keys, "Cmd+K")
     }
 
     func testTheOtherTwoKeysMoveToo() {
@@ -30,7 +30,7 @@ final class AskKeyRulesTests: XCTestCase {
     }
 
     func testEmptyBindingsRestoreTheDefaults() {
-        Shortcuts.setBindings(["model": "Cmd+M"])
+        Shortcuts.setBindings(["model": "Cmd+K"])
         Shortcuts.setBindings([:])
         XCTAssertEqual(Shortcuts.id(for: .query, press("T", command: true)), "model")
     }
@@ -51,7 +51,7 @@ final class AskKeyRulesTests: XCTestCase {
     }
 
     func testShapeCheckMatchesTheRustOne() {
-        for good in ["Cmd+M", "Tab", "Alt+Shift+Left", "Ctrl+Shift+Tab"] {
+        for good in ["Cmd+K", "Tab", "Alt+Shift+Left", "Ctrl+Shift+Tab"] {
             XCTAssertTrue(AskKeyRules.validShape(good), good)
         }
         for bad in ["Hyper+K", "Cmd+", "Cmd+Cmd+K", String(repeating: "K", count: 200), "Cmd+a b", ""] {
@@ -60,8 +60,8 @@ final class AskKeyRulesTests: XCTestCase {
     }
 
     func testCleanKeepsKnownIdsAndDropsEmptyOnes() throws {
-        let kept = try AskKeyRules.clean(["model": " Cmd+M ", "effort": "  "])
-        XCTAssertEqual(kept, ["model": "Cmd+M"])
+        let kept = try AskKeyRules.clean(["model": " Cmd+K ", "effort": "  "])
+        XCTAssertEqual(kept, ["model": "Cmd+K"])
         XCTAssertThrowsError(try AskKeyRules.clean(["tabNext": "Ctrl+Tab"]))
         XCTAssertThrowsError(try AskKeyRules.clean(["model": "Hyper+K"]))
     }
@@ -94,9 +94,9 @@ final class AskKeyRulesTests: XCTestCase {
 
     func testKeysRoundTripThroughTheConfigFile() throws {
         var config = Config()
-        config.keys = try AskKeyRules.clean(["model": "Cmd+M", "tabPrev": "Ctrl+Shift+Left"])
+        config.keys = try AskKeyRules.clean(["model": "Cmd+K", "tabPrev": "Ctrl+Shift+Left"])
         let again = try Config(TomlParser.parse(config.text()))
-        XCTAssertEqual(again.keys, ["model": "Cmd+M", "tabPrev": "Ctrl+Shift+Left"])
+        XCTAssertEqual(again.keys, ["model": "Cmd+K", "tabPrev": "Ctrl+Shift+Left"])
     }
 
     // MARK: recording and saving
@@ -135,8 +135,8 @@ final class AskKeyRulesTests: XCTestCase {
 
     func testSetSavesTheChordAndEmptyResets() throws {
         var config = Config()
-        try AskKeyRules.set("model", "Cmd+M", in: &config)
-        XCTAssertEqual(config.keys, ["model": "Cmd+M"])
+        try AskKeyRules.set("model", "Cmd+K", in: &config)
+        XCTAssertEqual(config.keys, ["model": "Cmd+K"])
         try AskKeyRules.set("effort", "Ctrl+E", in: &config)
         XCTAssertEqual(config.keys.count, 2)
         try AskKeyRules.set("model", "", in: &config)
@@ -145,7 +145,7 @@ final class AskKeyRulesTests: XCTestCase {
 
     func testSetRefusesWithTheReasonAndChangesNothing() throws {
         var config = Config()
-        try AskKeyRules.set("model", "Cmd+M", in: &config)
+        try AskKeyRules.set("model", "Cmd+K", in: &config)
         let refused = { (id: String, chord: String) -> String? in
             var copy = config
             do {
@@ -156,10 +156,10 @@ final class AskKeyRulesTests: XCTestCase {
             }
         }
         XCTAssertEqual(refused("effort", "Cmd+Q"), "macOS or the text box already use that combination.")
-        XCTAssertEqual(refused("effort", "Cmd+M"), "That combination already does \u{201C}Next model\u{201D}.")
+        XCTAssertEqual(refused("effort", "Cmd+K"), "That combination already does \u{201C}Next model\u{201D}.")
         XCTAssertEqual(refused("open", "Cmd+K"), "That key cannot be changed.")
         XCTAssertEqual(refused("open", ""), "That key cannot be changed.")
         XCTAssertEqual(refused("effort", "Cmd+"), "That is not a valid key combination.")
-        XCTAssertEqual(config.keys, ["model": "Cmd+M"])
+        XCTAssertEqual(config.keys, ["model": "Cmd+K"])
     }
 }
