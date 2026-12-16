@@ -1,5 +1,6 @@
 import AppKit
 import FlickCore
+import ImageIO
 
 /// One captured display, held in memory until the next snip replaces it (ADR-017). Immutable.
 struct SnipShot: @unchecked Sendable {
@@ -49,8 +50,8 @@ struct SnipShot: @unchecked Sendable {
     }
 }
 
-/// Pixel helpers on Core Graphics images: RGBA reads in sRGB, the protected-video check, PNG encoding, the
-/// pasteboard and Save PNG (`crates/snip/src/imaging.rs` and the Windows shell's copy and save commands).
+/// Pixel helpers on Core Graphics images: RGBA reads in sRGB, the protected-video check, encoding through ImageIO and
+/// the pasteboard (`crates/snip/src/{imaging,encode}.rs` and the Windows shell's copy command).
 enum Imaging {
     /// The image drawn into `width` by `height` sRGB pixels, 4 bytes a pixel (the fourth unused); `nil` when no
     /// context could be made.
@@ -76,26 +77,36 @@ enum Imaging {
         return sample.map(SnipPixels.isMostlyBlack) ?? false
     }
 
-    /// PNG bytes without alpha, scaled so the long edge fits `maxEdge` when one is given.
-    static func png(_ image: CGImage, maxEdge: Int? = nil) -> Data? {
-        var size = (width: image.width, height: image.height)
-        if let maxEdge {
-            size = SnipPixels.fitLongEdge(width: size.width, height: size.height, maxEdge: maxEdge)
-        }
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-            let context = CGContext(
-                data: nil, width: size.width, height: size.height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
-                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-        else { return nil }
-        context.interpolationQuality = .high
-        context.draw(image, in: CGRect(x: 0, y: 0, width: size.width, height: size.height))
-        guard let flat = context.makeImage() else { return nil }
-        return NSBitmapImageRep(cgImage: flat).representation(using: .png, properties: [:])
+    /// The type identifiers ImageIO can write on this Mac (`CGImageDestinationCopyTypeIdentifiers`).
+    static var writableTypes: [String] {
+        (CGImageDestinationCopyTypeIdentifiers() as? [String]) ?? []
     }
 
-    /// The image for a provider: base64 PNG, long edge at most `SnipPixels.apiMaxEdge`.
-    static func providerImage(_ image: CGImage) -> PngImage? {
-        png(image, maxEdge: SnipPixels.apiMaxEdge).map { PngImage(base64: $0.base64EncodedString()) }
+    /// The image flattened onto no alpha in sRGB, at full size: JPEG and BMP have no alpha, and a screen capture
+    /// carries none worth keeping.
+    private static func opaque(_ image: CGImage) -> CGImage? {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+            let context = CGContext(
+                data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+                space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { return nil }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return context.makeImage()
+    }
+
+    /// The file bytes of `image` in `format` at full size through ImageIO (`CGImageDestination`); `quality` (1 to
+    /// 100) applies to JPEG only. `nil` when ImageIO cannot write it.
+    static func encode(_ image: CGImage, _ format: SnipFormat, quality: Int) -> Data? {
+        guard let flat = opaque(image) else { return nil }
+        let out = NSMutableData()
+        let type = format.typeIdentifier as CFString
+        guard let destination = CGImageDestinationCreateWithData(out as CFMutableData, type, 1, nil) else { return nil }
+        var properties: [CFString: Any] = [:]
+        if format == .jpg {
+            properties[kCGImageDestinationLossyCompressionQuality] = SnipFormat.compression(quality)
+        }
+        CGImageDestinationAddImage(destination, flat, properties as CFDictionary)
+        return CGImageDestinationFinalize(destination) ? out as Data : nil
     }
 
     /// Puts the image on the pasteboard.
@@ -104,35 +115,5 @@ enum Imaging {
         let board = NSPasteboard.general
         board.clearContents()
         return board.writeObjects([NSImage(cgImage: image, size: .zero)])
-    }
-
-    /// Writes the image at full resolution to `~/Pictures/Flick/snip-YYYYMMDD-HHMMSS.png`; a second save in the same
-    /// second gets `-1`, `-2`, and no file is ever overwritten. Returns the file's path.
-    static func save(_ image: CGImage, home: URL, now: Date = Date()) throws -> String {
-        guard let data = png(image) else { throw SnipError.save("the image could not be encoded") }
-        let folder = home.appendingPathComponent("Pictures", isDirectory: true)
-            .appendingPathComponent(Brand.displayName, isDirectory: true)
-        do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        } catch {
-            throw SnipError.save(String(describing: error))
-        }
-        let format = DateFormatter()
-        format.locale = Locale(identifier: "en_US_POSIX")
-        format.dateFormat = "yyyyMMdd-HHmmss"
-        let stamp = format.string(from: now)
-        for index in 0..<100 {
-            let name = index == 0 ? "snip-\(stamp).png" : "snip-\(stamp)-\(index).png"
-            let file = folder.appendingPathComponent(name)
-            do {
-                try data.write(to: file, options: .withoutOverwriting)
-                return file.path
-            } catch CocoaError.fileWriteFileExists {
-                continue
-            } catch {
-                throw SnipError.save(String(describing: error))
-            }
-        }
-        throw SnipError.save("too many snips saved this second")
     }
 }

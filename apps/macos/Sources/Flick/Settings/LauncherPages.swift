@@ -11,7 +11,7 @@ private func hotkeyRows(_ bindings: [HotkeyBinding], _ context: PageContext) -> 
         let shown = combo.isEmpty ? kit.muted("Not set") : kit.mono(HotkeyRules.display(combo))
         let field = HotkeyField(label: binding.label, palette: kit.palette) { model.setHotkey(binding.id, $0) }
         var controls: [NSView] = [field]
-        if binding.id.hasPrefix("snip"), !combo.isEmpty {
+        if HotkeyRules.isSnip(binding.id), !combo.isEmpty {
             controls.append(
                 kit.button("Clear", label: "Clear the \(binding.label) shortcut") { model.setHotkey(binding.id, "") })
         }
@@ -59,7 +59,7 @@ enum GeneralPage {
         let kit = context.kit
         let model = context.model
         let config = context.data.config
-        let general = HotkeyRules.bindings(config).filter { !$0.id.hasPrefix("snip") }
+        let general = HotkeyRules.bindings(config).filter { !HotkeyRules.isSnip($0.id) }
         let login = kit.toggle(config.general.launchAtStartup, label: "Launch at login") {
             model.setLaunchAtStartup($0)
         }
@@ -188,22 +188,119 @@ enum PrefixesPage {
     }
 }
 
-/// Snip: its switch and options, and the shortcut for each capture mode.
+/// Snip (`Snip.tsx`): the Screen Recording state, the capture folder, the module switch, then one section per
+/// function with its switch, its shortcut and its options, and Translate's language. Each change saves at once.
 @MainActor
 enum SnipPage {
     static func build(_ context: PageContext) -> [NSView] {
         let kit = context.kit
+        let permission =
+            ScreenCapture.allowed
+            ? "Screen Recording is on."
+            : "Screen Recording is off: turn it on in System Settings > Privacy & Security > Screen Recording."
         var views: [NSView] = [
             kit.header(
-                .snip, title: "Snip", summary: "Read text, translate, ask about or pick a colour from the screen.")
+                .snip, title: "Snip",
+                summary: "Copy text, take a screenshot or copy a colour from the screen. \(permission)")
         ]
-        if let snip = context.data.feature("snip") {
-            views.append(kit.section("Snip", rows: [featureRow(snip, context)]))
+        views.append(captureFolder(context))
+        guard let snip = context.data.feature("snip") else { return views }
+        let model = context.model
+        let module = kit.toggle(snip.enabled, label: "Snip") { model.setFeature("snip", $0) }
+        let failures = (snip.error.map { [kit.error($0)] } ?? []) + context.failure("snip")
+        views.append(
+            kit.section("Snip", rows: [kit.row("Snip", summary: snip.summary, controls: [module], body: failures)]))
+        let form = SchemaFormModel(schema: snip.schema, options: snip.options)
+        let bindings = HotkeyRules.bindings(context.data.config)
+        let formats = SnipFormat.offered(types: Imaging.writableTypes)
+        for group in SnipGroups.all {
+            let on = form.bool(group.fn.enabledKey)
+            let toggle = kit.toggle(on, label: group.title) { model.setSnipOption(group.fn.enabledKey, .bool($0)) }
+            var rows: [NSView] = [
+                kit.row(
+                    "Turn on", controls: [toggle], body: context.failure("snip.\(group.fn.enabledKey)"))
+            ]
+            rows += hotkeyRows(bindings.filter { $0.id == group.fn.hotkeyKey }, context)
+            rows += SnipGroups.fields(group, snip.schema, formats: formats).map { option($0, form, context) }
+            views.append(kit.section(group.title, summary: group.description, rows: rows))
         }
-        let keys = HotkeyRules.bindings(context.data.config).filter { $0.id.hasPrefix("snip") }
-        let clear = "Clear a shortcut to leave that mode off the keyboard."
-        views.append(kit.section("Shortcuts", summary: clear, rows: hotkeyRows(keys, context)))
+        if let language = snip.schema.fields.first(where: { $0.key == "target_language" }) {
+            let row = option(language, form, context, summary: SnipGroups.translateNote)
+            views.append(kit.section("Translate", rows: [row]))
+        }
         return views
+    }
+
+    /// One option row: a menu that saves on pick, or a number box with Save.
+    private static func option(
+        _ field: Field, _ form: SchemaFormModel, _ context: PageContext, summary: String? = nil
+    ) -> NSView {
+        let kit = context.kit
+        let model = context.model
+        let key = field.key
+        var controls: [NSView] = []
+        switch field.kind {
+        case .select(let options):
+            let choices = options.map { (value: $0, label: SnipGroups.optionText(key, $0)) }
+            controls.append(
+                ChoiceButton(choices, selected: form.text(key), label: field.label) {
+                    model.setSnipOption(key, .string($0))
+                })
+        case .number(let min, let max, _):
+            let draftKey = "snip.\(key)"
+            controls.append(context.draft(draftKey, form.text(key), label: field.label))
+            controls.append(
+                kit.button("Save", label: "Save \(field.label)") {
+                    let typed = context.text(draftKey, form.text(key)).trimmingCharacters(in: .whitespaces)
+                    guard let number = Int64(typed), Double(number) >= min, Double(number) <= max else {
+                        model.errors[draftKey] = "\(field.label): must be between \(Int(min)) and \(Int(max))"
+                        model.changed?()
+                        return
+                    }
+                    model.drafts[draftKey] = nil
+                    model.setSnipOption(key, .integer(number))
+                })
+        default:
+            controls.append(kit.mono(form.text(key)))
+        }
+        let notes: [NSView] = field.help.isEmpty ? [] : [kit.note(field.help)]
+        return kit.row(
+            field.label, summary: summary, controls: controls, body: notes + context.failure("snip.\(key)"))
+    }
+
+    /// Where screenshots are saved: the folder, Change, Open (which creates it), back to the default, and a warning
+    /// when the folder is inside the app.
+    static func captureFolder(_ context: PageContext) -> NSView {
+        let kit = context.kit
+        let model = context.model
+        let set = !SnipOptions(context.data.config).folder.isEmpty
+        let folder = CaptureFolder.current(context.data.config)
+        var controls: [NSView] = [
+            kit.button("Change", label: "Change the capture folder") {
+                if let path = CaptureFolder.choose(starting: folder) {
+                    model.setCaptureFolder(path)
+                }
+            },
+            kit.button("Open", label: "Open the capture folder") {
+                do {
+                    try CaptureFolder.open(folder)
+                } catch {
+                    Log.error("could not open the capture folder: \(error)")
+                }
+            },
+        ]
+        if set {
+            let reset = kit.button("Use default", label: "Save to the Pictures folder") { model.setCaptureFolder("") }
+            controls.append(reset)
+        }
+        var body: [NSView] = [kit.mono(folder.path)]
+        if CaptureFolder.insideApp(folder) {
+            body.append(kit.error(CaptureFolderRules.insideApp))
+        }
+        body += context.failure("snip.folder")
+        let summary = "Where screenshots are saved. The folder is made when the first one is saved."
+        let row = kit.row("Capture folder", summary: summary, controls: controls, body: body)
+        return kit.section("Capture folder", rows: [row])
     }
 }
 

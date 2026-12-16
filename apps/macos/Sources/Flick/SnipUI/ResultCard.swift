@@ -1,13 +1,11 @@
 import AppKit
 import FlickCore
 
-/// Card state that is only the view's: the button Tab focused, whether the pointer is on the card (a toast then
-/// stays), the button showing "Copied", and the note line (an outcome such as "Saved to ...").
+/// Card state that is only the view's: the button Tab focused, and whether the pointer is on the card (a toast then
+/// stays).
 struct SnipCardUi {
     var focus: Int?
     var hovered = false
-    var copied: String?
-    var note = ""
 }
 
 /// What a card button does: Close, or the card action at an index of `SnipCard.actions`.
@@ -26,14 +24,14 @@ struct SnipCardButton {
 enum SnipCardPiece {
     /// Wrapped text in a box.
     case text(NSAttributedString, NSRect)
-    /// A filled, rounded box: a skeleton line, a pill, a colour swatch.
+    /// A filled, rounded box: a colour swatch.
     case fill(NSColor, NSRect, radius: CGFloat)
     /// A button face.
     case button(NSAttributedString, NSRect, primary: Bool, focused: Bool)
 }
 
 /// The card the selection grows into (`ResultCard.tsx`), laid out once per state so drawing and hit testing agree: a
-/// toast for Copy text and Copy image, else a dialog with a title, Close, the body and the actions.
+/// toast for a finished snip, else the error dialog with a title, Close, the body and the actions.
 struct SnipCardLayout {
     let size: NSSize
     /// The buttons in Tab order, relative to the card.
@@ -45,7 +43,11 @@ struct SnipCardLayout {
             palette: palette, ui: ui, actions: actions,
             width: min(Tokens.Snip.cardWidth, CGFloat(state.screen.w)))
         if let toast = SnipCard.toast(state) {
-            card.toast(toast)
+            var swatch: String?
+            if case .colour(let colour, _) = state.result {
+                swatch = colour.hex
+            }
+            card.toast(toast, swatch: swatch)
         } else {
             card.dialog(state)
         }
