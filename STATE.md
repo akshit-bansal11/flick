@@ -2,7 +2,7 @@
 
 Snapshot. Rewritten in place at the end of each task.
 
-- **Version:** 1.0.0 in the manifests. `CHANGELOG.md` has a `## [1.0.0] - 2026-12-14` section (Snip 2 is folded into it, since 1.0.0 was never published) and an empty `## [Unreleased]`. The recreated repo has no releases and no tags yet.
+- **Version:** 1.0.0 in the manifests. `CHANGELOG.md` has a `## [1.0.0] - 2026-12-14` section (Snip 2 is folded into it, since 1.0.0 was never published) and an empty `## [Unreleased]`. Tag v1.0.0 exists; no release is published yet.
 - **Date:** 2026-12-15.
 - **Repo:** https://github.com/akshit-bansal11/flick, public. Recreated on 2026-12-11 from one commit (`3a2768a`) with no older history. Only `main` exists. Rulesets: "Protect main" (pull request with squash only, required check `ci-ok`, no deletion, no force push) and "Protect release tags".
 - **Apps:** Windows in `apps/desktop` (Tauri 2 shell, Rust crates in `crates/`, React 19 and TypeScript UI). Mac in `apps/macos` (Swift). Linux in `apps/linux` (.NET and Avalonia). Site in `apps/web` (Next.js). Shared CSS tokens in `packages/tokens`.

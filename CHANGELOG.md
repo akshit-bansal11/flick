@@ -146,11 +146,11 @@ Flick 1.0.0 is the first release of the remake, for Windows, Mac and Linux. It r
 - The `chrono` and `chrono-tz` "unmaintained" notices (RUSTSEC-2026-0543 and RUSTSEC-2026-0555) are acknowledged in `deny.toml` by owner decision. Vulnerability advisories still fail CI. See ADR-022.
 - serde_json 1.0.157 fixes RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659.
 
-## [1.0.0-previous] - 2026-10-27
+## 1.0.0-previous - 2026-10-27
 
 The earlier 1.0.0 release, replaced by the remake above (the remake was first published on 2026-12-04 and republished with Mac and Linux on 2026-12-06): five prefixes including Projects, a flat look with ported editor themes, a detail pane, pins, and VS Code theme import.
 
-## [0.0.1] - 2026-10-22
+## 0.0.1 - 2026-10-22
 
 ### Added
 
