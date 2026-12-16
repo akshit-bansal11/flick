@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var tray: TrayPanel?
     private var hotkey: CarbonHotkey?
     private var explainHotkey: CarbonHotkey?
+    private var recording: Recording?
     private var snip: SnipOverlay?
     private var snipHotkeys: [CarbonHotkey] = []
     private var config: ConfigBox?
@@ -100,9 +101,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             providers: providers)
         self.controller = controller
         registerExplainHotkey(config.current.general.explainHotkey)
-        let overlay = SnipOverlay(palette: palette, jobs: SnipJobs(config: config))
+        let recording = Recording(config: config, palette: palette) { [weak self] tip in
+            self?.statusItem?.button?.toolTip = tip ?? Brand.displayName
+            self?.tray?.setRecording(tip != nil)
+        }
+        self.recording = recording
+        let ai = SnipAI(
+            config: config, providers: providers,
+            snipRunning: {
+                features.get("snip") != nil && (config.current.features["snip"]?["enabled"]?.bool ?? true)
+            })
+        let overlay = SnipOverlay(palette: palette, jobs: SnipJobs(config: config, ai: ai), recording: recording)
+        recording.onRecorded = { [weak overlay] file, upload in
+            overlay?.sendVideo(file, upload: upload)
+        }
         overlay.notice = { [weak controller] message in controller?.notice(message) }
-        overlay.openProviders = { [weak self] in self?.settings?.show(section: "providers") }
+        overlay.openSettings = { [weak self] section in self?.settings?.show(section: section) }
         snip = overlay
         registerSnipHotkeys(config.current, features: features)
         let starter = SnipStart { [weak overlay] fn in await overlay?.start(fn) }
@@ -214,17 +228,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if before.map(AppDelegate.snipKeys) != AppDelegate.snipKeys(saved), let features {
             registerSnipHotkeys(saved, features: features)
         }
+        recording?.syncConfig(saved)
         if before?.appearance != saved.appearance {
             refreshTheme()
         }
         controller?.featuresStarted()
     }
 
-    /// Stops every feature and closes the store before the app quits, so nothing is left running or unwritten.
+    /// Stops any active recording, every feature and the store before quitting, so nothing is left unwritten.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let features else { return .terminateNow }
+        guard features != nil || recording?.isRecording == true else { return .terminateNow }
         Task {
-            await features.stopAll()
+            await recording?.stop(.off)
+            await features?.stopAll()
             await tasks.shutdown()
             store?.shutdown()
             NSApp.reply(toApplicationShouldTerminate: true)
@@ -236,6 +252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.image = NSImage(systemSymbolName: "bolt.fill", accessibilityDescription: Brand.displayName)
         item.button?.setAccessibilityLabel(Brand.displayName)
+        item.button?.toolTip = Brand.displayName
         item.button?.target = self
         item.button?.action = #selector(statusItemClicked)
         statusItem = item
@@ -259,12 +276,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         bar?.apply(palette)
         tray?.apply(palette)
         snip?.apply(palette)
+        recording?.apply(palette)
         settings?.apply(palette)
         onboarding?.apply(palette)
     }
 
     private func run(_ action: TrayAction) {
         switch action {
+        case .stopRecording: recording?.stopFromUser()
         case .open: openBar()
         case .quit: NSApp.terminate(nil)
         case .settings: settings?.show(section: nil)

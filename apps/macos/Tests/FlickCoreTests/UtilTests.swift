@@ -52,6 +52,13 @@ final class UtilTests: XCTestCase {
         XCTAssertEqual(items[0].keys, "shift cmd k")
     }
 
+    func testTrayShowsStopRecordingAtTopWhileRecording() {
+        let items = TrayMenuModel.items(hotkey: "Alt+Space", update: "1.2.0", recording: true)
+        XCTAssertEqual(items.map(\.action), [.stopRecording, .open, .settings, .update, .quit])
+        XCTAssertEqual(items[0].label, "Stop recording")
+        XCTAssertEqual(items[3].label, "update available: 1.2.0")
+    }
+
     func testTrayKeyTextOfAnUnparsableHotkeyIsEmpty() {
         XCTAssertEqual(TrayMenuModel.keyText("Hyper+K"), "")
     }

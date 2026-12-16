@@ -5,12 +5,21 @@ import FlickCore
 /// registered until this object is released. Each hotkey has its own id, and its handler acts only on a press of
 /// that id, so the launcher and Explain this hotkeys can both be registered.
 final class CarbonHotkey {
+    /// Distinct hotkey id for the temporary Esc stop key held only while recording.
+    static let recordStopId: UInt32 = 100
+
     private var hotKey: EventHotKeyRef?
     private var handler: EventHandlerRef?
     private let id: UInt32
     private let action: () -> Void
     /// The combo it was registered with (`Alt+Space`).
     let accelerator: String
+
+    /// Registers bare Esc globally while recording. Returns `nil` when macOS refuses it.
+    /// UNKNOWN (open question 12): whether Carbon delivers modifierless Esc on current macOS.
+    static func escape(action: @escaping () -> Void) -> CarbonHotkey? {
+        CarbonHotkey(accelerator: "Esc", id: recordStopId, action: action)
+    }
 
     /// Registers `accelerator` (`Alt+Space`) under `id`. `nil` when it cannot be parsed or another app owns the key.
     init?(accelerator: String, id: UInt32 = 1, action: @escaping () -> Void) {

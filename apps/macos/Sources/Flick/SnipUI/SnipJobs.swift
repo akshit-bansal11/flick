@@ -5,6 +5,7 @@ import Foundation
 /// Windows shell). Pixels and text stay on this Mac.
 struct SnipJobs: Sendable {
     let config: ConfigBox
+    let ai: SnipAI
 
     /// Copy text: the text in `rect`, which the overlay then copies.
     func text(_ rect: SnipRect, shot: SnipShot) async -> Result<String, SnipError> {
@@ -33,5 +34,27 @@ struct SnipJobs: Sendable {
         } catch {
             return .failure(.save(String(describing: error)))
         }
+    }
+
+    /// The model label shown in the working AI card before the provider responds.
+    func modelLabel(for role: ModelRole) -> String? {
+        ai.modelLabel(for: role)
+    }
+
+    /// Text to AI: reads the area, checks for secrets and sends to the Text to AI model.
+    func aiText(_ rect: SnipRect, shot: SnipShot) async -> Result<SnipAiResult, SnipError> {
+        await ai.text(rect, shot: shot)
+    }
+
+    /// Screenshot to AI: checks the area, encodes the full PNG and thumbnail, and sends to the Screenshot to AI model.
+    func aiShot(_ rect: SnipRect, shot: SnipShot, force: Bool) async -> Result<SnipAiResult, SnipError> {
+        await ai.shot(rect, shot: shot, force: force)
+    }
+
+    /// Recording to AI: reads the saved file off the main thread, checks the size cap and sends to the video model.
+    func sendVideo(
+        _ file: RecordedFile, onSending: @escaping @Sendable (String?) -> Void
+    ) async -> Result<SnipAiResult, SnipError> {
+        await ai.sendVideo(file, onSending: onSending)
     }
 }

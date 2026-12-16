@@ -77,6 +77,21 @@ enum Imaging {
         return sample.map(SnipPixels.isMostlyBlack) ?? false
     }
 
+    /// `image` scaled so its long edge fits `maxEdge`, unchanged when it already fits; `nil` when no context could be
+    /// made.
+    static func fitLongEdge(_ image: CGImage, maxEdge: Int) -> CGImage? {
+        let target = SnipPixels.fitLongEdge(width: image.width, height: image.height, maxEdge: maxEdge)
+        guard target.width != image.width || target.height != image.height else { return image }
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+            let context = CGContext(
+                data: nil, width: target.width, height: target.height, bitsPerComponent: 8, bytesPerRow: 0,
+                space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { return nil }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: target.width, height: target.height))
+        return context.makeImage()
+    }
+
     /// The type identifiers ImageIO can write on this Mac (`CGImageDestinationCopyTypeIdentifiers`).
     static var writableTypes: [String] {
         (CGImageDestinationCopyTypeIdentifiers() as? [String]) ?? []

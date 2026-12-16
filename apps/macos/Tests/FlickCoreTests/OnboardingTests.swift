@@ -49,6 +49,15 @@ final class OnboardingTests: XCTestCase {
         XCTAssertTrue(steps[2].body.contains("Cmd+Enter shows it in Finder"))
         let explain = steps.first { $0.id == "explain" }
         XCTAssertEqual(explain?.keys, ["Option+Shift+Space"])
+        let snip = steps.first { $0.id == "snip" }
+        XCTAssertEqual(snip?.title, "Snip the screen")
+        XCTAssertEqual(snip?.keys, ["Option+Shift+T", "Option+Shift+S", "Option+Shift+C", "Option+Shift+R"])
+        XCTAssertTrue(snip?.body.contains("Copy text (Option+Shift+T)") ?? false)
+        XCTAssertTrue(snip?.body.contains("Screenshot (Option+Shift+S)") ?? false)
+        XCTAssertTrue(snip?.body.contains("Copy colour (Option+Shift+C)") ?? false)
+        XCTAssertTrue(snip?.body.contains("Record (Option+Shift+R)") ?? false)
+        XCTAssertTrue(snip?.body.contains("AI functions are optional and off") ?? false)
+        XCTAssertFalse(snip?.body.contains("Ask about this snip") ?? true)
         for step in steps {
             XCTAssertFalse(step.body.contains("Windows"), step.id)
             XCTAssertFalse(step.body.contains("Ctrl+Alt"), step.id)

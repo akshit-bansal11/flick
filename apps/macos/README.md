@@ -27,9 +27,14 @@ When the format step fails, the job uploads `macos-format.patch`: apply it with 
 
 ## What the build does and does not give you
 
+- **Not tested on a real Mac:** nobody has run this app on macOS yet; CI checks formatting, build and unit tests on a headless runner.
 - Ad hoc signed, not notarised: the first launch needs Gatekeeper told to open it (right-click, Open). macOS 13 or later.
-- An ad hoc signature is a new identity on every build, so macOS asks for each permission (Accessibility, Screen Recording) again after an update.
+- Screen Recording is needed for Snip (screenshots, Copy text, Copy colour, recording) and Microphone is asked only when a recording sound option uses it. An ad hoc signature is a new identity on every build, so macOS asks for permissions (Accessibility, Screen Recording, Microphone) again after an update.
+- While recording, macOS shows its own recording indicator and it cannot be hidden.
 - The launcher hotkey is Option+Space. It is registered with Carbon `RegisterEventHotKey`, which needs no permission.
+- In Ask, Next model defaults to **Cmd+T** (effort is Shift+Tab, previous mode tab is Ctrl+Shift+Tab; rebindable in Settings > Models).
+- **Formats:** screenshots offer only the formats among `png`, `jpg`, `webp` and `bmp` that ImageIO reports it can write (`CGImageDestinationCopyTypeIdentifiers()`); an unavailable saved value falls back to `png`. Recording writes fragmented MP4 (`mp4`, H.264 + AAC) and offers `mp4-hevc` only when `AVAssetWriter` reports HEVC support; `wmv` and WebM are not offered, and Recording to AI always records `mp4`.
+- **Capture folder:** because the app ships as a zip rather than an installer, the capture folder is asked at first run (defaults to `~/Pictures/Flick`) and can be changed in Settings > Snip.
 
 ## Credits
 
