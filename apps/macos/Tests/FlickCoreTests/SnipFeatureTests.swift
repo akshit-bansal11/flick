@@ -4,47 +4,129 @@ import XCTest
 
 /// Records the snips a row started.
 final class FakeSnipStarter: SnipStarter {
-    let started = Locked<[SnipMode]>([])
+    let started = Locked<[SnipFn]>([])
 
-    func start(_ mode: SnipMode) async {
-        started.withLock { $0.append(mode) }
+    func start(_ fn: SnipFn) async {
+        started.withLock { $0.append(fn) }
     }
 }
 
-/// `crates/features/src/snip.rs` tests, ported.
+/// `crates/features/src/snip.rs` tests and the D, L, O and K rows of `vectors/snip.txt`, for the functions the Mac
+/// has (Copy text, Screenshot, Copy colour).
 final class SnipFeatureTests: XCTestCase {
-    func testDefaultsMatchWindows() {
+    /// The keys this app reads; rows for other keys and functions (Record, the AI functions) are not asserted yet.
+    private static let ported = [
+        "text_enabled", "text_hotkey", "shot_enabled", "shot_hotkey", "shot_area", "shot_format", "shot_quality",
+        "colour_enabled", "colour_hotkey", "colour_format", "folder", "target_language",
+    ]
+
+    /// A key's value as the vectors write it (`-` for empty).
+    private func value(_ o: SnipOptions, _ key: String) -> String? {
+        let all: [String: String] = [
+            "text_enabled": String(o.textEnabled), "text_hotkey": o.textHotkey,
+            "shot_enabled": String(o.shotEnabled), "shot_hotkey": o.shotHotkey, "shot_area": o.shotArea.rawValue,
+            "shot_format": o.shotFormat, "shot_quality": String(o.shotQuality),
+            "colour_enabled": String(o.colourEnabled), "colour_hotkey": o.colourHotkey,
+            "colour_format": o.colourFormat, "folder": o.folder, "target_language": o.targetLanguage,
+        ]
+        return all[key].map { $0.isEmpty ? "-" : $0 }
+    }
+
+    private func table(_ inline: String) throws -> TomlTable {
+        try XCTUnwrap(TomlParser.parse("t = \(inline)")["t"]?.table)
+    }
+
+    private var schema: SettingsSchema { SnipFeature(starter: FakeSnipStarter()).settingsSchema }
+
+    func testDefaultsAndSchemaFollowTheVectors() throws {
+        let rows = try Vectors.rows("snip.txt").filter { $0[0] == "D" && SnipFeatureTests.ported.contains($0[1]) }
+        XCTAssertEqual(rows.map { $0[1] }, SnipFeatureTests.ported)
+        XCTAssertEqual(schema.fields.map(\.key), SnipFeatureTests.ported)
+        for row in rows {
+            XCTAssertEqual(value(SnipOptions(), row[1]), row[2], row[1])
+            let field = try XCTUnwrap(schema.fields.first { $0.key == row[1] })
+            let stated: String
+            switch field.defaultValue {
+            case .bool(let on): stated = String(on)
+            case .number(let n): stated = String(Int(n))
+            case .string(let s): stated = s.isEmpty ? "-" : s
+            default: stated = "?"
+            }
+            XCTAssertEqual(stated, row[2], row[1])
+        }
+    }
+
+    func testSelectsListTheVectorOptions() throws {
+        for row in try Vectors.rows("snip.txt") where row[0] == "L" && SnipFeatureTests.ported.contains(row[1]) {
+            let field = try XCTUnwrap(schema.fields.first { $0.key == row[1] })
+            XCTAssertEqual(field.kind, .select(options: row[2].components(separatedBy: ";")), row[1])
+        }
+    }
+
+    func testReadsEachKeyAsTheVectorsSay() throws {
+        for row in try Vectors.rows("snip.txt") where row[0] == "O" && SnipFeatureTests.ported.contains(row[2]) {
+            XCTAssertEqual(value(SnipOptions(try table(row[1])), row[2]), row[3], row.joined(separator: " | "))
+        }
+    }
+
+    func testBindsTheHotkeysOfFunctionsThatAreOn() throws {
+        let ours = Set(SnipFn.allCases.map(\.rawValue))
+        for row in try Vectors.rows("snip.txt") where row[0] == "K" {
+            let expected = row[2] == "-" ? [] : row[2].components(separatedBy: ";")
+            let bound = SnipOptions(try table(row[1])).hotkeys.map { "\($0.fn.rawValue)=\($0.accelerator)" }
+            let kept = expected.filter { ours.contains(String($0.split(separator: "=")[0])) }
+            XCTAssertEqual(bound, kept, row[1])
+        }
+    }
+
+    func testDefaultsAreOptionShiftLetters() {
         let options = SnipOptions()
-        XCTAssertEqual(options.hotkeys.map { $0.accelerator }, ["Ctrl+Alt+C", ""])
-        XCTAssertEqual(options.hotkeys.map { $0.mode }, [.copy, .colour])
-        XCTAssertEqual(options.targetLanguage, "English")
+        XCTAssertEqual(options.hotkeys.map(\.fn), [.text, .shot, .colour])
+        XCTAssertEqual(options.hotkeys.map { HotkeyRules.display($0.accelerator) }, [
+            "Option+Shift+T", "Option+Shift+S", "Option+Shift+C",
+        ])
         XCTAssertTrue(SnipFeature(starter: FakeSnipStarter()).defaultEnabled)
         XCTAssertEqual(SnipOptions.languages.count, 48)
     }
 
-    func testSchemaDefaultsAndOptionsAgree() throws {
-        let schema = SnipFeature(starter: FakeSnipStarter()).settingsSchema
-        let field = { (key: String) in schema.fields.first { $0.key == key } }
-        XCTAssertEqual(field("copy_hotkey")?.defaultValue, .string("Ctrl+Alt+C"))
-        XCTAssertEqual(field("target_language")?.defaultValue, .string("English"))
-        XCTAssertThrowsError(try SchemaCheck.validate(schema, TomlTable(["target_language": .string("Klingon")])))
-        let options = SnipOptions(TomlTable(["copy_hotkey": .string(""), "text_only": .bool(true)]))
-        XCTAssertEqual(options.hotkeys[0].accelerator, "")
+    func testOldKeysLoadToDefaults() {
+        let old = TomlTable([
+            "copy_hotkey": .string("Ctrl+Alt+C"), "translate_hotkey": .string("Ctrl+Alt+T"),
+            "ask_hotkey": .string("Ctrl+Alt+A"), "text_only": .bool(true),
+        ])
+        XCTAssertEqual(SnipOptions(old), SnipOptions())
     }
 
-    func testRowsCarryTheirModes() {
+    func testADisabledFunctionBindsNothing() {
+        let options = SnipOptions(TomlTable(["shot_enabled": .bool(false), "colour_hotkey": .string("")]))
+        XCTAssertEqual(options.hotkeys.map(\.fn), [.text])
+    }
+
+    func testSelectRejectsAFormatItDoesNotKnow() {
+        XCTAssertThrowsError(try SchemaCheck.validate(schema, TomlTable(["shot_format": .string("gif")])))
+        XCTAssertThrowsError(try SchemaCheck.validate(schema, TomlTable(["shot_quality": .integer(0)])))
+        XCTAssertNoThrow(try SchemaCheck.validate(schema, TomlTable(["shot_format": .string("jpg")])))
+    }
+
+    func testRowsFollowEachFunctionsSwitch() {
         let feature = SnipFeature(starter: FakeSnipStarter())
-        let modes = feature.query(commandInput("snip")).compactMap { $0.payload.string("mode") }
-        XCTAssertTrue(modes.contains("copy"))
-        XCTAssertFalse(modes.contains("image"))
-        let colour = feature.query(commandInput("eyedropper"))
-        XCTAssertEqual(colour.map(\.title), ["Pick a colour"])
-        XCTAssertTrue(feature.query(commandInput("color")).contains { $0.title == "Pick a colour" })
+        let ids = feature.query(commandInput("snip")).compactMap { $0.payload.string("fn") }
+        XCTAssertEqual(Set(ids), ["text", "shot"])
+        XCTAssertEqual(feature.query(commandInput("eyedropper")).map(\.title), ["Copy a colour"])
         XCTAssertTrue(feature.query(commandInput("translate")).isEmpty)
         XCTAssertTrue(feature.query(commandInput("")).isEmpty)
+        let config = Config()
+        var off = config
+        off.features["snip"] = TomlTable(["shot_enabled": .bool(false)])
+        let ctx = FeatureCtx(config: ConfigBox(off), store: nil, events: NullEvents(), tasks: TaskScope())
+        let shot = { feature.query(commandInput("screenshot")).contains { $0.id == "snip:shot" } }
+        XCTAssertNoThrow(try feature.start(ctx))
+        XCTAssertFalse(shot())
+        feature.stop()
+        XCTAssertTrue(shot())
     }
 
-    func testARowStartsItsSnipAndHidesTheBar() async throws {
+    func testARowStartsItsFunctionAndHidesTheBar() async throws {
         let starter = FakeSnipStarter()
         let feature = SnipFeature(starter: starter)
         let row = try XCTUnwrap(feature.query(commandInput("eyedropper")).first)
@@ -53,15 +135,19 @@ final class SnipFeatureTests: XCTestCase {
         XCTAssertEqual(starter.started.withLock { $0 }, [.colour])
     }
 
-    func testModesCycleInTabOrder() {
-        XCTAssertEqual(SnipMode.copy.cycled(back: false), .colour)
-        XCTAssertEqual(SnipMode.colour.cycled(back: false), .copy)
-        XCTAssertEqual(SnipMode.copy.cycled(back: true), .colour)
+    func testClashNamesTheOtherFunction() {
+        let config = Config()
+        XCTAssertEqual(
+            HotkeyRules.validate("Option+Shift+S", for: "text_hotkey", in: config),
+            "This shortcut is used for Snip Screenshot.")
+        var off = config
+        off.features["snip"] = TomlTable(["shot_enabled": .bool(false)])
+        XCTAssertNil(HotkeyRules.validate("Option+Shift+S", for: "text_hotkey", in: off))
     }
 
     func testQuerySpeed() {
         let feature = SnipFeature(starter: FakeSnipStarter())
-        let inputs = ["snip", "translte", "eyedropper", "copy text", "color", "xyzzy"].map(commandInput)
+        let inputs = ["snip", "screnshot", "eyedropper", "copy text", "color", "xyzzy"].map(commandInput)
         var times: [Double] = []
         for round in 0..<1000 {
             times.append(milliseconds { _ = feature.query(inputs[round % inputs.count]) })

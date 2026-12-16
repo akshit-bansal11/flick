@@ -91,8 +91,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         overlay.notice = { [weak controller] message in controller?.notice(message) }
         overlay.openProviders = { [weak self] in self?.settings?.show(section: "providers") }
         snip = overlay
-        registerSnipHotkeys(SnipOptions(config.current.features["snip"] ?? TomlTable()), features: features)
-        let starter = SnipStart { [weak overlay] mode in await overlay?.start(mode) }
+        registerSnipHotkeys(config.current, features: features)
+        let starter = SnipStart { [weak overlay] fn in await overlay?.start(fn) }
         let context = FeatureCtx(config: config, store: store, events: DiscardEvents(), tasks: tasks)
         let model = SettingsModel(
             config: config, registry: features, context: context, vault: providers.secrets, themes: themes,
@@ -115,19 +115,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return controller
     }
 
-    /// The Snip hotkeys, ids 3 to 7 in field order. Each acts only while the Snip feature runs.
-    private func registerSnipHotkeys(_ options: SnipOptions, features: Registry) {
+    /// The Snip hotkeys a config binds: none while Snip is off, else one per function that is on and has a key.
+    private static func snipBindings(_ config: Config) -> [(fn: SnipFn, accelerator: String)] {
+        config.features["snip"]?["enabled"]?.bool ?? true ? SnipOptions(config).hotkeys : []
+    }
+
+    /// `snipBindings` as text, to tell whether a save changed them.
+    private static func snipKeys(_ config: Config) -> [String] {
+        snipBindings(config).map { "\($0.fn.rawValue)=\($0.accelerator)" }
+    }
+
+    /// The Snip hotkeys, ids 3 and up in `SnipFn` order (a fixed id per function). The old ones are released first;
+    /// none is bound while Snip is off, and each acts only while the feature runs.
+    private func registerSnipHotkeys(_ config: Config, features: Registry) {
         snipHotkeys = []
-        for (index, hotkey) in options.hotkeys.enumerated() where !hotkey.accelerator.isEmpty {
-            let mode = hotkey.mode
-            let registered = CarbonHotkey(accelerator: hotkey.accelerator, id: UInt32(3 + index)) { [weak self] in
+        for hotkey in AppDelegate.snipBindings(config) {
+            let fn = hotkey.fn
+            let id = UInt32(3 + (SnipFn.allCases.firstIndex(of: fn) ?? 0))
+            let registered = CarbonHotkey(accelerator: hotkey.accelerator, id: id) { [weak self] in
                 guard features.get("snip") != nil else { return }
-                self?.snip?.start(mode)
+                self?.snip?.start(fn)
             }
             if let registered {
                 snipHotkeys.append(registered)
             } else {
-                Log.error("could not register \(hotkey.accelerator) for Snip \(mode.label)")
+                Log.error("could not register \(hotkey.accelerator) for Snip \(fn.label)")
             }
         }
     }
@@ -182,12 +194,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if before?.general.explainHotkey != saved.general.explainHotkey {
             registerExplainHotkey(saved.general.explainHotkey)
         }
-        let snipOptions = SnipOptions(saved.features["snip"] ?? TomlTable())
-        let keys: (Config) -> [String] = { config in
-            SnipOptions(config.features["snip"] ?? TomlTable()).hotkeys.map { $0.accelerator }
-        }
-        if before.map(keys) != keys(saved), let features {
-            registerSnipHotkeys(snipOptions, features: features)
+        if before.map(AppDelegate.snipKeys) != AppDelegate.snipKeys(saved), let features {
+            registerSnipHotkeys(saved, features: features)
         }
         if before?.appearance != saved.appearance {
             refreshTheme()

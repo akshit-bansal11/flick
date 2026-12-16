@@ -1,32 +1,52 @@
 import Foundation
 
-/// What a snip does once the area is chosen (`SnipMode` of `crates/features/src/snip.rs`), in tab order.
-public enum SnipMode: String, CaseIterable, Equatable, Sendable {
+/// A Snip function: what happens once the area is chosen (`SnipFn` of `crates/features/src/snip.rs`), in row order.
+public enum SnipFn: String, CaseIterable, Equatable, Sendable {
     /// Read the text and copy it.
-    case copy
-    /// Pick a pixel's colour.
+    case text
+    /// Copy the image and save it to the capture folder.
+    case shot
+    /// Copy a pixel's colour.
     case colour
 
-    /// Name of the mode's hotkey in Settings and in clash messages.
+    /// Name of the function in Settings and in clash messages.
     public var label: String {
         switch self {
-        case .copy: return "Copy text"
-        case .colour: return "Pick colour"
+        case .text: return "Copy text"
+        case .shot: return "Screenshot"
+        case .colour: return "Copy colour"
         }
     }
 
-    /// The mode after this one in tab order, or before it with `back`, wrapping.
-    public func cycled(back: Bool) -> SnipMode {
-        let all = SnipMode.allCases
-        let at = all.firstIndex(of: self) ?? 0
-        return all[(at + (back ? all.count - 1 : 1)) % all.count]
+    /// Its switch key, `<id>_enabled`.
+    public var enabledKey: String { "\(rawValue)_enabled" }
+    /// Its hotkey key, `<id>_hotkey`.
+    public var hotkeyKey: String { "\(rawValue)_hotkey" }
+
+    /// The default hotkey; Alt is Option on the Mac.
+    public var defaultHotkey: String {
+        switch self {
+        case .text: return "Alt+Shift+T"
+        case .shot: return "Alt+Shift+S"
+        case .colour: return "Alt+Shift+C"
+        }
     }
 }
 
+/// Which part of the screen a screenshot starts with (`Area` of snip.rs).
+public enum SnipArea: String, CaseIterable, Equatable, Sendable {
+    /// A dragged rectangle.
+    case rectangle
+    /// The window under the pointer.
+    case window
+    /// The whole display under the pointer, at once and without the overlay.
+    case screen
+}
+
 /// `[features.snip]` with defaults filled in (`SnipOptions` of snip.rs). Hotkey strings are canonical, as on Windows:
-/// Ctrl is Control and Alt is Option.
-public struct SnipOptions: Sendable {
-    /// Target languages offered for Translate.
+/// Ctrl is Control and Alt is Option. Keys of functions this app does not have yet are left in the table untouched.
+public struct SnipOptions: Equatable, Sendable {
+    /// Target languages offered for Translate (`?=`) and the AI prompts' `{language}`.
     public static let languages = [
         "Arabic", "Bengali", "Bulgarian", "Catalan", "Chinese (Simplified)", "Chinese (Traditional)", "Croatian",
         "Czech", "Danish", "Dutch", "English", "Filipino", "Finnish", "French", "German", "Greek", "Gujarati",
@@ -35,23 +55,95 @@ public struct SnipOptions: Sendable {
         "Punjabi", "Romanian", "Russian", "Serbian", "Slovak", "Spanish", "Swahili", "Swedish", "Tamil", "Telugu",
         "Thai", "Turkish", "Ukrainian", "Urdu", "Vietnamese",
     ]
-    /// (key, mode, default) of the hotkey fields.
-    static let hotkeyFields: [(String, SnipMode, String)] = [
-        ("copy_hotkey", .copy, "Ctrl+Alt+C"), ("colour_hotkey", .colour, ""),
-    ]
+    /// Area option values, in Settings order.
+    public static let areas = SnipArea.allCases.map(\.rawValue)
+    /// Image formats a screenshot can be saved in; the first is the default. This Mac offers those ImageIO writes.
+    public static let shotFormats = ["png", "jpg", "webp", "bmp"]
+    /// Text formats Copy colour writes; the first is the default.
+    public static let colourFormats = ["hex", "rgb", "oklch"]
+    /// Keys of the first Snip, ignored on load and dropped when Settings saves the table.
+    public static let oldKeys = ["copy_hotkey", "translate_hotkey", "ask_hotkey", "text_only"]
     static let defaultLanguage = "English"
+    static let defaultQuality = 90
 
-    /// Each hotkey with its mode, empty ones included, in field order.
-    public var hotkeys: [(mode: SnipMode, accelerator: String)]
-    /// One of `languages`.
+    /// Copy text is on.
+    public var textEnabled: Bool
+    /// Copy text hotkey; empty = unbound.
+    public var textHotkey: String
+    /// Screenshot is on.
+    public var shotEnabled: Bool
+    /// Screenshot hotkey; empty = unbound.
+    public var shotHotkey: String
+    /// The area a screenshot starts with.
+    public var shotArea: SnipArea
+    /// One of `shotFormats`.
+    public var shotFormat: String
+    /// JPEG quality, 1 to 100.
+    public var shotQuality: Int
+    /// Copy colour is on.
+    public var colourEnabled: Bool
+    /// Copy colour hotkey; empty = unbound.
+    public var colourHotkey: String
+    /// One of `colourFormats`.
+    public var colourFormat: String
+    /// Capture folder; empty = `~/Pictures/<App>`.
+    public var folder: String
+    /// One of `languages` (any text is kept).
     public var targetLanguage: String
 
-    /// The options in a `[features.snip]` table; missing or mistyped keys get defaults.
+    /// The options in a `[features.snip]` table; missing, mistyped or unknown values get defaults.
     public init(_ table: TomlTable = TomlTable()) {
-        hotkeys = SnipOptions.hotkeyFields.map { key, mode, fallback in
-            (mode: mode, accelerator: table[key]?.string ?? fallback)
+        let text = { (key: String, fallback: String) in table[key]?.string ?? fallback }
+        let pick = { (key: String, allowed: [String]) in
+            table[key]?.string.flatMap { allowed.contains($0) ? $0 : nil } ?? allowed[0]
         }
-        targetLanguage = table["target_language"]?.string ?? SnipOptions.defaultLanguage
+        let on = { (f: SnipFn) in table[f.enabledKey]?.bool ?? true }
+        let quality: Double?
+        switch table["shot_quality"] {
+        case .integer(let whole): quality = Double(whole)
+        case .float(let real) where real.isFinite: quality = real
+        default: quality = nil
+        }
+        textEnabled = on(.text)
+        textHotkey = text(SnipFn.text.hotkeyKey, SnipFn.text.defaultHotkey)
+        shotEnabled = on(.shot)
+        shotHotkey = text(SnipFn.shot.hotkeyKey, SnipFn.shot.defaultHotkey)
+        shotArea = table["shot_area"]?.string.flatMap(SnipArea.init(rawValue:)) ?? .rectangle
+        shotFormat = pick("shot_format", SnipOptions.shotFormats)
+        shotQuality = quality.map { Int(min(max($0.rounded(), 1), 100)) } ?? SnipOptions.defaultQuality
+        colourEnabled = on(.colour)
+        colourHotkey = text(SnipFn.colour.hotkeyKey, SnipFn.colour.defaultHotkey)
+        colourFormat = pick("colour_format", SnipOptions.colourFormats)
+        folder = text("folder", "")
+        targetLanguage = text("target_language", SnipOptions.defaultLanguage)
+    }
+
+    /// The options in `config`.
+    public init(_ config: Config) {
+        self.init(config.features["snip"] ?? TomlTable())
+    }
+
+    /// Whether `f` is switched on.
+    public func enabled(_ f: SnipFn) -> Bool {
+        switch f {
+        case .text: return textEnabled
+        case .shot: return shotEnabled
+        case .colour: return colourEnabled
+        }
+    }
+
+    /// `f`'s hotkey; empty = unbound.
+    public func hotkey(_ f: SnipFn) -> String {
+        switch f {
+        case .text: return textHotkey
+        case .shot: return shotHotkey
+        case .colour: return colourHotkey
+        }
+    }
+
+    /// The hotkeys to bind, in row order: each function that is on and has one. A function that is off binds nothing.
+    public var hotkeys: [(fn: SnipFn, accelerator: String)] {
+        SnipFn.allCases.filter { enabled($0) && !hotkey($0).isEmpty }.map { (fn: $0, accelerator: hotkey($0)) }
     }
 }
 
@@ -130,15 +222,16 @@ public struct SnipError: Error, Equatable, Sendable, CustomStringConvertible {
     public static let noSelection = SnipError(code: "no_selection", message: "Select a larger area, then try again.")
     public static let cancelled = SnipError(code: "cancelled", message: "The translation was stopped.")
     public static let noCapture = SnipError(code: "no_capture", message: "The snip was closed. Snip again.")
+    public static let noWindow = SnipError(code: "no_window", message: "That window is gone. Point at another one.")
 
     /// The screen could not be captured for a reason other than permission.
     public static func capture(_ why: String) -> SnipError {
         SnipError(code: "capture", message: "Could not capture the screen: \(why)")
     }
 
-    /// The PNG could not be written.
+    /// The screenshot could not be written to the capture folder.
     public static func save(_ why: String) -> SnipError {
-        SnipError(code: "save", message: "Could not save the PNG: \(why)")
+        SnipError(code: "save", message: "Could not save the screenshot: \(why)")
     }
 
     /// A hub failure as `no_provider`, `offline` or `provider` (`hub_error`): `all_failed` reports the last
@@ -154,26 +247,30 @@ public struct SnipError: Error, Equatable, Sendable, CustomStringConvertible {
 
 /// Starts a snip in the shell: captures the display under the pointer and opens the overlay.
 public protocol SnipStarter: Sendable {
-    /// Starts a snip in `mode`.
-    func start(_ mode: SnipMode) async
+    /// Starts function `fn`.
+    func start(_ fn: SnipFn) async
 }
 
-/// Snip (`crates/features/src/snip.rs`): hotkeys that copy text from the screen or pick a colour, and the matching
-/// Commands rows. The feature gates the hotkeys (the shell acts on them only while it runs); capture, the overlay and
-/// the pasteboard live in the shell. Everything here works offline.
+/// Snip (`crates/features/src/snip.rs`): Copy text, Screenshot and Copy colour, each with its own switch and hotkey,
+/// and a Commands row for each function that is on. The feature gates the hotkeys (the shell binds them only while
+/// it runs); capture, the overlay, the pasteboard and the capture folder live in the shell. Everything here works
+/// offline.
 public final class SnipFeature: Feature {
-    /// Every mode with its row title and lowercase keywords, in row order.
-    static let rows: [(SnipMode, String, [String])] = [
-        (.copy, "Copy text from the screen", ["copy text", "snip", "ocr", "text", "screenshot"]),
-        (.colour, "Pick a colour", ["pick a color", "colour", "color", "eyedropper"]),
+    /// Every function with its row title and lowercase keywords, in row order.
+    static let rows: [(SnipFn, String, [String])] = [
+        (.text, "Copy text from the screen", ["copy text", "snip", "ocr", "text"]),
+        (.shot, "Take a screenshot", ["screenshot", "snip", "image", "capture"]),
+        (.colour, "Copy a colour", ["pick a color", "colour", "color", "eyedropper"]),
     ]
+    static let hotkeyHelp = "Empty means no hotkey; the Commands row still works."
 
     private let starter: SnipStarter
+    private let config = Locked<ConfigBox?>(nil)
 
     public let id = "snip"
     public let title = "Snip"
     public let versionTag = "v0.0.1"
-    public let summary = "Hotkeys that copy text from the screen or pick a colour, all offline."
+    public let summary = "Hotkeys that copy text from the screen, take a screenshot or copy a colour, all offline."
     public let defaultEnabled = true
     public let modes: [SearchMode] = [.command]
 
@@ -183,37 +280,74 @@ public final class SnipFeature: Feature {
     }
 
     public var settingsSchema: SettingsSchema {
-        var fields = SnipOptions.hotkeyFields.map { key, mode, fallback in
+        let hotkey = { (f: SnipFn) in
             Field(
-                key: key, label: mode.label, help: "Empty means no hotkey; the Commands row still works.",
-                kind: .text(placeholder: "Ctrl+Alt+Key"), defaultValue: .string(fallback))
+                key: f.hotkeyKey, label: "Hotkey", help: SnipFeature.hotkeyHelp,
+                kind: .text(placeholder: "Alt+Shift+Key"), defaultValue: .string(f.defaultHotkey))
         }
-        fields.append(
+        let toggle = { (f: SnipFn, help: String) in
+            Field(key: f.enabledKey, label: f.label, help: help, kind: .bool, defaultValue: .bool(true))
+        }
+        return SettingsSchema(fields: [
+            toggle(.text, "Reads the text in the area and copies it."),
+            hotkey(.text),
+            toggle(.shot, "Copies the area as an image and saves it to the capture folder."),
+            hotkey(.shot),
             Field(
-                key: "target_language", label: "Translate into", kind: .select(options: SnipOptions.languages),
-                defaultValue: .string(SnipOptions.defaultLanguage)))
-        return SettingsSchema(fields: fields)
+                key: "shot_area", label: "Area",
+                help: "Rectangle and window open the overlay (Tab switches between them). Screen takes the whole "
+                    + "display at once. A window shot shows whatever covers the window.",
+                kind: .select(options: SnipOptions.areas), defaultValue: .string(SnipOptions.areas[0])),
+            Field(
+                key: "shot_format", label: "Image format",
+                help: "Only the formats this Mac can write are offered. The clipboard always gets the image itself.",
+                kind: .select(options: SnipOptions.shotFormats), defaultValue: .string(SnipOptions.shotFormats[0])),
+            Field(
+                key: "shot_quality", label: "JPEG quality", help: "1 to 100. Used only for JPEG.",
+                kind: .number(min: 1, max: 100, step: 1), defaultValue: .number(Double(SnipOptions.defaultQuality))),
+            toggle(.colour, "Copies the colour of the pixel you click."),
+            hotkey(.colour),
+            Field(
+                key: "colour_format", label: "Colour format", help: "hex #1E90FF, rgb rgb(30, 144, 255) or oklch.",
+                kind: .select(options: SnipOptions.colourFormats),
+                defaultValue: .string(SnipOptions.colourFormats[0])),
+            Field(
+                key: "folder", label: "Capture folder",
+                help: "Where screenshots are saved. Empty means your Pictures folder.", kind: .path,
+                defaultValue: .string("")),
+            Field(
+                key: "target_language", label: "Translate into",
+                help: "Used by Translate (?=) and as {language} in the AI prompts.",
+                kind: .select(options: SnipOptions.languages), defaultValue: .string(SnipOptions.defaultLanguage)),
+        ])
     }
 
-    public func start(_ ctx: FeatureCtx) throws {}
+    public func start(_ ctx: FeatureCtx) throws {
+        config.withLock { $0 = ctx.config }
+    }
 
-    public func stop() {}
+    public func stop() {
+        config.withLock { $0 = nil }
+    }
 
     public func query(_ input: Input) -> [Item] {
         guard !input.text.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
-        return SnipFeature.rows.compactMap { mode, title, keywords in
+        let options = config.withLock { $0 }.map { SnipOptions($0.current) } ?? SnipOptions()
+        return SnipFeature.rows.compactMap { f, title, keywords in
+            guard options.enabled(f) else { return nil }
             let score = ([title] + keywords).compactMap { KeywordMatch.score(input.text, $0) }.max() ?? 0
             guard score > 0 else { return nil }
             return Item(
-                id: "snip:\(mode.rawValue)", kind: .command, title: title, subtitle: "Snip", score: score,
-                source: id, actions: [.primary], payload: .object(["mode": .string(mode.rawValue)]))
+                id: "snip:\(f.rawValue)", kind: .command, title: title, subtitle: "Snip", score: score,
+                source: id, actions: [.primary],
+                payload: .object(["fn": .string(f.rawValue), "hotkey": .string(options.hotkey(f))]))
         }
     }
 
     public func execute(_ item: Item, _ action: Action) async throws -> Outcome {
-        guard action.kind == .primary, let mode = item.payload.string("mode").flatMap(SnipMode.init(rawValue:))
+        guard action.kind == .primary, let f = item.payload.string("fn").flatMap(SnipFn.init(rawValue:))
         else { throw FeatureError.other("unsupported action") }
-        await starter.start(mode)
+        await starter.start(f)
         return .hideLauncher
     }
 }

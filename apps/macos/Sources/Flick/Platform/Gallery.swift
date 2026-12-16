@@ -76,15 +76,15 @@ enum Gallery {
     /// Copy text finished on a selected area: its toast.
     private static var snipText: SnipState {
         let events: [SnipEvent] = [
-            .start(mode: .copy, screen: snipScreen), .down(SnipPoint(x: 360, y: 220)),
-            .move(SnipPoint(x: 720, y: 300)), .up, .done(id: 1, result: .copy(lines: 3)),
+            .start(fn: .text, screen: snipScreen), .down(SnipPoint(x: 360, y: 220)),
+            .move(SnipPoint(x: 720, y: 300)), .up, .done(id: 1, result: .text(lines: 3)),
         ]
         return events.reduce(SnipState(), SnipReducer.reduce)
     }
 
     /// Colour mode with the pointer near the middle.
     private static var snipColour: SnipState {
-        let events: [SnipEvent] = [.start(mode: .colour, screen: snipScreen), .move(SnipPoint(x: 600, y: 360))]
+        let events: [SnipEvent] = [.start(fn: .colour, screen: snipScreen), .move(SnipPoint(x: 600, y: 360))]
         return events.reduce(SnipState(), SnipReducer.reduce)
     }
 

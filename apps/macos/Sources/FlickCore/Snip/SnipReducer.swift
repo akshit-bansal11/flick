@@ -8,7 +8,9 @@ public enum SnipPhase: Equatable, Sendable {
 /// What a finished job shows.
 public enum SnipResult: Equatable, Sendable {
     /// The text was copied; it had this many lines.
-    case copy(lines: Int)
+    case text(lines: Int)
+    /// The image was copied and saved to this file.
+    case shot(path: String)
     /// A picked colour (its hex is on the pasteboard).
     case colour(SnipColourPick)
 }
@@ -18,10 +20,10 @@ public struct SnipJob: Equatable, Sendable {
     /// Counts jobs, so a late result of an old one is dropped.
     public let id: Int
     /// What to do.
-    public let mode: SnipMode
-    /// The selection, for every mode but colour.
+    public let fn: SnipFn
+    /// The selection, for every function but Copy colour.
     public let rect: SnipRect?
-    /// The pixel, in colour mode.
+    /// The pixel, for Copy colour.
     public let point: SnipPoint?
     /// Skip the protected-video and unchecked-text stops ("Send anyway").
     public let force: Bool
@@ -33,15 +35,15 @@ public struct SnipState: Equatable, Sendable {
     public var epoch = 0
     /// Where the overlay is.
     public var phase = SnipPhase.waiting
-    /// The chosen mode.
-    public var mode = SnipMode.copy
+    /// The function this snip runs.
+    public var fn = SnipFn.text
     /// The overlay's size in points.
     public var screen = SnipSize(w: 0, h: 0)
     /// The selection; `nil` until a drag or a key makes one.
     public var rect: SnipRect?
     /// Where the current drag started.
     public var anchor: SnipPoint?
-    /// Colour mode: the pixel under the pointer or the keyboard cursor.
+    /// Copy colour: the pixel under the pointer or the keyboard cursor.
     public var point: SnipPoint?
     /// The job running or last run.
     public var job: SnipJob?
@@ -65,7 +67,7 @@ public struct SnipState: Equatable, Sendable {
 /// What the overlay feeds the reducer.
 public enum SnipEvent: Equatable, Sendable {
     /// A capture of `screen` points is ready.
-    case start(mode: SnipMode, screen: SnipSize)
+    case start(fn: SnipFn, screen: SnipSize)
     /// Mouse pressed, moved and released.
     case down(SnipPoint)
     case move(SnipPoint)
@@ -85,7 +87,7 @@ public enum SnipEvent: Equatable, Sendable {
 }
 
 /// The snip overlay's reducer: idle, selecting, working, then result or error. Arrows move the selection 8
-/// points, 1 with Option (Ctrl on Windows); Shift resizes; Tab changes mode; Enter snips (a centred half-screen
+/// points, 1 with Option (Ctrl on Windows); Shift resizes; Enter snips (a centred half-screen
 /// rectangle with no selection); Esc closes from every phase.
 public enum SnipReducer {
     private static let arrows: [String: (Double, Double)] = [
@@ -97,13 +99,13 @@ public enum SnipReducer {
     }
 
     /// Starts a job from the current selection or colour point.
-    private static func work(_ s: SnipState, mode: SnipMode? = nil, force: Bool = false) -> SnipState {
+    private static func work(_ s: SnipState, force: Bool = false) -> SnipState {
         var next = s
         next.phase = .working
         next.anchor = nil
         next.result = nil
         next.error = nil
-        next.job = SnipJob(id: (s.job?.id ?? 0) + 1, mode: mode ?? s.mode, rect: s.rect, point: s.point, force: force)
+        next.job = SnipJob(id: (s.job?.id ?? 0) + 1, fn: s.fn, rect: s.rect, point: s.point, force: force)
         return next
     }
 
@@ -119,15 +121,8 @@ public enum SnipReducer {
         }
         guard s.picking else { return s }
         var next = s
-        if k.key == "Tab" {
-            next.mode = s.mode.cycled(back: k.shift)
-            if next.mode == .colour && next.point == nil {
-                next.point = middle(s.screen)
-            }
-            return next
-        }
         if k.key == "Enter" {
-            if s.mode == .colour {
+            if s.fn == .colour {
                 next.point = s.point ?? middle(s.screen)
             } else {
                 next.rect = s.rect ?? SnipGeometry.centred(s.screen)
@@ -137,7 +132,7 @@ public enum SnipReducer {
         guard let arrow = arrows[k.key] else { return s }
         let step = k.option ? SnipGeometry.stepFine : SnipGeometry.step
         let (dx, dy) = (arrow.0 * step, arrow.1 * step)
-        if s.mode == .colour {
+        if s.fn == .colour {
             let p = s.point ?? middle(s.screen)
             next.point = SnipGeometry.clampPoint(SnipPoint(x: p.x + dx, y: p.y + dy), s.screen)
             return next
@@ -154,17 +149,17 @@ public enum SnipReducer {
     public static func reduce(_ s: SnipState, _ e: SnipEvent) -> SnipState {
         var next = s
         switch e {
-        case .start(let mode, let screen):
+        case .start(let fn, let screen):
             next = SnipState()
             next.epoch = s.epoch + 1
             next.phase = .idle
-            next.mode = mode
+            next.fn = fn
             next.screen = screen
-            next.point = mode == .colour ? middle(screen) : nil
+            next.point = fn == .colour ? middle(screen) : nil
             return next
         case .down(let point):
             guard s.picking else { return s }
-            if s.mode == .colour {
+            if s.fn == .colour {
                 next.point = SnipGeometry.clampPoint(point, s.screen)
                 return work(next)
             }
@@ -177,7 +172,7 @@ public enum SnipReducer {
                 next.rect = SnipGeometry.rectBetween(anchor, point, s.screen)
                 return next
             }
-            guard s.mode == .colour && s.picking else { return s }
+            guard s.fn == .colour && s.picking else { return s }
             next.point = SnipGeometry.clampPoint(point, s.screen)
             return next
         case .up:
@@ -205,8 +200,8 @@ public enum SnipReducer {
             next.error = error
             return next
         case .retry(let force):
-            guard s.phase == .error, let job = s.job else { return s }
-            return work(s, mode: job.mode, force: force)
+            guard s.phase == .error, s.job != nil else { return s }
+            return work(s, force: force)
         case .again:
             next.phase = .idle
             next.anchor = nil
@@ -240,12 +235,10 @@ public enum SnipCardAction: Equatable, Sendable {
 public enum SnipCard {
     /// The hint while choosing an area, and while choosing a pixel.
     public static let areaHint = """
-        Drag to select \u{00B7} Arrows move \u{00B7} Shift+Arrows resize \u{00B7} Enter snips \u{00B7} Tab changes \
-        mode \u{00B7} Esc cancels
+        Drag to select \u{00B7} Arrows move \u{00B7} Shift+Arrows resize \u{00B7} Enter snips \u{00B7} Esc cancels
         """
     public static let colourHint = """
-        Move to a pixel \u{00B7} Click or Enter copies its colour \u{00B7} Arrows nudge \u{00B7} Tab changes mode \
-        \u{00B7} Esc cancels
+        Move to a pixel \u{00B7} Click or Enter copies its colour \u{00B7} Arrows nudge \u{00B7} Esc cancels
         """
     /// The status line while a translation runs.
     public static let translating = "Translating\u{2026}"
@@ -277,11 +270,12 @@ public enum SnipCard {
         return "Snip"
     }
 
-    /// The toast line for Copy text, which shows no dialog; `nil` for every other card.
+    /// The toast line for Copy text and Screenshot, which show no dialog; `nil` for every other card.
     public static func toast(_ s: SnipState) -> String? {
         guard s.phase == .result else { return nil }
         switch s.result {
-        case .copy(let lines): return "Copied \(lines) \(lines == 1 ? "line" : "lines")."
+        case .text(let lines): return "Copied \(lines) \(lines == 1 ? "line" : "lines")."
+        case .shot: return "Screenshot copied."
         default: return nil
         }
     }

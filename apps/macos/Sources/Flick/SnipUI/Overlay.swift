@@ -3,10 +3,10 @@ import FlickCore
 
 /// Starts snips from the Commands rows, on the main actor.
 struct SnipStart: SnipStarter {
-    let run: @Sendable (SnipMode) async -> Void
+    let run: @Sendable (SnipFn) async -> Void
 
-    func start(_ mode: SnipMode) async {
-        await run(mode)
+    func start(_ fn: SnipFn) async {
+        await run(fn)
     }
 }
 
@@ -73,9 +73,9 @@ final class SnipOverlay {
         canvas.palette = palette
     }
 
-    /// Captures the display under the pointer and opens the overlay in `mode`. A snip already open is replaced.
+    /// Captures the display under the pointer and opens the overlay for `fn`. A snip already open is replaced.
     /// Without Screen Recording, macOS is asked once and the bar says where to turn it on; nothing is captured.
-    func start(_ mode: SnipMode) {
+    func start(_ fn: SnipFn) {
         close()
         guard let screen = ScreenCapture.screenUnderPointer(), let display = ScreenCapture.displayId(screen) else {
             return
@@ -93,20 +93,20 @@ final class SnipOverlay {
                 let shot = try await ScreenCapture.capture(display: display, screen: size, scale: scale)
                 guard !Task.isCancelled else { return }
                 self?.shot = shot
-                self?.open(frame, mode: mode, size: size, failure: nil)
+                self?.open(frame, fn: fn, size: size, failure: nil)
             } catch {
                 guard !Task.isCancelled else { return }
                 let failure = ScreenCapture.allowed ? SnipError.capture(String(describing: error)) : .permission
-                self?.open(frame, mode: mode, size: size, failure: failure)
+                self?.open(frame, fn: fn, size: size, failure: failure)
             }
         }
     }
 
-    private func open(_ frame: NSRect, mode: SnipMode, size: SnipSize, failure: SnipError?) {
+    private func open(_ frame: NSRect, fn: SnipFn, size: SnipSize, failure: SnipError?) {
         panel.setFrame(frame, display: false)
         panel.orderFrontRegardless()
         panel.makeKey()
-        dispatch(.start(mode: mode, screen: size))
+        dispatch(.start(fn: fn, screen: size))
         if let failure {
             dispatch(.fail(failure, id: nil))
         }
@@ -153,7 +153,7 @@ final class SnipOverlay {
 
     private func render() {
         var loupe: [String] = []
-        if state.picking && state.mode == .colour, let point = state.point {
+        if state.picking && state.fn == .colour, let point = state.point {
             loupe = shot?.loupe(at: point) ?? []
         }
         canvas.render(state, card: card, actions: actions, loupe: loupe)
@@ -269,7 +269,7 @@ final class SnipOverlay {
             dispatch(.fail(.noCapture, id: job.id))
             return
         }
-        switch job.mode {
+        switch job.fn {
         case .colour:
             guard let point = job.point, let colour = shot.colour(at: point) else {
                 dispatch(.fail(.noSelection, id: job.id))
@@ -277,7 +277,13 @@ final class SnipOverlay {
             }
             opener.copy(colour.hex)
             dispatch(.done(id: job.id, result: .colour(colour)))
-        case .copy:
+        case .shot:
+            guard let rect = job.rect, let crop = shot.crop(rect), Imaging.copy(crop) else {
+                dispatch(.fail(.noSelection, id: job.id))
+                return
+            }
+            dispatch(.done(id: job.id, result: .shot(path: "")))
+        case .text:
             guard let rect = job.rect else {
                 dispatch(.fail(.noSelection, id: job.id))
                 return
@@ -296,7 +302,7 @@ final class SnipOverlay {
         if case .success(let text) = outcome {
             opener.copy(text)
         }
-        end(id, outcome.map { .copy(lines: $0.split(separator: "\n").count) })
+        end(id, outcome.map { .text(lines: $0.split(separator: "\n").count) })
     }
 
     /// A background job ended: its result or its error.

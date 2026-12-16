@@ -14,22 +14,22 @@ final class SnipReducerTests: XCTestCase {
         .key(KeyInput(name, option: option, shift: shift))
     }
 
-    private func started(_ mode: SnipMode = .copy) -> SnipState {
-        SnipReducer.reduce(SnipState(), .start(mode: mode, screen: screen))
+    private func started(_ fn: SnipFn = .text) -> SnipState {
+        SnipReducer.reduce(SnipState(), .start(fn: fn, screen: screen))
     }
 
-    private func dragged(_ mode: SnipMode = .copy) -> SnipState {
-        run(started(mode), [.down(SnipPoint(x: 100, y: 100)), .move(SnipPoint(x: 300, y: 250))])
+    private func dragged(_ fn: SnipFn = .text) -> SnipState {
+        run(started(fn), [.down(SnipPoint(x: 100, y: 100)), .move(SnipPoint(x: 300, y: 250))])
     }
 
     private func fail(_ code: String, id: Int? = nil) -> SnipEvent {
         .fail(SnipError(code: code, message: ""), id: id)
     }
 
-    func testStartsIdleOnTheEventsModeAndSize() {
+    func testStartsIdleOnTheEventsFunctionAndSize() {
         let s = started(.colour)
         XCTAssertEqual(s.phase, .idle)
-        XCTAssertEqual(s.mode, .colour)
+        XCTAssertEqual(s.fn, .colour)
         XCTAssertEqual(s.screen, screen)
         XCTAssertNil(s.rect)
     }
@@ -40,7 +40,7 @@ final class SnipReducerTests: XCTestCase {
         XCTAssertEqual(s.rect, SnipRect(x: 100, y: 100, w: 200, h: 150))
         let released = SnipReducer.reduce(s, .up)
         XCTAssertEqual(released.phase, .working)
-        XCTAssertEqual(released.job, SnipJob(id: 1, mode: .copy, rect: s.rect, point: nil, force: false))
+        XCTAssertEqual(released.job, SnipJob(id: 1, fn: .text, rect: s.rect, point: nil, force: false))
     }
 
     func testDragsUpAndLeftAndKeepsTheRectangleOnTheScreen() {
@@ -87,15 +87,6 @@ final class SnipReducerTests: XCTestCase {
         XCTAssertEqual(t.rect?.h, 300)
     }
 
-    func testCyclesModesWithTabAndBackWithShiftTab() {
-        var s = started()
-        for mode in [SnipMode.colour, .copy] {
-            s = SnipReducer.reduce(s, key("Tab"))
-            XCTAssertEqual(s.mode, mode)
-        }
-        XCTAssertEqual(SnipReducer.reduce(started(), key("Tab", shift: true)).mode, .colour)
-    }
-
     func testPicksAColourByHoverArrowsEnterOrClick() {
         let s = started(.colour)
         XCTAssertEqual(s.point, SnipPoint(x: 500, y: 300))
@@ -105,29 +96,23 @@ final class SnipReducerTests: XCTestCase {
         XCTAssertEqual(SnipReducer.reduce(s, .move(SnipPoint(x: 5000, y: -3))).point, SnipPoint(x: 999, y: 0))
         let enter = SnipReducer.reduce(s, key("Enter"))
         XCTAssertEqual(enter.phase, .working)
-        XCTAssertEqual(enter.job?.mode, .colour)
+        XCTAssertEqual(enter.job?.fn, .colour)
         XCTAssertEqual(enter.job?.point, s.point)
         XCTAssertEqual(SnipReducer.reduce(s, .down(SnipPoint(x: 7, y: 8))).job?.point, SnipPoint(x: 7, y: 8))
     }
 
-    func testEntersColourModeWithACursorFromTab() {
-        let s = SnipReducer.reduce(started(.copy), key("Tab"))
-        XCTAssertEqual(s.mode, .colour)
-        XCTAssertEqual(s.point, SnipPoint(x: 500, y: 300))
-    }
-
     func testTakesAResultOnlyForTheCurrentJob() {
         let working = SnipReducer.reduce(started(), key("Enter"))
-        XCTAssertEqual(SnipReducer.reduce(working, .done(id: 9, result: .copy(lines: 6))).phase, .working)
-        let taken = SnipReducer.reduce(working, .done(id: 1, result: .copy(lines: 6)))
+        XCTAssertEqual(SnipReducer.reduce(working, .done(id: 9, result: .text(lines: 6))).phase, .working)
+        let taken = SnipReducer.reduce(working, .done(id: 1, result: .text(lines: 6)))
         XCTAssertEqual(taken.phase, .result)
-        XCTAssertEqual(taken.result, .copy(lines: 6))
+        XCTAssertEqual(taken.result, .text(lines: 6))
     }
 
     func testClosesOnEscFromEveryPhase() {
         let working = SnipReducer.reduce(started(), key("Enter"))
         let failed = SnipReducer.reduce(working, fail("ocr"))
-        let done = SnipReducer.reduce(working, .done(id: 1, result: .copy(lines: 1)))
+        let done = SnipReducer.reduce(working, .done(id: 1, result: .text(lines: 1)))
         for s in [started(), dragged(), working, done, failed] {
             XCTAssertTrue(SnipReducer.reduce(s, key("Esc")).closing)
         }
@@ -162,7 +147,7 @@ final class SnipReducerTests: XCTestCase {
         let again = SnipReducer.reduce(failed, .retry(force: true))
         XCTAssertEqual(again.phase, .working)
         XCTAssertNil(again.error)
-        XCTAssertEqual(again.job, SnipJob(id: 2, mode: .copy, rect: failed.rect, point: nil, force: true))
+        XCTAssertEqual(again.job, SnipJob(id: 2, fn: .text, rect: failed.rect, point: nil, force: true))
         XCTAssertEqual(SnipReducer.reduce(started(), .retry(force: true)).phase, .idle)
     }
 
@@ -173,17 +158,17 @@ final class SnipReducerTests: XCTestCase {
     func testShowsACardForAResultOrAnErrorNotWhileWorking() {
         let copying = run(started(), [key("Enter")])
         XCTAssertFalse(copying.showsCard)
-        let done = SnipReducer.reduce(copying, .done(id: 1, result: .copy(lines: 2)))
+        let done = SnipReducer.reduce(copying, .done(id: 1, result: .text(lines: 2)))
         XCTAssertTrue(done.showsCard)
         XCTAssertFalse(done.closing)
         XCTAssertTrue(SnipReducer.reduce(copying, fail("ocr")).showsCard)
     }
 
-    func testGoesBackToIdleOnAgainKeepingTheMode() {
+    func testGoesBackToIdleOnAgainKeepingTheFunction() {
         let failed = run(started(), [key("Enter"), fail("no_text")])
         let s = SnipReducer.reduce(failed, .again)
         XCTAssertEqual(s.phase, .idle)
-        XCTAssertEqual(s.mode, .copy)
+        XCTAssertEqual(s.fn, .text)
         XCTAssertNil(s.rect)
         XCTAssertNil(s.error)
     }
@@ -216,9 +201,9 @@ final class SnipReducerTests: XCTestCase {
         let picked = run(started(.colour), [key("Enter"), .done(id: 1, result: .colour(pick))])
         XCTAssertEqual(SnipCard.title(picked), "Picked #FF0000")
         XCTAssertEqual(SnipCard.actions(picked).map(\.label), ["Copy hex", "Copy rgb", "Copy oklch"])
-        let copied = run(started(), [key("Enter"), .done(id: 1, result: .copy(lines: 1))])
+        let copied = run(started(), [key("Enter"), .done(id: 1, result: .text(lines: 1))])
         XCTAssertEqual(SnipCard.toast(copied), "Copied 1 line.")
-        let many = run(started(), [key("Enter"), .done(id: 1, result: .copy(lines: 3))])
+        let many = run(started(), [key("Enter"), .done(id: 1, result: .text(lines: 3))])
         XCTAssertEqual(SnipCard.toast(many), "Copied 3 lines.")
         let failed = run(started(), [key("Enter"), .fail(.noText, id: 1)])
         XCTAssertEqual(SnipCard.actions(failed), [.fix(.again)])

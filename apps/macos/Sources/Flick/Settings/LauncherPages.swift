@@ -11,7 +11,7 @@ private func hotkeyRows(_ bindings: [HotkeyBinding], _ context: PageContext) -> 
         let shown = combo.isEmpty ? kit.muted("Not set") : kit.mono(HotkeyRules.display(combo))
         let field = HotkeyField(label: binding.label, palette: kit.palette) { model.setHotkey(binding.id, $0) }
         var controls: [NSView] = [field]
-        if binding.id.hasPrefix("snip"), !combo.isEmpty {
+        if HotkeyRules.isSnip(binding.id), !combo.isEmpty {
             controls.append(
                 kit.button("Clear", label: "Clear the \(binding.label) shortcut") { model.setHotkey(binding.id, "") })
         }
@@ -59,7 +59,7 @@ enum GeneralPage {
         let kit = context.kit
         let model = context.model
         let config = context.data.config
-        let general = HotkeyRules.bindings(config).filter { !$0.id.hasPrefix("snip") }
+        let general = HotkeyRules.bindings(config).filter { !HotkeyRules.isSnip($0.id) }
         let login = kit.toggle(config.general.launchAtStartup, label: "Launch at login") {
             model.setLaunchAtStartup($0)
         }
@@ -188,20 +188,20 @@ enum PrefixesPage {
     }
 }
 
-/// Snip: its switch and options, and the shortcut for each capture mode.
+/// Snip: its switch and options, and the shortcut for each function.
 @MainActor
 enum SnipPage {
     static func build(_ context: PageContext) -> [NSView] {
         let kit = context.kit
         var views: [NSView] = [
             kit.header(
-                .snip, title: "Snip", summary: "Read text, translate, ask about or pick a colour from the screen.")
+                .snip, title: "Snip", summary: "Copy text, take a screenshot or copy a colour from the screen.")
         ]
         if let snip = context.data.feature("snip") {
             views.append(kit.section("Snip", rows: [featureRow(snip, context)]))
         }
-        let keys = HotkeyRules.bindings(context.data.config).filter { $0.id.hasPrefix("snip") }
-        let clear = "Clear a shortcut to leave that mode off the keyboard."
+        let keys = HotkeyRules.bindings(context.data.config).filter { HotkeyRules.isSnip($0.id) }
+        let clear = "Clear a shortcut to leave that function off the keyboard."
         views.append(kit.section("Shortcuts", summary: clear, rows: hotkeyRows(keys, context)))
         return views
     }

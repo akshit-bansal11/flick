@@ -123,7 +123,7 @@ final class SettingsModelTests: XCTestCase {
             HotkeyRules.validate("Option+Shift+Space", for: "hotkey", in: config),
             "This shortcut is used for Explain this.")
         XCTAssertEqual(
-            HotkeyRules.validate("Control+Option+C", for: "explain_hotkey", in: config),
+            HotkeyRules.validate("Option+Shift+T", for: "explain_hotkey", in: config),
             "This shortcut is used for Snip Copy text.")
         XCTAssertNil(HotkeyRules.validate("Alt+Space", for: "hotkey", in: config), "its own binding is no clash")
     }
@@ -132,8 +132,8 @@ final class SettingsModelTests: XCTestCase {
         var config = Config()
         try HotkeyRules.set("Ctrl+Alt+K", for: "hotkey", in: &config)
         XCTAssertEqual(config.general.hotkey, "Ctrl+Alt+K")
-        try HotkeyRules.set("", for: "copy_hotkey", in: &config)
-        XCTAssertEqual(config.features["snip"]?["copy_hotkey"], .string(""))
+        try HotkeyRules.set("", for: "text_hotkey", in: &config)
+        XCTAssertEqual(config.features["snip"]?["text_hotkey"], .string(""))
         XCTAssertThrowsError(try HotkeyRules.set("", for: "hotkey", in: &config))
     }
 

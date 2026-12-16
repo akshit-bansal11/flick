@@ -63,9 +63,9 @@ final class SnipCanvas: ThemedView {
             drawFrame(NSRect(x: rect.x, y: rect.y, width: rect.w, height: rect.h))
         }
         if state.picking {
-            drawHint(state.mode == .colour ? SnipCard.colourHint : SnipCard.areaHint)
+            drawHint(state.fn == .colour ? SnipCard.colourHint : SnipCard.areaHint)
         }
-        if state.picking && state.mode == .colour, let point = state.point {
+        if state.picking && state.fn == .colour, let point = state.point {
             let at = SnipGeometry.loupePosition(point, state.screen)
             SnipLoupe.draw(loupe, at: NSPoint(x: at.x, y: at.y), palette: palette)
         }
