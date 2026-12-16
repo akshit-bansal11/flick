@@ -2,12 +2,12 @@
 
 The native Linux app: C# on .NET 10 with Avalonia 12 for the window and tray. It is built like Edgepad's Linux app and holds the same logic as the Windows app (Rust) and the Mac app (Swift), kept equal by the shared fixtures in `vectors/`.
 
-**Untested on real desktops.** Nobody has run this app on a Linux machine. CI builds it and runs the unit tests on Ubuntu (x64 and arm64); it cannot show a window. Expect rough edges until someone runs it.
+**Untested on real desktops.** Nobody has run this app on a Linux machine. CI builds it and runs the unit tests on Ubuntu (x64 and arm64). A manual workflow (e2e-linux.yml) also runs it on a virtual display. Expect rough edges until someone runs it.
 
 ## What works in this milestone
 
 - The bar window with Flick's look: 820 px wide, input row, mode tabs, foot, Dark Modern and Light Modern by default (Flick Dusk, Flick Day and the rest selectable) from the shared theme seeds, IBM Plex Mono. It follows the desktop's light or dark preference (the freedesktop portal).
-- Global hotkey **Ctrl+Alt+Space** on X11. The default is not configurable yet: the config, store and matcher libraries are in, but the shell does not read them until a later milestone.
+- Global hotkey **Ctrl+Alt+Space** on X11.
 - `flick --toggle` shows or hides the bar of the running copy. On Wayland no app can grab a global key, so bind this command to a key in your desktop's keyboard settings.
 - A tray icon (Open, Start at login, Quit). Stock GNOME needs the AppIndicator extension to show it.
 - One copy per user: a second `flick` wakes the first.
