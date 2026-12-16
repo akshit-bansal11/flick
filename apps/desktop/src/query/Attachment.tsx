@@ -13,7 +13,13 @@ export function Attachment({ attachment: a, onRemove }: Props) {
     <section className="attach" aria-label="Attached text">
       <div className="attach-head">
         <span>{`${a.sourceApp ? `From ${a.sourceApp} · ` : ""}${a.length} characters`}</span>
-        <button type="button" className="attach-remove" tabIndex={-1} onClick={onRemove}>
+        <button
+          type="button"
+          className="attach-remove"
+          tabIndex={-1}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={onRemove}
+        >
           Remove
           <Keycaps caps={caps("removeAttachment")} />
         </button>
