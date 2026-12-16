@@ -27,9 +27,9 @@ final class SnipReducerTests: XCTestCase {
     }
 
     func testStartsIdleOnTheEventsModeAndSize() {
-        let s = started(.translate)
+        let s = started(.colour)
         XCTAssertEqual(s.phase, .idle)
-        XCTAssertEqual(s.mode, .translate)
+        XCTAssertEqual(s.mode, .colour)
         XCTAssertEqual(s.screen, screen)
         XCTAssertNil(s.rect)
     }
@@ -89,11 +89,11 @@ final class SnipReducerTests: XCTestCase {
 
     func testCyclesModesWithTabAndBackWithShiftTab() {
         var s = started()
-        for mode in [SnipMode.translate, .ask, .colour, .image, .copy] {
+        for mode in [SnipMode.colour, .copy] {
             s = SnipReducer.reduce(s, key("Tab"))
             XCTAssertEqual(s.mode, mode)
         }
-        XCTAssertEqual(SnipReducer.reduce(started(), key("Tab", shift: true)).mode, .image)
+        XCTAssertEqual(SnipReducer.reduce(started(), key("Tab", shift: true)).mode, .colour)
     }
 
     func testPicksAColourByHoverArrowsEnterOrClick() {
@@ -111,7 +111,7 @@ final class SnipReducerTests: XCTestCase {
     }
 
     func testEntersColourModeWithACursorFromTab() {
-        let s = SnipReducer.reduce(started(.ask), key("Tab"))
+        let s = SnipReducer.reduce(started(.copy), key("Tab"))
         XCTAssertEqual(s.mode, .colour)
         XCTAssertEqual(s.point, SnipPoint(x: 500, y: 300))
     }
@@ -127,7 +127,7 @@ final class SnipReducerTests: XCTestCase {
     func testClosesOnEscFromEveryPhase() {
         let working = SnipReducer.reduce(started(), key("Enter"))
         let failed = SnipReducer.reduce(working, fail("ocr"))
-        let done = SnipReducer.reduce(working, .done(id: 1, result: .image))
+        let done = SnipReducer.reduce(working, .done(id: 1, result: .copy(lines: 1)))
         for s in [started(), dragged(), working, done, failed] {
             XCTAssertTrue(SnipReducer.reduce(s, key("Esc")).closing)
         }
@@ -158,43 +158,32 @@ final class SnipReducerTests: XCTestCase {
     }
 
     func testRetriesWithForceAsANewJob() {
-        let failed = run(started(.translate), [key("Enter"), fail("protected")])
+        let failed = run(started(), [key("Enter"), fail("protected")])
         let again = SnipReducer.reduce(failed, .retry(force: true))
         XCTAssertEqual(again.phase, .working)
         XCTAssertNil(again.error)
-        XCTAssertEqual(again.job, SnipJob(id: 2, mode: .translate, rect: failed.rect, point: nil, force: true))
+        XCTAssertEqual(again.job, SnipJob(id: 2, mode: .copy, rect: failed.rect, point: nil, force: true))
         XCTAssertEqual(SnipReducer.reduce(started(), .retry(force: true)).phase, .idle)
-    }
-
-    func testAsksAboutAFinishedSnipAsANewJob() {
-        let done = run(started(.translate), [key("Enter"), .done(id: 1, result: .image)])
-        let asked = SnipReducer.reduce(done, .ask)
-        XCTAssertEqual(asked.job?.id, 2)
-        XCTAssertEqual(asked.job?.mode, .ask)
     }
 
     func testClosesFromTheCardsCloseButton() {
         XCTAssertTrue(SnipReducer.reduce(started(), .close).closing)
     }
 
-    func testShowsACardForATranslationAResultOrAnErrorNotForAsk() {
-        XCTAssertTrue(run(started(.translate), [key("Enter")]).showsCard)
+    func testShowsACardForAResultOrAnErrorNotWhileWorking() {
         let copying = run(started(), [key("Enter")])
         XCTAssertFalse(copying.showsCard)
-        let done = SnipReducer.reduce(copying, .done(id: 1, result: .image))
+        let done = SnipReducer.reduce(copying, .done(id: 1, result: .copy(lines: 2)))
         XCTAssertTrue(done.showsCard)
         XCTAssertFalse(done.closing)
-        let asked = SnipReducer.reduce(copying, .done(id: 1, result: .asked))
-        XCTAssertFalse(asked.showsCard)
-        XCTAssertTrue(asked.closing)
         XCTAssertTrue(SnipReducer.reduce(copying, fail("ocr")).showsCard)
     }
 
     func testGoesBackToIdleOnAgainKeepingTheMode() {
-        let failed = run(started(.translate), [key("Enter"), fail("no_text")])
+        let failed = run(started(), [key("Enter"), fail("no_text")])
         let s = SnipReducer.reduce(failed, .again)
         XCTAssertEqual(s.phase, .idle)
-        XCTAssertEqual(s.mode, .translate)
+        XCTAssertEqual(s.mode, .copy)
         XCTAssertNil(s.rect)
         XCTAssertNil(s.error)
     }
@@ -209,33 +198,17 @@ final class SnipReducerTests: XCTestCase {
         XCTAssertEqual(SnipError.offline.fix, .retry)
         XCTAssertEqual(SnipError.secretBlocked.fix, .again)
         XCTAssertEqual(SnipError.unchecked.fix, .force)
-        XCTAssertTrue(SnipError.modeDisabled.message.contains("Turn on Ask in Settings"))
         XCTAssertNil(SnipError.permission.fix)
     }
 
     func testMessagesHaveNoEmDashOrFillerWord() {
         let all: [SnipError] = [
-            .noText, .protectedVideo, .noProvider, .offline, .permission, .secretBlocked, .unchecked, .modeDisabled,
+            .noText, .protectedVideo, .noProvider, .offline, .permission, .secretBlocked, .unchecked,
         ]
         for error in all {
             let lower = error.message.lowercased()
             XCTAssertFalse(lower.contains("\u{2014}") || lower.contains(" just ") || lower.contains("simply"))
         }
-    }
-
-    func testTranslationCardCopiesNaturalOnEnterThenOffersTheRest() {
-        var t = SnipTranslated()
-        t.strict = "Lit"
-        t.conversational = "Nat"
-        t.provider = "anthropic"
-        t.model = "m1"
-        let done = run(started(.translate), [key("Enter"), .done(id: 1, result: .translate(t))])
-        let actions = SnipCard.actions(done)
-        XCTAssertEqual(actions.first, .copy(label: "Copy natural", text: "Nat"))
-        XCTAssertEqual(actions.map(\.label).dropFirst(), ["Copy literal", "Copy image", "Save PNG", "Ask about this"])
-        XCTAssertEqual(SnipCard.title(done), "Translation")
-        XCTAssertEqual(SnipCard.disclosure(t), "AI generated \u{00B7} anthropic \u{00B7} m1")
-        XCTAssertNil(SnipCard.toast(done))
     }
 
     func testColourCardAndToasts() {
@@ -252,13 +225,10 @@ final class SnipReducerTests: XCTestCase {
         XCTAssertEqual(SnipCard.title(failed), "Snip did not finish")
     }
 
-    func testAskAboutASnipSendsItsImageWithTheQuestion() {
-        let image = PngImage(base64: "iVBO")
-        let request = AskService.request(
-            "Explain this", attachment: SnipTranslate.block("hola"), effort: nil, maxTokens: 64, images: [image])
-        XCTAssertEqual(request.messages.first?.content, "Explain this\n\n<snip>\nhola\n</snip>")
-        XCTAssertEqual(request.messages.first?.images, [image])
-        XCTAssertEqual(AskQuestion(token: 1, text: "why").images, [])
+    func testAskSendsNoImage() {
+        let request = AskService.request("Explain this", attachment: "hola", effort: nil, maxTokens: 64)
+        XCTAssertEqual(request.messages.first?.content, "Explain this\n\nhola")
+        XCTAssertEqual(request.messages.first?.images, [])
     }
 
     func testProviderErrorsKeepTheirReason() {

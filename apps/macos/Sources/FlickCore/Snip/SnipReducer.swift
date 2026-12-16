@@ -9,12 +9,6 @@ public enum SnipPhase: Equatable, Sendable {
 public enum SnipResult: Equatable, Sendable {
     /// The text was copied; it had this many lines.
     case copy(lines: Int)
-    /// The image was copied.
-    case image
-    /// The snip went to Ask; the overlay closes.
-    case asked
-    /// A translation.
-    case translate(SnipTranslated)
     /// A picked colour (its hex is on the pasteboard).
     case colour(SnipColourPick)
 }
@@ -64,16 +58,8 @@ public struct SnipState: Equatable, Sendable {
     /// True while an area or a pixel is being chosen.
     public var picking: Bool { phase == .idle || phase == .selecting }
 
-    /// Whether a card (skeleton, result, toast or error) is on screen; Ask closes the overlay instead.
-    public var showsCard: Bool {
-        if phase == .error {
-            return true
-        }
-        if phase == .result {
-            return result != .asked
-        }
-        return phase == .working && job?.mode == .translate
-    }
+    /// Whether a card (result, toast or error) is on screen.
+    public var showsCard: Bool { phase == .error || phase == .result }
 }
 
 /// What the overlay feeds the reducer.
@@ -92,8 +78,6 @@ public enum SnipEvent: Equatable, Sendable {
     case fail(SnipError, id: Int?)
     /// The error card's Try again or Send anyway.
     case retry(force: Bool)
-    /// The card's Ask about this.
-    case ask
     /// The card's Snip again.
     case again
     /// The card's Close.
@@ -211,8 +195,6 @@ public enum SnipReducer {
             guard s.job?.id == id, s.phase == .working else { return s }
             next.phase = .result
             next.result = result
-            // Ask hands the snip to the bar, so the overlay closes.
-            next.closing = result == .asked
             return next
         case .fail(let error, let id):
             if error.code == SnipError.cancelled.code || (id != nil && id != s.job?.id) {
@@ -225,8 +207,6 @@ public enum SnipReducer {
         case .retry(let force):
             guard s.phase == .error, let job = s.job else { return s }
             return work(s, mode: job.mode, force: force)
-        case .ask:
-            return s.phase == .result && s.rect != nil ? work(s, mode: .ask) : s
         case .again:
             next.phase = .idle
             next.anchor = nil
@@ -244,12 +224,6 @@ public enum SnipReducer {
 public enum SnipCardAction: Equatable, Sendable {
     /// Copy this text.
     case copy(label: String, text: String)
-    /// Copy the selected pixels.
-    case copyImage
-    /// Save the selected pixels as a PNG.
-    case savePng
-    /// Ask about the snip.
-    case ask
     /// An error's fix.
     case fix(SnipFix)
 
@@ -257,9 +231,6 @@ public enum SnipCardAction: Equatable, Sendable {
     public var label: String {
         switch self {
         case .copy(let label, _): return label
-        case .copyImage: return "Copy image"
-        case .savePng: return "Save PNG"
-        case .ask: return "Ask about this"
         case .fix(let fix): return fix.label
         }
     }
@@ -278,10 +249,6 @@ public enum SnipCard {
         """
     /// The status line while a translation runs.
     public static let translating = "Translating\u{2026}"
-    /// Where the original goes when only the image was sent and the model gave no transcription.
-    public static let readFromImage = "Read from the image."
-    /// The notice when the model got text in place of the image (decision 8).
-    public static let sentAsText = "Sent as text: this model does not read images."
 
     /// The card's actions; the first is Enter's.
     public static func actions(_ s: SnipState) -> [SnipCardAction] {
@@ -294,11 +261,6 @@ public enum SnipCard {
                 .copy(label: "Copy hex", text: colour.hex), .copy(label: "Copy rgb", text: colour.rgbText),
                 .copy(label: "Copy oklch", text: colour.oklchText),
             ]
-        case .translate(let t) where s.rect != nil:
-            return [
-                .copy(label: "Copy natural", text: t.conversational), .copy(label: "Copy literal", text: t.strict),
-                .copyImage, .savePng, .ask,
-            ]
         default:
             return []
         }
@@ -309,21 +271,17 @@ public enum SnipCard {
         if s.error != nil {
             return "Snip did not finish"
         }
-        if s.phase == .working {
-            return "Translate"
-        }
         if case .colour(let colour) = s.result {
             return "Picked \(colour.hex)"
         }
-        return "Translation"
+        return "Snip"
     }
 
-    /// The toast line for Copy text and Copy image, which show no dialog; `nil` for every other card.
+    /// The toast line for Copy text, which shows no dialog; `nil` for every other card.
     public static func toast(_ s: SnipState) -> String? {
         guard s.phase == .result else { return nil }
         switch s.result {
         case .copy(let lines): return "Copied \(lines) \(lines == 1 ? "line" : "lines")."
-        case .image: return "Image copied."
         default: return nil
         }
     }

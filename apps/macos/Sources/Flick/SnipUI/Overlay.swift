@@ -40,7 +40,7 @@ final class SnipPanel: NSPanel {
 
 /// The snip overlay (`SnipApp.tsx` and the Windows shell's snip commands): captures the display under the pointer,
 /// tints it, lets the user choose an area or a pixel, runs the job the pure `SnipReducer` makes and shows its card.
-/// The capture is held only while the overlay is up; closing drops it and stops a running translation.
+/// The capture is held only while the overlay is up; closing drops it and stops a running job.
 @MainActor
 final class SnipOverlay {
     private let panel = SnipPanel()
@@ -55,8 +55,6 @@ final class SnipOverlay {
     private var copiedTimer: Task<Void, Never>?
     private var card = SnipCardUi()
 
-    /// Hands a snip to Ask (the bar opens with it attached).
-    var attach: ((SnipAttachment) -> Void)?
     /// Shows a line in the bar: why no snip could start.
     var notice: ((String) -> Void)?
     /// Opens Settings at AI providers (the card's Set up a provider).
@@ -226,21 +224,6 @@ final class SnipOverlay {
         case .copy(let label, let text):
             opener.copy(text)
             copied(label, note: "Copied.")
-        case .copyImage:
-            guard let rect = state.rect, let crop = shot?.crop(rect) else { return }
-            if Imaging.copy(crop) {
-                copied(action.label, note: "Image copied.")
-            }
-        case .savePng:
-            guard let rect = state.rect, let crop = shot?.crop(rect) else { return }
-            do {
-                let path = try Imaging.save(crop, home: FileManager.default.homeDirectoryForCurrentUser)
-                card.note = "Saved to \(path)"
-            } catch {
-                card.note = SnipError.save(String(describing: error)).message
-            }
-            render()
-        case .ask: dispatch(.ask)
         case .fix(.again): dispatch(.again)
         case .fix(.force): dispatch(.retry(force: true))
         case .fix(.retry): dispatch(.retry(force: false))
@@ -294,33 +277,16 @@ final class SnipOverlay {
             }
             opener.copy(colour.hex)
             dispatch(.done(id: job.id, result: .colour(colour)))
-        case .image:
-            guard let rect = job.rect, let crop = shot.crop(rect), Imaging.copy(crop) else {
-                dispatch(.fail(.noSelection, id: job.id))
-                return
-            }
-            dispatch(.done(id: job.id, result: .image))
-        case .copy, .translate, .ask:
+        case .copy:
             guard let rect = job.rect else {
                 dispatch(.fail(.noSelection, id: job.id))
                 return
             }
             let jobs = self.jobs
             running = Task { [weak self] in
-                switch job.mode {
-                case .copy:
-                    let read = await jobs.text(rect, shot: shot)
-                    guard !Task.isCancelled else { return }
-                    self?.textRead(job.id, read)
-                case .translate:
-                    let translated = await jobs.translate(rect, shot: shot, force: job.force)
-                    guard !Task.isCancelled else { return }
-                    self?.end(job.id, translated.map { SnipResult.translate($0) })
-                default:
-                    let attached = await jobs.attachment(rect, shot: shot, force: job.force)
-                    guard !Task.isCancelled else { return }
-                    self?.attached(job.id, attached)
-                }
+                let read = await jobs.text(rect, shot: shot)
+                guard !Task.isCancelled else { return }
+                self?.textRead(job.id, read)
             }
         }
     }
@@ -338,14 +304,6 @@ final class SnipOverlay {
         switch outcome {
         case .success(let result): dispatch(.done(id: id, result: result))
         case .failure(let error): dispatch(.fail(error, id: id))
-        }
-    }
-
-    /// Ask: the overlay closes, then the bar opens with the snip attached.
-    private func attached(_ id: Int, _ outcome: Result<SnipAttachment, SnipError>) {
-        end(id, outcome.map { _ in .asked })
-        if case .success(let attachment) = outcome {
-            attach?(attachment)
         }
     }
 }

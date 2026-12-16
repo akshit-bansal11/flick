@@ -87,8 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             providers: providers)
         self.controller = controller
         registerExplainHotkey(config.current.general.explainHotkey)
-        let overlay = SnipOverlay(palette: palette, jobs: SnipJobs(config: config, providers: providers))
-        overlay.attach = { [weak controller] attachment in controller?.attachSnip(attachment) }
+        let overlay = SnipOverlay(palette: palette, jobs: SnipJobs(config: config))
         overlay.notice = { [weak controller] message in controller?.notice(message) }
         overlay.openProviders = { [weak self] in self?.settings?.show(section: "providers") }
         snip = overlay

@@ -17,8 +17,6 @@ final class BarController {
     /// The translation in flight; a new Enter, Esc or a hide cancels it.
     private var translation: Task<Void, Never>?
     private var state = LauncherState()
-    /// The snip handed to Ask, sent with each question while its capture stays attached.
-    private var snip: SnipAttachment?
 
     /// Draws a new state.
     var render: ((LauncherState) -> Void)?
@@ -85,12 +83,6 @@ final class BarController {
             let capture = (text ?? "").isEmpty ? nil : ExplainFeature.analyze(text, sourceApp: source)
             await self?.captured(capture)
         }
-    }
-
-    /// Ask about this snip: the bar opens with the snip's text attached, and its image goes with the question.
-    func attachSnip(_ attachment: SnipAttachment) {
-        snip = attachment
-        captured(attachment.capture)
     }
 
     /// Opens the bar with `message` as its notice: why a snip could not start.
@@ -185,9 +177,9 @@ final class BarController {
         case .webSearch(let text): webSearch(text)
         case .hide: hide?()
         case .ask(let token, let text, let attachment, let effort, let thinkingMode):
-            let question = askQuestion(
-                token: token, text: text, attachment: attachment, effort: effort, thinkingMode: thinkingMode)
-            ask(question)
+            ask(
+                AskQuestion(
+                    token: token, text: text, attachment: attachment, effort: effort, thinkingMode: thinkingMode))
         case .cancelAsk(let token): asks.cancel(token)
         case .loadThinkingModes: loadThinkingModes()
         case .setThinkingMode(let id): persist(config.update { $0.modes.query.thinkingMode = id })
@@ -200,23 +192,6 @@ final class BarController {
             hide?()
             openSettings?(section)
         }
-    }
-
-    /// The question for an ask; a snip still attached adds its image and fences its text in `<snip>` tags.
-    private func askQuestion(
-        token: Int, text: String, attachment: String?, effort: String?, thinkingMode: String?
-    ) -> AskQuestion {
-        if snip?.capture != state.attachment || state.attachment == nil {
-            snip = nil
-        }
-        guard let snip else {
-            return AskQuestion(
-                token: token, text: text, attachment: attachment, effort: effort, thinkingMode: thinkingMode)
-        }
-        let fenced = attachment.map { $0.isEmpty ? $0 : SnipTranslate.block($0) }
-        return AskQuestion(
-            token: token, text: text, attachment: fenced, effort: effort, thinkingMode: thinkingMode,
-            images: [snip.image])
     }
 
     /// Streams the answer; each event comes back on the main queue in the order the hub emitted it.

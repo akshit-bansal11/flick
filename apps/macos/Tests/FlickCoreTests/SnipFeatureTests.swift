@@ -15,10 +15,9 @@ final class FakeSnipStarter: SnipStarter {
 final class SnipFeatureTests: XCTestCase {
     func testDefaultsMatchWindows() {
         let options = SnipOptions()
-        XCTAssertEqual(options.hotkeys.map { $0.accelerator }, ["Ctrl+Alt+C", "Ctrl+Alt+T", "Ctrl+Alt+A", ""])
-        XCTAssertEqual(options.hotkeys.map { $0.mode }, [.copy, .translate, .ask, .colour])
+        XCTAssertEqual(options.hotkeys.map { $0.accelerator }, ["Ctrl+Alt+C", ""])
+        XCTAssertEqual(options.hotkeys.map { $0.mode }, [.copy, .colour])
         XCTAssertEqual(options.targetLanguage, "English")
-        XCTAssertFalse(options.textOnly)
         XCTAssertTrue(SnipFeature(starter: FakeSnipStarter()).defaultEnabled)
         XCTAssertEqual(SnipOptions.languages.count, 48)
     }
@@ -29,20 +28,19 @@ final class SnipFeatureTests: XCTestCase {
         XCTAssertEqual(field("copy_hotkey")?.defaultValue, .string("Ctrl+Alt+C"))
         XCTAssertEqual(field("target_language")?.defaultValue, .string("English"))
         XCTAssertThrowsError(try SchemaCheck.validate(schema, TomlTable(["target_language": .string("Klingon")])))
-        let options = SnipOptions(TomlTable(["ask_hotkey": .string(""), "text_only": .bool(true)]))
-        XCTAssertEqual(options.hotkeys[2].accelerator, "")
-        XCTAssertTrue(options.textOnly)
+        let options = SnipOptions(TomlTable(["copy_hotkey": .string(""), "text_only": .bool(true)]))
+        XCTAssertEqual(options.hotkeys[0].accelerator, "")
     }
 
     func testRowsCarryTheirModes() {
         let feature = SnipFeature(starter: FakeSnipStarter())
         let modes = feature.query(commandInput("snip")).compactMap { $0.payload.string("mode") }
         XCTAssertTrue(modes.contains("copy"))
-        XCTAssertTrue(modes.contains("image"))
+        XCTAssertFalse(modes.contains("image"))
         let colour = feature.query(commandInput("eyedropper"))
         XCTAssertEqual(colour.map(\.title), ["Pick a colour"])
         XCTAssertTrue(feature.query(commandInput("color")).contains { $0.title == "Pick a colour" })
-        XCTAssertTrue(feature.query(commandInput("translate")).contains { $0.title == "Translate the screen" })
+        XCTAssertTrue(feature.query(commandInput("translate")).isEmpty)
         XCTAssertTrue(feature.query(commandInput("")).isEmpty)
     }
 
@@ -56,9 +54,9 @@ final class SnipFeatureTests: XCTestCase {
     }
 
     func testModesCycleInTabOrder() {
-        XCTAssertEqual(SnipMode.copy.cycled(back: false), .translate)
-        XCTAssertEqual(SnipMode.image.cycled(back: false), .copy)
-        XCTAssertEqual(SnipMode.copy.cycled(back: true), .image)
+        XCTAssertEqual(SnipMode.copy.cycled(back: false), .colour)
+        XCTAssertEqual(SnipMode.colour.cycled(back: false), .copy)
+        XCTAssertEqual(SnipMode.copy.cycled(back: true), .colour)
     }
 
     func testQuerySpeed() {

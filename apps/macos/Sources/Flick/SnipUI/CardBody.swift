@@ -2,7 +2,7 @@ import AppKit
 import FlickCore
 
 /// Lays a card out top to bottom (`CardBody.tsx`): text measured at the card's width, buttons sized so "Copied" never
-/// resizes them, sections for a translation, the colour rows, the AI disclosure. `y` ends as the card's height.
+/// resizes them, the error text, the colour rows and the actions. `y` ends as the card's height.
 struct SnipCardBuilder {
     let palette: Palette
     let ui: SnipCardUi
@@ -90,24 +90,10 @@ struct SnipCardBuilder {
         let titleLine = Tokens.Typography.titleLine
         let titleRect = NSRect(x: pad, y: rowMid - titleLine / 2, width: titleWidth, height: titleLine)
         pieces.append(.text(title, titleRect))
-        var translated: SnipTranslated?
-        if case .translate(let t) = state.result {
-            translated = t
-        }
-        if let target = translated?.target, !target.isEmpty {
-            pill("Into \(target)", x: titleRect.maxX + Tokens.Space.sp4, midY: rowMid)
-        }
         y += Tokens.Size.group + gap
-        if state.phase == .working {
-            paragraph(SnipCard.translating, caption, palette.muted)
-            skeleton()
-        }
         if let error = state.error {
             paragraph(error.message, body, palette.text)
             y += gap
-        }
-        if let translated {
-            translation(translated)
         }
         if case .colour(let colour) = state.result {
             colourRows(colour)
@@ -116,53 +102,8 @@ struct SnipCardBuilder {
             paragraph(ui.note, caption, palette.muted)
             y += gap
         }
-        footer(translated)
+        footer()
         y += pad
-    }
-
-    private mutating func pill(_ text: String, x: CGFloat, midY: CGFloat) {
-        let run = Draw.attributed(text, caption, palette.muted)
-        let rect = NSRect(
-            x: x, y: midY - Tokens.Typography.captionLine / 2, width: Draw.width(run) + 2 * Tokens.Space.sp4,
-            height: Tokens.Typography.captionLine)
-        pieces.append(.fill(palette.surface, rect, radius: rect.height / 2))
-        pieces.append(.text(run, rect.insetBy(dx: Tokens.Space.sp4, dy: 0)))
-    }
-
-    /// Placeholder lines at the real line height, so the card does not jump when the text arrives.
-    private mutating func skeleton() {
-        y += Tokens.Space.sp3
-        for index in 0..<Tokens.Snip.skeletonLines {
-            let share: CGFloat = index == Tokens.Snip.skeletonLines - 1 ? 0.6 : 1
-            let line = NSRect(x: pad, y: y, width: inner * share, height: Tokens.Space.sp4)
-            pieces.append(.fill(palette.surface, line, radius: Tokens.Radius.key))
-            y += Tokens.Space.sp4 + Tokens.Space.sp3
-        }
-        y += gap
-    }
-
-    /// What was read, then the natural and literal renderings, each with its own Copy.
-    private mutating func translation(_ t: SnipTranslated) {
-        paragraph(SnipCard.originalTitle(t), caption, palette.muted)
-        y += Tokens.Space.sp2
-        if t.source.isEmpty {
-            paragraph(SnipCard.readFromImage, caption, palette.muted)
-        } else {
-            paragraph(t.source, caption, palette.text)
-        }
-        y += gap
-        for (index, title, text) in [(0, "Natural", t.conversational), (1, "Literal", t.strict)] {
-            let label = Draw.attributed(title, caption, palette.muted)
-            let rowMid = y + Tokens.Size.group / 2
-            let line = Tokens.Typography.captionLine
-            pieces.append(.text(label, NSRect(x: pad, y: rowMid - line / 2, width: inner / 2, height: line)))
-            if index < actions.count {
-                button("Copy", .action(index), primary: index == 0, hint: index == 0 ? "enter" : nil)
-            }
-            y += Tokens.Size.group + Tokens.Space.sp2
-            paragraph(text, body, palette.text)
-            y += gap
-        }
     }
 
     /// The picked colour in the three notations designers paste.
@@ -184,24 +125,15 @@ struct SnipCardBuilder {
         y = max(y + swatch, rowY) + gap
     }
 
-    /// The disclosure and text-only notice of a translation, then the footer actions: a translation keeps its two
-    /// copies in the sections; elsewhere the first action is Enter's.
-    private mutating func footer(_ translated: SnipTranslated?) {
-        if let translated {
-            paragraph(SnipCard.disclosure(translated), caption, palette.muted)
-            if translated.textOnly {
-                paragraph(SnipCard.sentAsText, caption, palette.muted)
-            }
-            y += gap
-        }
-        let first = translated == nil ? 0 : 2
-        guard first < actions.count else {
+    /// The footer actions; the first is Enter's.
+    private mutating func footer() {
+        guard !actions.isEmpty else {
             y -= gap
             return
         }
         var left = pad
-        for index in first..<actions.count {
-            let primary = translated == nil && index == 0
+        for index in 0..<actions.count {
+            let primary = index == 0
             let hint = primary ? "enter" : nil
             let rect = button(actions[index].label, .action(index), primary: primary, hint: hint, left: left)
             left = rect.maxX + Tokens.Space.sp4
