@@ -18,7 +18,13 @@ internal static class ImageClipboard
         start.UseShellExecute = false;
         try
         {
-            using var process = Process.Start(start);
+            Process? started;
+            lock (Fd.Spawn)
+            {
+                started = Process.Start(start);
+            }
+
+            using var process = started;
             if (process is null)
             {
                 return start.FileName + " did not start";

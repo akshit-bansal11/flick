@@ -127,7 +127,7 @@ internal sealed class GstRecorder : IRecorder
         {
             if (!elements.TryGetValue(element, out var found))
             {
-                found = Fd.Run(Inspect, ["--exists", element]) is { ExitCode: 0 };
+                found = Exec.Run(Inspect, ["--exists", element]) is { ExitCode: 0 };
                 elements[element] = found;
             }
 

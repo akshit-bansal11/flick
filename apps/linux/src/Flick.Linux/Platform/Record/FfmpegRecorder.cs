@@ -16,7 +16,7 @@ internal sealed class FfmpegRecorder : IRecorder
 
     // The encoder list, read once: null when ffmpeg is not there or does not answer.
     private readonly Lazy<IReadOnlySet<string>?> encoders = new(
-        () => Fd.Run(Tool, ["-hide_banner", "-encoders"]) is { ExitCode: 0 } result ? FfmpegArgs.ParseEncoders(result.Output) : null);
+        () => Exec.Run(Tool, ["-hide_banner", "-encoders"]) is { ExitCode: 0 } result ? FfmpegArgs.ParseEncoders(result.Output) : null);
 
     /// <inheritdoc />
     public Availability Check(RecordConfig config)

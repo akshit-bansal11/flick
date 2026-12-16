@@ -96,7 +96,10 @@ internal static class TesseractOcr
         Process? process;
         try
         {
-            process = Process.Start(start);
+            lock (Fd.Spawn)
+            {
+                process = Process.Start(start);
+            }
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException)
         {

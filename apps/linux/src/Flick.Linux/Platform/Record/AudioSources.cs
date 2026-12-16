@@ -17,12 +17,12 @@ internal static class AudioSources
             return FfmpegArgs.DefaultMic;
         }
 
-        var source = DefaultName(Fd.Run("pactl", ["info"])?.Output, "Default Source:");
+        var source = DefaultName(Exec.Run("pactl", ["info"])?.Output, "Default Source:");
         return source is null || source.EndsWith(".monitor", StringComparison.Ordinal) ? null : FfmpegArgs.DefaultMic;
     }
 
     /// <summary>The monitor source of the default sink, or null without <c>pactl</c> or a default sink.</summary>
-    public static string? SystemMonitor() => DefaultName(Fd.Run("pactl", ["info"])?.Output, "Default Sink:") is { } sink ? sink + ".monitor" : null;
+    public static string? SystemMonitor() => DefaultName(Exec.Run("pactl", ["info"])?.Output, "Default Sink:") is { } sink ? sink + ".monitor" : null;
 
     /// <summary>The value of the <paramref name="label"/> line of <c>pactl info</c> output (run with <c>LC_ALL=C</c>), or null.</summary>
     internal static string? DefaultName(string? info, string label)
