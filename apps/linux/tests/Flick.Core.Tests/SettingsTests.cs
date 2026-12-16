@@ -174,10 +174,10 @@ public class SettingsTests
     {
         var config = new AppConfig();
 
-        var why = HotkeySettings.Validate("ctrl+alt+a", HotkeySettings.Launcher, config);
+        var why = HotkeySettings.Validate("alt+shift+s", HotkeySettings.Launcher, config);
 
-        Assert.Equal("This shortcut is used for Snip Ask about this snip.", why);
-        Assert.Throws<FeatureException>(() => HotkeySettings.Set("Ctrl+Alt+A", HotkeySettings.Launcher, config));
+        Assert.Equal("This shortcut is used for Snip Screenshot.", why);
+        Assert.Throws<FeatureException>(() => HotkeySettings.Set("Alt+Shift+S", HotkeySettings.Launcher, config));
         Assert.Equal(Hotkeys.LinuxDefault, config.General.Hotkey);
     }
 
@@ -186,10 +186,10 @@ public class SettingsTests
     {
         var config = new AppConfig();
 
-        HotkeySettings.Set(string.Empty, "ask_hotkey", config);
+        HotkeySettings.Set(string.Empty, "shot_hotkey", config);
         HotkeySettings.Set("Ctrl+Alt+J", HotkeySettings.Launcher, config);
 
-        Assert.Equal(string.Empty, config.Features["snip"]["ask_hotkey"]);
+        Assert.Equal(string.Empty, config.Features["snip"]["shot_hotkey"]);
         Assert.Equal("Ctrl+Alt+J", config.General.Hotkey);
         Assert.Throws<FeatureException>(() => HotkeySettings.Set(string.Empty, HotkeySettings.Launcher, config));
         Assert.Equal("Ctrl+Alt+Space", HotkeySettings.Display("ctrl+alt+space"));

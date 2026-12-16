@@ -193,15 +193,14 @@ public sealed class ProviderTests
     }
 
     [Fact]
-    public async Task TheHubTimesOutAWaitForTheFirstTokenAndDropsImagesForTextModels()
+    public async Task TheHubTimesOutAWaitForTheFirstTokenAndSendsImagesAsGiven()
     {
         var silent = new FakeProvider("a", hang: true, model: "gpt-4o");
         var text = new FakeProvider("b", text: "ok", model: "llama3.1");
         var request = new ChatRequest([new ChatMessage(ChatRole.User, "look", [new PngImage("AAAA")])], null);
         var events = await Ask(new ProviderHub([silent, text], TimeSpan.FromMilliseconds(50)), request);
         Assert.Equal(new HubEvent.Fallback("a", "b", "timed out waiting for first token"), events[1]);
-        Assert.Contains(new HubEvent.TextOnly("b"), events);
-        Assert.Empty(text.Requests.Single().Messages.Single().Images);
+        Assert.Single(text.Requests.Single().Messages.Single().Images);
         Assert.Single(silent.Requests.Single().Messages.Single().Images);
     }
 
