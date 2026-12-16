@@ -27,6 +27,27 @@ public final class WriterSink: NSObject, RecordSink, AVAssetWriterDelegate, @unc
     private var reported = false
     private var lastVideoHns = Int64.min
 
+    /// Whether this Mac's fragmented MP4 writer can encode HEVC.
+    public static func supportsHevc() -> Bool {
+        guard let type = UTType(AVFileType.mp4.rawValue) else { return false }
+        let writer = AVAssetWriter(contentType: type)
+        writer.outputFileTypeProfile = .mpeg4AppleHLS
+        return writer.canApply(
+            outputSettings: videoSettings(width: 1920, height: 1080, format: .mp4Hevc), forMediaType: .video)
+    }
+
+    private static func videoSettings(width: Int, height: Int, format: RecordFormat) -> [String: Any] {
+        [
+            AVVideoCodecKey: format == .mp4Hevc ? AVVideoCodecType.hevc : AVVideoCodecType.h264,
+            AVVideoWidthKey: width,
+            AVVideoHeightKey: height,
+            AVVideoCompressionPropertiesKey: [
+                AVVideoMaxKeyFrameIntervalDurationKey: WriterSink.fragmentSeconds,
+                AVVideoExpectedSourceFrameRateKey: 30,
+            ],
+        ]
+    }
+
     /// Creates `url` (empty) and starts a writer for `width` by `height` frames (even), with an audio track when
     /// `audio` is set. Throws `RecordError`.
     public init(url: URL, width: Int, height: Int, format: RecordFormat, audio hasAudio: Bool) throws {
@@ -39,15 +60,7 @@ public final class WriterSink: NSObject, RecordSink, AVAssetWriterDelegate, @unc
             value: CMTimeValue(WriterSink.fragmentSeconds), timescale: 1)
         assetWriter.initialSegmentStartTime = .zero
 
-        let settings: [String: Any] = [
-            AVVideoCodecKey: format == .mp4Hevc ? AVVideoCodecType.hevc : AVVideoCodecType.h264,
-            AVVideoWidthKey: width,
-            AVVideoHeightKey: height,
-            AVVideoCompressionPropertiesKey: [
-                AVVideoMaxKeyFrameIntervalDurationKey: WriterSink.fragmentSeconds,
-                AVVideoExpectedSourceFrameRateKey: 30,
-            ],
-        ]
+        let settings = WriterSink.videoSettings(width: width, height: height, format: format)
         guard assetWriter.canApply(outputSettings: settings, forMediaType: .video) else {
             throw format == .mp4Hevc
                 ? RecordError.unsupported("this Mac has no HEVC encoder. Choose MP4 (H.264).")

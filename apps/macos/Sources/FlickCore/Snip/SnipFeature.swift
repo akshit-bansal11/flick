@@ -8,6 +8,8 @@ public enum SnipFn: String, CaseIterable, Equatable, Sendable {
     case shot
     /// Copy a pixel's colour.
     case colour
+    /// Record an area, a window or the screen as fragmented MP4.
+    case record
 
     /// Name of the function in Settings and in clash messages.
     public var label: String {
@@ -15,6 +17,7 @@ public enum SnipFn: String, CaseIterable, Equatable, Sendable {
         case .text: return "Copy text"
         case .shot: return "Screenshot"
         case .colour: return "Copy colour"
+        case .record: return "Record"
         }
     }
 
@@ -29,6 +32,7 @@ public enum SnipFn: String, CaseIterable, Equatable, Sendable {
         case .text: return "Alt+Shift+T"
         case .shot: return "Alt+Shift+S"
         case .colour: return "Alt+Shift+C"
+        case .record: return "Alt+Shift+R"
         }
     }
 }
@@ -61,6 +65,10 @@ public struct SnipOptions: Equatable, Sendable {
     public static let shotFormats = ["png", "jpg", "webp", "bmp"]
     /// Text formats Copy colour writes; the first is the default.
     public static let colourFormats = ["hex", "rgb", "oklch"]
+    /// Sound choices a recording offers; the first is the default.
+    public static let recordSounds = RecordSound.allCases.map(\.rawValue)
+    /// Video formats this Mac can offer; the first is the default. `wmv` is never offered here.
+    public static let recordFormats = RecordFormat.allCases.map(\.rawValue)
     /// Keys of the first Snip, ignored on load and dropped when Settings saves the table.
     public static let oldKeys = ["copy_hotkey", "translate_hotkey", "ask_hotkey", "text_only"]
     static let defaultLanguage = "English"
@@ -86,6 +94,16 @@ public struct SnipOptions: Equatable, Sendable {
     public var colourHotkey: String
     /// One of `colourFormats`.
     public var colourFormat: String
+    /// Record is on.
+    public var recordEnabled: Bool
+    /// Record hotkey; empty = unbound.
+    public var recordHotkey: String
+    /// The area a recording starts with.
+    public var recordArea: SnipArea
+    /// Which sound goes into a recording.
+    public var recordSound: RecordSound
+    /// One of `recordFormats`.
+    public var recordFormat: String
     /// Capture folder; empty = `~/Pictures/<App>`.
     public var folder: String
     /// One of `languages` (any text is kept).
@@ -114,6 +132,11 @@ public struct SnipOptions: Equatable, Sendable {
         colourEnabled = on(.colour)
         colourHotkey = text(SnipFn.colour.hotkeyKey, SnipFn.colour.defaultHotkey)
         colourFormat = pick("colour_format", SnipOptions.colourFormats)
+        recordEnabled = on(.record)
+        recordHotkey = text(SnipFn.record.hotkeyKey, SnipFn.record.defaultHotkey)
+        recordArea = table["record_area"]?.string.flatMap(SnipArea.init(rawValue:)) ?? .rectangle
+        recordSound = table["record_sound"]?.string.flatMap(RecordSound.init(rawValue:)) ?? .none
+        recordFormat = pick("record_format", SnipOptions.recordFormats)
         folder = text("folder", "")
         targetLanguage = text("target_language", SnipOptions.defaultLanguage)
     }
@@ -129,6 +152,7 @@ public struct SnipOptions: Equatable, Sendable {
         case .text: return textEnabled
         case .shot: return shotEnabled
         case .colour: return colourEnabled
+        case .record: return recordEnabled
         }
     }
 
@@ -138,6 +162,16 @@ public struct SnipOptions: Equatable, Sendable {
         case .text: return textHotkey
         case .shot: return shotHotkey
         case .colour: return colourHotkey
+        case .record: return recordHotkey
+        }
+    }
+
+    /// The area `f` starts with.
+    public func area(_ f: SnipFn) -> SnipArea {
+        switch f {
+        case .shot: return shotArea
+        case .record: return recordArea
+        default: return .rectangle
         }
     }
 
@@ -261,6 +295,7 @@ public final class SnipFeature: Feature {
         (.text, "Copy text from the screen", ["copy text", "snip", "ocr", "text"]),
         (.shot, "Take a screenshot", ["screenshot", "snip", "image", "capture"]),
         (.colour, "Copy a colour", ["pick a color", "colour", "color", "eyedropper"]),
+        (.record, "Record the screen", ["record", "screen recording", "video", "snip"]),
     ]
     static let hotkeyHelp = "Empty means no hotkey; the Commands row still works."
 
@@ -270,7 +305,7 @@ public final class SnipFeature: Feature {
     public let id = "snip"
     public let title = "Snip"
     public let versionTag = "v0.0.1"
-    public let summary = "Hotkeys that copy text from the screen, take a screenshot or copy a colour, all offline."
+    public let summary = "Hotkeys that copy text, take a screenshot, copy a colour or record the screen, all offline."
     public let defaultEnabled = true
     public let modes: [SearchMode] = [.command]
 
@@ -311,9 +346,25 @@ public final class SnipFeature: Feature {
                 key: "colour_format", label: "Colour format", help: "hex #1E90FF, rgb rgb(30, 144, 255) or oklch.",
                 kind: .select(options: SnipOptions.colourFormats),
                 defaultValue: .string(SnipOptions.colourFormats[0])),
+            toggle(.record, "Records an area, a window or the screen to the capture folder."),
+            hotkey(.record),
+            Field(
+                key: "record_area", label: "Area",
+                help: "Rectangle and window open the overlay (Tab switches between them). Screen starts at once. "
+                    + "A window recording follows the window even when covered.",
+                kind: .select(options: SnipOptions.areas), defaultValue: .string(SnipOptions.areas[0])),
+            Field(
+                key: "record_sound", label: "Sound",
+                help: "Microphone asks for permission only when used. If access is off, recording stops instead of "
+                    + "recording silently.",
+                kind: .select(options: SnipOptions.recordSounds), defaultValue: .string(SnipOptions.recordSounds[0])),
+            Field(
+                key: "record_format", label: "Video format",
+                help: "Fragmented MP4, safe to cut off. HEVC is offered only when this Mac can encode it.",
+                kind: .select(options: SnipOptions.recordFormats), defaultValue: .string(SnipOptions.recordFormats[0])),
             Field(
                 key: "folder", label: "Capture folder",
-                help: "Where screenshots are saved. Empty means your Pictures folder.", kind: .path,
+                help: "Where screenshots and recordings are saved. Empty means your Pictures folder.", kind: .path,
                 defaultValue: .string("")),
             Field(
                 key: "target_language", label: "Translate into",

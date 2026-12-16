@@ -201,7 +201,7 @@ enum SnipPage {
         var views: [NSView] = [
             kit.header(
                 .snip, title: "Snip",
-                summary: "Copy text, take a screenshot or copy a colour from the screen. \(permission)")
+                summary: "Copy text, take a screenshot, copy a colour or record the screen. \(permission)")
         ]
         views.append(captureFolder(context))
         guard let snip = context.data.feature("snip") else { return views }
@@ -213,6 +213,7 @@ enum SnipPage {
         let form = SchemaFormModel(schema: snip.schema, options: snip.options)
         let bindings = HotkeyRules.bindings(context.data.config)
         let formats = SnipFormat.offered(types: Imaging.writableTypes)
+        let recordFormats: [RecordFormat] = WriterSink.supportsHevc() ? [.mp4, .mp4Hevc] : [.mp4]
         for group in SnipGroups.all {
             let on = form.bool(group.fn.enabledKey)
             let toggle = kit.toggle(on, label: group.title) { model.setSnipOption(group.fn.enabledKey, .bool($0)) }
@@ -221,7 +222,9 @@ enum SnipPage {
                     "Turn on", controls: [toggle], body: context.failure("snip.\(group.fn.enabledKey)"))
             ]
             rows += hotkeyRows(bindings.filter { $0.id == group.fn.hotkeyKey }, context)
-            rows += SnipGroups.fields(group, snip.schema, formats: formats).map { option($0, form, context) }
+            rows += SnipGroups.fields(group, snip.schema, formats: formats, recordFormats: recordFormats).map {
+                option($0, form, context)
+            }
             views.append(kit.section(group.title, summary: group.description, rows: rows))
         }
         if let language = snip.schema.fields.first(where: { $0.key == "target_language" }) {
@@ -298,7 +301,7 @@ enum SnipPage {
             body.append(kit.error(CaptureFolderRules.insideApp))
         }
         body += context.failure("snip.folder")
-        let summary = "Where screenshots are saved. The folder is made when the first one is saved."
+        let summary = "Where screenshots and recordings are saved. The folder is made when the first one is saved."
         let row = kit.row("Capture folder", summary: summary, controls: controls, body: body)
         return kit.section("Capture folder", rows: [row])
     }

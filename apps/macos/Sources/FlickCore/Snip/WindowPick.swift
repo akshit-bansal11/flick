@@ -3,6 +3,8 @@ import Foundation
 /// One on-screen window as `CGWindowListCopyWindowInfo` reports it: its layer, owner, opacity and bounds in Quartz
 /// global points (origin at the main display's top-left, y down). Titles are never read.
 public struct SnipWindowInfo: Equatable, Sendable {
+    /// `kCGWindowNumber`.
+    public var id: UInt32
     /// `kCGWindowLayer`; 0 is ordinary app windows.
     public var layer: Int
     /// `kCGWindowOwnerPID`.
@@ -13,7 +15,8 @@ public struct SnipWindowInfo: Equatable, Sendable {
     public var bounds: SnipRect
 
     /// A window with these values.
-    public init(layer: Int, pid: Int32, alpha: Double, bounds: SnipRect) {
+    public init(id: UInt32 = 0, layer: Int, pid: Int32, alpha: Double, bounds: SnipRect) {
+        self.id = id
         self.layer = layer
         self.pid = pid
         self.alpha = alpha
@@ -24,15 +27,23 @@ public struct SnipWindowInfo: Equatable, Sendable {
 /// The window area's maths (`windowAt` of `geometry.ts` and the window frames of the Windows shell): which windows
 /// can be picked on one display, as rectangles in that display's top-left points, front first.
 public enum WindowPick {
+    /// Like `frames`, pairing each clipped rectangle with its window number.
+    public static func entries(
+        _ windows: [SnipWindowInfo], display: SnipRect, ownPid: Int32
+    ) -> [(rect: SnipRect, id: UInt32)] {
+        let screen = SnipSize(w: display.w, h: display.h)
+        return windows.compactMap { window in
+            guard window.layer == 0, window.pid != ownPid, window.alpha > 0 else { return nil }
+            guard let clipped = clip(toDisplay(window.bounds, display: display), screen) else { return nil }
+            return (rect: clipped, id: window.id)
+        }
+    }
+
     /// The windows of `windows` (front to back) that can be picked on `display` (its Quartz global bounds): ordinary
     /// layer, not this app's own (`ownPid`), visible, and at least `SnipGeometry.minSide` a side once clipped to
     /// the display. A window partly off the display keeps only its part on it.
     public static func frames(_ windows: [SnipWindowInfo], display: SnipRect, ownPid: Int32) -> [SnipRect] {
-        let screen = SnipSize(w: display.w, h: display.h)
-        return windows.compactMap { window in
-            guard window.layer == 0, window.pid != ownPid, window.alpha > 0 else { return nil }
-            return clip(toDisplay(window.bounds, display: display), screen)
-        }
+        entries(windows, display: display, ownPid: ownPid).map(\.rect)
     }
 
     /// `r` (Quartz global points) in the top-left points of `display` (also Quartz global).

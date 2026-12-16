@@ -294,4 +294,50 @@ final class SnipReducerTests: XCTestCase {
         XCTAssertEqual(error.message, "server returned HTTP 429")
         XCTAssertNil(error.fix)
     }
+
+    // MARK: record
+
+    func testRecordJobsForRectangleWindowAndScreen() {
+        let rect = run(
+            started(.record, area: .rectangle),
+            [.down(SnipPoint(x: 100, y: 100)), .move(SnipPoint(x: 300, y: 250)), .up])
+        XCTAssertEqual(rect.phase, .working)
+        XCTAssertEqual(rect.job?.fn, .record)
+        XCTAssertEqual(rect.job?.rect, SnipRect(x: 100, y: 100, w: 200, h: 150))
+        XCTAssertNil(rect.job?.window)
+
+        let window = run(started(.record, area: .window), [.move(SnipPoint(x: 150, y: 150)), key("Enter")])
+        XCTAssertEqual(window.phase, .working)
+        XCTAssertEqual(window.job?.fn, .record)
+        XCTAssertEqual(window.job?.rect, windows[0])
+        XCTAssertEqual(window.job?.window, 0)
+
+        let full = SnipReducer.reduce(started(.record, area: .screen), key("Enter"))
+        XCTAssertEqual(full.phase, .working)
+        XCTAssertEqual(full.job?.fn, .record)
+        XCTAssertEqual(full.job?.rect, SnipRect(x: 0, y: 0, w: screen.w, h: screen.h))
+        XCTAssertNil(full.job?.window)
+    }
+
+    func testRecordClosesOverlayWithNoCardAfterStart() {
+        let working = SnipReducer.reduce(started(.record, area: .rectangle), key("Enter"))
+        let done = SnipReducer.reduce(working, .done(id: 1, result: .record))
+        XCTAssertTrue(done.closing)
+        XCTAssertNil(SnipCard.toast(done))
+    }
+
+    func testRecordStartErrorShowsItsCardAndHintsNameStart() {
+        let working = SnipReducer.reduce(started(.record, area: .rectangle), key("Enter"))
+        let failure = RecordingState.snipError(.noAudioDevice("microphone"))
+        let failed = SnipReducer.reduce(working, .fail(failure, id: 1))
+        XCTAssertEqual(failed.phase, .error)
+        XCTAssertTrue(failed.showsCard)
+        XCTAssertFalse(failed.closing)
+        XCTAssertEqual(failed.error?.message, "No microphone found. Connect one or choose another sound option.")
+        XCTAssertNil(failed.error?.fix)
+        XCTAssertTrue(SnipCard.hint(.record, .rectangle).hasPrefix("Recording starts when you choose the area"))
+        XCTAssertTrue(SnipCard.hint(.record, .window).hasPrefix("Recording starts when you choose the area"))
+        XCTAssertTrue(SnipCard.hint(.record, .screen).hasPrefix("Recording starts when you choose the area"))
+        XCTAssertEqual(SnipCard.accessibilityLabel(.record), "Record: choose an area or a window")
+    }
 }

@@ -14,10 +14,11 @@ final class FakeSnipStarter: SnipStarter {
 /// `crates/features/src/snip.rs` tests and the D, L, O and K rows of `vectors/snip.txt`, for the functions the Mac
 /// has (Copy text, Screenshot, Copy colour).
 final class SnipFeatureTests: XCTestCase {
-    /// The keys this app reads; rows for other keys and functions (Record, the AI functions) are not asserted yet.
+    /// The keys this app reads; rows for the AI functions are not asserted yet.
     private static let ported = [
         "text_enabled", "text_hotkey", "shot_enabled", "shot_hotkey", "shot_area", "shot_format", "shot_quality",
-        "colour_enabled", "colour_hotkey", "colour_format", "folder", "target_language",
+        "colour_enabled", "colour_hotkey", "colour_format", "record_enabled", "record_hotkey", "record_area",
+        "record_sound", "record_format", "folder", "target_language",
     ]
 
     /// A key's value as the vectors write it (`-` for empty).
@@ -27,7 +28,10 @@ final class SnipFeatureTests: XCTestCase {
             "shot_enabled": String(o.shotEnabled), "shot_hotkey": o.shotHotkey, "shot_area": o.shotArea.rawValue,
             "shot_format": o.shotFormat, "shot_quality": String(o.shotQuality),
             "colour_enabled": String(o.colourEnabled), "colour_hotkey": o.colourHotkey,
-            "colour_format": o.colourFormat, "folder": o.folder, "target_language": o.targetLanguage,
+            "colour_format": o.colourFormat, "record_enabled": String(o.recordEnabled),
+            "record_hotkey": o.recordHotkey, "record_area": o.recordArea.rawValue,
+            "record_sound": o.recordSound.rawValue, "record_format": o.recordFormat,
+            "folder": o.folder, "target_language": o.targetLanguage,
         ]
         return all[key].map { $0.isEmpty ? "-" : $0 }
     }
@@ -59,12 +63,22 @@ final class SnipFeatureTests: XCTestCase {
     func testSelectsListTheVectorOptions() throws {
         for row in try Vectors.rows("snip.txt") where row[0] == "L" && SnipFeatureTests.ported.contains(row[1]) {
             let field = try XCTUnwrap(schema.fields.first { $0.key == row[1] })
+            // Mac offers fragmented MP4 only, never Windows' `wmv`.
+            if row[1] == "record_format" {
+                XCTAssertEqual(field.kind, .select(options: ["mp4", "mp4-hevc"]))
+                continue
+            }
             XCTAssertEqual(field.kind, .select(options: row[2].components(separatedBy: ";")), row[1])
         }
     }
 
     func testReadsEachKeyAsTheVectorsSay() throws {
         for row in try Vectors.rows("snip.txt") where row[0] == "O" && SnipFeatureTests.ported.contains(row[2]) {
+            // Unsupported `wmv` loads as the default `mp4` on Mac.
+            if row[2] == "record_format", row[3] == "wmv" {
+                XCTAssertEqual(value(SnipOptions(try table(row[1])), row[2]), "mp4")
+                continue
+            }
             XCTAssertEqual(value(SnipOptions(try table(row[1])), row[2]), row[3], row.joined(separator: " | "))
         }
     }
@@ -81,11 +95,11 @@ final class SnipFeatureTests: XCTestCase {
 
     func testDefaultsAreOptionShiftLetters() {
         let options = SnipOptions()
-        XCTAssertEqual(options.hotkeys.map(\.fn), [.text, .shot, .colour])
+        XCTAssertEqual(options.hotkeys.map(\.fn), [.text, .shot, .colour, .record])
         XCTAssertEqual(
             options.hotkeys.map { HotkeyRules.display($0.accelerator) },
             [
-                "Option+Shift+T", "Option+Shift+S", "Option+Shift+C",
+                "Option+Shift+T", "Option+Shift+S", "Option+Shift+C", "Option+Shift+R",
             ])
         XCTAssertTrue(SnipFeature(starter: FakeSnipStarter()).defaultEnabled)
         XCTAssertEqual(SnipOptions.languages.count, 48)
@@ -108,24 +122,32 @@ final class SnipFeatureTests: XCTestCase {
         XCTAssertThrowsError(try SchemaCheck.validate(schema, TomlTable(["shot_format": .string("gif")])))
         XCTAssertThrowsError(try SchemaCheck.validate(schema, TomlTable(["shot_quality": .integer(0)])))
         XCTAssertNoThrow(try SchemaCheck.validate(schema, TomlTable(["shot_format": .string("jpg")])))
+        XCTAssertThrowsError(try SchemaCheck.validate(schema, TomlTable(["record_format": .string("webm")])))
+        XCTAssertThrowsError(try SchemaCheck.validate(schema, TomlTable(["record_format": .string("wmv")])))
+        XCTAssertNoThrow(try SchemaCheck.validate(schema, TomlTable(["record_format": .string("mp4")])))
+        XCTAssertNoThrow(try SchemaCheck.validate(schema, TomlTable(["record_format": .string("mp4-hevc")])))
     }
 
     func testRowsFollowEachFunctionsSwitch() {
         let feature = SnipFeature(starter: FakeSnipStarter())
         let ids = feature.query(commandInput("snip")).compactMap { $0.payload.string("fn") }
-        XCTAssertEqual(Set(ids), ["text", "shot"])
+        XCTAssertEqual(Set(ids), ["text", "shot", "record"])
         XCTAssertEqual(feature.query(commandInput("eyedropper")).map(\.title), ["Copy a colour"])
+        XCTAssertEqual(feature.query(commandInput("record")).map(\.title), ["Record the screen"])
         XCTAssertTrue(feature.query(commandInput("translate")).isEmpty)
         XCTAssertTrue(feature.query(commandInput("")).isEmpty)
         let config = Config()
         var off = config
-        off.features["snip"] = TomlTable(["shot_enabled": .bool(false)])
+        off.features["snip"] = TomlTable(["shot_enabled": .bool(false), "record_enabled": .bool(false)])
         let ctx = FeatureCtx(config: ConfigBox(off), store: nil, events: NullEvents(), tasks: TaskScope())
         let shot = { feature.query(commandInput("screenshot")).contains { $0.id == "snip:shot" } }
+        let record = { feature.query(commandInput("record")).contains { $0.id == "snip:record" } }
         XCTAssertNoThrow(try feature.start(ctx))
         XCTAssertFalse(shot())
+        XCTAssertFalse(record())
         feature.stop()
         XCTAssertTrue(shot())
+        XCTAssertTrue(record())
     }
 
     func testARowStartsItsFunctionAndHidesTheBar() async throws {
@@ -142,6 +164,9 @@ final class SnipFeatureTests: XCTestCase {
         XCTAssertEqual(
             HotkeyRules.validate("Option+Shift+S", for: "text_hotkey", in: config),
             "This shortcut is used for Snip Screenshot.")
+        XCTAssertEqual(
+            HotkeyRules.validate("Option+Shift+R", for: "text_hotkey", in: config),
+            "This shortcut is used for Snip Record.")
         var off = config
         off.features["snip"] = TomlTable(["shot_enabled": .bool(false)])
         XCTAssertNil(HotkeyRules.validate("Option+Shift+S", for: "text_hotkey", in: off))

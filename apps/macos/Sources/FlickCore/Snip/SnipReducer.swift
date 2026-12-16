@@ -13,6 +13,8 @@ public enum SnipResult: Equatable, Sendable {
     case shot(path: String)
     /// A picked colour; `text` (in the chosen format) is on the pasteboard.
     case colour(SnipColourPick, text: String)
+    /// A recording has started; the overlay closes with no card.
+    case record
 }
 
 /// One piece of work for the shell: the reducer makes it, the overlay runs it.
@@ -29,6 +31,22 @@ public struct SnipJob: Equatable, Sendable {
     public let colourFormat: String
     /// Skip the protected-video and unchecked-text stops ("Send anyway").
     public let force: Bool
+    /// The picked window index in `windows` when choosing a window area.
+    public let window: Int?
+
+    /// A job with these values.
+    public init(
+        id: Int, fn: SnipFn, rect: SnipRect?, point: SnipPoint?, colourFormat: String, force: Bool,
+        window: Int? = nil
+    ) {
+        self.id = id
+        self.fn = fn
+        self.rect = rect
+        self.point = point
+        self.colourFormat = colourFormat
+        self.force = force
+        self.window = window
+    }
 }
 
 /// The overlay's pure state (`apps/desktop/src/snip/reducer.ts`).
@@ -114,7 +132,9 @@ public enum SnipReducer {
     }
 
     /// Starts a job on `rect` (the area shown; `nil` for a colour) and the colour point.
-    private static func work(_ s: SnipState, _ rect: SnipRect?, force: Bool = false) -> SnipState {
+    private static func work(
+        _ s: SnipState, _ rect: SnipRect?, force: Bool = false, window: Int? = nil
+    ) -> SnipState {
         var next = s
         next.phase = .working
         next.anchor = nil
@@ -123,7 +143,7 @@ public enum SnipReducer {
         next.error = nil
         next.job = SnipJob(
             id: (s.job?.id ?? 0) + 1, fn: s.fn, rect: rect, point: s.point, colourFormat: s.colourFormat,
-            force: force)
+            force: force, window: window)
         return next
     }
 
@@ -132,7 +152,7 @@ public enum SnipReducer {
     }
 
     private static func onWindow(_ s: SnipState, _ index: Int) -> SnipState {
-        index < s.windows.count ? work(s, s.windows[index]) : s
+        index < s.windows.count ? work(s, s.windows[index], window: index) : s
     }
 
     private static func onPoint(_ s: SnipState, _ point: SnipPoint) -> SnipState {
@@ -261,7 +281,8 @@ public enum SnipReducer {
             guard s.job?.id == id, s.phase == .working else { return s }
             next.phase = .result
             next.result = result
-            return next
+            // A recording has started: no card, the overlay closes at once.
+            return result == .record ? close(next) : next
         case .fail(let error, let id):
             if error.code == SnipError.cancelled.code || (id != nil && id != s.job?.id) {
                 return s
@@ -272,7 +293,7 @@ public enum SnipReducer {
             return next
         case .retry(let force):
             guard s.phase == .error, let job = s.job else { return s }
-            return work(s, job.rect, force: force || job.force)
+            return work(s, job.rect, force: force || job.force, window: job.window)
         case .again:
             next.phase = .idle
             next.anchor = nil
@@ -313,6 +334,15 @@ public enum SnipCard {
             return ["Move to a pixel", "Click or Enter copies its colour", "Arrows nudge", "Esc cancels"]
                 .joined(separator: dot)
         }
+        if fn == .record {
+            let how: [String]
+            switch area {
+            case .window: how = ["Point at a window", "Click or Enter records it", "Tab: rectangle"]
+            case .screen: how = ["Enter records the whole screen"]
+            case .rectangle: how = ["Drag to select", "Enter records", "Tab: window"]
+            }
+            return (["Recording starts when you choose the area"] + how + ["Esc cancels"]).joined(separator: dot)
+        }
         switch area {
         case .window:
             return ["Point at a window", "Click or Enter snips it", "Tab: rectangle", "Esc cancels"]
@@ -333,6 +363,7 @@ public enum SnipCard {
         case .text: return "Copy text: choose an area or a window"
         case .shot: return "Screenshot: choose an area or a window"
         case .colour: return "Copy colour: choose a pixel"
+        case .record: return "Record: choose an area or a window"
         }
     }
 
@@ -353,7 +384,7 @@ public enum SnipCard {
         case .text(let lines): return "Copied \(lines) \(lines == 1 ? "line" : "lines")."
         case .shot(let path): return saved(URL(fileURLWithPath: path).lastPathComponent)
         case .colour(_, let text): return "Copied \(text)"
-        case nil: return nil
+        case .record, nil: return nil
         }
     }
 
