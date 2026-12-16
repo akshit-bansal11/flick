@@ -148,10 +148,11 @@ struct SnipCardBuilder {
         return rect.maxY
     }
 
-    /// The card's header row: title on the left, Close on the right.
+    /// The card's header row: title on the left, Close (or Cancel while sending a recording) on the right.
     private mutating func header(_ state: SnipState) {
         y = pad
-        button("Close", .close, hint: "esc")
+        let closeLabel = state.video != nil && state.phase == .working ? "Cancel" : "Close"
+        button(closeLabel, .close, hint: "esc")
         let titleFont = Fonts.prose(Tokens.Typography.title, .semibold)
         let title = Draw.attributed(SnipCard.title(state), titleFont, palette.text)
         let rowMid = y + Tokens.Size.group / 2
@@ -173,6 +174,23 @@ struct SnipCardBuilder {
         y += pad
     }
 
+    /// Shows a saved recording's file name, size and length, and full path, returning the bottom edge.
+    private mutating func videoFacts(
+        _ file: RecordedFile, x: CGFloat, y startY: CGFloat, width colWidth: CGFloat, maxHeight: CGFloat
+    ) -> CGFloat {
+        var cursor = columnText(
+            Draw.attributed(file.name, body, palette.text), x: x, y: startY, width: colWidth, maxHeight: maxHeight)
+        cursor += Tokens.Space.sp3
+        let facts = SnipAIRequest.videoFacts(file)
+        let factsLimit = max(Tokens.Typography.captionLine, maxHeight - (cursor - startY))
+        cursor = columnText(
+            Draw.attributed(facts, caption, palette.muted), x: x, y: cursor, width: colWidth, maxHeight: factsLimit)
+        cursor += Tokens.Space.sp3
+        let pathLimit = max(Tokens.Typography.captionLine, maxHeight - (cursor - startY))
+        return columnText(
+            Draw.attributed(file.path, caption, palette.muted), x: x, y: cursor, width: colWidth, maxHeight: pathLimit)
+    }
+
     /// An AI card: Original and Result side by side (stacked on narrow displays), skeleton while working, then
     /// markdown result, disclosure and Copy result.
     mutating func aiDialog(_ state: SnipState) {
@@ -191,7 +209,9 @@ struct SnipCardBuilder {
         let top = y
         let leftX = pad
         var leftY = columnHeading("Original", x: leftX, y: top, width: colWidth)
-        if let answer {
+        if let video = state.video {
+            leftY = videoFacts(video, x: leftX, y: leftY, width: colWidth, maxHeight: maxColHeight)
+        } else if let answer {
             if let image = ui.thumbnail {
                 leftY = thumbnail(
                     image, x: leftX, y: leftY, width: colWidth, maxHeight: min(colWidth, Tokens.Snip.thumbMaxHeight))
@@ -211,7 +231,9 @@ struct SnipCardBuilder {
             rightY = columnText(
                 markdown(answer.result), x: rightX, y: rightY, width: colWidth, maxHeight: maxColHeight)
         } else {
-            rightY = skeleton(label: SnipCard.waiting(model: state.aiModel), x: rightX, y: rightY, width: colWidth)
+            rightY = skeleton(
+                label: SnipCard.waiting(model: state.aiModel, stage: state.videoStage), x: rightX, y: rightY,
+                width: colWidth)
         }
 
         let bodyBottom = max(leftY, rightY)

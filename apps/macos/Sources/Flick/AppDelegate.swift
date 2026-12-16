@@ -112,6 +112,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 features.get("snip") != nil && (config.current.features["snip"]?["enabled"]?.bool ?? true)
             })
         let overlay = SnipOverlay(palette: palette, jobs: SnipJobs(config: config, ai: ai), recording: recording)
+        recording.onRecorded = { [weak overlay] file, upload in
+            overlay?.sendVideo(file, upload: upload)
+        }
         overlay.notice = { [weak controller] message in controller?.notice(message) }
         overlay.openSettings = { [weak self] section in self?.settings?.show(section: section) }
         snip = overlay

@@ -87,8 +87,11 @@ final class SnipOverlay {
     /// area acts at once, without the overlay. Pressing Record while recording stops it; pressing it while choosing
     /// does nothing. Without Screen Recording, macOS is asked once and the bar says where to turn it on.
     func start(_ fn: SnipFn) {
-        if fn == .record {
-            let choosing = (state.fn == .record && state.picking) || startingRecord || recording.isStarting
+        let records = fn == .record || fn == .aiVideo
+        if records {
+            let choosing =
+                ((state.fn == .record || state.fn == .aiVideo) && state.picking) || startingRecord
+                || recording.isStarting
             switch recording.press(choosing: choosing) {
             case .stop:
                 recording.stopFromUser()
@@ -118,12 +121,15 @@ final class SnipOverlay {
         let picked = fn == .colour || area == .screen ? [] : WindowFrames.entries(on: display)
         let start = SnipEvent.start(
             fn: fn, screen: size, area: area, windows: picked.map(\.rect), colourFormat: options.colourFormat)
-        if fn == .record {
+        if records {
+            let ai = fn == .aiVideo
             if whole {
                 startingRecord = true
                 Task { [weak self] in
                     defer { self?.startingRecord = false }
-                    if let error = await self?.recording.start(display: display, screen: screen, area: .screen) {
+                    if let error = await self?.recording.start(
+                        display: display, screen: screen, area: .screen, ai: ai)
+                    {
                         self?.toast.show(error.message, on: screen, error: true)
                     }
                 }
@@ -172,6 +178,46 @@ final class SnipOverlay {
         }
     }
 
+    /// Shows the Recording to AI card and sends `file` only when the recording stopped with user consent (`upload`).
+    /// Off switches, quit and recorder errors save the file and send nothing.
+    func sendVideo(_ file: RecordedFile, upload: Bool) {
+        guard upload else { return }
+        guard
+            SnipAIRequest.allowed(
+                running: jobs.ai.snipRunning(), options: SnipOptions(jobs.config.current), fn: .aiVideo)
+        else { return }
+        guard let screen = recording.recordedScreen ?? ScreenCapture.screenUnderPointer() ?? NSScreen.main else {
+            return
+        }
+        close()
+        let frame = screen.frame
+        let size = SnipSize(w: Double(frame.width), h: Double(frame.height))
+        panel.setFrame(frame, display: false)
+        panel.orderFrontRegardless()
+        panel.makeKey()
+        canvas.setAccessibilityLabel(SnipFn.aiVideo.label)
+        dispatch(.video(file, screen: size))
+        guard let jobId = state.job?.id else { return }
+        let jobs = self.jobs
+        running = Task { [weak self] in
+            let outcome = await jobs.sendVideo(file) { label in
+                Task { @MainActor [weak self] in
+                    guard let self, self.state.phase == .working, self.state.job?.id == jobId else { return }
+                    self.dispatch(.videoStage(id: jobId, .sending))
+                    if let label {
+                        self.dispatch(.aiModel(id: jobId, model: label))
+                    }
+                }
+            }
+            guard !Task.isCancelled, let self, self.state.job?.id == jobId else { return }
+            if case .failure(let error) = outcome, error.code == SnipError.cancelled.code {
+                self.close()
+                return
+            }
+            self.end(jobId, outcome.map(SnipResult.ai))
+        }
+    }
+
     private func open(_ frame: NSRect, _ fn: SnipFn, _ start: SnipEvent, failure: SnipError?) {
         panel.setFrame(frame, display: false)
         panel.orderFrontRegardless()
@@ -215,7 +261,9 @@ final class SnipOverlay {
             copiedTimer?.cancel()
             copiedTimer = nil
             card = SnipCardUi()
-            run(job)
+            if job.fn != .aiVideo || state.video == nil {
+                run(job)
+            }
         }
         if case .ai(let answer) = state.result, state.result != before.result {
             card.thumbnail = SnipAIRequest.decodeThumbnail(answer.thumbnail).flatMap(NSImage.init(data:))
@@ -343,7 +391,7 @@ final class SnipOverlay {
 
     private func run(_ job: SnipJob) {
         running?.cancel()
-        if job.fn == .record {
+        if job.fn == .record || job.fn == .aiVideo {
             runRecord(job)
             return
         }
@@ -352,7 +400,7 @@ final class SnipOverlay {
             return
         }
         switch job.fn {
-        case .record:
+        case .record, .aiVideo:
             break
         case .colour:
             guard let point = job.point, let colour = shot.colour(at: point) else {
@@ -423,13 +471,14 @@ final class SnipOverlay {
             dispatch(.fail(.noSelection, id: job.id))
             return
         }
+        let ai = job.fn == .aiVideo
         startingRecord = true
         panel.orderOut(nil)
         running = Task { [weak self] in
             defer { self?.startingRecord = false }
             try? await Task.sleep(nanoseconds: 120_000_000)
             guard !Task.isCancelled, let self else { return }
-            let error = await self.recording.start(display: display, screen: target, area: area)
+            let error = await self.recording.start(display: display, screen: target, area: area, ai: ai)
             guard !Task.isCancelled, self.state.job?.id == job.id else { return }
             if let error {
                 self.panel.orderFrontRegardless()

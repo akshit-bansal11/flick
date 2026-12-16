@@ -14,6 +14,8 @@ public enum SnipFn: String, CaseIterable, Equatable, Sendable {
     case aiText = "ai_text"
     /// Send the image with a prompt to the Snip image model.
     case aiShot = "ai_shot"
+    /// Record as mp4 and send the finished recording with a prompt to the Snip video model.
+    case aiVideo = "ai_video"
 
     /// Name of the function in Settings and in clash messages.
     public var label: String {
@@ -24,12 +26,13 @@ public enum SnipFn: String, CaseIterable, Equatable, Sendable {
         case .record: return "Record"
         case .aiText: return "Text to AI"
         case .aiShot: return "Screenshot to AI"
+        case .aiVideo: return "Recording to AI"
         }
     }
 
     /// True for the functions that send to an AI provider; they are off until switched on.
     public var isAi: Bool {
-        self == .aiText || self == .aiShot
+        self == .aiText || self == .aiShot || self == .aiVideo
     }
 
     /// Its switch key, `<id>_enabled`.
@@ -48,6 +51,7 @@ public enum SnipFn: String, CaseIterable, Equatable, Sendable {
         case .record: return "Alt+Shift+R"
         case .aiText: return ""
         case .aiShot: return "Alt+Shift+A"
+        case .aiVideo: return ""
         }
     }
 
@@ -56,6 +60,7 @@ public enum SnipFn: String, CaseIterable, Equatable, Sendable {
         switch self {
         case .aiText: return SnipOptions.defaultTextPrompt
         case .aiShot: return SnipOptions.defaultShotPrompt
+        case .aiVideo: return SnipOptions.defaultVideoPrompt
         default: return ""
         }
     }
@@ -101,6 +106,8 @@ public struct SnipOptions: Equatable, Sendable {
     /// Screenshot to AI's default prompt.
     public static let defaultShotPrompt =
         "Translate the text in this image into {language}. Reply with only the translation."
+    /// Recording to AI's default prompt.
+    public static let defaultVideoPrompt = "Describe this video."
     static let defaultLanguage = "English"
     static let defaultQuality = 90
 
@@ -148,6 +155,14 @@ public struct SnipOptions: Equatable, Sendable {
     public var aiShotPrompt: String
     /// The area Screenshot to AI starts with.
     public var aiShotArea: SnipArea
+    /// Recording to AI is on.
+    public var aiVideoEnabled: Bool
+    /// Recording to AI hotkey; empty = unbound.
+    public var aiVideoHotkey: String
+    /// Recording to AI prompt; empty = the default.
+    public var aiVideoPrompt: String
+    /// The area Recording to AI starts with.
+    public var aiVideoArea: SnipArea
     /// Capture folder; empty = `~/Pictures/<App>`.
     public var folder: String
     /// One of `languages` (any text is kept).
@@ -188,6 +203,10 @@ public struct SnipOptions: Equatable, Sendable {
         aiShotHotkey = text(SnipFn.aiShot.hotkeyKey, SnipFn.aiShot.defaultHotkey)
         aiShotPrompt = text(SnipFn.aiShot.promptKey, "")
         aiShotArea = table["ai_shot_area"]?.string.flatMap(SnipArea.init(rawValue:)) ?? .rectangle
+        aiVideoEnabled = on(.aiVideo)
+        aiVideoHotkey = text(SnipFn.aiVideo.hotkeyKey, SnipFn.aiVideo.defaultHotkey)
+        aiVideoPrompt = text(SnipFn.aiVideo.promptKey, "")
+        aiVideoArea = table["ai_video_area"]?.string.flatMap(SnipArea.init(rawValue:)) ?? .rectangle
         folder = text("folder", "")
         targetLanguage = text("target_language", SnipOptions.defaultLanguage)
     }
@@ -206,6 +225,7 @@ public struct SnipOptions: Equatable, Sendable {
         case .record: return recordEnabled
         case .aiText: return aiTextEnabled
         case .aiShot: return aiShotEnabled
+        case .aiVideo: return aiVideoEnabled
         }
     }
 
@@ -218,6 +238,7 @@ public struct SnipOptions: Equatable, Sendable {
         case .record: return recordHotkey
         case .aiText: return aiTextHotkey
         case .aiShot: return aiShotHotkey
+        case .aiVideo: return aiVideoHotkey
         }
     }
 
@@ -227,6 +248,7 @@ public struct SnipOptions: Equatable, Sendable {
         case .shot: return shotArea
         case .record: return recordArea
         case .aiShot: return aiShotArea
+        case .aiVideo: return aiVideoArea
         default: return .rectangle
         }
     }
@@ -245,6 +267,7 @@ public struct SnipOptions: Equatable, Sendable {
         switch f {
         case .aiText: raw = aiTextPrompt
         case .aiShot: raw = aiShotPrompt
+        case .aiVideo: raw = aiVideoPrompt
         default: raw = ""
         }
         return SnipOptions.renderPrompt(f, prompt: raw, language: targetLanguage)
@@ -364,6 +387,19 @@ public struct SnipError: Error, Equatable, Sendable, CustomStringConvertible {
         SnipError(code: "encode", message: "Could not encode the image: \(why)")
     }
 
+    /// The recording exceeds the inline video request cap; the file stays saved at `path`.
+    public static func tooLarge(_ path: String) -> SnipError {
+        SnipError(
+            code: "too_large",
+            message: "The recording is larger than the \(SnipAIRequest.maxVideoBytes / 1_000_000) MB a video request "
+                + "can carry, so it was not sent. It is saved at \(path).")
+    }
+
+    /// The saved recording could not be read from disk before sending.
+    public static func read(_ why: String) -> SnipError {
+        SnipError(code: "read", message: "Could not read the recording: \(why)")
+    }
+
     /// A hub failure as `no_provider`, `offline` or `provider` (`hub_error`): `all_failed` reports the last
     /// provider's reason instead of the generic "every provider failed".
     public static func hub(code: String, message: String, lastReason: String?) -> SnipError {
@@ -394,6 +430,7 @@ public final class SnipFeature: Feature {
         (.record, "Record the screen", ["record", "screen recording", "video", "snip"]),
         (.aiText, "Text to AI", ["text to ai", "translate", "ai", "ocr"]),
         (.aiShot, "Screenshot to AI", ["screenshot to ai", "translate", "ai", "image"]),
+        (.aiVideo, "Recording to AI", ["recording to ai", "video", "ai", "record"]),
     ]
     static let hotkeyHelp = "Empty means no hotkey; the Commands row still works."
 
@@ -405,7 +442,7 @@ public final class SnipFeature: Feature {
     public let versionTag = "v0.0.1"
     public let summary =
         "Hotkeys that copy text, take a screenshot, copy a colour or record the screen, all offline. "
-        + "Optional AI functions send text or images to your model."
+        + "Optional AI functions send text, images or video to your model."
     public let defaultEnabled = true
     public let modes: [SearchMode] = [.command]
 
@@ -487,6 +524,17 @@ public final class SnipFeature: Feature {
                 key: "ai_shot_area", label: "Area",
                 help: "Rectangle and window open the overlay (Tab switches between them). "
                     + "Screen sends the whole display at once.",
+                kind: .select(options: SnipOptions.areas), defaultValue: .string(SnipOptions.areas[0])),
+            toggle(
+                .aiVideo,
+                "Records like Record as mp4, then sends the whole recording and the prompt to the Video model "
+                    + "(Settings > Models) when you stop. The whole recording goes to the provider: video cannot be "
+                    + "checked for secrets. Off until you turn it on."),
+            hotkey(.aiVideo),
+            prompt(.aiVideo),
+            Field(
+                key: "ai_video_area", label: "Area",
+                help: "Rectangle and window open the overlay (Tab switches between them). Screen starts at once.",
                 kind: .select(options: SnipOptions.areas), defaultValue: .string(SnipOptions.areas[0])),
             Field(
                 key: "folder", label: "Capture folder",

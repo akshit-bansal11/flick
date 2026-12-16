@@ -76,6 +76,9 @@ final class Recording {
     /// True while a recording is being prepared before capture begins.
     var isStarting: Bool { controller.isStarting }
 
+    /// The display where the current or most recent recording ran.
+    var recordedScreen: NSScreen? { screen }
+
     /// Creates the shell recording coordinator.
     init(config: ConfigBox, palette: Palette, setTray: @escaping (String?) -> Void) {
         self.config = config
@@ -136,7 +139,7 @@ final class Recording {
             let mapped = error as? RecordError ?? .encoder(error.localizedDescription)
             return RecordingState.snipError(mapped)
         }
-        let hotkey = HotkeyRules.display(options.recordHotkey)
+        let hotkey = HotkeyRules.display(ai ? options.aiVideoHotkey : options.recordHotkey)
         let running = RunningRecorder(recorder: recorder, url: url)
         guard let token = controller.attach(running, ai: ai, hotkey: hotkey) else {
             _ = await recorder.stop()
@@ -163,11 +166,12 @@ final class Recording {
         await controller.stop(cause)
     }
 
-    /// Stops and finalizes a running recording when Snip or Record is switched off.
+    /// Stops and finalizes a running recording when Snip or its function is switched off.
     func syncConfig(_ config: Config) {
         let snipOn = config.features["snip"]?["enabled"]?.bool ?? true
-        let recordOn = SnipOptions(config).recordEnabled
-        if isRecording && (!snipOn || !recordOn) {
+        let options = SnipOptions(config)
+        let fnOn = controller.isAi ? options.aiVideoEnabled : options.recordEnabled
+        if isRecording && (!snipOn || !fnOn) {
             Task { await stop(.off) }
         }
     }

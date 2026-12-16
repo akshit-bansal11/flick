@@ -2,9 +2,9 @@ import CoreGraphics
 import FlickCore
 import Foundation
 
-/// Runs Text to AI and Screenshot to AI off the main thread (`snip_ai.rs`). Checks run on this Mac first (protected
-/// video, local OCR secret check), then the request goes to the role's model (`Settings > Models`). Only error codes
-/// are logged.
+/// Runs Text to AI, Screenshot to AI and Recording to AI off the main thread (`snip_ai.rs`). Checks run on this Mac
+/// first (protected video, local OCR secret check, inline video size cap), then the request goes to the role's model
+/// (`Settings > Models`). Only error codes are logged.
 struct SnipAI: Sendable {
     let config: ConfigBox
     let providers: ProviderSetup
@@ -67,6 +67,39 @@ struct SnipAI: Sendable {
         let outcome = await SnipAIRequest.send(
             fn: .aiShot, role: .snipImage, request: request, seed: seed, running: snipRunning, config: current,
             index: providers.models.index, hub: providers.hub(current.providers))
+        return logIfFailed(outcome)
+    }
+
+    /// Reads and base64-encodes `file` off the main thread, enforces `SnipAIRequest.maxVideoBytes`, re-checks Snip and
+    /// Recording to AI are enabled right before sending (reading live config after encoding), and sends the video
+    /// with the rendered prompt. Only error codes are logged; the file stays on disk.
+    func sendVideo(
+        _ file: RecordedFile, onSending: @escaping @Sendable (String?) -> Void
+    ) async -> Result<SnipAiResult, SnipError> {
+        guard SnipAIRequest.allowed(running: snipRunning(), options: SnipOptions(config.current), fn: .aiVideo) else {
+            return .failure(SnipAIRequest.stopped)
+        }
+        let path = file.path
+        let encoded = await onBackground { SnipAIRequest.readVideo(at: path) }
+        let base64: String
+        switch encoded {
+        case .success(let data): base64 = data
+        case .failure(let error): return fail(error)
+        }
+        guard !Task.isCancelled else { return .failure(SnipAIRequest.stopped) }
+        let current = config.current
+        guard SnipAIRequest.allowed(running: snipRunning(), options: SnipOptions(current), fn: .aiVideo) else {
+            return .failure(SnipAIRequest.stopped)
+        }
+        let hub = providers.hub(current.providers)
+        let index = providers.models.index
+        let label = SnipAIRequest.modelLabel(config: current, index: index, role: .snipVideo, hub: hub)
+        onSending(label)
+        let prompt = SnipOptions(current).prompt(.aiVideo)
+        let request = SnipAIRequest.request(prompt: prompt, text: nil, video: VideoClip(base64: base64))
+        let outcome = await SnipAIRequest.send(
+            fn: .aiVideo, role: .snipVideo, request: request, seed: SnipAiResult(), running: snipRunning,
+            config: current, index: index, hub: hub)
         return logIfFailed(outcome)
     }
 

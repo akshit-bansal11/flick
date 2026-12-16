@@ -409,4 +409,54 @@ final class SnipReducerTests: XCTestCase {
         XCTAssertTrue(SnipCard.hint(.record, .screen).hasPrefix("Recording starts when you choose the area"))
         XCTAssertEqual(SnipCard.accessibilityLabel(.record), "Record: choose an area or a window")
     }
+
+    // MARK: Recording to AI
+
+    func testVideoCardTracksStagesDoneErrorAndIgnoresRetry() {
+        let file = RecordedFile(path: "/tmp/rec-20261216-093000.mp4", durationMs: 12_000, bytes: 1_500_000)
+        let reading = SnipReducer.reduce(SnipState(), .video(file, screen: screen))
+        XCTAssertEqual(reading.phase, .working)
+        XCTAssertTrue(reading.showsCard)
+        XCTAssertTrue(SnipCard.isAi(reading))
+        XCTAssertEqual(reading.video, file)
+        XCTAssertEqual(reading.videoStage, .reading)
+        XCTAssertEqual(SnipCard.title(reading), "Recording to AI")
+        XCTAssertEqual(SnipCard.waiting(model: nil, stage: reading.videoStage), "Reading the recording\u{2026}")
+        XCTAssertEqual(SnipCard.actions(reading), [])
+
+        let staleStage = SnipReducer.reduce(reading, .videoStage(id: 99, .sending))
+        XCTAssertEqual(staleStage.videoStage, .reading)
+        let sending = run(reading, [.videoStage(id: 1, .sending), .aiModel(id: 1, model: "google/gemini")])
+        XCTAssertEqual(sending.videoStage, .sending)
+        XCTAssertEqual(
+            SnipCard.waiting(model: sending.aiModel, stage: sending.videoStage),
+            "Sending the recording to google/gemini\u{2026}")
+        XCTAssertEqual(
+            SnipCard.waiting(model: nil, stage: .sending), "Sending the recording to your model\u{2026}")
+
+        let answer = SnipAiResult(result: "A screen recording.", provider: "google", model: "gemini", auto: true)
+        let done = SnipReducer.reduce(sending, .done(id: 1, result: .ai(answer)))
+        XCTAssertEqual(done.phase, .result)
+        XCTAssertEqual(done.video, file)
+        XCTAssertNil(done.videoStage)
+        XCTAssertEqual(SnipCard.actions(done), [.copyResult])
+
+        let noModel = SnipReducer.reduce(reading, .fail(.noModel("video"), id: 1))
+        XCTAssertEqual(noModel.phase, .error)
+        XCTAssertEqual(SnipCard.actions(noModel), [.fix(.models)])
+        XCTAssertEqual(SnipReducer.reduce(noModel, .retry(force: true)), noModel)
+
+        let provider = SnipReducer.reduce(reading, .fail(SnipError(code: "provider", message: "HTTP 500"), id: 1))
+        XCTAssertEqual(SnipCard.actions(provider), [.fix(.providers)])
+
+        let offline = SnipReducer.reduce(reading, .fail(.offline, id: 1))
+        XCTAssertEqual(SnipCard.actions(offline), [])
+
+        let tooLarge = SnipReducer.reduce(reading, .fail(.tooLarge(file.path), id: 1))
+        XCTAssertEqual(SnipCard.actions(tooLarge), [])
+
+        XCTAssertTrue(SnipReducer.reduce(reading, key("Esc")).closing)
+        XCTAssertTrue(SnipCard.hint(.aiVideo, .rectangle).hasPrefix("Recording starts when you choose the area"))
+        XCTAssertEqual(SnipCard.accessibilityLabel(.aiVideo), "Recording to AI: choose an area or a window")
+    }
 }

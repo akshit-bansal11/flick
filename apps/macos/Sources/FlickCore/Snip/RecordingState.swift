@@ -39,6 +39,9 @@ public struct RecordedFile: Equatable, Sendable {
     /// File size in bytes.
     public let bytes: Int64
 
+    /// File name without its directory.
+    public var name: String { URL(fileURLWithPath: path).lastPathComponent }
+
     /// A finished recording with these values.
     public init(path: String, durationMs: Int64, bytes: Int64) {
         self.path = path
@@ -244,6 +247,9 @@ public final class RecordingController: @unchecked Sendable {
 
     /// True while a recording is running.
     public var isRecording: Bool { lock.withLock { state.isRecording } }
+
+    /// True while the active recording is for Recording to AI.
+    public var isAi: Bool { lock.withLock { state.ai } }
 
     /// True while a recording is being started before it is attached.
     public var isStarting: Bool { lock.withLock { starting } }

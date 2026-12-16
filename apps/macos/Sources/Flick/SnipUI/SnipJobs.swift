@@ -50,4 +50,11 @@ struct SnipJobs: Sendable {
     func aiShot(_ rect: SnipRect, shot: SnipShot, force: Bool) async -> Result<SnipAiResult, SnipError> {
         await ai.shot(rect, shot: shot, force: force)
     }
+
+    /// Recording to AI: reads the saved file off the main thread, checks the size cap and sends to the video model.
+    func sendVideo(
+        _ file: RecordedFile, onSending: @escaping @Sendable (String?) -> Void
+    ) async -> Result<SnipAiResult, SnipError> {
+        await ai.sendVideo(file, onSending: onSending)
+    }
 }

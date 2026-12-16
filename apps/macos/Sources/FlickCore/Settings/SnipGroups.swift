@@ -41,6 +41,12 @@ public enum SnipGroups {
             description: "Sends the full-size image with your prompt to the Screenshot to AI model "
                 + "(Settings > Models). Nothing is sent until you run it.",
             keys: ["ai_shot_enabled", "ai_shot_hotkey", "ai_shot_prompt", "ai_shot_area"]),
+        SnipGroup(
+            fn: .aiVideo, title: "Recording to AI",
+            description: "Records like Record as mp4, then sends the whole recording to your model when you stop. "
+                + "The whole recording goes to the provider: video cannot be checked for secrets. Off until you turn "
+                + "it on.",
+            keys: ["ai_video_enabled", "ai_video_hotkey", "ai_video_prompt", "ai_video_area"]),
     ]
 
     /// The colour the Copy colour examples are written in (dodger blue, as on Windows).

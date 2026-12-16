@@ -244,4 +244,101 @@ final class SnipAIRequestTests: XCTestCase {
         XCTAssertEqual(
             SnipAIRequest.modelLabel(config: config, index: index, role: .snipText, hub: hub), "ollama/text-only")
     }
+
+    // MARK: Recording to AI
+
+    func testVideoSizeCapLeavesRoomForBase64AndNamesCapAndPath() {
+        let max = SnipAIRequest.maxVideoBytes
+        XCTAssertLessThanOrEqual((max + 2) / 3 * 4 + SnipAIRequest.requestHeadroom, SnipAIRequest.maxVideoRequest)
+        XCTAssertGreaterThan(max, 14_000_000)
+        XCTAssertNil(SnipAIRequest.checkVideoSize(max, path: "/tmp/rec-1.mp4"))
+        let over = SnipAIRequest.checkVideoSize(max + 1, path: "/tmp/rec-1.mp4")
+        XCTAssertEqual(over?.code, "too_large")
+        XCTAssertTrue(over?.message.contains("14 MB") ?? false)
+        XCTAssertTrue(over?.message.contains("/tmp/rec-1.mp4") ?? false)
+    }
+
+    func testReadVideoEncodesSmallFileKeepsOverCapFileAndReportsMissing() throws {
+        let missing = SnipAIRequest.readVideo(at: "/tmp/no-such-flick-recording.mp4")
+        if case .failure(let error) = missing {
+            XCTAssertEqual(error.code, "read")
+        } else {
+            XCTFail("expected read error for missing file")
+        }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("rec-1.mp4")
+        let bytes = Data("hello video".utf8)
+        try bytes.write(to: file)
+
+        XCTAssertEqual(try SnipAIRequest.readVideo(at: file.path).get(), bytes.base64EncodedString())
+        if case .failure(let error) = SnipAIRequest.readVideo(at: file.path, maxBytes: 4) {
+            XCTAssertEqual(error.code, "too_large")
+            XCTAssertTrue(error.message.contains("14 MB"))
+            XCTAssertTrue(error.message.contains(file.path))
+        } else {
+            XCTFail("expected too_large for file over cap")
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    func testVideoRequestCarriesOneClipAndRenderedPrompt() {
+        let clip = VideoClip(base64: "AAAA")
+        let prompt = SnipOptions.renderPrompt(.aiVideo, prompt: "", language: "French")
+        let request = SnipAIRequest.request(prompt: prompt, text: nil, video: clip)
+        let message = request.messages.first
+        XCTAssertEqual(message?.content, "Describe this video.")
+        XCTAssertEqual(message?.videos, [clip])
+        XCTAssertEqual(message?.images, [])
+        XCTAssertFalse(message?.content.contains("<snip>") ?? true)
+    }
+
+    func testNoModelForIndexWithoutVideoAndSendRechecksVideoEnabled() async {
+        var index = ModelIndex()
+        index.replace(
+            "ollama", [ModelRecord(id: "vision", caps: ModelCaps(image: true, video: false, priceIn: 0, priceOut: 0))])
+        var config = Config()
+        config.providers.entries["ollama"]?.enabled = true
+        config.providers.order = ["ollama"]
+        let route = ModelRoute.forRole(config, index, .snipVideo)
+        XCTAssertEqual(route, .unrouted)
+        let error = SnipAIRequest.usable(route, role: .snipVideo)
+        XCTAssertEqual(error?.code, "no_model")
+        XCTAssertEqual(
+            error?.message,
+            "None of your models reads video. Add one in Settings > Providers or pick a model in Settings > Models.")
+
+        let provider = FakeProvider("ollama", wire: .openAi, model: "vision")
+        let hub = ProviderHub([provider])
+        XCTAssertNil(SnipAIRequest.modelLabel(config: config, index: index, role: .snipVideo, hub: hub))
+
+        let request = SnipAIRequest.request(prompt: "Describe this video.", text: nil, video: VideoClip(base64: "AAAA"))
+        let videoOff = await SnipAIRequest.send(
+            fn: .aiVideo, role: .snipVideo, request: request, seed: SnipAiResult(),
+            running: { true }, config: config, index: index, hub: hub)
+        XCTAssertEqual(videoOff, .failure(SnipAIRequest.stopped))
+        XCTAssertTrue(provider.seen.withLock { $0.isEmpty })
+
+        config.features["snip"] = TomlTable(["ai_video_enabled": .bool(true)])
+        let snipOff = await SnipAIRequest.send(
+            fn: .aiVideo, role: .snipVideo, request: request, seed: SnipAiResult(),
+            running: { false }, config: config, index: index, hub: hub)
+        XCTAssertEqual(snipOff, .failure(SnipAIRequest.stopped))
+        XCTAssertTrue(provider.seen.withLock { $0.isEmpty })
+
+        let noVideo = await SnipAIRequest.send(
+            fn: .aiVideo, role: .snipVideo, request: request, seed: SnipAiResult(),
+            running: { true }, config: config, index: index, hub: hub)
+        XCTAssertEqual(noVideo, .failure(.noModel("video")))
+        XCTAssertTrue(provider.seen.withLock { $0.isEmpty })
+    }
+
+    func testVideoFactsFormatsSizeAndDuration() {
+        let zero = RecordedFile(path: "/tmp/rec-0.mp4", durationMs: 0, bytes: 0)
+        XCTAssertEqual(SnipAIRequest.videoFacts(zero), "0.0 MB \u{00B7} 0:00")
+        let sample = RecordedFile(path: "/tmp/rec-1.mp4", durationMs: 65_000, bytes: 2_400_000)
+        XCTAssertEqual(sample.name, "rec-1.mp4")
+        XCTAssertEqual(SnipAIRequest.videoFacts(sample), "2.4 MB \u{00B7} 1:05")
+    }
 }

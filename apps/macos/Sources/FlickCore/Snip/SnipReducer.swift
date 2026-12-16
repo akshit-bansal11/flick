@@ -1,5 +1,13 @@
 import Foundation
 
+/// Where a Recording to AI card is while the saved file is prepared and sent.
+public enum VideoStage: Equatable, Sendable {
+    /// Reading and base64-encoding the saved file off the main thread.
+    case reading
+    /// Sending the encoded recording to the video model.
+    case sending
+}
+
 /// Where the overlay is: waiting for the capture, picking an area, working, then a result or an error.
 public enum SnipPhase: Equatable, Sendable {
     case waiting, idle, selecting, working, result, error
@@ -83,6 +91,10 @@ public struct SnipState: Equatable, Sendable {
     public var error: SnipError?
     /// Model name shown in the working AI card while waiting for a reply.
     public var aiModel: String?
+    /// Finished recording shown in the card-only Recording to AI phase.
+    public var video: RecordedFile?
+    /// Current stage while sending a finished recording.
+    public var videoStage: VideoStage?
     /// Esc or Close was pressed: the overlay hides once.
     public var closing = false
 
@@ -93,7 +105,9 @@ public struct SnipState: Equatable, Sendable {
     public var picking: Bool { phase == .idle || phase == .selecting }
 
     /// Whether a card (result, toast, error or working AI card) is on screen.
-    public var showsCard: Bool { phase == .error || phase == .result || (phase == .working && fn.isAi) }
+    public var showsCard: Bool {
+        phase == .error || phase == .result || (phase == .working && (fn.isAi || video != nil))
+    }
 }
 
 /// What the overlay feeds the reducer.
@@ -103,6 +117,10 @@ public enum SnipEvent: Equatable, Sendable {
     case start(
         fn: SnipFn, screen: SnipSize, area: SnipArea = .rectangle, windows: [SnipRect] = [],
         colourFormat: String = "hex")
+    /// Opens the card-only Recording to AI phase for a saved file, starting at `.reading`.
+    case video(RecordedFile, screen: SnipSize)
+    /// Updates the stage of an active Recording to AI card for job `id`.
+    case videoStage(id: Int, VideoStage)
     /// Mouse pressed, moved and released.
     case down(SnipPoint)
     case move(SnipPoint)
@@ -270,6 +288,22 @@ public enum SnipReducer {
             next.point = fn == .colour ? middle(screen) : nil
             // Screenshot to AI of the whole screen sends at once; the overlay shows its answer.
             return fn == .aiShot && next.area == .screen ? onScreen(next) : next
+        case .video(let file, let screen):
+            next = SnipState()
+            next.epoch = s.epoch + 1
+            next.phase = .working
+            next.fn = .aiVideo
+            next.screen = screen
+            next.video = file
+            next.videoStage = .reading
+            next.job = SnipJob(
+                id: (s.job?.id ?? 0) + 1, fn: .aiVideo, rect: nil, point: nil, colourFormat: s.colourFormat,
+                force: false)
+            return next
+        case .videoStage(let id, let stage):
+            guard s.job?.id == id, s.phase == .working, s.video != nil else { return s }
+            next.videoStage = stage
+            return next
         case .down(let point):
             return down(s, point)
         case .move(let point):
@@ -290,6 +324,7 @@ public enum SnipReducer {
             next.phase = .result
             next.result = result
             next.aiModel = nil
+            next.videoStage = nil
             // A recording has started: no card, the overlay closes at once.
             return result == .record ? close(next) : next
         case .aiModel(let id, let model):
@@ -304,9 +339,10 @@ public enum SnipReducer {
             next.anchor = nil
             next.error = error
             next.aiModel = nil
+            next.videoStage = nil
             return next
         case .retry(let force):
-            guard s.phase == .error, let job = s.job else { return s }
+            guard s.phase == .error, s.video == nil, let job = s.job else { return s }
             return work(s, job.rect, force: force || job.force, window: job.window)
         case .again:
             next.phase = .idle
@@ -352,7 +388,7 @@ public enum SnipCard {
             return ["Move to a pixel", "Click or Enter copies its colour", "Arrows nudge", "Esc cancels"]
                 .joined(separator: dot)
         }
-        if fn == .record {
+        if fn == .record || fn == .aiVideo {
             let how: [String]
             switch area {
             case .window: how = ["Point at a window", "Click or Enter records it", "Tab: rectangle"]
@@ -384,6 +420,7 @@ public enum SnipCard {
         case .record: return "Record: choose an area or a window"
         case .aiText: return "Text to AI: choose an area or a window"
         case .aiShot: return "Screenshot to AI: choose an area or a window"
+        case .aiVideo: return "Recording to AI: choose an area or a window"
         }
     }
 
@@ -393,23 +430,37 @@ public enum SnipCard {
         if case .ai = s.result {
             return true
         }
-        return s.phase == .working && s.fn.isAi
+        return s.phase == .working && (s.fn.isAi || s.video != nil)
     }
 
     /// What the Original column says while an AI job runs.
     public static func doing(_ fn: SnipFn) -> String {
-        fn == .aiShot ? "Sending the image\u{2026}" : "Reading the text\u{2026}"
+        switch fn {
+        case .aiShot: return "Sending the image\u{2026}"
+        case .aiVideo: return "Reading the recording\u{2026}"
+        default: return "Reading the text\u{2026}"
+        }
     }
 
     /// What the Result column says while waiting for the model's answer.
-    public static func waiting(model: String?) -> String {
+    public static func waiting(model: String?, stage: VideoStage? = nil) -> String {
+        if stage == .reading {
+            return "Reading the recording\u{2026}"
+        }
+        if stage == .sending {
+            guard let model, !model.isEmpty else { return "Sending the recording to your model\u{2026}" }
+            return "Sending the recording to \(model)\u{2026}"
+        }
         guard let model, !model.isEmpty else { return "Waiting for the answer\u{2026}" }
         return "Waiting for \(model)\u{2026}"
     }
 
-    /// The card's actions; the first is Enter's.
+    /// The card's actions; the first is Enter's. A recording card keeps only its Settings buttons on error.
     public static func actions(_ s: SnipState) -> [SnipCardAction] {
         if let fix = s.error?.fix {
+            if s.video != nil && fix != .provider && fix != .providers && fix != .models {
+                return []
+            }
             return [.fix(fix)]
         }
         if case .ai = s.result {
