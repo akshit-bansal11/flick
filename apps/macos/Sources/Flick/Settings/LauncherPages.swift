@@ -197,6 +197,7 @@ enum SnipPage {
             kit.header(
                 .snip, title: "Snip", summary: "Copy text, take a screenshot or copy a colour from the screen.")
         ]
+        views.append(captureFolder(context))
         if let snip = context.data.feature("snip") {
             views.append(kit.section("Snip", rows: [featureRow(snip, context)]))
         }
@@ -204,6 +205,41 @@ enum SnipPage {
         let clear = "Clear a shortcut to leave that function off the keyboard."
         views.append(kit.section("Shortcuts", summary: clear, rows: hotkeyRows(keys, context)))
         return views
+    }
+
+    /// Where screenshots are saved: the folder, Change, Open (which creates it), back to the default, and a warning
+    /// when the folder is inside the app.
+    static func captureFolder(_ context: PageContext) -> NSView {
+        let kit = context.kit
+        let model = context.model
+        let set = !SnipOptions(context.data.config).folder.isEmpty
+        let folder = CaptureFolder.current(context.data.config)
+        var controls: [NSView] = [
+            kit.button("Change", label: "Change the capture folder") {
+                if let path = CaptureFolder.choose(starting: folder) {
+                    model.setCaptureFolder(path)
+                }
+            },
+            kit.button("Open", label: "Open the capture folder") {
+                do {
+                    try CaptureFolder.open(folder)
+                } catch {
+                    Log.error("could not open the capture folder: \(error)")
+                }
+            },
+        ]
+        if set {
+            let reset = kit.button("Use default", label: "Save to the Pictures folder") { model.setCaptureFolder("") }
+            controls.append(reset)
+        }
+        var body: [NSView] = [kit.mono(folder.path)]
+        if CaptureFolder.insideApp(folder) {
+            body.append(kit.error(CaptureFolderRules.insideApp))
+        }
+        body += context.failure("snip.folder")
+        let summary = "Where screenshots are saved. The folder is made when the first one is saved."
+        let row = kit.row("Capture folder", summary: summary, controls: controls, body: body)
+        return kit.section("Capture folder", rows: [row])
     }
 }
 

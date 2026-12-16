@@ -65,7 +65,8 @@ final class SnipFilesTests: XCTestCase {
         var removed: [URL] = []
         let put: (Data, URL) throws -> Void = { _, _ in throw CocoaError(.fileWriteOutOfSpace) }
         XCTAssertThrowsError(
-            try SnipFiles.write(Data([1]), in: dir, stem: "shot-x", ext: "png", put: put, remove: { removed.append($0) })
+            try SnipFiles.write(
+                Data([1]), in: dir, stem: "shot-x", ext: "png", put: put, remove: { removed.append($0) })
         ) { error in
             XCTAssertEqual((error as? SnipError)?.code, "save")
         }
