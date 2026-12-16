@@ -82,7 +82,7 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
     }
 
     // A job's outcome, and the text to put on the clipboard first (Copy text and Copy colour), if any.
-    private static async Task<(SnipEvent Event, string? Copy)> Job(SnipJob job, SnipShot shot, SnipOptions options, CancellationToken token)
+    private async Task<(SnipEvent Event, string? Copy)> Job(SnipJob job, SnipShot shot, SnipOptions options, CancellationToken token)
     {
         if (job.Fn == SnipFn.Colour)
         {
@@ -98,6 +98,11 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
 
         var crop = shot.Crop(px);
         var png = SnipPng.Encode(crop, px.W, px.H);
+        if (job.Fn is SnipFn.AiText or SnipFn.AiShot)
+        {
+            return (await Ask(job, shot, px, crop, png, options, token).ConfigureAwait(false), null);
+        }
+
         if (job.Fn == SnipFn.Text)
         {
             var (text, error) = await TesseractOcr.Read(png, token).ConfigureAwait(false);
@@ -118,6 +123,60 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
         // The clipboard always gets the image itself, as PNG. A missing xclip or wl-copy leaves the file saved and says so.
         var clipboard = await ImageClipboard.Copy(png, Session.Current, token).ConfigureAwait(false);
         return (new SnipEvent.Done(job.Id, new SnipResult.Shot(path, clipboard)), null);
+    }
+
+    // Text to AI and Screenshot to AI: the checks run on this computer first, so text that looks like a secret is never sent; then the
+    // request goes to the function's model and the answer comes back with the original for the card.
+    private async Task<SnipEvent> Ask(SnipJob job, SnipShot shot, SnipPixelRect px, byte[] crop, byte[] png, SnipOptions options, CancellationToken token)
+    {
+        SnipEvent Fail(SnipError error) => new SnipEvent.Fail(error, job.Id);
+        var prompt = options.Prompt(job.Fn);
+        if (job.Fn == SnipFn.AiText)
+        {
+            var (text, error) = await TesseractOcr.Read(png, token).ConfigureAwait(false);
+            if (error is not null)
+            {
+                return Fail(error);
+            }
+
+            if (SnipAi.CheckText(text, out var clean) is { } stop)
+            {
+                return Fail(stop);
+            }
+
+            return await Send(job, ModelRole.SnipText, SnipAi.Request(prompt, clean), new SnipAiResult(clean, null, string.Empty, string.Empty, string.Empty, true), token)
+                .ConfigureAwait(false);
+        }
+
+        if (!job.Force && SnipPixels.IsMostlyBlack(shot.Sample(px)))
+        {
+            return Fail(SnipError.ProtectedVideo);
+        }
+
+        // No text is nothing to hide; a missing or failing tesseract leaves the image unchecked, which Send anyway gets past.
+        var (read, readError) = await TesseractOcr.Read(png, token).ConfigureAwait(false);
+        var checkedText = readError is null || readError.Code == SnipError.NoText.Code ? read : null;
+        if (SnipAi.ImageGate(job.Force, checkedText) is { } blocked)
+        {
+            return Fail(blocked);
+        }
+
+        var (small, w, h) = SnipPng.FitLongEdge(crop, px.W, px.H, SnipAi.ThumbEdge);
+        var seed = new SnipAiResult(string.Empty, SnipPng.Encode(small, w, h), string.Empty, string.Empty, string.Empty, true);
+        return await Send(job, ModelRole.SnipImage, SnipAi.Request(prompt, null, new PngImage(Convert.ToBase64String(png))), seed, token).ConfigureAwait(false);
+    }
+
+    private async Task<SnipEvent> Send(SnipJob job, ModelRole role, ChatRequest request, SnipAiResult seed, CancellationToken token)
+    {
+        var events = new List<HubEvent>();
+        var (refused, auto) = await bar.AskSnip(role, request, events.Add, token).ConfigureAwait(false);
+        if (refused is not null)
+        {
+            return new SnipEvent.Fail(refused, job.Id);
+        }
+
+        var error = SnipAi.Collect(events, seed with { Auto = auto }, out var answer);
+        return answer is not null ? new SnipEvent.Done(job.Id, new SnipResult.Ai(answer)) : new SnipEvent.Fail(error ?? SnipError.Unknown, job.Id);
     }
 
     // Writes a screenshot as shot-YYYYMMDD-HHMMSS[-N].<ext>, never over an older file; a write that fails leaves no partial file.
@@ -206,6 +265,7 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
             SnipFn.Shot => options.ShotArea,
             SnipFn.Record => options.RecordArea,
             SnipFn.AiVideo => options.AiVideoArea,
+            SnipFn.AiShot => options.AiShotArea,
             _ => SnipArea.Rectangle,
         };
         _ = Task.Run(async () =>
@@ -220,7 +280,7 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
                 }
 
                 var shot = await capture.Capture(token).ConfigureAwait(false);
-                if (area == SnipArea.Screen)
+                if (area == SnipArea.Screen && fn != SnipFn.AiShot)
                 {
                     await Whole(fn, shot, options, token).ConfigureAwait(false);
                     return;
@@ -404,7 +464,8 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
         shown.Dispatch(result);
     }
 
-    // A card button, on the UI thread.
+    // A card button, on the UI thread: Snip again picks a new area, Send anyway and Try again run the job again, the settings fixes open
+    // their page and close the card.
     private void Act(SnipCardAction action)
     {
         if (overlay is not { } shown)
@@ -412,6 +473,18 @@ internal sealed class SnipJobs(BarController bar, Func<Look> look, Func<string, 
             return;
         }
 
-        shown.Dispatch(action is SnipCardAction.FixIt { Fix: SnipFix.Again } ? new SnipEvent.Again() : new SnipEvent.Close());
+        var fix = (action as SnipCardAction.FixIt)?.Fix;
+        if (fix is SnipFix.Provider or SnipFix.Providers or SnipFix.Models)
+        {
+            bar.OpenSettings?.Invoke((fix == SnipFix.Models ? SettingsPage.Models : SettingsPage.Providers).Id());
+        }
+
+        shown.Dispatch(fix switch
+        {
+            SnipFix.Again => new SnipEvent.Again(),
+            SnipFix.Force => new SnipEvent.Rerun(Force: true),
+            SnipFix.Retry => new SnipEvent.Rerun(Force: false),
+            _ => new SnipEvent.Close(),
+        });
     }
 }

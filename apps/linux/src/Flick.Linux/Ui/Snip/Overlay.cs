@@ -86,8 +86,8 @@ internal sealed class Overlay : Window
             run(job);
         }
 
-        // A toast closes by itself; an error waits for Esc or a button.
-        if (state.Phase == SnipPhase.Result && before.Phase != SnipPhase.Result)
+        // A toast closes by itself; an error or an answer waits for Esc or a button.
+        if (state.Phase == SnipPhase.Result && before.Phase != SnipPhase.Result && state.Result is not SnipResult.Ai)
         {
             DispatcherTimer.RunOnce(() => Dispatch(new SnipEvent.Close()), TimeSpan.FromMilliseconds(SnipLook.ToastMs));
         }

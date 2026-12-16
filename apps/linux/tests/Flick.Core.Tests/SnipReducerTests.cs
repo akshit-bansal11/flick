@@ -201,4 +201,46 @@ public class SnipReducerTests
         Assert.Equal(SnipPhase.Error, refused.Phase);
         Assert.Equal("No microphone found.", SnipCard.Body(refused));
     }
+
+    [Fact]
+    public void AnAiCardShowsWhileItWorksAndScreenshotToAiOfTheScreenSendsAtOnce()
+    {
+        Assert.True(SnipReducer.Reduce(Started(SnipFn.AiText), Key("Enter")).ShowsCard);
+        Assert.False(Working().ShowsCard);
+        var screen = Started(SnipFn.AiShot, SnipArea.Screen);
+        Assert.Equal(SnipPhase.Working, screen.Phase);
+        Assert.Equal(new SnipJob(1, SnipFn.AiShot, new SnipRect(0, 0, 1000, 600), null, "hex"), screen.Job);
+        Assert.Equal(SnipPhase.Idle, Started(SnipFn.Shot, SnipArea.Screen).Phase);
+    }
+
+    [Fact]
+    public void SendAnywayRerunsTheFailedJobWithForce()
+    {
+        var working = SnipReducer.Reduce(Started(SnipFn.AiShot), Key("Enter"));
+        var gated = SnipReducer.Reduce(working, new SnipEvent.Fail(SnipAi.Unchecked, 1));
+        SnipCardAction[] actions = [new SnipCardAction.FixIt(SnipFix.Force), new SnipCardAction.Dismiss()];
+        Assert.Equal(actions, SnipCard.Actions(gated));
+        Assert.Equal("Send anyway", actions[0].Label);
+
+        var forced = SnipReducer.Reduce(gated, new SnipEvent.Rerun(Force: true));
+        Assert.Equal(SnipPhase.Working, forced.Phase);
+        Assert.Null(forced.Error);
+        Assert.Equal(working.Job! with { Id = 2, Force = true }, forced.Job);
+
+        // A retry keeps an earlier force; a rerun outside the error phase does nothing.
+        var again = Run(forced, new SnipEvent.Fail(SnipError.Offline, 2), new SnipEvent.Rerun(Force: false));
+        Assert.Equal((3, true), (again.Job?.Id ?? 0, again.Job?.Force ?? false));
+        Assert.Equal(working, SnipReducer.Reduce(working, new SnipEvent.Rerun(Force: true)));
+    }
+
+    [Fact]
+    public void AnAnswerStaysOnItsCard()
+    {
+        var answer = new SnipAiResult("Hallo", null, "Hello", "openai", "m", true);
+        var done = SnipReducer.Reduce(SnipReducer.Reduce(Started(SnipFn.AiText), Key("Enter")), new SnipEvent.Done(1, new SnipResult.Ai(answer)));
+        Assert.Equal(SnipPhase.Result, done.Phase);
+        Assert.False(done.Closing);
+        Assert.Equal(new SnipResult.Ai(answer), done.Result);
+        Assert.Equal("Answer ready.", SnipCard.Toast(done.Result!));
+    }
 }
