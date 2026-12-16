@@ -74,8 +74,8 @@ internal sealed record AskDisplay(
             q.Thinking && q.Text.Length == 0,
             q.Text,
             noProvider ? null : q.Error,
-            attachment is null ? null : attachment.Image is not null ? "Snip · image" : (attachment.SourceApp.Length > 0 ? $"From {attachment.SourceApp} · " : string.Empty) + attachment.Length.ToString(CultureInfo.InvariantCulture) + " characters",
-            attachment is null ? null : attachment.Blocked ? attachment.Reason ?? "This text cannot be sent." : attachment.Image is not null ? "The snip is sent as an image." : attachment.Preview,
+            attachment is null ? null : (attachment.SourceApp.Length > 0 ? $"From {attachment.SourceApp} · " : string.Empty) + attachment.Length.ToString(CultureInfo.InvariantCulture) + " characters",
+            attachment is null ? null : attachment.Blocked ? attachment.Reason ?? "This text cannot be sent." : attachment.Preview,
             attachment?.Blocked ?? false);
     }
 }

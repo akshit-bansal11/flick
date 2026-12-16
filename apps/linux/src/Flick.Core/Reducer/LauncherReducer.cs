@@ -510,7 +510,7 @@ internal static class LauncherReducer
             Notice = null,
             Query = new QueryState { Status = AskStatus.Streaming, Effort = state.Query.Effort },
         };
-        LauncherEffect ask = new LauncherEffect.Ask(token, text, attachment?.Image is null ? attachment?.Preview : null, effort == Thinking.Auto ? null : effort, state.ThinkingSelected, attachment?.Image);
+        LauncherEffect ask = new LauncherEffect.Ask(token, text, attachment?.Preview, effort == Thinking.Auto ? null : effort, state.ThinkingSelected);
         return new LauncherResult(next, [.. CancelStreaming(state), ask]);
     }
 
@@ -538,11 +538,7 @@ internal static class LauncherReducer
             case HubEvent.Error error:
                 var failed = state with { Query = q with { Status = AskStatus.Error, Error = error.Message, ErrorCode = error.Code, Thinking = false } };
                 return error.Code is "no_provider" or "query_disabled" ? Out(failed, new LauncherEffect.OpenSettings("providers")) : Out(failed);
-            case HubEvent.TextOnly when state.Attachment?.Image is not null:
-                // The model dropped the snip, and Linux has no recognised text to send in its place: stop rather than answer blind.
-                return Out(state with { Query = q with { Status = AskStatus.Error, Error = SnipError.NoVision.Message, ErrorCode = SnipError.NoVision.Code, Thinking = false } }, new LauncherEffect.CancelAsk(token));
             default:
-                // TextOnly with no snip: nothing was dropped.
                 return Out(state);
         }
     }

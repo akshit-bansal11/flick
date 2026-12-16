@@ -145,26 +145,16 @@ internal sealed class ProviderException : Exception
     public static ProviderException InsecureUrl(string host) => new(ProviderErrorKind.InsecureUrl, $"refusing to send a key over insecure http to {host}");
 }
 
-/// <summary>Effort levels and the vision heuristic of <c>types.rs</c>.</summary>
+/// <summary>Effort levels of <c>types.rs</c>.</summary>
 internal static class ProviderRules
 {
     /// <summary>Effort levels a request may carry, low to max.</summary>
     public static readonly string[] EffortLevels = ["low", "medium", "high", "xhigh", "max"];
-
-    // Model-name fragments (lowercase) of OpenAI-compatible models known to accept images.
-    private static readonly string[] VisionModels = ["gpt-4o", "gpt-4.1", "gpt-5", "o3", "o4", "vision", "-vl", "llava", "gemma3", "pixtral", "minicpm-v", "claude", "gemini"];
 
     /// <summary>The level for a stored effort value: the old <c>think</c> is <c>high</c>; <c>fast</c>, <c>auto</c>, empty and unknown values are null (the parameter is omitted).</summary>
     public static string? ParseEffort(string raw)
     {
         var trimmed = raw.Trim();
         return trimmed == "think" ? "high" : EffortLevels.FirstOrDefault(level => level == trimmed);
-    }
-
-    /// <summary>Whether <paramref name="model"/> on <paramref name="wire"/> is expected to accept images (a name heuristic, as on Windows).</summary>
-    public static bool SupportsVision(WireKind wire, string model)
-    {
-        var lower = model.ToLowerInvariant();
-        return wire == WireKind.Anthropic || VisionModels.Any(fragment => lower.Contains(fragment, StringComparison.Ordinal));
     }
 }
