@@ -142,17 +142,18 @@ final class HubTests: XCTestCase {
         XCTAssertEqual(events.last, .done(provider: "b"))
     }
 
-    func testImagesAreDroppedForTextOnlyModels() async {
-        let textOnly = FakeProvider("ollama", wire: .openAi, model: "llama3.1")
+    func testMediaGoesToEveryProviderAsGiven() async {
         let image = PngImage(base64: "iVBORw0KGgo=")
-        let request = ChatRequest(messages: [ChatMessage(role: .user, content: "what is this", images: [image])])
-        let events = await collect(ProviderHub([textOnly]), request)
-        XCTAssertEqual(events[1], .textOnly(provider: "ollama"))
-        XCTAssertEqual(textOnly.seen.withLock { $0.first?.messages.first?.images }, [])
-
-        let vision = FakeProvider("anthropic")
-        _ = await collect(ProviderHub([vision]), request)
-        XCTAssertEqual(vision.seen.withLock { $0.first?.messages.first?.images }, [image])
+        let clip = VideoClip(base64: "AAAAIGZ0eXBpc29t")
+        let request = ChatRequest(
+            messages: [ChatMessage(role: .user, content: "what is this", images: [image], videos: [clip])])
+        for model in ["llama3.1", "gpt-4o"] {
+            let provider = FakeProvider("p", wire: .openAi, model: model)
+            let events = await collect(ProviderHub([provider]), request)
+            XCTAssertEqual(events.last, .done(provider: "p"))
+            XCTAssertEqual(provider.seen.withLock { $0.first?.messages.first?.images }, [image])
+            XCTAssertEqual(provider.seen.withLock { $0.first?.messages.first?.videos }, [clip])
+        }
     }
 
     func testCancellingStopsWithoutMoreEvents() async {
