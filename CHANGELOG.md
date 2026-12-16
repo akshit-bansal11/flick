@@ -12,6 +12,9 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 - Changing a provider's port (not only its host) now removes the stored key.
 - Frecency, clipboard history and other local data are no longer wiped when an older Flick opens a store written by a newer one; Flick now refuses to open it instead.
 - A failed write-behind commit to the local store no longer stops all later writes from being saved.
+- Launcher: clicking an attachment button, a link in an answer, the AI providers button or the migration Dismiss no longer takes focus from the input.
+- Launcher: the Copied flag no longer fires after the launcher closes.
+- Settings opened from the tray now restores the window if it was minimised.
 
 ## [1.0.0] - 2026-12-14
 

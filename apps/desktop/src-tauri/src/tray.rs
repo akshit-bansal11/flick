@@ -54,6 +54,7 @@ pub fn setup(app: &tauri::App) -> anyhow::Result<()> {
 /// Shows Settings (creating it on first use) and optionally navigates to a section.
 pub fn open_settings_window(app: &AppHandle, section: Option<&str>) -> anyhow::Result<()> {
     if let Some(win) = app.get_webview_window(SETTINGS_LABEL) {
+        win.unminimize()?;
         win.show()?;
         win.set_focus()?;
         app.emit_to(
