@@ -58,6 +58,8 @@ test("no horizontal scroll at 320 px", async ({ page }) => {
 });
 
 test("axe finds no WCAG A/AA violations on any sitemap page", async ({ page, request }) => {
+  // One scan per page, and every published doc is a page.
+  test.setTimeout(120_000);
   for (const path of await sitemapPaths(request)) {
     await page.goto(path);
     const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
