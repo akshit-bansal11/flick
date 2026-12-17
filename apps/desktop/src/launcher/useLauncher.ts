@@ -37,10 +37,11 @@ export function useLauncher(
     return r.state !== prev || r.effects.length > 0;
 
     function outcome(commandId: string, p: Promise<Outcome>) {
-      p.then((o) => dispatch({ type: "outcome", commandId, outcome: o })).catch((err: unknown) => {
-        warn(err);
-        dispatch({ type: "actionFailed", message: errorText(err) });
-      });
+      p.then((o) => dispatch({ type: "outcome", commandId, outcome: o })).catch(fail);
+    }
+    function fail(err: unknown) {
+      warn(err);
+      dispatch({ type: "actionFailed", message: errorText(err) });
     }
     function copy(p: Promise<void>) {
       p.then(() => dispatch({ type: "copyDone", ok: true })).catch((err: unknown) => {
@@ -72,7 +73,7 @@ export function useLauncher(
           outcome(e.itemId, ipc.runSystemCommand(e.itemId, undefined, true));
           break;
         case "reveal":
-          ipc.reveal(e.itemId).catch(warn);
+          ipc.reveal(e.itemId).catch(fail);
           break;
         case "copyPath":
           copy(ipc.copyPath(e.itemId));
@@ -91,7 +92,7 @@ export function useLauncher(
           ipc.hideLauncher().catch(warn);
           break;
         case "openSettings":
-          ipc.openSettings(e.section).catch(warn);
+          ipc.openSettings(e.section).catch(fail);
           break;
         case "ask":
           ipc
@@ -108,7 +109,15 @@ export function useLauncher(
               if (cancelled.current.delete(e.token)) ipc.cancelAsk(id).catch(warn);
               else ask.current = { token: e.token, id };
             })
-            .catch(warn);
+            .catch((err: unknown) => {
+              warn(err);
+              const { code } = asError(err);
+              dispatch({
+                type: "ask",
+                token: e.token,
+                event: { type: "error", code, message: errorText(err) },
+              });
+            });
           ask.current = { token: e.token, id: null };
           break;
         case "cancelAsk":
@@ -309,9 +318,19 @@ export function useLauncher(
     (part: TranslatePart) => dispatch({ type: "copyTranslation", part }),
     [dispatch],
   );
-  const openSettings = useCallback((section: string) => ipc.openSettings(section).catch(warn), []);
+  const fail = useCallback(
+    (err: unknown) => {
+      warn(err);
+      dispatch({ type: "actionFailed", message: errorText(err) });
+    },
+    [dispatch],
+  );
+  const openSettings = useCallback(
+    (section: string) => ipc.openSettings(section).catch(fail),
+    [fail],
+  );
 
-  const openLink = useCallback((url: string) => ipc.openLink(url).catch(warn), []);
+  const openLink = useCallback((url: string) => ipc.openLink(url).catch(fail), [fail]);
 
   return {
     state,

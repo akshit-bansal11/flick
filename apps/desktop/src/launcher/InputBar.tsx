@@ -33,6 +33,7 @@ export function InputBar({ mode, value, listId, activeId, onChange, inputRef }: 
         type="text"
         role="combobox"
         aria-label={def ? `${def.label} search` : "Search"}
+        aria-autocomplete="list"
         aria-expanded={activeId !== undefined}
         aria-controls={listId}
         aria-activedescendant={activeId}

@@ -65,16 +65,15 @@ Flick 1.0.0 is the first release of the remake, for Windows, Mac and Linux, and 
 - `packages/tokens`, one CSS token scale shared by the app and the site. A test checks that its palette equals the Rust seeds.
 - A redesigned bar with a short arrival motion (6 px drop and fade over 120 ms) and a frame-to-card morph for Snip results.
 - A rebuilt site in `apps/web`: landing page, Snip docs, download page with hash checks, metadata, robots and sitemap, with Playwright and axe tests.
-- One quality gate, `pnpm check`, run by CI with path-split jobs and a `ci-ok` aggregator. A secret scan runs on every push.
+- Automated checks run on every change, including a scan for committed secrets.
 - Release workflow that builds the installer and a portable exe, writes `SHA256SUMS.txt`, signs it with minisign, attests build provenance, and prepares winget manifests. The signing jobs wait for the owner's approval; a tag publishes, a manual run makes a private draft.
-- CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, a user guide, a data and permissions guide, DECISIONS.md and STATE.md.
+- CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, a user guide and a data and permissions guide.
 - Calc (`=`) converts times between any places: cities (`9am new york to india`), countries and their people (`1:30 indian to sydney`, `5pm japan in uk`), full zone names (`17:30 asia/kolkata to london`) and the usual abbreviations (`5pm ist in pst`). A country with several time zones shows one row per zone, such as `now in usa` giving Eastern (New York), Central (Chicago) and the rest. A time without am or pm is read as 24-hour time and the row says so. A time without a place is your computer's time (`1:30 to sydney`); it used to be UTC.
 
 ### Changed
 
 - Ask keys can be rebound in Settings > Models: `Ctrl+T` next model, `Shift+Tab` next effort, `Ctrl+Shift+Tab` previous mode tab.
 - Providers: Translate and the Snip AI functions go through the same provider hub, order, fallback and Credential Manager vault as Ask. A model you pick for a role is pinned and has no fallback.
-- Commits follow Conventional Commits. The changelog is written by hand.
 - Providers: Translate and Ask about this snip go through the same provider hub, order, fallback and Credential Manager vault as Ask.
 - Ask in the bar and Settings use one button system and the shared tokens. The first-run welcome and the tour include Snip.
 - The tagline is "Flick to anything."
@@ -84,8 +83,8 @@ Flick 1.0.0 is the first release of the remake, for Windows, Mac and Linux, and 
 
 ### Removed
 
-- The Projects prefix (`@`) and its feature. The bar has four prefixes: `/`, `>`, `=` and `?`.
-- git-cliff and the `feat/`, `fix/`, `up/` commit prefix scheme.
+- The Projects prefix (`@`) and its feature. `@` now lists open windows.
+- The old `feat/`, `fix/`, `up/` commit prefix scheme.
 - Snipslate's own client, provider list and keyring service. Its prompt and reply parser moved into `crates/snip`.
 - Ask about this snip (`Ctrl+Alt+A`), Snip Translate and the Snip modes (Tab switches the function, not a mode). Screenshot to AI (`Alt+Shift+A`) and Text to AI replace them; Translate is the default prompt of the text and screenshot AI functions.
 - Save PNG on the result card, and the Send as text only setting. Screenshots are saved to the capture folder as they are taken.
@@ -143,15 +142,12 @@ Flick 1.0.0 is the first release of the remake, for Windows, Mac and Linux, and 
 
 ### Security
 
-Flick 1.0.0 is the first release of the remake, for Windows, Mac and Linux. It replaces the earlier 1.0.0 releases (2026-10-27 and 2026-12-04) and folds the separate app Snipslate into Flick as Snip. The version number is the same, so installs of an earlier 1.0.0 do not update to this one. Install it fresh.
-
-
 - Screen pixels never reach the WebView. Capture, cropping, OCR and sending happen in Rust.
 - OCR text that looks like a secret blocks the send, with the same rule as Explain this.
 - A stored snip is dropped when a new capture starts.
 - The release signing key is scoped to the signing steps only.
 - Secret scanning (gitleaks) runs in CI.
-- The `chrono` and `chrono-tz` "unmaintained" notices (RUSTSEC-2026-0543 and RUSTSEC-2026-0555) are acknowledged in `deny.toml` by owner decision. Vulnerability advisories still fail CI. See ADR-022.
+- The `chrono` and `chrono-tz` "unmaintained" notices (RUSTSEC-2026-0543 and RUSTSEC-2026-0555) are acknowledged in `deny.toml` by owner decision. Vulnerability advisories still fail CI.
 - serde_json 1.0.157 fixes RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659.
 
 ## 1.0.0-previous - 2026-10-27

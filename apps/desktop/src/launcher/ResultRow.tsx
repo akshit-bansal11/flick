@@ -1,12 +1,14 @@
 import { Keycaps } from "../Keycaps";
 import type { Item } from "../types";
 import { highlight } from "./highlight";
-import { rowKind } from "./kinds";
+import { payloadField, rowKind } from "./kinds";
 
 interface Props {
   item: Item;
   id: string;
   index: number;
+  /** Rows in the whole result list, for the screen-reader position. */
+  setSize: number;
   selected: boolean;
   query: string;
   onActivate: (index: number, mods: { ctrl: boolean; shift: boolean }) => void;
@@ -14,7 +16,7 @@ interface Props {
 
 /** The hotkey a snip row's payload names; empty when unbound or not a snip row. */
 function hotkeyOf(item: Item): string {
-  const h = item.source === "snip" ? (item.payload as { hotkey?: unknown } | null)?.hotkey : null;
+  const h = item.source === "snip" ? payloadField(item, "hotkey") : null;
   return typeof h === "string" ? h : "";
 }
 
@@ -27,11 +29,11 @@ const KIND_GLYPH: Partial<Record<Item["kind"], string>> = {
 /** Leading glyph of a window, snippet, clip or symbol row; a symbol row shows its character. */
 function glyphOf(item: Item): string {
   if (item.kind !== "symbol") return KIND_GLYPH[item.kind] ?? "";
-  const v = (item.payload as { value?: unknown } | null)?.value;
+  const v = payloadField(item, "value");
   return typeof v === "string" ? v : "";
 }
 
-export function ResultRow({ item, id, index, selected, query, onActivate }: Props) {
+export function ResultRow({ item, id, index, setSize, selected, query, onActivate }: Props) {
   const hotkey = hotkeyOf(item);
   const glyph = glyphOf(item);
   return (
@@ -40,6 +42,8 @@ export function ResultRow({ item, id, index, selected, query, onActivate }: Prop
       role="option"
       tabIndex={-1}
       aria-selected={selected}
+      aria-setsize={setSize}
+      aria-posinset={index + 1}
       className={selected ? "row sel" : "row"}
       onMouseDown={(e) => {
         e.preventDefault();

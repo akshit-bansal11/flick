@@ -1,6 +1,6 @@
-import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
 import { APP_DISPLAY_NAME } from "../brand";
+import { completeFirstRun, type FirstRunState, getFirstRun } from "../ipc";
 import { getSettings } from "../settings/api";
 import { errorText } from "../settings/types";
 import { Tour } from "../tour/Tour";
@@ -9,14 +9,6 @@ import { Hotkey } from "./Hotkey";
 import { Welcome } from "./Welcome";
 import "../settings/settings.css";
 import "./firstrun.css";
-
-export interface FirstRunState {
-  done: boolean;
-  hotkey: string;
-  hotkeyRegistered: boolean;
-}
-export const getFirstRun = () => invoke<FirstRunState>("get_first_run");
-export const completeFirstRun = () => invoke<void>("complete_first_run");
 
 const STEPS = ["Welcome", "Tour", "Hotkey", "Ask"];
 

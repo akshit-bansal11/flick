@@ -102,6 +102,7 @@ jobs:
           path: apps/web/public/shots
       # Vercel runs from the repo root: the project's Root Directory (apps/web) already points it at the site.
       - name: Deploy to production
+        id: deploy
         if: env.HAS_VERCEL == 'true'
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -111,4 +112,31 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm dlx vercel@68.4.0 pull --yes --environment=production
           pnpm dlx vercel@68.4.0 build --prod
-          pnpm dlx vercel@68.4.0 deploy --prebuilt --prod
+          url=$(pnpm dlx vercel@68.4.0 deploy --prebuilt --prod)
+          echo "Deployed $url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      # The production domain, not the deployment URL: it is what visitors reach, and the deployment URL
+      # may sit behind Vercel's deployment protection.
+      - name: Smoke test production
+        id: smoke
+        if: env.HAS_VERCEL == 'true'
+        env:
+          SITE: https://flicksearch.app
+        run: |
+          curl -sfI --retry 5 --retry-delay 10 --retry-all-errors "$SITE/"
+          curl -sfI "$SITE/robots.txt"
+          curl -sfI "$SITE/sitemap.xml"
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$SITE/this-page-does-not-exist")
+          if [ "$code" != 404 ]; then echo "::error::An unknown path answered $code, not 404."; exit 1; fi
+      # Only a failed smoke curl rolls back; broken links below never do.
+      - name: Roll back to the previous deployment
+        if: failure() && steps.smoke.outcome == 'failure'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: pnpm dlx vercel@68.4.0 rollback --yes
+      # Internal links only: anything outside the site is skipped.
+      - name: Check internal links
+        if: env.HAS_VERCEL == 'true'
+        run: npx --yes linkinator@8.1.0 https://flicksearch.app --recurse --skip '^(?!https://flicksearch\.app)'

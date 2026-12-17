@@ -22,6 +22,8 @@ export default defineConfig({
     environment: "jsdom",
     passWithNoTests: true,
     css: { include: [/\.css/] },
+    restoreMocks: true,
+    unstubGlobals: true,
     setupFiles: ["./src/test-setup.ts"],
   },
 });

@@ -1,7 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { type APIRequestContext, expect, test } from "@playwright/test";
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag22aa"];
+
+async function sitemapPaths(request: APIRequestContext): Promise<string[]> {
+  const xml = await (await request.get("/sitemap.xml")).text();
+  return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1] ?? "").pathname);
+}
 
 test("home has one h1 with the tagline", async ({ page }) => {
   await page.goto("/");
@@ -18,15 +23,19 @@ test("skip link is first and focuses main", async ({ page }) => {
   await expect(page.locator("main#main")).toBeFocused();
 });
 
-test("every page in the sitemap returns 200 and has one h1", async ({ page, request }) => {
-  const xml = await (await request.get("/sitemap.xml")).text();
-  const paths = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1] ?? "").pathname);
+test("sitemap pages: 200, one h1, own canonical, unique title", async ({ page, request }) => {
+  const paths = await sitemapPaths(request);
   expect(paths.length).toBeGreaterThan(3);
+  const titles = new Set<string>();
   for (const path of paths) {
     const res = await page.goto(path);
     expect(res?.status(), path).toBe(200);
     await expect(page.locator("h1"), path).toHaveCount(1);
+    const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");
+    expect(new URL(canonical ?? "").pathname, path).toBe(path);
+    titles.add(await page.title());
   }
+  expect(titles.size).toBe(paths.length);
 });
 
 test("download section shows the verification steps", async ({ page }) => {
@@ -48,10 +57,10 @@ test("no horizontal scroll at 320 px", async ({ page }) => {
   }
 });
 
-for (const path of ["/", "/docs/feature-snip"]) {
-  test(`axe finds no WCAG A/AA violations on ${path}`, async ({ page }) => {
+test("axe finds no WCAG A/AA violations on any sitemap page", async ({ page, request }) => {
+  for (const path of await sitemapPaths(request)) {
     await page.goto(path);
     const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
-    expect(violations).toEqual([]);
-  });
-}
+    expect(violations, path).toEqual([]);
+  }
+});

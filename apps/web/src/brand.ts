@@ -10,3 +10,5 @@ export const VERSION = "1.0.0";
 export const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://flicksearch.app";
 /** Email address for questions and bug reports. */
 export const SUPPORT_EMAIL = "support@flicksearch.app";
+/** What Flick is, for the page title and description. */
+export const CATEGORY = "free, open-source launcher for Windows";

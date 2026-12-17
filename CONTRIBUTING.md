@@ -126,6 +126,8 @@ Commits follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/
 | `chore` | Maintenance with no change to behaviour |
 | `refactor` | A code change that is neither a fix nor a feature |
 | `test` | Tests only |
+| `perf` | A change that makes something faster or lighter |
+| `style` | Formatting only, with no change to meaning |
 
 Example: `fix(search): keep Store apps when the index is rebuilt`.
 

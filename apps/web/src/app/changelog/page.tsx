@@ -22,5 +22,5 @@ export default function Changelog() {
       </div>
     );
   }
-  return <div className={styles.prose}>{renderMarkdown(src)}</div>;
+  return <div className={styles.prose}>{renderMarkdown(src, "CHANGELOG.md")}</div>;
 }

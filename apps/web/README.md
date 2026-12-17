@@ -1,36 +1,29 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Flick website
 
-## Getting Started
+The marketing and docs site for Flick, at https://flicksearch.app. Next.js (App Router) with
+Tailwind and the shared tokens in `packages/tokens`. Docs pages render Markdown files from the repo
+at build time; the table of published files is `src/lib/content.ts`.
 
-First, run the development server:
+## Run
+
+From the repo root, with pnpm 10.28.1 and Node 24:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+pnpm --filter web dev        # dev server on http://localhost:3000
+pnpm --filter web build      # production build
+pnpm --filter web start      # serve the production build
+pnpm --filter web typecheck  # tsc --noEmit
+pnpm --filter web e2e        # Playwright and axe against the production build (build first)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The home page screenshots in `public/shots` are not committed. CI renders them with
+`pnpm --filter desktop shots`; without them the images on the home page are blank.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Deploy
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+`.github/workflows/site.yml` runs the gate (`pnpm check:web`: build, then e2e) on every change under
+`apps/web`, and deploys to Vercel only from `main`, after the gate passes. Vercel's own Git
+integration is off (`vercel.json`), so that workflow is the only deployer. `NEXT_PUBLIC_SITE_URL`
+overrides the canonical origin (default `https://flicksearch.app`). Security and cache headers are
+set in `next.config.ts`.

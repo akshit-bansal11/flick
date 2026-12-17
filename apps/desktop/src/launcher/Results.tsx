@@ -32,6 +32,8 @@ export function Results({
   // Window of MAX_ROWS rows that always contains the selection.
   const start = Math.max(0, Math.min(selected - MAX_ROWS + 1, items.length - MAX_ROWS));
   const visible = items.slice(start, start + MAX_ROWS);
+  const noMatches = items.length === 0 && !pending && query.trim() !== "";
+  const liveText = pending && items.length === 0 ? "Searching" : noMatches ? "No matches" : "";
   return (
     <div className="split">
       <div id={LISTBOX_ID} role="listbox" aria-label="Results" className="left">
@@ -50,6 +52,7 @@ export function Results({
                 item={item}
                 id={optionId(index)}
                 index={index}
+                setSize={items.length}
                 selected={index === selected}
                 query={query}
                 onActivate={onActivate}
@@ -59,12 +62,17 @@ export function Results({
         })}
       </div>
       <div className="right">
+        <div className="sr-only" aria-live="polite">
+          {liveText}
+        </div>
         {detail}
         {items.length === 0 && !pending && query.trim() === "" && hint && (
           <div className="empty">{hint}</div>
         )}
-        {items.length === 0 && !pending && query.trim() !== "" && (
-          <div className="empty">No matches</div>
+        {noMatches && (
+          <div className="empty" aria-hidden="true">
+            No matches
+          </div>
         )}
       </div>
     </div>

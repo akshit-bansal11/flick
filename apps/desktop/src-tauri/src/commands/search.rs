@@ -19,6 +19,8 @@ const K: usize = 8;
 /// Largest `limit` a caller may ask for.
 const MAX_K: usize = 16;
 const ICON_PX: u32 = 32;
+/// Longest search text accepted, in characters.
+const MAX_TEXT: usize = 2000;
 
 /// Reply to `search`.
 #[derive(Debug, Serialize)]
@@ -50,6 +52,7 @@ pub async fn search(
     sources: Vec<String>,
     limit: Option<usize>,
 ) -> Result<SearchResponse, CommandError> {
+    check_text_len(&text)?;
     let k = clamp_limit(limit);
     let started = Instant::now();
     state.latest_seq.fetch_max(seq, Ordering::SeqCst);
@@ -104,15 +107,28 @@ pub async fn search(
     } else {
         tracing::debug!(?mode, items = items.len(), micros, "search");
     }
-    if state.latest_seq.load(Ordering::SeqCst) > seq {
-        return Ok(reply(seq, Vec::new()));
-    }
     {
+        // The staleness check and the stores share one lock, so a newer search cannot be
+        // overwritten by this one between them.
         let mut last = state.last_results.lock();
+        if state.latest_seq.load(Ordering::SeqCst) > seq {
+            return Ok(reply(seq, Vec::new()));
+        }
         *last = replace_keeping_home(&last, &items);
+        *state.last_input.lock() = Some(input);
     }
-    *state.last_input.lock() = Some(input);
     Ok(reply(seq, items))
+}
+
+/// `invalid_text` when `text` is over [`MAX_TEXT`] characters.
+fn check_text_len(text: &str) -> Result<(), CommandError> {
+    if text.chars().take(MAX_TEXT + 1).count() > MAX_TEXT {
+        return Err(CommandError::new(
+            "invalid_text",
+            "search text must be at most 2000 characters",
+        ));
+    }
+    Ok(())
 }
 
 /// The row cap for a request: `limit` clamped to 1..=16, else the default.
@@ -239,6 +255,12 @@ mod tests {
         assert_eq!(clamp_limit(Some(0)), 1);
         assert_eq!(clamp_limit(Some(12)), 12);
         assert_eq!(clamp_limit(Some(99)), 16);
+    }
+
+    #[test]
+    fn text_length_is_capped() {
+        assert!(check_text_len(&"a".repeat(MAX_TEXT)).is_ok());
+        assert!(check_text_len(&"a".repeat(MAX_TEXT + 1)).is_err());
     }
 
     #[test]

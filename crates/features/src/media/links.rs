@@ -33,12 +33,12 @@ pub async fn youtube_first(
     let resp = http
         .get(format!("{base}/youtube/v3/search"))
         .timeout(Duration::from_secs(5))
+        .header("x-goog-api-key", key.expose_secret())
         .query(&[
             ("part", "snippet"),
             ("type", "video"),
             ("maxResults", "1"),
             ("q", q),
-            ("key", key.expose_secret()),
         ])
         .send()
         .await
@@ -55,7 +55,7 @@ pub async fn youtube_first(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use wiremock::matchers::{method, path, query_param};
+    use wiremock::matchers::{header, method, path, query_param};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     #[tokio::test]
@@ -64,7 +64,7 @@ mod tests {
         Mock::given(method("GET"))
             .and(path("/youtube/v3/search"))
             .and(query_param("maxResults", "1"))
-            .and(query_param("key", "k"))
+            .and(header("x-goog-api-key", "k"))
             .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
                 "items": [{ "id": { "kind": "youtube#video", "videoId": "abc123" } }]
             })))

@@ -436,7 +436,7 @@ const overlap = (a: readonly Scope[], b: readonly Scope[]): boolean =>
 /** Plain-words reason `chord` cannot be bound to `id`, or null when it can. */
 export function validateBinding(id: string, chord: string): string | null {
   const own = table().find((s) => s.id === id);
-  const fixed = !(REBINDABLE as readonly string[]).includes(id);
+  const fixed = !REBINDABLE.some((r) => r === id);
   if (!own || fixed) return "That key cannot be changed.";
   if (!chord) return "Press a key combination.";
   if (chordOf(parseChord(chord)) !== chord) return "That is not a valid key combination.";

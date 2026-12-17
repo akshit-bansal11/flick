@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cancelsDefault } from "../launcher/keys";
-import { type Effect, type Event, initialState, reduce, type State } from "../launcher/reducer";
+import { type Event, initialState, reduce, type State } from "../launcher/reducer";
 import { fromEvent, parseChord, shortcut } from "../shortcuts";
 import type { LaunchMode } from "../types";
 import { createDemoRunner, DEMO_WEB_TITLE, tourEventOf } from "./demo";
@@ -44,7 +44,7 @@ export function useDemo(onEvent: (e: TourEvent) => void) {
       if (ev.type === "key" && prev.mode !== "none" && res.state.mode === "none") {
         onEventRef.current("left");
       }
-      for (const e of res.effects as Effect[]) {
+      for (const e of res.effects) {
         const seen = tourEventOf(e);
         if (seen) onEventRef.current(seen);
         runner.r.run(e);

@@ -5,12 +5,12 @@ export const alt = `${APP_DISPLAY_NAME}: ${TAGLINE}`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-// next/og cannot read CSS variables, so these are the Flick Dusk values of
-// packages/tokens/palette.css (bg, text, muted, accent) as sRGB hex.
-const BG = "#1b1917";
-const TEXT = "#ebe7e1";
-const MUTED = "#b4aea6";
-const ACCENT = "#f0936a";
+// next/og cannot read CSS variables, so these are the Dark Modern values of
+// packages/tokens/palette.css (bg, text, muted, accent-text) as sRGB hex.
+const BG = "#181818";
+const TEXT = "#cccccc";
+const MUTED = "#9d9d9d";
+const ACCENT = "#4daafc";
 
 export default function Image() {
   return new ImageResponse(

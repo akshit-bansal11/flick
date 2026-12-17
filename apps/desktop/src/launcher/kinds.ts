@@ -33,6 +33,12 @@ const NAME: Record<ItemKind, string> = {
   symbol: "Symbol",
 };
 
+/** A field of an item's payload, or undefined when the payload is not an object or lacks it. */
+export const payloadField = (item: Item, key: string): unknown =>
+  typeof item.payload === "object" && item.payload !== null
+    ? Reflect.get(item.payload, key)
+    : undefined;
+
 /** True for apps found by the drive scan (payload.program), not Start-menu apps. */
 export const isProgram = (item: Item): boolean =>
   typeof item.payload === "object" &&

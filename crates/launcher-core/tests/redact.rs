@@ -39,6 +39,14 @@ fn literal_masked_repeated_and_unregistered() {
 }
 
 #[test]
+fn registering_twice_keeps_one_literal() {
+    let r = Redactor::new();
+    r.register(b"hunter2-hunter2");
+    r.register(b"hunter2-hunter2");
+    assert_eq!(r.redact("a hunter2-hunter2 b"), "a [REDACTED] b");
+}
+
+#[test]
 fn plain_text_borrowed_and_short_ignored() {
     let r = Redactor::new();
     r.register(b"short");

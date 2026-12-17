@@ -82,3 +82,25 @@
   height: var(--l-sp-8);
   border: 0;
 }
+.crumbs {
+  margin-bottom: var(--l-sp-8);
+  color: var(--l-muted);
+  font-size: var(--l-fs-small);
+}
+.crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--l-sp-2) var(--l-sp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.crumbs li + li::before {
+  content: "/";
+  margin-right: var(--l-sp-4);
+}
+.prose p,
+.prose li,
+.prose blockquote {
+  max-width: var(--l-measure);
+}

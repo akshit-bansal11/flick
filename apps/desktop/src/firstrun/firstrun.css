@@ -237,7 +237,7 @@ input:checked + .tr-mark {
   border: var(--l-border);
   border-radius: var(--l-r-control);
   animation: fr-rise var(--l-dur-slow) var(--l-ease-out) backwards;
-  animation-delay: calc(var(--i) * var(--l-dur-slow));
+  animation-delay: calc(var(--i) * var(--l-stagger));
 }
 .fr-rise {
   animation: fr-rise var(--l-dur-slow) var(--l-ease-out) backwards;

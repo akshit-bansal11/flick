@@ -16,7 +16,7 @@ Flick is a free, open-source, keyboard-first launcher for Windows. One bar opens
 
 Flick is a wrapper. It ships no models, no API keys, no account and no default provider. Nothing AI-related is on until you turn it on, and you pick every provider. There is no telemetry.
 
-Flick 1.0.0 is a remake. It replaces the earlier 1.0.0 and includes Snip, which was the separate app Snipslate. See the [changelog](CHANGELOG.md).
+Flick 1.0.0 replaces the earlier 1.0.0 release and includes Snip, which was the separate app Snipslate. See the [changelog](CHANGELOG.md).
 
 ## The bar
 

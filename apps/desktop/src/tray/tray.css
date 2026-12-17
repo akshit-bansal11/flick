@@ -71,8 +71,8 @@
 }
 
 .tray-item:focus-visible {
-  outline: 1px solid var(--l-accent);
-  outline-offset: -1px;
+  outline: 2px solid var(--l-focus);
+  outline-offset: -2px;
 }
 
 .tray-label {
