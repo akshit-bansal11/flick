@@ -8,7 +8,7 @@ export const DOC_GROUPS = [
   "Project",
   "Decisions",
 ] as const;
-export type DocGroup = (typeof DOC_GROUPS)[number];| "Project" | "Decisions";
+export type DocGroup = (typeof DOC_GROUPS)[number];
 export type Doc = {
   slug: string;
   title: string;
