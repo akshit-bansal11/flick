@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1080, height=1440">
+<title>Flick in forty seconds, 3:4</title>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<link rel="stylesheet" href="../film.css">
+<style>html, body { width: 100%; height: 100%; } #root { position: relative; width: 100%; height: 100%; overflow: hidden; background: #0a0a0b; } .fl-world { transform-origin: 50% 50%; }</style>
+</head>
+<body>
+<!-- Flick in forty seconds, 3:4: the director (ui/film.js) lays this cut out for 1080 x 1440 from the canvas size; the narration (voice.py) sets its length. -->
+<div id="root" data-composition-id="reel-34" data-start="0" data-width="1080" data-height="1440">
+  <audio id="voice" src="../out/reel/voice.mp3" data-start="0" data-track-index="0"></audio>
+  <audio id="music" src="../out/reel/music.mp3" data-start="0" data-track-index="1" data-volume="0.2"></audio>
+  <audio id="sfx" src="../out/reel/sfx.mp3" data-start="0" data-track-index="2"></audio>
+</div>
+<script>window.CUT = { id: 'reel-34', script: 'reel', w: 1080, h: 1440, base: '../' };</script>
+<script src="../out/reel/timing.js"></script>
+<script src="../ui/kit.js"></script>
+<script src="../ui/bar.js"></script>
+<script src="../ui/keys.js"></script>
+<script src="../ui/snip.js"></script>
+<script src="../ui/settings.js"></script>
+<script src="../ui/ident.js"></script>
+<script src="../ui/beats.js"></script>
+<script src="../ui/film.js"></script>
+<script>window.__filmReady.then((tl) => { window.__timelines["reel-34"] = tl; window.__hfForceTimelineRebind?.(); });</script>
+</body>
+</html>

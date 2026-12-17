@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920">
+<title>Flick film: UI preview</title>
+<link rel="stylesheet" href="film.css">
+</head>
+<body>
+<!-- One static sample of each module, for the CI snapshot. Each stage is a cut layout: 1920x1080, 1080x1920, 1080x1440. -->
+<div class="fl-stage" id="s-bar"></div>
+<div class="fl-stage" id="s-calc"></div>
+<div class="fl-stage" id="s-ask" data-layout="916"></div>
+<div class="fl-stage" id="s-clip" data-layout="34"></div>
+<div class="fl-stage" id="s-snip"></div>
+<div class="fl-stage" id="s-snip-card"></div>
+<div class="fl-stage" id="s-colour"></div>
+<div class="fl-stage" id="s-settings"></div>
+<div class="fl-stage" id="s-prefixes"></div>
+<div class="fl-stage" id="s-ident"></div>
+<script src="ui/kit.js"></script>
+<script src="ui/bar.js"></script>
+<script src="ui/keys.js"></script>
+<script src="ui/snip.js"></script>
+<script src="ui/settings.js"></script>
+<script src="ui/ident.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  // /inv: the Open mode, four rows (storyboard demo frame 5), Alt+Space held.
+  const bar = FL.bar.mount($('s-bar'));
+  bar.set({
+    open: 1, query: '/inv', caret: true, prefix: '/', selected: 0,
+    rows: [
+      { icon: 'file', title: 'invoice-march.pdf', subtitle: 'C:\\Users\\Public\\Documents\\invoice-march.pdf', hint: 'File' },
+      { icon: 'file', title: 'Inventory.xlsx', subtitle: 'C:\\Users\\Public\\Documents\\Inventory.xlsx', hint: 'File' },
+      { icon: 'folder', title: 'Invoices', subtitle: 'C:\\Users\\Public\\Documents\\Invoices', hint: 'Folder' },
+      { icon: 'app', title: 'Invoicer', subtitle: 'C:\\Program Files\\Invoicer', hint: 'Application' },
+    ],
+  });
+  FL.keys.mount($('s-bar')).set({ keys: ['Alt', 'Space'], press: 1 });
+  $('s-bar').append(FL.h('div', { class: 'fl-cap' }, FL.headline('*/* and a few letters')));
+
+  // Calc: one converted row.
+  FL.bar.mount($('s-calc')).set({
+    open: 1, query: '= 2.5 kg to lb', caret: true, prefix: '=', selected: 0,
+    rows: [{ icon: 'calc', title: '5.51 lb', subtitle: '2.5 kg to lb', hint: 'Result' }],
+  });
+
+  // Ask: the answer half written, in the 1080x1920 layout (provider added, so ? and ?= appear).
+  FL.bar.mount($('s-ask')).set({
+    open: 1, ai: true, query: '? what does chmod 755 mean', caret: false, prefix: '?',
+    models: [
+      { label: 'Ollama/local-model', provider: 'Ollama', model: 'local-model', local: true, efforts: [] },
+      { label: 'Anthropic/claude-haiku-5-5', provider: 'Anthropic', model: 'claude-haiku-5-5', local: false, efforts: ['low', 'high'] },
+    ],
+    modelIndex: 1, effort: 'low',
+    answer: { text: 'It sets permissions: the owner can read, write and run the file; everyone else can read and run it.', reveal: 0.6, provider: 'Anthropic', model: 'claude-haiku-5-5' },
+  });
+
+  // Clipboard, in the 1080x1440 layout (< enabled).
+  FL.bar.mount($('s-clip')).set({
+    open: 1, clip: true, query: '', caret: true, prefix: '<', selected: 0,
+    rows: [
+      { icon: 'clipboard', title: 'hello@example.com', hint: 'Clip' },
+      { icon: 'clipboard', title: 'Meeting notes', hint: 'Clip' },
+      { icon: 'clipboard', title: 'https://example.com', hint: 'Clip' },
+    ],
+  });
+
+  // Snip: Copy text drag half done, Screenshot to AI two-column card, then Copy colour loupe.
+  FL.snip.mount($('s-snip')).set({ dim: 1, kind: 'text', area: 'rectangle', draw: 0.7 });
+  FL.snip.mount($('s-snip-card')).set({ dim: 1, kind: 'ai_shot', area: 'rectangle', draw: 1, card: 1 });
+  FL.snip.mount($('s-colour')).set({ dim: 1, kind: 'colour', loupe: 1 });
+
+  // Settings: Appearance with Nord selected and Dracula hovered, then the Prefixes page.
+  FL.settings.mount($('s-settings')).set({ page: 'appearance', selected: 'nord', hover: 'dracula' });
+  FL.settings.mount($('s-prefixes')).set({ page: 'prefixes', on: { clipboard: true } });
+
+  // Ident at the hold.
+  FL.ident.draw((() => { const e = FL.h('div'); $('s-ident').append(e); return e; })(), 3);
+</script>
+</body>
+</html>

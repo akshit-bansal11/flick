@@ -1,0 +1,57 @@
+{
+  "id": "demo",
+  "title": "Flick 1.0: the demo",
+  "aspect": "16x9",
+  "gap": 0.45,
+  "holds": { "1": 0.5, "3": 0.3, "17": 0.4, "26": 2.0 },
+  "poster_line": 26,
+  "duck_hold": 26,
+  "chapters": [
+    { "title": "Hook", "energy": 0.5, "lines": [
+      "Alt, Space. Two and a half kilos in pounds? Five point five one."
+    ]},
+    { "title": "Meet", "energy": 0.8, "lines": [
+      "This is Flick. Flick to anything.",
+      "It's free and open source. On Windows, and now on Mac and Linux too."
+    ]},
+    { "title": "Open", "energy": 0.75, "lines": [
+      "Press Alt Space, and the bar opens over whatever you're doing.",
+      "Type a slash and a few letters, and there are your files, folders and apps."
+    ]},
+    { "title": "Commands", "energy": 0.75, "lines": [
+      "Want dark mode without digging through Settings?",
+      "Type greater-than, dark mode, and it flips. Check a port, or lock your screen."
+    ]},
+    { "title": "Calc", "energy": 0.8, "lines": [
+      "Need another time zone, or another currency?",
+      "Type equals. Five p.m. in India, in California time. Two hundred and fifty dollars, in rupees."
+    ]},
+    { "title": "Ask", "energy": 0.7, "lines": [
+      "With no AI provider added, the question mark and question-equals tabs stay hidden.",
+      "Add one in Settings, and they show up.",
+      "Question mark asks your model. Control T switches models, Shift Tab sets the effort, and Enter gets the answer."
+    ]},
+    { "title": "Snip", "energy": 0.85, "lines": [
+      "Snip has plain tools and AI tools, each with its own switch and hotkey.",
+      "Alt Shift T copies text straight off the screen, right on your PC.",
+      "Alt Shift S takes a screenshot, to your clipboard and your folder. A box, a window, or the whole screen.",
+      "Alt Shift C copies a colour as hex. Alt Shift R records the screen. Press it again, or Escape, to stop.",
+      "The AI tools start switched off. Turn one on, and Alt Shift A sends a screenshot to your model, with the translation next to the original."
+    ]},
+    { "title": "Small things", "energy": 0.8, "lines": [
+      "What else is in the bar?",
+      "Semicolon pastes a snippet. Colon finds an emoji. At-sign jumps to a window. Question-equals translates.",
+      "Less-than brings back your clipboard history. It stays on your PC, and it's off until you switch it on."
+    ]},
+    { "title": "Yours", "energy": 0.6, "lines": [
+      "Control comma opens Settings.",
+      "Dark Modern is the default. Pick another theme, or bring one in from VS Code.",
+      "Every feature is a switch. No telemetry. No account."
+    ]},
+    { "title": "Get it", "energy": 1, "lines": [
+      "Free and open source, on GitHub and at flicksearch dot app.",
+      "Mac and Linux are brand new, so tell us when something's off.",
+      "Flick to anything."
+    ]}
+  ]
+}
