@@ -1,14 +1,21 @@
 //! WebView2 memory management while the launcher is hidden: low memory target plus suspend.
 //! See learn.microsoft.com/microsoft-edge/webview2/concepts/performance ("Use memory management APIs").
 
+use webview_core::Interface;
 use webview2_com::Microsoft::Web::WebView2::Win32::{
     COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
     ICoreWebView2_3, ICoreWebView2_19, ICoreWebView2Controller,
 };
 use webview2_com::TrySuspendCompletedHandler;
-use windows::core::Interface;
 
 use crate::error::WinError;
+
+/// WebView2 is built on an older `windows-core` than this crate, so its errors are another type.
+impl From<webview_core::Error> for WinError {
+    fn from(e: webview_core::Error) -> Self {
+        windows::core::Error::from_hresult(windows::core::HRESULT(e.code().0)).into()
+    }
+}
 
 /// Call after the webview is hidden: sets the memory target to low, then asks the runtime to
 /// suspend (TrySuspend only works while the webview is invisible). An old runtime without
@@ -47,7 +54,7 @@ fn resume_normal(c: &ICoreWebView2Controller) -> Result<(), WinError> {
     // SAFETY: `c` is a live COM interface owned by the caller; CoreWebView2 only reads it.
     let core = unsafe { c.CoreWebView2() }?;
     if let Ok(w) = core.cast::<ICoreWebView2_3>() {
-        let mut suspended = windows::core::BOOL(0);
+        let mut suspended = webview_core::BOOL(0);
         // SAFETY: `suspended` outlives the call and is a valid out pointer.
         unsafe { w.IsSuspended(&mut suspended) }?;
         if suspended.as_bool() {
