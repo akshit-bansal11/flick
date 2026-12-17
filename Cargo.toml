@@ -40,7 +40,7 @@ jwalk = "0.9"
 notify = "9.0"
 rayon = "1.12"
 arc-swap = "1.9"
-windows = "0.62"
+windows = "0.101"
 png = "0.18"
 fend-core = "1.5"
 chrono = { version = "0.4", features = ["serde"] }
