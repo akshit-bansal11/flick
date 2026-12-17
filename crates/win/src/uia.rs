@@ -68,7 +68,7 @@ fn probe() -> Result<Uia, WinError> {
                 .GetElement(i)
                 .map_err(|e| WinError::os(e, "GetElement"))?;
             let t = r.GetText(-1).map_err(|e| WinError::os(e, "GetText"))?;
-            out.push_str(&t.to_string());
+            out.push_str(&String::from_utf16_lossy(&t));
             if out.chars().count() >= MAX_CHARS {
                 break;
             }

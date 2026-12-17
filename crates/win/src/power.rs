@@ -75,7 +75,7 @@ pub fn sleep_method(s3: bool, aoac: bool) -> SleepMethod {
 /// Blocking (waits about 0.5 s on Modern Standby); call from `spawn_blocking`.
 pub fn sleep() -> Result<(), WinError> {
     let caps = power_caps()?;
-    match sleep_method(caps.SystemS3, caps.AoAc) {
+    match sleep_method(caps.SystemS3 != 0, caps.AoAc != 0) {
         SleepMethod::Suspend => suspend(false),
         SleepMethod::ModernStandby => modern_standby(),
         SleepMethod::Unavailable => Err(WinError::Unavailable("sleep".into())),
@@ -85,7 +85,7 @@ pub fn sleep() -> Result<(), WinError> {
 fn power_caps() -> Result<SYSTEM_POWER_CAPABILITIES, WinError> {
     let mut caps = SYSTEM_POWER_CAPABILITIES::default();
     // SAFETY: `caps` is a valid, writable SYSTEM_POWER_CAPABILITIES.
-    if unsafe { GetPwrCapabilities(&mut caps) } {
+    if unsafe { GetPwrCapabilities(&mut caps) } != 0 {
         Ok(caps)
     } else {
         Err(WinError::os(
@@ -138,7 +138,7 @@ pub fn hibernate() -> Result<(), WinError> {
 fn suspend(hibernate: bool) -> Result<(), WinError> {
     enable_shutdown_privilege()?;
     // SAFETY: plain FFI call with three booleans; no pointers.
-    if unsafe { SetSuspendState(hibernate, false, false) } {
+    if unsafe { SetSuspendState(hibernate.into(), 0, 0) } != 0 {
         Ok(())
     } else {
         Err(WinError::os(
@@ -222,7 +222,7 @@ fn privilege_result(last: WIN32_ERROR) -> Result<(), WinError> {
 
 /// True when the machine can hibernate (hibernation file present and S4 supported). Read-only.
 pub fn hibernate_available() -> bool {
-    power_caps().is_ok_and(|c| c.HiberFilePresent && c.SystemS4)
+    power_caps().is_ok_and(|c| c.HiberFilePresent != 0 && c.SystemS4 != 0)
 }
 
 #[cfg(test)]

@@ -94,7 +94,7 @@ pub fn now_playing() -> Result<Option<NowPlaying>, WinError> {
         .Controls()
         .map_err(|e| WinError::os(e, "PlaybackControls"))?;
     let text = |r: windows::core::Result<windows::core::HSTRING>| {
-        r.map(|h| h.to_string()).unwrap_or_default()
+        r.map(|h| h.to_string_lossy()).unwrap_or_default()
     };
     Ok(Some(NowPlaying {
         title: text(props.Title()),

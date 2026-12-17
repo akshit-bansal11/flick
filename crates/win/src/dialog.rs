@@ -11,7 +11,7 @@ use windows::Win32::UI::Shell::{
     FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, IShellItem,
     SHCreateItemFromParsingName, SIGDN_FILESYSPATH,
 };
-use windows::core::{HRESULT, PCWSTR};
+use windows::core::PCWSTR;
 
 /// A path from a wide string, cut at the first NUL; `None` when empty.
 fn wide_to_path(wide: &[u16]) -> Option<PathBuf> {
@@ -52,7 +52,7 @@ pub fn pick_folder(
         let owner = owner.map(|h| HWND(h as *mut c_void));
         match dialog.Show(owner) {
             Ok(()) => {}
-            Err(e) if e.code() == HRESULT::from_win32(ERROR_CANCELLED.0) => return Ok(None),
+            Err(e) if e.code() == ERROR_CANCELLED.to_hresult() => return Ok(None),
             Err(e) => return Err(WinError::os(e, "IFileDialog::Show")),
         }
         let item = dialog

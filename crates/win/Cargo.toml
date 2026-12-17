@@ -20,3 +20,5 @@ windows = { workspace = true, features = [
 ] }
 thiserror = { workspace = true }
 webview2-com = "=0.39.1"
+# The `windows-core` that webview2-com is built on; move the two together.
+webview-core = { package = "windows-core", version = "0.62" }

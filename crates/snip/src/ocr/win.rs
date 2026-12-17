@@ -43,7 +43,7 @@ pub(super) fn read_text(img: &image::RgbaImage) -> Result<OcrText, OcrError> {
         .map_err(failed)?;
     let mut lines = Vec::new();
     for line in result.Lines().map_err(failed)? {
-        lines.push(line.Text().map_err(failed)?.to_string());
+        lines.push(line.Text().map_err(failed)?.to_string_lossy());
     }
     Ok(OcrText::from_lines(lines))
 }
