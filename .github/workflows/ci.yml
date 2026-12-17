@@ -52,7 +52,7 @@ jobs:
           out rust "$ci|^crates/|^vectors/|^apps/desktop/src-tauri/|^Cargo\.(toml|lock)$|^deny\.toml$|^rust-toolchain\.toml$"
           # Biome lints every JS/TS/JSON/CSS file in the repo.
           out js "$ci|$pkg|^biome\.json$|^apps/desktop/|\.(jsx?|tsx?|mjs|cjs|jsonc?|css|html)$"
-          out web "$ci|$pkg|^apps/web/|^packages/tokens/|^docs/features/|^README\.md$|^CHANGELOG\.md$|^CONTRIBUTING\.md$|^SECURITY\.md$|^docs/adr/|^docs/architecture\.md$|^docs/performance\.md$|^docs/roadmap\.md$"
+          out web "$ci|$pkg|^apps/web/|^packages/tokens/|^docs/features/|^README\.md$|^CHANGELOG\.md$|^CONTRIBUTING\.md$|^SECURITY\.md$|^docs/adr/|^docs/architecture\.md$|^docs/performance\.md$|^docs/roadmap\.md$|^docs/(QUICK-START|USER-GUIDE|DATA-AND-PERMISSIONS)\.md$"
           shared='^vectors/|^crates/launcher-core/src/theme/seeds/|^crates/features/tests/fixtures/'
           out linux "$shared|^apps/linux/|^packages/tokens/|^\.github/workflows/linux\.yml$"
           out macos "$shared|^apps/macos/|^\.github/workflows/macos\.yml$"

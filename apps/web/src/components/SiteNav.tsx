@@ -10,6 +10,7 @@ export function SiteNav() {
           <Image src="/logo-mark.svg" alt="" width={28} height={28} unoptimized />
           {APP_DISPLAY_NAME}
         </Link>
+        <Link href="/#demo">Demo</Link>
         <Link href="/#snip">Snip</Link>
         <Link href="/#download">Download</Link>
         <Link href="/docs">Docs</Link>

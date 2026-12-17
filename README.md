@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/logo/mark.svg" width="72" alt="">
+
 # Flick
 
 **Flick to anything.**
@@ -9,34 +11,41 @@ Apps, files, answers and the text on your screen, one keystroke away.
 [![CI](https://img.shields.io/github/actions/workflow/status/akshit-bansal11/flick/ci.yml?branch=main&label=CI)](https://github.com/akshit-bansal11/flick/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/akshit-bansal11/flick)](https://github.com/akshit-bansal11/flick/releases/latest)
 [![License: MIT](https://img.shields.io/github/license/akshit-bansal11/flick)](LICENSE)
+[![Docs](https://img.shields.io/badge/docs-flicksearch.app-4daafc)](https://flicksearch.app/docs)
+[![Star on GitHub](https://img.shields.io/badge/star-on%20GitHub-4daafc?logo=github)](https://github.com/akshit-bansal11/flick)
+
+<a href="https://flicksearch.app/#demo"><img src="apps/web/public/media/flick-demo-1.jpg" width="880" alt="The Flick bar open over a desktop: typing 2.5 kg to lb shows 5.51 lb. Click to watch the two-minute demo."></a>
+
+[Watch the two-minute demo](https://flicksearch.app/#demo) · [Download for Windows](https://github.com/akshit-bansal11/flick/releases/latest) · [Read the docs](https://flicksearch.app/docs)
 
 </div>
 
-Flick is a free, open-source, keyboard-first launcher for Windows. One bar opens apps and files, runs commands, calculates, switches windows, pastes snippets, clipboard history and emojis, translates and asks a model. Snip reads text, colours and images from your screen.
+Flick is a free, open-source, keyboard-first launcher for Windows 10 and 11. Press `Alt+Space`, type, press Enter. There is no account and no telemetry, and nothing AI-related is on until you turn it on.
 
-Flick is a wrapper. It ships no models, no API keys, no account and no default provider. Nothing AI-related is on until you turn it on, and you pick every provider. There is no telemetry.
+## Why Flick
 
-Flick 1.0.0 replaces the earlier 1.0.0 release and includes Snip, which was the separate app Snipslate. See the [changelog](CHANGELOG.md).
+Windows has a separate place for each small job: Start for apps, Calculator for sums, Settings for dark mode, Snipping Tool for captures. Flick puts them behind one key, so your hands stay on the keyboard.
+
+- **One bar, nine prefixes.** Type plainly, or start with a symbol to go straight to files, commands, maths, windows, snippets or emojis.
+- **Copy text from anything on screen.** `Alt+Shift+T` reads the area you select and copies its text, offline.
+- **Off means off.** Every feature has a switch, and one that is switched off runs nothing.
+- **AI is your choice.** Flick ships no models and no keys. Add your own provider or a local model if you want Ask and Translate; until then their tabs stay hidden.
 
 ## The bar
 
-Press `Alt+Space`. Type. A prefix typed first in the empty bar narrows the search.
+| Prefix | Mode | What it does | Try |
+| --- | --- | --- | --- |
+| `/` | Open | Apps, programs, recent files, files and folders. Plain-language file requests work too. | `/the invoice i downloaded last week` |
+| `>` | Commands | System commands, Windows Settings pages, dark mode, web shortcuts, media, ports and processes, quick capture, Snip. | `>port 3000` |
+| `=` | Calc | Math, units, currency and time zones, plus IDs, passwords, encoding, hashes, timestamps and JSON. | `=250 usd in inr` |
+| `?` | Ask | Streams an answer from the provider and model you pick. | `?what does chmod 755 mean` |
+| `?=` | Translate | Translates the text you type, with the provider you pick. | `?=where is the station` |
+| `@` | Windows | Lists open windows. Enter switches to one, `Ctrl+W` closes it. | `@notes` |
+| `;` | Snippets | Pastes text you saved, with `{date}`, `{time}`, `{clipboard}` and `{cursor}`. | `;` |
+| `<` | Clipboard | Pastes something you copied earlier. Off by default and kept on your PC. | `<` |
+| `:` | Emoji | Finds emojis, symbols and Alt-code characters by name and pastes them. | `:arrow` |
 
-| Prefix | Mode | What it does |
-| --- | --- | --- |
-| `/` | Open | Installed apps, programs on your drives, recent files, files and folders. Plain-language file requests work too. |
-| `>` | Commands | System commands, Windows Settings pages and dark mode, web shortcuts, media, ports and processes, quick capture, Snip. |
-| `=` | Calc | Math, units, currency and time zones, plus developer utilities: IDs, passwords, encoding, hashes, timestamps and JSON. |
-| `?` | Ask | Streams an answer from the provider and model you pick. |
-| `?=` | Translate | Translates the text you type, with the provider you pick. |
-| `@` | Windows | Lists open windows. Enter switches to one, `Ctrl+W` closes it. |
-| `;` | Snippets | Pastes text you saved, with `{date}`, `{time}`, `{clipboard}` and `{cursor}`. |
-| `<` | Clipboard | Pastes something you copied earlier. Off by default and kept on your PC. |
-| `:` | Emoji | Finds emojis, symbols and Alt-code characters by name and pastes them. |
-
-`Ctrl+1` to `Ctrl+9` jump between the modes. Text with no prefix searches apps, programs and the features that answer plain search. The full key list is in the [user guide](docs/USER-GUIDE.md).
-
-The tools: a window switcher, developer utilities, snippets, clipboard history, emojis and symbols, recent files in Open, Windows Settings pages with a dark mode toggle, and translate typed text. Each one is a module you can turn off in Settings, Prefixes, and an off module runs nothing. See [docs/features](docs/features/).
+Text with no prefix searches apps, programs and the features that answer plain search. `Ctrl+1` to `Ctrl+9` jump between the modes. The full key list is in the [user guide](docs/USER-GUIDE.md), and each feature has a page in [docs/features](docs/features/).
 
 ## Snip
 
@@ -109,6 +118,16 @@ Linux:
 
 The default hotkey is Ctrl+Alt+Space on X11. On Wayland, bind the command `flick --toggle` to a key in your desktop's keyboard settings. On GNOME, install the AppIndicator extension to see the tray icon.
 
+## Quick start
+
+1. Install Flick and start it. It lives in the system tray.
+2. Press `Alt+Space`, type the start of an app's name and press Enter.
+3. Type `/` and part of a file name, `=2.5 kg to lb`, or `>dark mode`.
+4. Press `Alt+Shift+T` and drag over some text on the screen. It is now on your clipboard.
+5. Press `Ctrl+,` in the bar for Settings: hotkeys, themes, and a switch for every feature.
+
+More to try, and what to do when something does not work, is in the [quick start guide](docs/QUICK-START.md).
+
 ## Build from source
 
 You need Windows with the WebView2 runtime, the Rust toolchain (stable, `x86_64-pc-windows-msvc`, MSVC Build Tools), Node.js and pnpm 10.
@@ -134,18 +153,22 @@ Installers are built by GitHub Actions. A test build: `gh workflow run release.y
 
 `pnpm check` is the one gate. It runs `check:js` (Biome, typecheck, tests), `check:rust` (rustfmt, clippy with warnings denied, tests, cargo deny, cargo audit) and `check:web` (site build and Playwright). CI runs the same scripts.
 
-## Support
-
-Website and docs: [flicksearch.app](https://flicksearch.app). Questions and bug reports: [support@flicksearch.app](mailto:support@flicksearch.app) or a [GitHub issue](https://github.com/akshit-bansal11/flick/issues). Report security problems privately, as [SECURITY.md](SECURITY.md) says.
-
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md). Be kind: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Design decisions are in [docs/adr/](docs/adr/) and [DECISIONS.md](DECISIONS.md).
 
-## Credits
+## Support
 
-Emoji names and keywords: [emojibase](https://github.com/milesj/emojibase), MIT. Symbol names and Alt-code tables: the [Unicode Character Database](https://www.unicode.org/ucd/), [Unicode License v3](https://www.unicode.org/license.txt). Licence texts: [crates/features/data/LICENSES.md](crates/features/data/LICENSES.md).
+- **A bug, or something Flick should do:** [open an issue](https://github.com/akshit-bansal11/flick/issues/new/choose).
+- **A question:** write to [support@flicksearch.app](mailto:support@flicksearch.app). The docs are at [flicksearch.app/docs](https://flicksearch.app/docs).
+- **A security problem:** report it privately, as [SECURITY.md](SECURITY.md) says.
+
+If Flick saves you time, a star helps other people find it. A bug report or telling someone about it helps as much.
 
 ## License
 
 [MIT](LICENSE). Ported editor themes keep their own licences, listed in [THIRD-PARTY-THEMES.md](THIRD-PARTY-THEMES.md).
+
+## Credits
+
+Emoji names and keywords: [emojibase](https://github.com/milesj/emojibase), MIT. Symbol names and Alt-code tables: the [Unicode Character Database](https://www.unicode.org/ucd/), [Unicode License v3](https://www.unicode.org/license.txt). Licence texts: [crates/features/data/LICENSES.md](crates/features/data/LICENSES.md).
