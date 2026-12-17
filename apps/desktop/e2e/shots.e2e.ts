@@ -160,8 +160,6 @@ const FEATURE_SNIP = {
   },
 };
 
-const SHOT_PATH = "C:\\Users\\you\\Pictures\\Captures\\shot-20261215-093000.png";
-
 const BASE: Fixture = {
   values: {
     home_items: { items: [], pins: [] },
@@ -183,7 +181,6 @@ const BASE: Fixture = {
     get_appearance: { scheme: "system", darkTheme: "", lightTheme: "", active: null },
     list_features: { features: [FEATURE_SNIP], onCount: 1 },
     get_about: { version: "1.0.0" },
-    snip_shot: { path: SHOT_PATH, width: 360, height: 160 },
     capture_folder_info: {
       path: "C:\\Users\\you\\Pictures\\Captures",
       exists: true,
@@ -191,7 +188,7 @@ const BASE: Fixture = {
       insideInstall: false,
     },
   },
-  errors: { snip_session: { code: "no_capture", message: "" } },
+  errors: {},
   searchable: SEARCHABLE,
 };
 
@@ -208,13 +205,6 @@ const emit = (page: Page, event: string, payload: unknown) =>
     [event, payload],
   );
 
-/** The overlay is transparent over the desktop; a plain gradient stands in for it. */
-async function standInDesktop(page: Page) {
-  await page.addStyleTag({
-    content: "html{background:linear-gradient(135deg,#3b4a6b,#7a8fb5 55%,#c9b8a8)!important}",
-  });
-}
-
 /** Waits for every CSS animation and transition to end, so no shot catches a fade or a morph. */
 const shoot = async (page: Page, name: string) => {
   await page.waitForFunction(() =>
@@ -222,31 +212,6 @@ const shoot = async (page: Page, name: string) => {
   );
   await page.screenshot({ path: `../web/public/shots/${name}.png` });
 };
-
-async function startSnip(page: Page, kind: string) {
-  await open(page, "/snip.html");
-  await standInDesktop(page);
-  await page.waitForFunction(() =>
-    (window as unknown as { __flick: Flick }).__flick.has("snip://start"),
-  );
-  await emit(page, "snip://start", {
-    kind,
-    area: "rectangle",
-    width: 800,
-    height: 500,
-    scale: 1,
-    colourFormat: "hex",
-    windows: [],
-  });
-}
-
-async function drag(page: Page, release: boolean) {
-  await page.mouse.move(220, 140);
-  await page.mouse.down();
-  await page.mouse.move(420, 220, { steps: 4 });
-  await page.mouse.move(580, 300, { steps: 4 });
-  if (release) await page.mouse.up();
-}
 
 test.describe("launcher", () => {
   test.use({ viewport: { width: 800, height: 500 }, deviceScaleFactor: 2 });
@@ -273,27 +238,6 @@ test.describe("launcher", () => {
     });
     await expect(page.getByLabel("Attached text")).toBeVisible();
     await shoot(page, "ask-snip");
-  });
-});
-
-test.describe("snip overlay", () => {
-  test.use({ viewport: { width: 800, height: 500 }, deviceScaleFactor: 2 });
-
-  test("snip-select", async ({ page }) => {
-    await startSnip(page, "text");
-    await drag(page, false);
-    await expect(page.locator(".snip-frame")).toBeVisible();
-    await shoot(page, "snip-select");
-  });
-
-  test("snip-shot", async ({ page }) => {
-    await startSnip(page, "shot");
-    await drag(page, true);
-    const toast = page.locator(".snip-card--toast");
-    await expect(toast).toHaveText("Screenshot copied and saved: shot-20261215-093000.png");
-    // A toast closes itself after a moment unless the pointer is on it.
-    await toast.hover();
-    await shoot(page, "snip-shot");
   });
 });
 

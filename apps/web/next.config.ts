@@ -46,6 +46,7 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: security },
       { source: "/fonts/:path*", headers: staticAsset },
       { source: "/shots/:path*", headers: staticAsset },
+      { source: "/media/:path*", headers: staticAsset },
       { source: "/logo-mark.svg", headers: staticAsset },
     ];
   },

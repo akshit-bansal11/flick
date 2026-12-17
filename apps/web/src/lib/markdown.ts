@@ -23,6 +23,15 @@ export function resolveHref(href: string, from: string): string {
   return `${REPO_URL}/blob/main/${file}${rest}`;
 }
 
+type HeadingWithId = Tokens.Heading & { id?: string };
+
+/** The anchor GitHub gives a heading, so a #link written for GitHub also works on the site. */
+const anchor = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N} _-]/gu, "")
+    .replaceAll(" ", "-");
+
 function inline(tokens: Token[] | undefined): ReactNode[] {
   return (tokens ?? []).map((t, i) => node(t, i));
 }
@@ -31,7 +40,11 @@ function node(t: Token, key: number): ReactNode {
   switch (t.type) {
     case "heading": {
       const x = t as Tokens.Heading;
-      return h(`h${Math.min(Math.max(x.depth, 1), 6)}`, { key }, inline(x.tokens));
+      return h(
+        `h${Math.min(Math.max(x.depth, 1), 6)}`,
+        { key, id: (x as HeadingWithId).id },
+        inline(x.tokens),
+      );
     }
     case "paragraph":
       return h("p", { key }, inline((t as Tokens.Paragraph).tokens));
@@ -99,8 +112,15 @@ function node(t: Token, key: number): ReactNode {
 /** Renders trusted repo Markdown from the file `from`; raw HTML is dropped. */
 export function renderMarkdown(src: string, from: string): ReactNode[] {
   const tokens = lexer(src);
+  const seen = new Map<string, number>();
   walkTokens(tokens, (t) => {
     if (t.type === "link") (t as Tokens.Link).href = resolveHref((t as Tokens.Link).href, from);
+    if (t.type === "heading") {
+      const id = anchor((t as Tokens.Heading).text);
+      const repeats = seen.get(id) ?? 0;
+      seen.set(id, repeats + 1);
+      (t as HeadingWithId).id = repeats ? `${id}-${repeats}` : id;
+    }
   });
   return inline(tokens);
 }

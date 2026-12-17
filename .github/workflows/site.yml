@@ -16,6 +16,9 @@ on:
       - 'docs/architecture.md'
       - 'docs/performance.md'
       - 'docs/roadmap.md'
+      - 'docs/QUICK-START.md'
+      - 'docs/USER-GUIDE.md'
+      - 'docs/DATA-AND-PERMISSIONS.md'
       - '.github/workflows/site.yml'
   pull_request:
     paths:
@@ -31,6 +34,9 @@ on:
       - 'docs/architecture.md'
       - 'docs/performance.md'
       - 'docs/roadmap.md'
+      - 'docs/QUICK-START.md'
+      - 'docs/USER-GUIDE.md'
+      - 'docs/DATA-AND-PERMISSIONS.md'
       - '.github/workflows/site.yml'
   workflow_dispatch:
 
@@ -136,7 +142,10 @@ jobs:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: pnpm dlx vercel@68.4.0 rollback --yes
-      # Internal links only: anything outside the site is skipped.
+      # Internal links only: anything outside the site is skipped. Right after a deploy the edge can still serve
+      # cached pages that name the previous build's scripts, so a failed pass runs once more after a minute.
       - name: Check internal links
         if: env.HAS_VERCEL == 'true'
-        run: npx --yes linkinator@8.1.0 https://flicksearch.app --recurse --skip '^(?!https://flicksearch\.app)'
+        run: |
+          check() { npx --yes linkinator@8.1.0 https://flicksearch.app --recurse --skip '^(?!https://flicksearch\.app)'; }
+          check || { sleep 60; check; }

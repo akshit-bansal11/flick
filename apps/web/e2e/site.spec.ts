@@ -48,7 +48,7 @@ test("download section shows the verification steps", async ({ page }) => {
 
 test("no horizontal scroll at 320 px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
-  for (const path of ["/", "/docs", "/docs/feature-snip"]) {
+  for (const path of ["/", "/docs", "/docs/quick-start", "/docs/feature-snip"]) {
     await page.goto(path);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -63,4 +63,21 @@ test("axe finds no WCAG A/AA violations on any sitemap page", async ({ page, req
     const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
     expect(violations, path).toEqual([]);
   }
+});
+
+test("demo video: its file, poster and captions are served", async ({ page, request }) => {
+  await page.goto("/");
+  const video = page.locator("#demo video");
+  await expect(video).toBeVisible();
+  const files = [
+    await video.getAttribute("src"),
+    await video.getAttribute("poster"),
+    await video.locator("track").getAttribute("src"),
+  ];
+  for (const file of files) expect((await request.head(file ?? "")).status(), file ?? "").toBe(200);
+});
+
+test("a link to a heading in a doc finds it", async ({ page }) => {
+  await page.goto("/docs/user-guide");
+  await expect(page.locator("#moving-from-snipslate")).toHaveText("Moving from Snipslate");
 });

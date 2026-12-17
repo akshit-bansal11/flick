@@ -247,6 +247,16 @@ kbd {
 .shot img {
   width: 100%;
 }
+/* The demo video and stills from it are 16:9. */
+.film video,
+.film img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: var(--l-surface);
+  border-radius: var(--l-r-card);
+}
 .shot figcaption {
   margin-top: var(--l-sp-4);
   color: var(--l-muted);
@@ -269,6 +279,13 @@ kbd {
   padding: var(--l-sp-8) var(--l-sp-10);
   background: var(--l-panel);
   border-radius: var(--l-r-card);
+}
+/* Short cards side by side: three across on a wide screen. */
+.keys.cols {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+.keys.cols li {
+  grid-template-columns: 2.5rem 1fr;
 }
 .steps li + li,
 .plain li + li {
