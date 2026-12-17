@@ -26,9 +26,9 @@
 
   <ItemGroup>
     <!-- Avalonia 12.2.1 has only an X11 backend on Linux, so on Wayland the app is an XWayland client. Same versions as Edgepad's Linux app. -->
-    <PackageReference Include="Avalonia" Version="12.2.1" />
-    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
     <!-- D-Bus (the desktop's colour scheme now; logind, MPRIS and the Secret Service later). The exact version Avalonia asks for. -->
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
   </ItemGroup>
