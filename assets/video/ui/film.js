@@ -21,7 +21,7 @@
   const root = document.getElementById('root');
   const stage = FL.h('div', { class: 'fl-stage' });
   if (LAYOUT) stage.dataset.layout = LAYOUT;
-  if (!TALL) stage.style.setProperty('--f-sub-fs', '40px'); // 16:9 lays the sub-lines in a row under the headline
+  if (!TALL) { stage.style.setProperty('--f-sub-fs', '40px'); stage.style.setProperty('--f-cap-gap', '14px'); } // 16:9 lays the sub-lines in a row under the headline
   if (!TALL && W !== 1920) { stage.style.transformOrigin = '0 0'; stage.style.transform = `scale(${W / 1920})`; }
   if (CUT.headlineSize) stage.style.setProperty('--f-h-fs', CUT.headlineSize);
   root.prepend(stage);
@@ -57,12 +57,14 @@
   const taskbar = stage.appendChild(FL.desktop.taskbar());
   const keys = FL.keys.mount(stage);
   const identEl = stage.appendChild(FL.h('div'));
+  const titleCardEl = stage.appendChild(FL.h('div'));
+  const capLayer = stage.appendChild(FL.h('div', { style: { left: '0px', top: '0px', width: `${SW}px`, height: `${SH}px`, pointerEvents: 'none' } }));
 
   // Camera presets per layout, and a camera on the Snip monitor: mon(mx, my, s, fy) puts monitor pixel (mx, my) at the stage's
   // (centre, fy of the height) at zoom s (landscape; portrait is below).
   const P = TALL
     ? { bar: { s: 1, x: 0, y: 0 }, wide: { s: 0.8, x: 0, y: 60 }, set: { s: 1, x: 0, y: 20 } }
-    : { bar: { s: 0.84, x: 0, y: 150 }, wide: { s: 0.6, x: 0, y: 170 }, set: { s: 0.8, x: 0, y: 96 } };
+    : { bar: { s: 0.72, x: 0, y: 70 }, wide: { s: 0.6, x: 0, y: 170 }, set: { s: 0.71, x: 0, y: 81 } };
   // Portrait keeps the whole monitor in the 1080-wide frame and its top edge (the Snip hint and mode strip) below the headline and
   // sub-lines: a fixed top (MON_TOP), the monitor centred, and zoom 1 (all of it) or 1.2 (the box and card), never more.
   const MON_TOP = LAYOUT === '916' ? 800 : 580;
@@ -99,6 +101,10 @@
     const desk = a.desk == null ? 1 : a.desk;
     FL.desktop.applyLight(stage, desk);
     winVeil.style.opacity = (0.08 + 0.92 * desk).toFixed(3);
+    const lightK = clamp((1 - desk) * 1.25);
+    stage.style.setProperty('--f-cap-bg-p', `${(lightK * 92).toFixed(1)}%`);
+    stage.style.setProperty('--f-cap-line-p', `${(lightK * 100).toFixed(1)}%`);
+    stage.style.setProperty('--f-cap-sh-p', `${(lightK * 45).toFixed(1)}%`);
     let ground = FL.TOK['--f-ground'], deskC = FL.TOK['--f-desk'];
     if (a.theme) {
       const m = `color-mix(in oklab, ${bgOf(a.theme.to)} ${(a.theme.k * 100).toFixed(1)}%, ${bgOf(a.theme.from)})`;
@@ -119,6 +125,25 @@
     keys.set(a.keys || {});
     const idn = a.ident;
     if (show({ el: identEl }, !!idn && idn.show > 0)) { FL.ident.draw(identEl, idn.t); identEl.style.opacity = String(idn.show); }
+    const tc = a.titleCard;
+    const tcShow = tc ? clamp(tc.show || 0) : 0;
+    if (show({ el: titleCardEl }, tcShow > 0)) {
+      titleCardEl.className = 'fl-tcard';
+      const lines = tc.lines || [];
+      FL.sync(titleCardEl, lines.map((l) => l.t).join('|'), () => lines.map((l) => {
+        const row = FL.h('h2', { class: 'fl-tcard-line' });
+        l.t.split('*').forEach((part, k) => { if (part) row.append(k % 2 ? FL.h('b', { text: part }) : document.createTextNode(part)); });
+        return row;
+      }));
+      [...titleCardEl.children].forEach((row, idx) => {
+        const k = lines[idx] ? clamp(lines[idx].k) : 1;
+        row.style.opacity = String(k);
+        row.style.transform = `translateY(${((1 - ease(k)) * 18).toFixed(1)}px)`;
+      });
+      titleCardEl.style.opacity = String(tcShow);
+      titleCardEl.style.transform = `translate(-50%, -50%) scale(${(0.96 + 0.04 * ease(tcShow)).toFixed(4)})`;
+    }
+    capLayer.style.opacity = String(clamp(1 - tcShow * 4));
     (chipEls || []).forEach((c, i) => { const k = a.chips ? a.chips[i] || 0 : 0; c.style.opacity = String(k); c.style.transform = `translateY(${((1 - k) * 24).toFixed(1)}px)`; });
   }
 
@@ -175,7 +200,7 @@
         groups.push(cur);
         const stages = Array.isArray(b.h) ? b.h : [{ t: b.h }];
         const parsed = stages.map((sg) => ({ sg, h: parse(sg.t, 'h1', 'fl-h') }));
-        stageT0 = parsed.map(({ sg, h }) => (sg.at ? Math.max(S - 0.05, S + wordAt(sg.at) - (h.ws.length - 1) * step) : S - 0.05));
+        stageT0 = parsed.map(({ sg, h }) => (sg.at ? Math.max(S - 0.05, S + wordAt(sg.at) - Math.max(0, h.ws.length - 1) * step) : S - 0.05));
         parsed.forEach(({ h }, si) => {
           h.el.style.gridArea = '1 / 1';
           stack.append(h.el);
@@ -234,13 +259,20 @@
   }
 
   // The caption pill (Edgepad's treatment): two to four words at a time; said words in ink, the one being said in the accent, the rest muted.
-  const CAP = { size: TALL ? 38 : 34, cy: LAYOUT === '916' ? SH - 500 : LAYOUT === '34' ? SH - 255 : SH - 175 };
+  const CAP = { size: TALL ? 38 : 32, cy: LAYOUT === '916' ? SH - 500 : LAYOUT === '34' ? SH - 255 : SH - 72 };
   const measure = document.createElement('canvas').getContext('2d');
   const widthOf = (text) => { measure.font = `600 ${CAP.size}px "IBM Plex Sans"`; return measure.measureText(text).width; };
+  const headsOf = (b) => {
+    const stages = b.h && b.h !== 'keep' ? (Array.isArray(b.h) ? b.h : [{ t: b.h }]) : [];
+    const out = stages.map((sg) => norm(sg.t)).filter(Boolean);
+    if (Array.isArray(b.capHide)) b.capHide.forEach((s) => { const n = norm(s); if (n) out.push(n); });
+    return out;
+  };
   function buildCaptions(tl) {
     const INK = FL.TOK['--f-ink'], ACC = FL.TOK['--l-accent-text'], MUTE = FL.TOK['--l-muted'];
     const all = [];
-    LINES.forEach((line) => {
+    LINES.forEach((line, li) => {
+      const hidden = new Set(headsOf(BEATS[li]));
       const chunks = [];
       let run = [];
       line.words.forEach((w, i) => {
@@ -249,12 +281,12 @@
         if (left === 0 || run.length >= 4 || (/[.,?!:]$/.test(w[0]) && run.length >= 2 && left !== 1)) { chunks.push(run); run = []; }
       });
       if (chunks.length > 1 && chunks[chunks.length - 1].length === 1 && chunks[chunks.length - 2].length < 4) chunks[chunks.length - 2].push(...chunks.pop());
-      all.push(...chunks);
+      all.push(...chunks.filter((ch) => !hidden.has(norm(ch.map((w) => w[0]).join('')))));
     });
     all.forEach((c, ci) => {
       const width = widthOf(c.map((w) => w[0]).join(' ')) + 64;
-      const pill = stage.appendChild(FL.h('div', { style: {
-        left: `${(SW - width) / 2}px`, top: `${CAP.cy - CAP.size * 0.75}px`, width: `${width}px`, height: `${CAP.size * 1.5}px`, lineHeight: `${CAP.size * 1.5}px`,
+      const pill = capLayer.appendChild(FL.h('div', { style: {
+        position: 'absolute', left: `${(SW - width) / 2}px`, top: `${CAP.cy - CAP.size * 0.75}px`, width: `${width}px`, height: `${CAP.size * 1.5}px`, lineHeight: `${CAP.size * 1.5}px`,
         boxSizing: 'border-box', border: 'var(--l-border)', background: 'var(--l-panel)', borderRadius: '999px', textAlign: 'center', whiteSpace: 'nowrap',
         font: `600 ${CAP.size}px/${CAP.size * 1.5}px var(--l-prose)`, color: MUTE, opacity: '0', visibility: 'hidden' } }));
       const spans = c.map((w, i) => { const s = FL.h('span', { text: w[0] }); pill.append(s); if (i < c.length - 1) pill.append(' '); return s; });

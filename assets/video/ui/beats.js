@@ -31,12 +31,13 @@
     const s = list[k], nxt = list[k + 1];
     const gone = nxt ? [nxt.t0 - 0.2, nxt.t0] : o.end === 'erase' ? [o.D - 0.28, o.D] : null;
     const full = s.text || '';
-    let n = nTyped(full, t, s.t0, s.t1);
+    let n = s.instant ? (t >= s.t0 ? full.length : 0) : nTyped(full, t, s.t0, s.t1);
     const typedAll = n === full.length;
-    if (gone) n = Math.ceil(n * (1 - seg(t, gone[0], gone[1])));
+    if (gone && !s.instant) n = Math.ceil(n * (1 - seg(t, gone[0], gone[1])));
     const q = full.slice(0, n);
-    const live = typedAll && !(gone && t >= gone[0]);
-    const at = endOf(full, s.t0, s.t1) + (s.lag == null ? 0.06 : s.lag);
+    const live = typedAll && !(gone && !s.instant && t >= gone[0]);
+    const showRows = s.rows && !(gone && !s.instant && t >= gone[0]) && (s.liveRows ? q.length > 0 : live);
+    const at = s.instant ? s.t0 : endOf(full, s.t0, s.t1) + (s.lag == null ? 0.06 : s.lag);
     let open = o.open0 == null ? 1 : seg(t, o.open0, o.open0 + 0.12);
     if (o.end === 'close') open *= 1 - seg(t, o.D - (o.closeLen || 0.3), o.D);
     if (o.closeAt != null) open *= 1 - seg(t, o.closeAt, o.closeAt + 0.25);
@@ -56,7 +57,7 @@
       open, query: q, caret: true, prefix: prefixOf(q), selected: s.sel || 0,
       ai, clip: !!o.clip,
       models: s.models || [], modelIndex, effort,
-      rows: live && s.rows ? land(s.rows, t, at) : [],
+      rows: showRows ? land(s.rows, t, s.liveRows ? s.t0 : at) : [],
       answer: ans,
       translation: tr,
       footer: s.toast && t >= s.toast[0] ? { toast: s.toast[1] } : {},
@@ -117,9 +118,16 @@
     lock: [cmd('Lock', 'Lock this PC')],
     time: [{ icon: 'calc', title: '3:30 am', subtitle: '5pm IST in PST', hint: 'Result' }],
     cur: [{ icon: 'calc', title: '₹20,812.50', subtitle: '250 USD to INR · live rate', hint: 'Result' }],
-    sign: [{ icon: 'snippet', title: 'Sign-off', subtitle: 'Thanks, and talk soon.', hint: 'Snippet' }],
-    rocket: [{ icon: 'emoji', title: 'rocket', subtitle: 'Symbol', hint: 'Symbol' }],
-    notes: [{ icon: 'window', title: 'Shift notes', subtitle: 'Alder Notes', hint: 'Window' }],
+    sign: [
+      { icon: 'snippet', title: 'Signature', subtitle: 'Best, Sam', hint: 'Snippet' },
+      { icon: 'snippet', title: 'Sign-off', subtitle: 'Thanks, and talk soon.', hint: 'Snippet' },
+    ],
+    party: [
+      { icon: 'emoji', glyph: '🎉', title: 'party popper', subtitle: 'tada, celebration, confetti', hint: 'Symbol' },
+      { icon: 'emoji', glyph: '🥳', title: 'partying face', subtitle: 'party, hat, horn', hint: 'Symbol' },
+      { icon: 'emoji', glyph: '🎊', title: 'confetti ball', subtitle: 'party, celebration', hint: 'Symbol' },
+    ],
+    notes: [{ icon: 'window', title: 'Shift handover — Week 51', subtitle: 'Alder Notes — shift-notes.md', hint: 'Window' }],
     clip: [
       { icon: 'clipboard', title: 'hello@example.com', hint: 'Clip' },
       { icon: 'clipboard', title: 'Meeting notes', hint: 'Clip' },
@@ -201,7 +209,7 @@
       '*/* then *inv*',
       [['*Files*', 'files'], ['*Folders*', 'folders'], ['*Apps*', 'apps']],
       (c) => [[['/'], c.w('slash')]],
-      (c) => [{ text: '/inv', t0: c.w('slash') + 0.05, t1: c.w('inv') + 0.2, rows: R.inv }],
+      (c) => [{ text: '/inv', t0: c.w('slash') + 0.05, t1: c.w('letters'), rows: R.inv }],
       { end: 'close' },
     ),
     // Ch 4: Commands
@@ -239,7 +247,7 @@
     // 9: "Equals converts five p.m. India to Pacific, and two fifty dollars to rupees."
     bar(
       '*=* answers',
-      [['*5pm IST → PST*', 'india'], ['*250 USD → INR*', 'dollars']],
+      [['*5pm IST → PST*', 'india', 'two'], ['*250 USD → INR*', 'two']],
       (c) => [[['='], c.w('equals')]],
       (c) => [
         { text: '= 5pm ist in pst', t0: c.w('equals') + 0.05, t1: c.w('california') - 0.08, lag: 0.02, rows: R.time },
@@ -329,16 +337,16 @@
     // 15: "Alt Shift S screenshots to clipboard and folder: rectangle, window, or screen."
     {
       h: '*Alt+Shift+S* screenshot',
-      subs: [['*Rectangle*', 'box'], ['*Window*', 'window'], ['*Screen*', 'screen#2']],
+      subs: [['*Rectangle*', 'box'], ['*Window*', 'window'], ['*Screen*', 'whole']],
       act: (t, c) => {
-        const tWin = c.w('window'), tScr = c.w('screen', 2), tClip = c.w('clipboard');
-        const area = t >= tScr ? 'screen' : t >= tWin ? 'window' : 'rectangle';
+        const tWin = c.w('window'), tOr = c.w('or') - 0.05, tWhole = c.w('whole') - 0.05, tScr = c.w('screen', 2), tClip = c.w('clipboard');
+        const area = t >= tWhole ? 'screen' : t >= tWin ? 'window' : 'rectangle';
         const showToast = seg(t, tClip, tClip + 0.25) * (1 - seg(t, c.w('box') - 0.15, c.w('box')));
         return {
           keys: K(t, [[['Alt', 'Shift', 'S'], -0.2], [['Tab'], tWin - 0.05]]),
-          snip: { kind: 'shot', area, dim: 1, draw: 1, card: t >= tScr ? seg(t, tScr + 0.2, tScr + 0.45) : showToast },
+          snip: { kind: 'shot', area, dim: 1, draw: 1, card: t >= tWhole ? seg(t, tScr + 0.15, tScr + 0.35) : showToast },
           snipShow: 1,
-          cam: kf(t, [[-0.45, c.mon(960, 520, 0.95, 0.58)], [tWin - 0.1, c.mon(960, 540, 0.92, 0.58)], [tScr, c.mon(960, 540, 0.88, 0.58)]]),
+          cam: kf(t, [[-0.45, c.mon(960, 520, 0.95, 0.58)], [tWin - 0.1, c.mon(960, 540, 0.92, 0.58)], [tOr, c.mon(960, 540, 0.92, 0.58)], [tWhole + 0.15, c.mon(960, 540, 0.65, 0.575)]]),
         };
       },
     },
@@ -351,12 +359,20 @@
         const isRec = t >= tRecKey;
         const tStop = c.w('escape');
         const tRecStart = c.w('records') + 0.3;
+        if (t < -0.18) {
+          return {
+            keys: K(t, []),
+            snip: { kind: 'shot', area: 'screen', dim: 1, draw: 1, card: 1 },
+            snipShow: 1,
+            cam: c.mon(960, 540, 0.65, 0.575),
+          };
+        }
         if (!isRec) {
           return {
-            keys: K(t, [[['Alt', 'Shift', 'C'], -0.2]]),
-            snip: { kind: 'colour', dim: 1, loupe: seg(t, -0.1, 0.15), card: seg(t, c.w('hex'), c.w('hex') + 0.28) },
+            keys: K(t, [[['Alt', 'Shift', 'C'], 0.0]]),
+            snip: { kind: 'colour', dim: 1, loupe: seg(t, -0.12, 0.12), card: seg(t, c.w('hex'), c.w('hex') + 0.28) },
             snipShow: 1,
-            cam: c.mon(960, 520, 0.95, 0.58),
+            cam: kf(t, [[-0.18, c.mon(960, 540, 0.65, 0.575)], [0.18, c.mon(960, 520, 0.95, 0.58)]]),
           };
         }
         const recording = t >= tRecStart && t < tStop;
@@ -404,9 +420,9 @@
       [['*;* snippets', 'semicolon'], ['*:* emoji', 'colon'], ['*@* windows', 'atsign'], ['*?=* translate', 'questionequals']],
       (c) => [[[';'], c.w('semicolon')], [[':'], c.w('colon')], [['@'], c.w('atsign')], [['?', '='], c.w('questionequals')]],
       (c) => [
-        { text: '; sign', t0: c.w('semicolon') + 0.05, t1: c.w('snippet') - 0.12, lag: 0.02, rows: R.sign, toast: [c.w('snippet'), 'Pasted'] },
-        { text: ': rocket', t0: c.w('colon') + 0.05, t1: c.w('emoji') - 0.15, lag: 0.02, rows: R.rocket, toast: [c.w('emoji'), 'Pasted'] },
-        { text: '@ shift', t0: c.w('atsign') + 0.05, t1: c.w('window') - 0.12, lag: 0.02, rows: R.notes },
+        { text: '; sig', t0: c.w('semicolon') + 0.05, t1: c.w('semicolon') + 0.35, lag: 0.02, liveRows: true, rows: R.sign, toast: [c.w('snippet'), 'Pasted'] },
+        { text: ': party', t0: c.w('colon') + 0.05, t1: c.w('colon') + 0.45, lag: 0.02, liveRows: true, rows: R.party, toast: [c.w('emoji'), 'Pasted'] },
+        { text: '@ shift', t0: c.w('atsign') + 0.05, t1: c.w('atsign') + 0.45, lag: 0.02, liveRows: true, rows: R.notes },
         { text: '?= bonjour', t0: c.w('questionequals') + 0.05, t1: c.w('translates') - 0.18, lag: 0.02, translation: { ...TRANS_FIXTURE, at: c.w('translates') - 0.05 } },
       ],
       { ai: true, end: 'close', closeLen: 0.15 },
@@ -420,7 +436,7 @@
         return {
           keys: K(t, [[['<'], c.w('less')]]),
           bar: seq(t, [{ text: '<', t0: c.w('less') + 0.05, rows: R.clip }], { D: c.D, ai: true, clip: true, closeAt: sw - 0.1 }),
-          settings: { page: 'prefixes', open: seg(t, sw - 0.1, sw + 0.25) * (1 - seg(t, c.D - 0.25, c.D)), scroll: 780, on: flicks(t, [['clipboard', c.w('switch')]]) },
+          settings: { page: 'prefixes', open: seg(t, sw - 0.1, sw + 0.25) * (1 - seg(t, c.D - 0.25, c.D)), scroll: 350, on: flicks(t, [['clipboard', c.w('switch')]]) },
           cam: kf(t, [[-0.45, c.P.bar], [sw - 0.2, c.P.bar], [sw + 0.35, c.P.set]]),
         };
       },
@@ -434,7 +450,7 @@
       subs: [['*Dark Modern*', 'dark'], ['*Another theme*', 'another'], ['*Import VS Code*', 'bring']],
       act: (t, c) => {
         const th = themes(t, [[-99, 0], [c.w('another'), 10], [c.w('bring') + 0.2, 0]]);
-        const scr = lerp(250, 560, ease(seg(t, c.w('bring') - 0.2, c.w('bring') + 0.3)));
+        const scr = lerp(250, 500, ease(seg(t, c.w('bring') - 0.2, c.w('bring') + 0.3)));
         return {
           settings: { page: 'appearance', open: 1, selected: th.selected, scroll: scr, on: {} },
           theme: th.theme,
@@ -444,16 +460,32 @@
     },
     // 23: "Every feature is a switch. No telemetry, no account."
     {
-      h: [{ t: 'Every feature a *switch.*' }, { t: 'No *telemetry.* No *account.*', at: 'telemetry' }],
+      h: [{ t: 'Every feature a *switch.*' }, { t: '', at: 'no' }],
+      capHide: ['No telemetry.', 'No account.'],
       subs: [],
       act: (t, c) => {
-        const out = c.w('telemetry') - 0.15;
+        const startPref = -0.05;
+        const out = c.w('no') - 0.12;
+        if (t < startPref) {
+          return {
+            settings: { page: 'appearance', open: 1, selected: 0, scroll: 500, on: {} },
+            theme: { from: 0, to: 0, k: 1 },
+            cam: c.P.set,
+          };
+        }
         return {
           settings: {
             page: 'prefixes',
             open: 1 - seg(t, out - 0.15, out + 0.15),
             scroll: 0,
             on: flicks(t, [['nlfind', 0.2, 0.7], ['math', 0.5, 1.0], ['devutils', 0.8, 1.3]]),
+          },
+          titleCard: {
+            show: seg(t, out - 0.05, out + 0.15) * (1 - seg(t, c.D - 0.15, c.D)),
+            lines: [
+              { t: 'No *telemetry.*', k: seg(t, out, c.w('telemetry') + 0.15) },
+              { t: 'No *account.*', k: seg(t, c.w('account') - 0.12, c.w('account') + 0.18) },
+            ],
           },
           cam: kf(t, [[-0.45, c.P.set], [out - 0.2, c.P.set], [out + 0.4, c.P.wide]]),
         };
@@ -531,8 +563,8 @@
     bar(
       '*=* answers', [], (c) => [[['='], -0.1]],
       (c) => [
-        { text: '= 5pm ist in pst', t0: 0.02, t1: c.w('zones') - 0.1, lag: 0.02, rows: R.time },
-        { text: '= 250 usd in inr', t0: c.w('and') - 0.12, t1: c.w('currency') - 0.08, lag: 0.02, rows: R.cur },
+        { text: '= 5pm ist in pst', t0: -0.05, instant: true, rows: R.time },
+        { text: '= 250 usd in inr', t0: c.w('and') - 0.05, instant: true, rows: R.cur },
       ],
       { end: 'close', closeLen: 0.15 },
     ),

@@ -15,7 +15,7 @@ html, body { margin: 0; background: var(--f-ground); }
 /* ---------- stage ---------- */
 /* Layout presets: --f-bar-scale makes the 820 px bar fit the cut; the others place the bar, keys, headline and ident. */
 .fl-stage {
-  --f-bar-scale: 1.5; --f-bar-y: 90px; --f-keys-bottom: 40px; --f-h-fs: 110px; --f-sub-fs: 56px; --f-cap-y: 72px;
+  --f-bar-scale: 1.5; --f-bar-y: 90px; --f-keys-bottom: 112px; --f-h-fs: 110px; --f-sub-fs: 56px; --f-cap-y: 72px;
   --f-monitor-scale: 1; --f-settings-scale: 1.4; --f-ident-w: 900px; --f-ident-tag-fs: 84px;
   --w-bg: var(--f-win); --w-bar: var(--f-win-bar); --w-line: var(--f-win-line);
   --w-ink: var(--f-win-ink); --w-muted: var(--f-win-muted); --w-surface: var(--f-win-surface);
@@ -258,6 +258,7 @@ html, body { margin: 0; background: var(--f-ground); }
 .fl-snip-scrim > div { position: absolute; background: color-mix(in oklab, var(--l-bg) var(--snip-scrim), transparent); }
 .fl-snip-hint { position: absolute; top: var(--l-sp-8); left: 50%; transform: translateX(-50%); max-width: calc(100% - var(--l-sp-11)); margin: 0; padding: var(--l-sp-3) var(--l-sp-8); background: var(--l-panel); border: var(--l-border); border-radius: var(--l-r-pill); color: var(--l-muted); font-size: var(--l-fs-caption); line-height: var(--l-lh-caption); text-align: center; text-wrap: balance; }
 .fl-snip-frame { position: absolute; box-sizing: border-box; outline: 1.5px solid var(--l-accent); box-shadow: 0 0 0 1px color-mix(in oklab, var(--l-bg) 60%, transparent); }
+.fl-snip-frame.screen { outline: none; border: 4px solid var(--l-accent); box-shadow: inset 0 0 0 2px var(--l-accent-text), inset 0 0 60px color-mix(in oklab, var(--l-accent) 18%, transparent); }
 .fl-snip-frame.rec { outline: 4px solid var(--f-rec-dot); box-shadow: 0 0 0 2px color-mix(in oklab, var(--l-bg) 75%, transparent), 0 0 28px color-mix(in oklab, var(--f-rec-ring) 45%, transparent); }
 .fl-snip-rec-badge { position: absolute; display: inline-flex; align-items: center; gap: var(--l-sp-5); padding: var(--l-sp-4) var(--l-sp-8); background: var(--l-panel); border: 2px solid var(--f-rec-dot); border-radius: var(--l-r-pill); color: var(--f-ink); font: 600 28px / 1 var(--l-mono); letter-spacing: 0.04em; box-shadow: var(--l-shadow-overlay); white-space: nowrap; }
 .fl-snip-rec-dot { flex: none; width: 14px; height: 14px; border-radius: var(--l-r-pill); background: var(--f-rec-dot); }
@@ -382,7 +383,14 @@ html, body { margin: 0; background: var(--f-ground); }
 .fl-tp-cur { color: var(--l-ok); }
 
 /* ---------- captions (film-only): the headline, one accent keyword, and the sub-lines ---------- */
-.fl-cap { left: var(--l-sp-12); right: var(--l-sp-12); top: var(--f-cap-y); display: flex; flex-direction: column; align-items: center; gap: var(--l-sp-10); text-align: center; }
+.fl-cap {
+  left: 0; right: 0; margin: 0 auto; top: calc(var(--f-cap-y) - var(--l-sp-5));
+  width: fit-content; max-width: calc(100% - var(--l-sp-12) * 2); box-sizing: border-box;
+  padding: var(--l-sp-5) var(--l-sp-10); border-radius: var(--l-r-card);
+  display: flex; flex-direction: column; align-items: center; gap: var(--f-cap-gap, var(--l-sp-10)); text-align: center;
+  background: color-mix(in oklab, var(--l-panel) var(--f-cap-bg-p, 0%), transparent);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--l-line) var(--f-cap-line-p, 0%), transparent), 0 16px 40px color-mix(in oklab, var(--f-ground) var(--f-cap-sh-p, 0%), transparent);
+}
 .fl-h { margin: 0; font: 600 var(--f-h-fs) / 1.05 var(--l-prose); letter-spacing: -0.02em; color: var(--f-ink); text-wrap: balance; }
 .fl-h-line { display: block; }
 .fl-h b, .fl-sub b { font-weight: inherit; color: var(--l-accent-text); }
@@ -397,3 +405,14 @@ html, body { margin: 0; background: var(--f-ground); }
 .fl-ident-a { fill: var(--f-mark-accent); }
 .fl-ident-tag { font: 600 var(--f-ident-tag-fs) / 1.1 var(--l-prose); letter-spacing: -0.02em; color: var(--f-ink); }
 .fl-ident-tag b { font-weight: inherit; color: var(--f-mark-accent); }
+
+/* ---------- centered title card (film-only) ---------- */
+.fl-tcard {
+  left: 50%; top: 50%; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: var(--l-sp-6);
+  padding: var(--l-sp-12) calc(var(--l-sp-12) * 1.4); border-radius: var(--l-r-card);
+  background: color-mix(in oklab, var(--l-panel) 94%, transparent); border: var(--l-border);
+  box-shadow: var(--f-shadow-bar); text-align: center; pointer-events: none;
+}
+.fl-tcard-line { margin: 0; font: 600 var(--f-h-fs) / 1.05 var(--l-prose); letter-spacing: -0.02em; color: var(--f-ink); white-space: nowrap; }
+.fl-tcard-line b { font-weight: inherit; color: var(--l-accent-text); }

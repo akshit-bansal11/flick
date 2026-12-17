@@ -204,9 +204,10 @@
       const showFrame = base && r.w > 0 && r.h > 0 && (dim > 0 || rec > 0);
       frame.style.visibility = showFrame ? 'visible' : 'hidden';
       frame.classList.toggle('rec', rec > 0);
+      frame.classList.toggle('screen', area === 'screen' && rec === 0);
       if (showFrame) {
         Object.assign(frame.style, box(r.x, r.y, r.w, r.h));
-        frame.style.opacity = String(rec > 0 ? rec : dim * (1 - clamp(card * 3)));
+        frame.style.opacity = String(rec > 0 ? rec : (area === 'screen' ? dim : dim * (1 - clamp(card * 3))));
         frame.querySelectorAll('.fl-snip-handle').forEach((hd) => { hd.style.visibility = rec > 0 || area !== 'rectangle' ? 'hidden' : 'visible'; });
         sizeEl.style.visibility = rec > 0 ? 'hidden' : 'visible';
         sizeEl.textContent = `${Math.round(r.w)} × ${Math.round(r.h)}`;
@@ -247,16 +248,25 @@
         const cw = isToast ? c.offsetWidth : (c.classList.contains('ai') ? AI_CARD_W : CARD_W);
         const ch = c.offsetHeight;
         const below = sel.y + sel.h + CARD_GAP;
-        const x = isToast
-          ? (kind === 'shot' && area === 'screen' ? Math.round((SCREEN.w - cw) / 2) : clamp(sel.x, DOC.x + DOC.pad, DOC.x + DOC.w - cw - DOC.pad))
-          : Math.max(Math.min(sel.x, SCREEN.w - cw), 0);
-        const y = isToast ? 680 : (area === 'screen' ? Math.round(SCREEN.h - ch - 64) : (below + ch <= SCREEN.h ? below : Math.max(sel.y - ch - CARD_GAP, 0)));
         const k = ease(card);
-        const sx = Math.max(0.1, sel.w / Math.max(cw, 1)), sy = Math.max(0.1, sel.h / Math.max(ch, 1));
-        c.style.left = x + 'px';
-        c.style.top = y + 'px';
-        c.style.opacity = String(clamp(card * 3));
-        c.style.transform = `translate(${(sel.x - x) * (1 - k)}px, ${(sel.y - y) * (1 - k)}px) scale(${lerp(sx, 1, k)}, ${lerp(sy, 1, k)})`;
+        if (isToast) {
+          // System toast: always bottom-right below the document window, never over document text.
+          const y = Math.min(SCREEN.h - ch - 56, DOC.y + DOC.h + 16);
+          c.style.left = 'auto';
+          c.style.right = '40px';
+          c.style.top = y + 'px';
+          c.style.opacity = String(clamp(card * 3));
+          c.style.transform = `translateY(${((1 - k) * 16).toFixed(1)}px)`;
+        } else {
+          const x = Math.max(Math.min(sel.x, SCREEN.w - cw), 0);
+          const y = area === 'screen' ? Math.round(SCREEN.h - ch - 64) : (below + ch <= SCREEN.h ? below : Math.max(sel.y - ch - CARD_GAP, 0));
+          const sx = Math.max(0.1, sel.w / Math.max(cw, 1)), sy = Math.max(0.1, sel.h / Math.max(ch, 1));
+          c.style.right = '';
+          c.style.left = x + 'px';
+          c.style.top = y + 'px';
+          c.style.opacity = String(clamp(card * 3));
+          c.style.transform = `translate(${(sel.x - x) * (1 - k)}px, ${(sel.y - y) * (1 - k)}px) scale(${lerp(sx, 1, k)}, ${lerp(sy, 1, k)})`;
+        }
       }
     }
     set({});
