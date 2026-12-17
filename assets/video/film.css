@@ -388,8 +388,11 @@ html, body { margin: 0; background: var(--f-ground); }
   width: fit-content; max-width: calc(100% - var(--l-sp-12) * 2); box-sizing: border-box;
   padding: var(--l-sp-5) var(--l-sp-10); border-radius: var(--l-r-card);
   display: flex; flex-direction: column; align-items: center; gap: var(--f-cap-gap, var(--l-sp-10)); text-align: center;
-  background: color-mix(in oklab, var(--l-panel) var(--f-cap-bg-p, 0%), transparent);
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--l-line) var(--f-cap-line-p, 0%), transparent), 0 16px 40px color-mix(in oklab, var(--f-ground) var(--f-cap-sh-p, 0%), transparent);
+}
+/* On the light desktop the titles get a dark glow, on the text itself, so a hidden title leaves nothing behind. */
+.fl-cap .fl-h, .fl-cap .fl-sub {
+  text-shadow: 0 0 3px color-mix(in oklab, var(--f-ground) var(--f-cap-bg-p, 0%), transparent),
+    0 2px 28px color-mix(in oklab, var(--f-ground) var(--f-cap-bg-p, 0%), transparent);
 }
 .fl-h { margin: 0; font: 600 var(--f-h-fs) / 1.05 var(--l-prose); letter-spacing: -0.02em; color: var(--f-ink); text-wrap: balance; }
 .fl-h-line { display: block; }

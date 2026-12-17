@@ -103,8 +103,6 @@
     winVeil.style.opacity = (0.08 + 0.92 * desk).toFixed(3);
     const lightK = clamp((1 - desk) * 1.25);
     stage.style.setProperty('--f-cap-bg-p', `${(lightK * 92).toFixed(1)}%`);
-    stage.style.setProperty('--f-cap-line-p', `${(lightK * 100).toFixed(1)}%`);
-    stage.style.setProperty('--f-cap-sh-p', `${(lightK * 45).toFixed(1)}%`);
     let ground = FL.TOK['--f-ground'], deskC = FL.TOK['--f-desk'];
     if (a.theme) {
       const m = `color-mix(in oklab, ${bgOf(a.theme.to)} ${(a.theme.k * 100).toFixed(1)}%, ${bgOf(a.theme.from)})`;
