@@ -1,14 +1,13 @@
-"""CI only: the narration for each script in scripts/, one edge-tts take per script.
+"""CI only: the narration for each script in scripts/, one Kokoro take per script (voice af_bella, owner's pick).
 
 For every script id given (all of scripts/*.json when none are) it writes out/<id>/voice.mp3, out/<id>/timing.json,
 out/<id>/timing.js (the same data as `window.TIMING`, which the composition loads with a plain <script>) and
-out/<id>/<id>.en.vtt. Needs `pip install edge-tts` and ffmpeg.
+out/<id>/<id>.en.vtt. Needs `pip install kokoro soundfile` (torch on CPU), espeak-ng and ffmpeg.
 
 The take is cut apart midway through the silence after each line and laid out again with set pauses, so the
 pacing is ours while every word stays as it was spoken. Silence is only ever inserted; nothing is re-synthesised.
 Every word keeps its own timing, shifted with its line, which is what the captions and the headline reveals key off.
 """
-import asyncio
 import json
 import math
 import pathlib
@@ -16,12 +15,14 @@ import re
 import subprocess
 import sys
 
-import edge_tts
-from edge_tts.exceptions import NoAudioReceived
+import numpy as np
+import soundfile as sf
+from kokoro import KPipeline
 
 HERE = pathlib.Path(__file__).parent
-VOICE = "en-US-AndrewMultilingualNeural"
-RATE = "+4%"  # a touch brisker than the default
+VOICE = "af_bella"
+SPEED = 1.0  # natural pace; the sped-up edge take sounded rushed
+SR = 24000  # Kokoro's sample rate
 LEAD = 0.5  # silence before the first word
 GAP = 0.35  # between two lines of one chapter
 CHAPTER_GAP = 0.85  # between chapters, where the picture changes the most
@@ -36,24 +37,19 @@ def letters(s):
     return re.sub(r"[^a-z0-9]", "", s.lower())
 
 
-async def take(text):
-    # The service now and then answers with no audio at all; the same request usually succeeds a little later.
-    for attempt in range(1, 5):
-        mp3 = bytearray()
-        words = []
-        comm = edge_tts.Communicate(text, VOICE, rate=RATE, boundary="WordBoundary")
-        try:
-            async for chunk in comm.stream():
-                if chunk["type"] == "audio":
-                    mp3 += chunk["data"]
-                elif chunk["type"] == "WordBoundary":
-                    words.append((chunk["text"], chunk["offset"] / 1e7, (chunk["offset"] + chunk["duration"]) / 1e7))
-            return bytes(mp3), words
-        except NoAudioReceived:
-            if attempt == 4:
-                raise
-            print(f"voice: no audio on attempt {attempt}, retrying")
-            await asyncio.sleep(10 * attempt)
+def take(text):
+    """The whole script in one take: (samples, [(word, start, end)]). Kokoro times tokens within each chunk it
+    speaks, so each chunk's times shift by the audio before it. Tokens with no letters (punctuation) are dropped."""
+    pipe = KPipeline(lang_code=VOICE[0])  # a = American, b = British
+    chunks, words, at = [], [], 0.0
+    for result in pipe(text, voice=VOICE, speed=SPEED):
+        audio = np.asarray(result.audio, dtype=np.float32)
+        for tok in result.tokens:
+            if letters(tok.text) and tok.start_ts is not None and tok.end_ts is not None:
+                words.append((tok.text, at + tok.start_ts, at + tok.end_ts))
+        chunks.append(audio)
+        at += len(audio) / SR
+    return np.concatenate(chunks), words
 
 
 def say(text):
@@ -126,8 +122,8 @@ def build(sid):
     flat = [(ci, text) for ci, ch in enumerate(script["chapters"]) for text in ch["lines"]]
     texts = [t for _, t in flat]
     spoken_texts = [say(t) for t in texts]
-    audio, words = asyncio.run(take(" ".join(spoken_texts)))
-    (out / "take.mp3").write_bytes(audio)
+    audio, words = take(" ".join(spoken_texts))
+    sf.write(out / "take.wav", audio, SR)
     spoken = split(spoken_texts, words)
     starts = [s[0][1] for s in spoken]
     ends = [s[-1][2] for s in spoken]
@@ -181,11 +177,11 @@ def build(sid):
         filters, order, at, lines, chapters = lay(holds, fit.get("gap", line_gap))
     graph = ";".join(filters) + ";" + "".join(order) + f"concat=n={2 * len(flat)}:v=0:a=1,loudnorm=I=-16:TP=-1.5:LRA=11[out]"
     subprocess.run(
-        ["ffmpeg", "-y", "-loglevel", "error", "-i", str(out / "take.mp3"), "-filter_complex", graph,
+        ["ffmpeg", "-y", "-loglevel", "error", "-i", str(out / "take.wav"), "-filter_complex", graph,
          "-map", "[out]", "-ar", "24000", "-ac", "1", "-b:a", "128k", str(out / "voice.mp3")],
         check=True,
     )
-    (out / "take.mp3").unlink()
+    (out / "take.wav").unlink()
     # The poster is the middle of the script's "poster_line" (from 1), or else of its last line (the end card).
     chosen = lines[script.get("poster_line", len(lines)) - 1]
     poster = (chosen["start"] + chosen["end"]) / 2

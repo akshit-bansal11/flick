@@ -5,7 +5,7 @@ None of it is made on the laptop.
 
 ## Voice
 
-- edge-tts, voice `en-US-AndrewMultilingualNeural` (the Edgepad film's voice), `RATE = "+4%"`, one take per script
+- Kokoro (open source, runs on the CI runner's CPU), voice `af_bella`, `SPEED = 1.0`, one take per script; chosen by the owner by ear on 2026-12-17 over the edge-tts voices
   (`demo`, `reel`) from `voice.py`.
 - `SPOKEN` is empty: "flicksearch dot app" is written the way it is said, so the captions and the voice agree.
 - Pauses are widened only in silence (voice.py's cut-and-lay-out). Chapters start on a beat of the bed (120 bpm).
