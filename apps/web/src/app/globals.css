@@ -205,7 +205,8 @@ kbd {
     grid-template-columns: 2fr 3fr;
   }
 }
-.stack > * + * {
+/* :not() outranks the margin resets on .shot, .keys and the lists further down. */
+.stack > :not(:first-child) {
   margin-top: var(--l-sp-10);
 }
 
