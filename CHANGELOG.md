@@ -4,32 +4,7 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
-### Fixed
-
-- Linux: a recording that fails to start for any reason now says so and lets the next snip open, a failed Copy result keeps the AI answer on screen and reports the copy failure separately, Esc closes a snip opened during a recording before it stops the recording, and the AI result cards are announced to screen readers.
-- Linux: the bar shown once when no global hotkey exists no longer hides again at once, opens on the monitor under the pointer on X11, and a launch that cannot make its socket now says so; the update timer stops while update checks are off, a failed check retries instead of waiting a day, and an unreadable colour-scheme portal keeps the current theme.
-- macOS: the tray menu now reads out in VoiceOver, shows the launcher hotkey you set instead of the one from launch, and the app bundle carries the Automation prompt text for Restart, Shut down, Sign out and Empty Trash.
-- macOS: a recording that cannot start no longer leaves an empty file, and says what to do when there is no screen, no window or the microphone is off.
-- macOS: a screenshot that cannot be saved says why in plain words, and screenshot messages are read out by VoiceOver.
-- macOS: a video the first AI provider cannot take now goes to the next provider.
-- macOS: Lock now locks the Mac (Ctrl+Cmd+Q) instead of only sleeping the display. Without the Accessibility permission it still sleeps the display and says the Mac is not locked and how to allow it.
-- macOS: a screenshot that cannot be saved says why and that it is still on the clipboard; a recording that cannot be saved no longer says "screenshot".
-- macOS: a screenshot copy that fails says so and no longer leaves the clipboard empty, and screenshots no longer land in clipboard history.
-- macOS: VoiceOver reads the AI answer or error on the snip card, and Open on a capture folder that cannot be made shows the reason.
-- Natural-language Find no longer opens a file on an AI model's say-so; the candidates are shown instead.
-- Ports: ending a process now checks the process still has the listed name, so a reused process id cannot end an unrelated program.
-- Ask: a reply that stalls mid-stream now times out after 30 seconds instead of hanging.
-- Changing a provider's port (not only its host) now removes the stored key.
-- Frecency, clipboard history and other local data are no longer wiped when an older Flick opens a store written by a newer one; Flick now refuses to open it instead.
-- A failed write-behind commit to the local store no longer stops all later writes from being saved.
-- Launcher: clicking an attachment button, a link in an answer, the AI providers button or the migration Dismiss no longer takes focus from the input.
-- Launcher: the Copied flag no longer fires after the launcher closes.
-- Tray menu: a failed action now closes the menu instead of leaving it open.
-- Tour: a failed theme save now shows an error.
-- First-run: global hotkeys no longer fire while the launcher shortcut is being captured.
-- Settings opened from the tray now restores the window if it was minimised.
-
-## [1.0.0] - 2026-12-14
+## [1.0.0] - 2026-12-17
 
 Flick 1.0.0 is the first release of the remake, for Windows, Mac and Linux, and the first from this repository. It replaces every earlier 1.0.0 build (2026-10-27, 2026-12-04 and 2026-12-06) and folds the separate app Snipslate into Flick as Snip. The version number is the same, so installs of an earlier 1.0.0 do not update to this one. Install it fresh.
 
@@ -92,6 +67,28 @@ Flick 1.0.0 is the first release of the remake, for Windows, Mac and Linux, and 
 
 ### Fixed
 
+- Linux: a recording that fails to start for any reason now says so and lets the next snip open, a failed Copy result keeps the AI answer on screen and reports the copy failure separately, Esc closes a snip opened during a recording before it stops the recording, and the AI result cards are announced to screen readers.
+- Linux: the bar shown once when no global hotkey exists no longer hides again at once, opens on the monitor under the pointer on X11, and a launch that cannot make its socket now says so; the update timer stops while update checks are off, a failed check retries instead of waiting a day, and an unreadable colour-scheme portal keeps the current theme.
+- macOS: the tray menu now reads out in VoiceOver, shows the launcher hotkey you set instead of the one from launch, and the app bundle carries the Automation prompt text for Restart, Shut down, Sign out and Empty Trash.
+- macOS: a recording that cannot start no longer leaves an empty file, and says what to do when there is no screen, no window or the microphone is off.
+- macOS: a screenshot that cannot be saved says why in plain words, and screenshot messages are read out by VoiceOver.
+- macOS: a video the first AI provider cannot take now goes to the next provider.
+- macOS: Lock now locks the Mac (Ctrl+Cmd+Q) instead of only sleeping the display. Without the Accessibility permission it still sleeps the display and says the Mac is not locked and how to allow it.
+- macOS: a screenshot that cannot be saved says why and that it is still on the clipboard; a recording that cannot be saved no longer says "screenshot".
+- macOS: a screenshot copy that fails says so and no longer leaves the clipboard empty, and screenshots no longer land in clipboard history.
+- macOS: VoiceOver reads the AI answer or error on the snip card, and Open on a capture folder that cannot be made shows the reason.
+- Natural-language Find no longer opens a file on an AI model's say-so; the candidates are shown instead.
+- Ports: ending a process now checks the process still has the listed name, so a reused process id cannot end an unrelated program.
+- Ask: a reply that stalls mid-stream now times out after 30 seconds instead of hanging.
+- Changing a provider's port (not only its host) now removes the stored key.
+- Frecency, clipboard history and other local data are no longer wiped when an older Flick opens a store written by a newer one; Flick now refuses to open it instead.
+- A failed write-behind commit to the local store no longer stops all later writes from being saved.
+- Launcher: clicking an attachment button, a link in an answer, the AI providers button or the migration Dismiss no longer takes focus from the input.
+- Launcher: the Copied flag no longer fires after the launcher closes.
+- Tray menu: a failed action now closes the menu instead of leaving it open.
+- Tour: a failed theme save now shows an error.
+- First-run: global hotkeys no longer fire while the launcher shortcut is being captured.
+- Settings opened from the tray now restores the window if it was minimised.
 - Ask: a link in an answer shows the site it opens, such as "docs (example.com)". The site was only in a tooltip that needed a mouse hover, while the answer writes the link text.
 - Settings: keys, hosts, paths, model ids and names are no longer spell-checked or corrected as you type. Windows underlined them in red, and on a Mac automatic correction or smart quotes could change a URL or a model id. Snippet text is still spell-checked.
 - Settings: removing a webhook, or an Integrations or Decision engine key, asks Confirm remove or Keep first. One press deleted the stored URL or key.
