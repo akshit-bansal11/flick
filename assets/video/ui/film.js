@@ -61,8 +61,8 @@
   // Camera presets per layout, and a camera on the Snip monitor: mon(mx, my, s, fy) puts monitor pixel (mx, my) at the stage's
   // (centre, fy of the height) at zoom s (landscape; portrait is below).
   const P = TALL
-    ? { bar: { s: 1, x: 0, y: 0 }, wide: { s: 0.8, x: 0, y: 60 }, set: { s: 0.9, x: 0, y: 60 } }
-    : { bar: { s: 0.84, x: 0, y: 150 }, wide: { s: 0.6, x: 0, y: 170 }, set: { s: 0.6, x: 0, y: 215 } };
+    ? { bar: { s: 1, x: 0, y: 0 }, wide: { s: 0.8, x: 0, y: 60 }, set: { s: 1, x: 0, y: 20 } }
+    : { bar: { s: 0.84, x: 0, y: 150 }, wide: { s: 0.6, x: 0, y: 170 }, set: { s: 0.8, x: 0, y: 96 } };
   // Portrait keeps the whole monitor in the 1080-wide frame and its top edge (the Snip hint and mode strip) below the headline and
   // sub-lines: a fixed top (MON_TOP), the monitor centred, and zoom 1 (all of it) or 1.2 (the box and card), never more.
   const MON_TOP = LAYOUT === '916' ? 800 : 580;
@@ -159,37 +159,67 @@
     let cur = null;
     BEATS.forEach((b, i) => {
       const line = LINES[i], S = line.start, c = ctxs[i];
+      const wordAt = (ref) => {
+        const [name, num] = String(ref).split('#');
+        return c.w(name, num ? +num : 1);
+      };
       const step = Math.min(0.26, Math.max(0.12, (0.5 * (line.end - S)) / 4));
+      let stageT0 = [];
       if (b.h === '') cur = null;
       else if (b.h !== 'keep') {
         const cap = el('div', 'fl-cap');
         const stack = cap.appendChild(el('div', '', { display: 'grid', justifyItems: 'center' }));
         const subs = cap.appendChild(el('div', 'fl-subs', TALL ? {} : { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: '12px 44px' }));
         stage.append(cap);
-        cur = { cap, subs, start: S - 0.05 };
+        cur = { cap, subs, start: S - 0.05, end: line.end };
         groups.push(cur);
         const stages = Array.isArray(b.h) ? b.h : [{ t: b.h }];
-        stages.forEach((sg, si) => {
-          const h = parse(sg.t, 'h1', 'fl-h');
+        const parsed = stages.map((sg) => ({ sg, h: parse(sg.t, 'h1', 'fl-h') }));
+        stageT0 = parsed.map(({ sg, h }) => (sg.at ? Math.max(S - 0.05, S + wordAt(sg.at) - (h.ws.length - 1) * step) : S - 0.05));
+        parsed.forEach(({ h }, si) => {
           h.el.style.gridArea = '1 / 1';
           stack.append(h.el);
-          const t0 = sg.at ? Math.max(S - 0.05, S + c.w(sg.at) - (h.ws.length - 1) * step) : S - 0.05;
+          const t0 = stageT0[si];
           h.ws.forEach((s, j) => tl.fromTo(s, { opacity: 0, y: 26, filter: 'blur(14px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.5, ease: 'power3.out' }, t0 + j * step));
-          const next = stages[si + 1];
-          if (next && next.at) tl.fromTo(h.el, { opacity: 1 }, { opacity: 0, duration: 0.2, ease: 'power1.in' }, Math.max(t0, S + c.w(next.at) - (next.t.split(' ').length - 1) * step - 0.25));
+          if (si + 1 < parsed.length) {
+            const outEnd = stageT0[si + 1] - 0.06;
+            const outStart = Math.max(t0 + 0.02, outEnd - 0.18);
+            const dur = Math.max(0.01, outEnd - outStart);
+            tl.fromTo(h.el, { opacity: 1 }, { opacity: 0, duration: dur, ease: 'power1.in', immediateRender: false }, outStart);
+            tl.set(h.el, { opacity: 0, visibility: 'hidden' }, outEnd);
+          }
         });
+      } else if (cur) {
+        cur.end = line.end;
       }
       if (cur) {
-        b.subs.forEach(([text, word]) => {
+        b.subs.forEach(([text, word, until]) => {
           const sub = parse(text, 'div', 'fl-sub');
           cur.subs.append(sub.el);
-          tl.fromTo(sub.el, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, S + c.w(word) - 0.05);
+          const inAt = S + wordAt(word) - 0.05;
+          const outEnd = until
+            ? (String(until).startsWith('stage:') ? stageT0[+String(until).slice(6)] - 0.06 : S + wordAt(until) - 0.06)
+            : null;
+          const inDur = outEnd != null ? Math.min(0.35, Math.max(0.05, outEnd - inAt - 0.06)) : 0.35;
+          tl.fromTo(sub.el, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: inDur, ease: 'power3.out' }, inAt);
+          if (outEnd != null) {
+            const outStart = Math.max(inAt + 0.02, outEnd - 0.16);
+            const dur = Math.max(0.01, outEnd - outStart);
+            tl.fromTo(sub.el, { opacity: 1 }, { opacity: 0, duration: dur, ease: 'power1.in', immediateRender: false }, outStart);
+            tl.set(sub.el, { opacity: 0, display: 'none' }, outEnd);
+          }
         });
       }
     });
-    // A group fades and lifts 24 px as the next one comes in; the last one stays to the end.
+    // Each group fades out completely before the next comes in (and after its last line ends); the last stays to the end.
     groups.forEach((g, i) => {
-      if (i + 1 < groups.length) tl.fromTo(g.cap, { opacity: 1, y: 0 }, { opacity: 0, y: -24, duration: 0.3, ease: 'power2.in' }, groups[i + 1].start - 0.1);
+      if (i + 1 < groups.length) {
+        const outEnd = Math.min(groups[i + 1].start - 0.06, g.end + 0.05);
+        const outStart = Math.max(g.start + 0.05, outEnd - 0.2);
+        const dur = Math.max(0.01, outEnd - outStart);
+        tl.fromTo(g.cap, { opacity: 1, y: 0 }, { opacity: 0, y: -24, duration: dur, ease: 'power2.in', immediateRender: false }, outStart);
+        tl.set(g.cap, { opacity: 0, visibility: 'hidden' }, outEnd);
+      }
     });
     buildChips();
     buildCaptions(tl);
@@ -209,7 +239,8 @@
   const widthOf = (text) => { measure.font = `600 ${CAP.size}px "IBM Plex Sans"`; return measure.measureText(text).width; };
   function buildCaptions(tl) {
     const INK = FL.TOK['--f-ink'], ACC = FL.TOK['--l-accent-text'], MUTE = FL.TOK['--l-muted'];
-    LINES.forEach((line, li) => {
+    const all = [];
+    LINES.forEach((line) => {
       const chunks = [];
       let run = [];
       line.words.forEach((w, i) => {
@@ -218,23 +249,31 @@
         if (left === 0 || run.length >= 4 || (/[.,?!:]$/.test(w[0]) && run.length >= 2 && left !== 1)) { chunks.push(run); run = []; }
       });
       if (chunks.length > 1 && chunks[chunks.length - 1].length === 1 && chunks[chunks.length - 2].length < 4) chunks[chunks.length - 2].push(...chunks.pop());
-      chunks.forEach((c, ci) => {
-        const width = widthOf(c.map((w) => w[0]).join(' ')) + 64;
-        const pill = stage.appendChild(FL.h('div', { style: {
-          left: `${(SW - width) / 2}px`, top: `${CAP.cy - CAP.size * 0.75}px`, width: `${width}px`, height: `${CAP.size * 1.5}px`, lineHeight: `${CAP.size * 1.5}px`,
-          boxSizing: 'border-box', border: 'var(--l-border)', background: 'var(--l-panel)', borderRadius: '999px', textAlign: 'center', whiteSpace: 'nowrap',
-          font: `600 ${CAP.size}px/${CAP.size * 1.5}px var(--l-prose)`, color: MUTE, opacity: '0' } }));
-        const spans = c.map((w, i) => { const s = FL.h('span', { text: w[0] }); pill.append(s); if (i < c.length - 1) pill.append(' '); return s; });
-        const start = c[0][1];
-        const nextStart = ci + 1 < chunks.length ? chunks[ci + 1][0][1] : li + 1 < LINES.length ? LINES[li + 1].start : DUR;
-        const end = Math.min(nextStart - 0.03, c[c.length - 1][2] + 0.45);
-        tl.fromTo(pill, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.16, ease: 'power2.out' }, Math.max(0, start - 0.1));
-        tl.to(pill, { opacity: 0, duration: 0.12, ease: 'power1.in' }, Math.max(start, end - 0.12));
-        spans.forEach((s, i) => {
-          tl.set(s, { color: ACC }, c[i][1]);
-          if (i + 1 < spans.length) tl.set(s, { color: INK }, c[i + 1][1]);
-          else tl.set(s, { color: INK }, c[i][2]);
-        });
+      all.push(...chunks);
+    });
+    all.forEach((c, ci) => {
+      const width = widthOf(c.map((w) => w[0]).join(' ')) + 64;
+      const pill = stage.appendChild(FL.h('div', { style: {
+        left: `${(SW - width) / 2}px`, top: `${CAP.cy - CAP.size * 0.75}px`, width: `${width}px`, height: `${CAP.size * 1.5}px`, lineHeight: `${CAP.size * 1.5}px`,
+        boxSizing: 'border-box', border: 'var(--l-border)', background: 'var(--l-panel)', borderRadius: '999px', textAlign: 'center', whiteSpace: 'nowrap',
+        font: `600 ${CAP.size}px/${CAP.size * 1.5}px var(--l-prose)`, color: MUTE, opacity: '0', visibility: 'hidden' } }));
+      const spans = c.map((w, i) => { const s = FL.h('span', { text: w[0] }); pill.append(s); if (i < c.length - 1) pill.append(' '); return s; });
+      const start = c[0][1];
+      const nextStart = ci + 1 < all.length ? all[ci + 1][0][1] : DUR;
+      const inAt = Math.max(0, start - 0.02);
+      const nextInAt = ci + 1 < all.length ? Math.max(0, nextStart - 0.02) : DUR;
+      const outEnd = Math.max(inAt, Math.min(nextInAt - 0.01, c[c.length - 1][2] + 0.4));
+      const span = Math.max(0, outEnd - inAt);
+      const fi = Math.min(0.08, span * 0.25);
+      const fo = Math.min(0.08, span * 0.25);
+      const outStart = Math.max(inAt + fi, outEnd - fo);
+      tl.fromTo(pill, { opacity: 0, y: 8, visibility: 'visible' }, { opacity: 1, y: 0, duration: Math.max(0.01, fi), ease: 'power2.out', immediateRender: false }, inAt);
+      tl.fromTo(pill, { opacity: 1 }, { opacity: 0, duration: Math.max(0.01, fo), ease: 'power1.in', immediateRender: false }, outStart);
+      tl.set(pill, { opacity: 0, visibility: 'hidden' }, outEnd);
+      spans.forEach((s, i) => {
+        tl.set(s, { color: ACC }, c[i][1]);
+        if (i + 1 < spans.length) tl.set(s, { color: INK }, c[i + 1][1]);
+        else tl.set(s, { color: INK }, c[i][2]);
       });
     });
   }

@@ -11,7 +11,7 @@
   const SP = 0.085; // seconds per typed character
 
   // ---- typing helpers ----
-  const rate = (len, t0, t1) => (t1 == null ? SP : clamp((t1 - t0) / Math.max(len - 1, 1), 0.03, SP));
+  const rate = (len, t0, t1) => (t1 == null ? SP : clamp((t1 - t0) / Math.max(len - 1, 1), 0.015, SP));
   const nTyped = (txt, t, t0, t1) => clamp(Math.floor((t - t0) / rate(txt.length, t0, t1)) + 1, 0, txt.length);
   const endOf = (txt, t0, t1) => t0 + (txt.length - 1) * rate(txt.length, t0, t1);
   const prefixOf = (q) => MODES.reduce((best, m) => (q.startsWith(m.prefix) && m.prefix.length > best.length ? m.prefix : best), '');
@@ -116,7 +116,7 @@
     port: [cmd('Port 3000', 'Show what is using port 3000')],
     lock: [cmd('Lock', 'Lock this PC')],
     time: [{ icon: 'calc', title: '3:30 am', subtitle: '5pm IST in PST', hint: 'Result' }],
-    cur: [{ icon: 'calc', title: '250 USD to INR', subtitle: 'Converted at the live rate', hint: 'Result' }],
+    cur: [{ icon: 'calc', title: '₹20,812.50', subtitle: '250 USD to INR · live rate', hint: 'Result' }],
     sign: [{ icon: 'snippet', title: 'Sign-off', subtitle: 'Thanks, and talk soon.', hint: 'Snippet' }],
     rocket: [{ icon: 'emoji', title: 'rocket', subtitle: 'Symbol', hint: 'Symbol' }],
     notes: [{ icon: 'window', title: 'Shift notes', subtitle: 'Alder Notes', hint: 'Window' }],
@@ -156,7 +156,7 @@
     h, subs,
     act: (t, c) => ({
       keys: K(t, keys(c)),
-      bar: seq(t, steps(c), { D: c.D, end: o.end, closeAt: o.closeAt && o.closeAt(c), ai: o.ai, clip: o.clip }),
+      bar: seq(t, steps(c), { D: c.D, end: o.end, closeLen: o.closeLen, closeAt: o.closeAt && o.closeAt(c), ai: o.ai, clip: o.clip }),
       cam: o.cam ? o.cam(t, c) : push(c.P.bar, t, c),
       ...(o.extra ? o.extra(t, c) : {}),
     }),
@@ -224,10 +224,10 @@
         return {
           keys: K(t, [[['>'], c.w('greater')], [['Enter'], flip - 0.05]]),
           bar: seq(t, [
-            { text: '> dark mode on', t0: c.w('greater') + 0.1, t1: c.w('on') + 0.15, rows: R.dark, toast: [flip, 'Dark mode on'] },
-            { text: '> port 3000', t0: c.w('check') - 0.05, t1: c.w('port') + 0.2, rows: R.port },
-            { text: '> lock', t0: c.w('lock') - 0.25, t1: c.w('lock') + 0.1, rows: R.lock },
-          ], { D: c.D, end: 'close' }),
+            { text: '> dark mode on', t0: c.w('greater') + 0.05, t1: c.w('mode') + 0.1, lag: 0.02, rows: R.dark, toast: [flip, 'Dark mode on'] },
+            { text: '> port 3000', t0: c.w('check') - 0.15, t1: c.w('port') - 0.1, lag: 0.02, rows: R.port },
+            { text: '> lock', t0: c.w('lock') - 0.26, t1: c.w('lock') - 0.08, lag: 0.02, rows: R.lock },
+          ], { D: c.D, end: 'close', closeLen: 0.15 }),
           desk: ease(seg(t, flip, flip + 0.45)),
           cam: kf(t, [[-0.45, c.P.bar], [flip - 0.1, c.P.bar], [flip + 0.5, c.P.wide], [c.w('check') - 0.2, c.P.wide], [c.w('check') + 0.35, c.P.bar]]),
         };
@@ -242,10 +242,10 @@
       [['*5pm IST → PST*', 'india'], ['*250 USD → INR*', 'dollars']],
       (c) => [[['='], c.w('equals')]],
       (c) => [
-        { text: '= 5pm ist in pst', t0: c.w('equals') + 0.1, t1: c.w('pacific') + 0.05, rows: R.time },
-        { text: '= 250 usd in inr', t0: c.w('two') - 0.15, t1: c.w('rupees') + 0.1, rows: R.cur },
+        { text: '= 5pm ist in pst', t0: c.w('equals') + 0.05, t1: c.w('california') - 0.08, lag: 0.02, rows: R.time },
+        { text: '= 250 usd in inr', t0: c.w('two') - 0.12, t1: c.w('dollars') - 0.05, lag: 0.02, rows: R.cur },
       ],
-      { end: 'close' },
+      { end: 'close', closeLen: 0.15 },
     ),
     // Ch 6: Ask
     // 10: "Without a provider, question mark and question-equals stay hidden."
@@ -261,9 +261,9 @@
     // 11: "Add one in Settings, and both appear."
     {
       h: 'Add a *provider*',
-      subs: [['*Settings > Providers*', 'settings'], ['*? and ?=* appear', 'appear']],
+      subs: [['*Settings > Providers*', 'settings'], ['*? and ?=* appear', 'show']],
       act: (t, c) => {
-        const back = c.w('both') - 0.12;
+        const back = c.w('they') - 0.12;
         return {
           keys: K(t, [[['Ctrl', ','], -0.15]]),
           settings: {
@@ -280,9 +280,9 @@
     // 12: "Question mark asks. Ctrl T switches model; Shift Tab, effort; Enter answers."
     {
       h: '*?* Ask',
-      subs: [['*Ctrl+T* model', 'ctrl'], ['*Shift+Tab* effort', 'shift'], ['*Enter* answers', 'enter']],
+      subs: [['*Ctrl+T* model', 'control'], ['*Shift+Tab* effort', 'shift'], ['*Enter* answers', 'enter']],
       act: (t, c) => {
-        const tCtrl = c.w('ctrl'), tShift = c.w('shift'), tEnter = c.w('enter');
+        const tCtrl = c.w('control'), tShift = c.w('shift'), tEnter = c.w('enter');
         return {
           keys: K(t, [[['?'], c.w('question')], [['Ctrl', 'T'], tCtrl], [['Shift', 'Tab'], tShift], [['Enter'], tEnter]]),
           bar: seq(t, [{
@@ -290,7 +290,7 @@
             models: ASK_MODELS,
             modelAt: [[tCtrl + 0.06, 1]],
             effortAt: [[tShift + 0.06, 'low']],
-            answer: { text: CHMOD, showAt: tEnter + 0.05, from: tEnter + 0.08, to: c.w('answers') + 0.75, provider: 'Anthropic', model: 'claude-haiku-5-5' },
+            answer: { text: CHMOD, showAt: tEnter + 0.05, from: tEnter + 0.08, to: c.w('answer') + 0.75, provider: 'Anthropic', model: 'claude-haiku-5-5' },
           }], { D: c.D, ai: true, end: 'close' }),
           cam: push(c.P.bar, t, c),
         };
@@ -300,13 +300,13 @@
     // 13: "Snip keeps offline tools separate from AI, each with its own switch and hotkey."
     {
       h: '*Snip* settings',
-      subs: [['*Offline tools* on', 'offline'], ['*AI tools* off', 'ai'], ['Switch + *hotkey*', 'switch']],
+      subs: [['*Offline tools* on', 'plain'], ['*AI tools* off', 'ai'], ['Switch + *hotkey*', 'switch']],
       act: (t, c) => ({
         keys: K(t, [[['Ctrl', ','], -0.15]]),
         settings: {
           page: 'snip',
           open: seg(t, -0.25, 0.25) * (1 - seg(t, c.D - 0.25, c.D)),
-          scroll: lerp(120, 390, ease(seg(t, c.w('separate'), c.w('each') + 0.25))),
+          scroll: lerp(120, 390, ease(seg(t, c.w('tools'), c.w('each') + 0.25))),
           on: {},
         },
         cam: c.P.set,
@@ -315,37 +315,37 @@
     // 14: "Alt Shift T copies text offline."
     {
       h: '*Alt+Shift+T* copy text',
-      subs: [['Offline *OCR*', 'offline']],
+      subs: [['Offline *OCR*', 'right']],
       act: (t, c) => {
         const d0 = 0.2, d1 = c.w('copies') - 0.05;
         return {
           keys: K(t, [[['Alt', 'Shift', 'T'], -0.2]]),
           snip: { kind: 'text', area: 'rectangle', dim: seg(t, -0.2, 0.08), draw: seg(t, d0, d1), card: seg(t, c.w('copies'), c.w('copies') + 0.3) },
           snipShow: seg(t, -0.35, -0.05),
-          cam: kf(t, [[-0.45, c.mon(960, 540, 0.9, 0.6)], [d0, c.mon(680, 440, 1.35, 0.6)]]),
+          cam: kf(t, [[-0.45, c.mon(960, 540, 0.9, 0.6)], [d0, c.mon(960, 520, 0.95, 0.58)]]),
         };
       },
     },
     // 15: "Alt Shift S screenshots to clipboard and folder: rectangle, window, or screen."
     {
       h: '*Alt+Shift+S* screenshot',
-      subs: [['*Rectangle*', 'rectangle'], ['*Window*', 'window'], ['*Screen*', 'screen']],
+      subs: [['*Rectangle*', 'box'], ['*Window*', 'window'], ['*Screen*', 'screen#2']],
       act: (t, c) => {
-        const tWin = c.w('window'), tScr = c.w('screen'), tClip = c.w('clipboard');
+        const tWin = c.w('window'), tScr = c.w('screen', 2), tClip = c.w('clipboard');
         const area = t >= tScr ? 'screen' : t >= tWin ? 'window' : 'rectangle';
-        const showToast = seg(t, tClip, tClip + 0.25) * (1 - seg(t, c.w('rectangle') - 0.15, c.w('rectangle')));
+        const showToast = seg(t, tClip, tClip + 0.25) * (1 - seg(t, c.w('box') - 0.15, c.w('box')));
         return {
           keys: K(t, [[['Alt', 'Shift', 'S'], -0.2], [['Tab'], tWin - 0.05]]),
           snip: { kind: 'shot', area, dim: 1, draw: 1, card: t >= tScr ? seg(t, tScr + 0.2, tScr + 0.45) : showToast },
           snipShow: 1,
-          cam: kf(t, [[-0.45, c.mon(680, 440, 1.25, 0.6)], [tWin - 0.1, c.mon(960, 540, 0.92, 0.6)], [tScr, c.mon(960, 540, 0.88, 0.6)]]),
+          cam: kf(t, [[-0.45, c.mon(960, 520, 0.95, 0.58)], [tWin - 0.1, c.mon(960, 540, 0.92, 0.58)], [tScr, c.mon(960, 540, 0.88, 0.58)]]),
         };
       },
     },
     // 16: "Alt Shift C copies hex colour. Alt Shift R records until pressed again or Escape."
     {
-      h: [{ t: '*Alt+Shift+C* colour' }, { t: '*Alt+Shift+R* record', at: 'records' }],
-      subs: [['Hex *#D9822B*', 'hex'], ['*Same key* or *Esc* stops', 'pressed']],
+      h: [{ t: '*Alt+Shift+C* colour' }, { t: '*Alt+Shift+R* record', at: 'alt#2' }],
+      subs: [['Hex *#D9822B*', 'hex', 'stage:1'], ['*Same key* or *Esc* stops', 'records']],
       act: (t, c) => {
         const tRecKey = c.w('alt', 2);
         const isRec = t >= tRecKey;
@@ -356,7 +356,7 @@
             keys: K(t, [[['Alt', 'Shift', 'C'], -0.2]]),
             snip: { kind: 'colour', dim: 1, loupe: seg(t, -0.1, 0.15), card: seg(t, c.w('hex'), c.w('hex') + 0.28) },
             snipShow: 1,
-            cam: c.mon(1320, 520, 1.35, 0.58),
+            cam: c.mon(960, 520, 0.95, 0.58),
           };
         }
         const recording = t >= tRecStart && t < tStop;
@@ -373,25 +373,25 @@
             card: t >= tStop ? seg(t, tStop + 0.1, tStop + 0.35) : 0,
           },
           snipShow: 1,
-          cam: c.mon(960, 540, 0.92, 0.6),
+          cam: c.mon(960, 520, 0.95, 0.58),
         };
       },
     },
     // 17: "AI stays off by default. Alt Shift A sends a screenshot and shows its translation beside the original."
     {
       h: [{ t: 'AI stays *off*' }, { t: '*Alt+Shift+A* AI snip', at: 'alt' }],
-      subs: [['*Off* by default', 'off'], ['*Original* + translation', 'translation']],
+      subs: [['*Off* by default', 'off', 'stage:1'], ['*Original* + translation', 'translation']],
       act: (t, c) => {
         const tKey = c.w('alt');
         const d0 = tKey + 0.15, d1 = c.w('screenshot') + 0.05;
-        const showCard = seg(t, c.w('shows'), c.w('shows') + 0.4);
+        const showCard = seg(t, c.w('translation') - 0.25, c.w('translation') + 0.15);
         const setOpen = t < tKey + 0.05 ? seg(t, -0.25, 0.1) * (1 - seg(t, tKey - 0.12, tKey + 0.05)) : 0;
         return {
           keys: K(t, [[['Alt', 'Shift', 'A'], tKey]]),
           settings: setOpen > 0 ? { page: 'snip', open: setOpen, scroll: 390, on: {} } : undefined,
           snip: t >= tKey - 0.08 ? { kind: 'ai_shot', area: 'rectangle', dim: seg(t, tKey - 0.08, tKey + 0.12), draw: seg(t, d0, d1), card: showCard } : undefined,
           snipShow: t >= tKey - 0.08 ? seg(t, tKey - 0.08, tKey + 0.12) * (1 - seg(t, c.D - 0.3, c.D)) : 0,
-          cam: kf(t, [[-0.45, c.P.set], [tKey - 0.15, c.P.set], [tKey + 0.15, c.mon(960, 540, 0.9, 0.6)], [d1, c.mon(820, 540, 1.18, 0.6)]]),
+          cam: kf(t, [[-0.45, c.P.set], [tKey - 0.15, c.P.set], [tKey + 0.15, c.mon(960, 540, 0.9, 0.58)], [d1, c.mon(960, 520, 0.95, 0.58)]]),
         };
       },
     },
@@ -404,23 +404,23 @@
       [['*;* snippets', 'semicolon'], ['*:* emoji', 'colon'], ['*@* windows', 'atsign'], ['*?=* translate', 'questionequals']],
       (c) => [[[';'], c.w('semicolon')], [[':'], c.w('colon')], [['@'], c.w('atsign')], [['?', '='], c.w('questionequals')]],
       (c) => [
-        { text: '; sign', t0: c.w('semicolon') + 0.05, t1: c.w('snippets') - 0.05, rows: R.sign, toast: [c.w('snippets'), 'Pasted'] },
-        { text: ': rocket', t0: c.w('colon') + 0.05, t1: c.w('emoji') - 0.05, rows: R.rocket, toast: [c.w('emoji'), 'Pasted'] },
-        { text: '@ shift', t0: c.w('atsign') + 0.05, t1: c.w('windows') - 0.05, rows: R.notes },
-        { text: '?= bonjour', t0: c.w('questionequals') + 0.05, t1: c.w('translates') - 0.15, translation: { ...TRANS_FIXTURE, at: c.w('translates') - 0.05 } },
+        { text: '; sign', t0: c.w('semicolon') + 0.05, t1: c.w('snippet') - 0.12, lag: 0.02, rows: R.sign, toast: [c.w('snippet'), 'Pasted'] },
+        { text: ': rocket', t0: c.w('colon') + 0.05, t1: c.w('emoji') - 0.15, lag: 0.02, rows: R.rocket, toast: [c.w('emoji'), 'Pasted'] },
+        { text: '@ shift', t0: c.w('atsign') + 0.05, t1: c.w('window') - 0.12, lag: 0.02, rows: R.notes },
+        { text: '?= bonjour', t0: c.w('questionequals') + 0.05, t1: c.w('translates') - 0.18, lag: 0.02, translation: { ...TRANS_FIXTURE, at: c.w('translates') - 0.05 } },
       ],
-      { ai: true, end: 'erase' },
+      { ai: true, end: 'close', closeLen: 0.15 },
     ),
     // 20: "Less-than shows clipboard history, local only, off until switched on."
     {
       h: '*<* clipboard',
-      subs: [['*Local only*', 'local'], ['*Off* by default', 'off']],
+      subs: [['*Local only*', 'stays'], ['*Off* by default', 'off']],
       act: (t, c) => {
         const sw = c.w('off') - 0.15;
         return {
           keys: K(t, [[['<'], c.w('less')]]),
           bar: seq(t, [{ text: '<', t0: c.w('less') + 0.05, rows: R.clip }], { D: c.D, ai: true, clip: true, closeAt: sw - 0.1 }),
-          settings: { page: 'prefixes', open: seg(t, sw - 0.1, sw + 0.25) * (1 - seg(t, c.D - 0.25, c.D)), scroll: 780, on: flicks(t, [['clipboard', c.w('switched')]]) },
+          settings: { page: 'prefixes', open: seg(t, sw - 0.1, sw + 0.25) * (1 - seg(t, c.D - 0.25, c.D)), scroll: 780, on: flicks(t, [['clipboard', c.w('switch')]]) },
           cam: kf(t, [[-0.45, c.P.bar], [sw - 0.2, c.P.bar], [sw + 0.35, c.P.set]]),
         };
       },
@@ -431,10 +431,10 @@
     // 22: "Dark Modern is default. Pick another theme, or import a VS Code one."
     {
       h: 'Dark Modern, *or yours*',
-      subs: [['*Dark Modern*', 'dark'], ['*Another theme*', 'another'], ['*Import VS Code*', 'import']],
+      subs: [['*Dark Modern*', 'dark'], ['*Another theme*', 'another'], ['*Import VS Code*', 'bring']],
       act: (t, c) => {
-        const th = themes(t, [[-99, 0], [c.w('another'), 10], [c.w('import') + 0.2, 0]]);
-        const scr = lerp(250, 560, ease(seg(t, c.w('import') - 0.2, c.w('import') + 0.3)));
+        const th = themes(t, [[-99, 0], [c.w('another'), 10], [c.w('bring') + 0.2, 0]]);
+        const scr = lerp(250, 560, ease(seg(t, c.w('bring') - 0.2, c.w('bring') + 0.3)));
         return {
           settings: { page: 'appearance', open: 1, selected: th.selected, scroll: scr, on: {} },
           theme: th.theme,
@@ -464,14 +464,14 @@
     {
       h: '*Flick.*',
       subs: [['Free and *open source*', 'free'], ['*github.com/akshit-bansal11/flick*', 'github'], ['*flicksearch.app*', 'flicksearch']],
-      act: (t, c) => ({ ident: { t: Math.min(t + 0.3, 1.95), show: 1 }, cam: c.P.wide }),
+      act: (t, c) => ({ ident: { t: Math.min(t + 0.45, 1.95), show: 1 }, cam: c.P.wide }),
     },
     // 25: "Mac and Linux are new, so report rough edges."
     {
       h: 'keep',
       subs: [['Windows · Mac · Linux', 'mac'], ['*Mac and Linux* are new', 'new']],
       act: (t, c) => ({
-        ident: { t: Math.min(t + 0.3, 1.95), show: 1 - seg(t, c.D - 0.1, c.D) },
+        ident: { t: 1.95, show: 1 - seg(t, c.D - 0.1, c.D) },
         cam: kf(t, [[-0.45, c.P.wide], [c.D - 0.4, c.P.wide], [c.D, c.P.bar]]),
       }),
     },
@@ -518,10 +518,10 @@
         return {
           keys: K(t, [[['>'], -0.1], [['Enter'], flip]]),
           bar: seq(t, [
-            { text: '> dark mode on', t0: 0.05, t1: flip - 0.1, rows: R.dark, toast: [flip, 'Dark mode on'] },
-            { text: '> port 3000', t0: c.w('checks') - 0.1, t1: c.w('port') + 0.15, rows: R.port },
-            { text: '> lock', t0: c.w('locks') - 0.25, t1: c.w('locks') + 0.05, rows: R.lock },
-          ], { D: c.D, end: 'erase' }),
+            { text: '> dark mode on', t0: 0.02, t1: Math.max(0.25, flip - 0.15), lag: 0.02, rows: R.dark, toast: [flip, 'Dark mode on'] },
+            { text: '> port 3000', t0: c.w('checks') - 0.15, t1: c.w('port') - 0.1, lag: 0.02, rows: R.port },
+            { text: '> lock', t0: c.w('locks') - 0.32, t1: c.w('locks') - 0.1, lag: 0.02, rows: R.lock },
+          ], { D: c.D, end: 'close', closeLen: 0.15 }),
           desk: 1 - ease(seg(t, -0.45, -0.05)) + ease(seg(t, flip, flip + 0.35)),
           cam: push(c.P.bar, t, c),
         };
@@ -531,18 +531,18 @@
     bar(
       '*=* answers', [], (c) => [[['='], -0.1]],
       (c) => [
-        { text: '= 5pm ist in pst', t0: 0.05, t1: c.w('zones') + 0.1, rows: R.time },
-        { text: '= 250 usd in inr', t0: c.w('currency') - 0.25, t1: c.w('currency') + 0.15, rows: R.cur },
+        { text: '= 5pm ist in pst', t0: 0.02, t1: c.w('zones') - 0.1, lag: 0.02, rows: R.time },
+        { text: '= 250 usd in inr', t0: c.w('and') - 0.12, t1: c.w('currency') - 0.08, lag: 0.02, rows: R.cur },
       ],
-      { end: 'erase' },
+      { end: 'close', closeLen: 0.15 },
     ),
     // 6: "Add a provider and question mark asks. Ctrl T switches model; Shift Tab, effort."
     {
       h: '*?* your own AI',
-      subs: [['*Ctrl+T* model', 'ctrl'], ['*Shift+Tab* effort', 'shift']],
+      subs: [['*Ctrl+T* model', 'control'], ['*Shift+Tab* effort', 'shift']],
       act: (t, c) => {
         const tBar = c.w('question') - 0.12;
-        const tCtrl = c.w('ctrl'), tShift = c.w('shift');
+        const tCtrl = c.w('control'), tShift = c.w('shift');
         return {
           keys: K(t, [[['?'], c.w('question')], [['Ctrl', 'T'], tCtrl], [['Shift', 'Tab'], tShift]]),
           settings: t < tBar ? {
@@ -563,15 +563,19 @@
     // 7: "Snip offline: text, screenshot, colour, record. AI screenshot translate stays off."
     {
       h: '*Snip* offline + optional AI',
-      subs: [['*Alt+Shift+T/S/C/R*', 'text'], ['*Alt+Shift+A* off by default', 'ai']],
+      subs: [['*Alt+Shift+T/S/C/R*', 'text', 'its'], ['*Alt+Shift+A* off by default', 'ai']],
       act: (t, c) => {
-        const tText = c.w('text'), tShot = c.w('screenshot'), tCol = c.w('colour'), tRec = c.w('record'), tAi = c.w('ai');
-        if (t >= tAi) {
+        const tText = c.w('text'), tShot = c.w('screenshot'), tCol = c.w('colour'), tRec = c.w('record'), tAiShow = c.w('its') - 0.05;
+        if (t >= tAiShow) {
           return {
-            keys: K(t, [[['Alt', 'Shift', 'A'], tAi]]),
-            snip: { kind: 'ai_shot', area: 'rectangle', dim: 1, draw: 1, card: seg(t, tAi + 0.15, tAi + 0.5) },
-            snipShow: 1 - seg(t, c.D - 0.25, c.D),
-            cam: c.mon(820, 540, 1.15, 0.6),
+            settings: {
+              page: 'snip',
+              open: seg(t, tAiShow, tAiShow + 0.2) * (1 - seg(t, c.D - 0.25, c.D)),
+              scroll: 390,
+              on: {},
+            },
+            snipShow: 0,
+            cam: c.P.set,
           };
         }
         if (t >= tRec) {
@@ -579,7 +583,7 @@
             keys: K(t, [[['Alt', 'Shift', 'R'], tRec]]),
             snip: { kind: 'record', area: 'rectangle', dim: 0, draw: 1, rec: 1, recTime: '00:02' },
             snipShow: 1,
-            cam: c.mon(960, 540, 0.92, 0.6),
+            cam: c.mon(960, 520, 0.95, 0.58),
           };
         }
         if (t >= tCol) {
@@ -587,7 +591,7 @@
             keys: K(t, [[['Alt', 'Shift', 'C'], tCol]]),
             snip: { kind: 'colour', dim: 1, loupe: 1, card: seg(t, tCol + 0.15, tCol + 0.35) },
             snipShow: 1,
-            cam: c.mon(1320, 520, 1.32, 0.58),
+            cam: c.mon(960, 520, 0.95, 0.58),
           };
         }
         if (t >= tShot) {
@@ -595,14 +599,14 @@
             keys: K(t, [[['Alt', 'Shift', 'S'], tShot]]),
             snip: { kind: 'shot', area: 'window', dim: 1, draw: 1, card: seg(t, tShot + 0.18, tShot + 0.36) },
             snipShow: 1,
-            cam: c.mon(960, 540, 0.92, 0.6),
+            cam: c.mon(960, 520, 0.95, 0.58),
           };
         }
         return {
           keys: K(t, [[['Alt', 'Shift', 'T'], tText - 0.25]]),
           snip: { kind: 'text', area: 'rectangle', dim: seg(t, -0.2, 0.05), draw: seg(t, 0.0, Math.max(0.25, tText)), card: seg(t, tText, tText + 0.25) },
           snipShow: seg(t, -0.25, 0.0),
-          cam: c.mon(680, 440, 1.25, 0.6),
+          cam: c.mon(960, 520, 0.95, 0.58),
         };
       },
     },

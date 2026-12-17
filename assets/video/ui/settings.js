@@ -183,7 +183,7 @@
       el.style.setProperty('--l-muted-strong', 'var(--l-muted)');
       const open = clamp(s0.open == null ? 1 : s0.open);
       el.style.opacity = String(clamp(open * 2.5));
-      el.style.transform = `translateY(${((1 - easeOut(open)) * 24).toFixed(2)}px)`;
+      el.style.transform = `translateY(${((1 - easeOut(open)) * 24).toFixed(2)}px) scale(var(--f-settings-scale))`;
 
       const sig = `${page}|${s.sel}|${s.hi}|${s.scheme}|${s.saved}|${JSON.stringify(s.on)}`;
       sync(shell, sig, () => {

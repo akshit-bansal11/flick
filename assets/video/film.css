@@ -24,8 +24,8 @@ html, body { margin: 0; background: var(--f-ground); }
   position: relative; width: 1920px; height: 1080px; overflow: hidden; color: var(--f-ink); font-family: var(--l-prose);
   background: var(--f-ground);
 }
-.fl-stage[data-layout="916"] { width: 1080px; height: 1920px; --f-bar-scale: 1.12; --f-bar-y: 700px; --f-keys-bottom: 360px; --f-h-fs: 96px; --f-sub-fs: 50px; --f-cap-y: 250px; --f-monitor-scale: 0.5625; --f-settings-scale: 0.95; --f-ident-w: 800px; --f-ident-tag-fs: 72px; }
-.fl-stage[data-layout="34"] { width: 1080px; height: 1440px; --f-bar-scale: 1.2; --f-bar-y: 520px; --f-keys-bottom: 130px; --f-h-fs: 84px; --f-sub-fs: 42px; --f-cap-y: 84px; --f-monitor-scale: 0.5625; --f-settings-scale: 0.95; --f-ident-w: 800px; --f-ident-tag-fs: 64px; }
+.fl-stage[data-layout="916"] { width: 1080px; height: 1920px; --f-bar-scale: 1.12; --f-bar-y: 700px; --f-keys-bottom: 360px; --f-h-fs: 96px; --f-sub-fs: 50px; --f-cap-y: 250px; --f-monitor-scale: 0.5625; --f-settings-scale: 1.05; --f-ident-w: 800px; --f-ident-tag-fs: 72px; }
+.fl-stage[data-layout="34"] { width: 1080px; height: 1440px; --f-bar-scale: 1.2; --f-bar-y: 520px; --f-keys-bottom: 130px; --f-h-fs: 84px; --f-sub-fs: 42px; --f-cap-y: 84px; --f-monitor-scale: 0.5625; --f-settings-scale: 1.05; --f-ident-w: 800px; --f-ident-tag-fs: 64px; }
 .fl-stage > * { position: absolute; }
 
 /* ---------- invented Windows desktop background (film-only; tokens in ui/kit.js) ---------- */
@@ -258,9 +258,9 @@ html, body { margin: 0; background: var(--f-ground); }
 .fl-snip-scrim > div { position: absolute; background: color-mix(in oklab, var(--l-bg) var(--snip-scrim), transparent); }
 .fl-snip-hint { position: absolute; top: var(--l-sp-8); left: 50%; transform: translateX(-50%); max-width: calc(100% - var(--l-sp-11)); margin: 0; padding: var(--l-sp-3) var(--l-sp-8); background: var(--l-panel); border: var(--l-border); border-radius: var(--l-r-pill); color: var(--l-muted); font-size: var(--l-fs-caption); line-height: var(--l-lh-caption); text-align: center; text-wrap: balance; }
 .fl-snip-frame { position: absolute; box-sizing: border-box; outline: 1.5px solid var(--l-accent); box-shadow: 0 0 0 1px color-mix(in oklab, var(--l-bg) 60%, transparent); }
-.fl-snip-frame.rec { outline: 2px dashed var(--f-rec-ring); }
-.fl-snip-rec-badge { position: absolute; top: var(--l-sp-8); right: var(--l-sp-9); display: inline-flex; align-items: center; gap: var(--l-sp-4); padding: var(--l-sp-3) var(--l-sp-6); background: var(--l-panel); border: var(--l-border); border-radius: var(--l-r-pill); color: var(--l-text); font: 500 var(--l-fs-caption) / var(--l-lh-caption) var(--l-mono); box-shadow: var(--l-shadow-overlay); }
-.fl-snip-rec-dot { width: 8px; height: 8px; border-radius: var(--l-r-pill); background: var(--f-rec-dot); }
+.fl-snip-frame.rec { outline: 4px solid var(--f-rec-dot); box-shadow: 0 0 0 2px color-mix(in oklab, var(--l-bg) 75%, transparent), 0 0 28px color-mix(in oklab, var(--f-rec-ring) 45%, transparent); }
+.fl-snip-rec-badge { position: absolute; display: inline-flex; align-items: center; gap: var(--l-sp-5); padding: var(--l-sp-4) var(--l-sp-8); background: var(--l-panel); border: 2px solid var(--f-rec-dot); border-radius: var(--l-r-pill); color: var(--f-ink); font: 600 28px / 1 var(--l-mono); letter-spacing: 0.04em; box-shadow: var(--l-shadow-overlay); white-space: nowrap; }
+.fl-snip-rec-dot { flex: none; width: 14px; height: 14px; border-radius: var(--l-r-pill); background: var(--f-rec-dot); }
 .fl-snip-handle { position: absolute; width: var(--l-sp-4); height: var(--l-sp-4); margin: calc(var(--l-sp-4) / -2); background: var(--l-accent); border: 1px solid var(--l-bg); box-sizing: border-box; }
 .fl-snip-handle.nw, .fl-snip-handle.w, .fl-snip-handle.sw { left: 0; }
 .fl-snip-handle.n, .fl-snip-handle.s { left: 50%; }
@@ -268,8 +268,9 @@ html, body { margin: 0; background: var(--f-ground); }
 .fl-snip-handle.nw, .fl-snip-handle.n, .fl-snip-handle.ne { top: 0; }
 .fl-snip-handle.w, .fl-snip-handle.e { top: 50%; }
 .fl-snip-handle.sw, .fl-snip-handle.s, .fl-snip-handle.se { top: 100%; }
-.fl-snip-size { position: absolute; left: 0; bottom: 100%; margin-bottom: var(--l-sp-3); padding: 0 var(--l-sp-3); background: var(--l-panel); border-radius: var(--l-r-key); color: var(--l-text); font: var(--l-fs-caption) / var(--l-lh-caption) var(--l-mono); white-space: nowrap; }
-.fl-snip-size.in { top: var(--l-sp-2); bottom: auto; left: var(--l-sp-2); margin: 0; }
+.fl-snip-size { position: absolute; right: 0; bottom: 100%; margin-bottom: var(--l-sp-3); padding: 0 var(--l-sp-3); background: var(--l-panel); border-radius: var(--l-r-key); color: var(--l-text); font: var(--l-fs-caption) / var(--l-lh-caption) var(--l-mono); white-space: nowrap; }
+.fl-snip-size.win { top: 100%; bottom: auto; margin: var(--l-sp-3) 0 0; }
+.fl-snip-size.in { top: auto; bottom: var(--l-sp-4); left: auto; right: var(--l-sp-4); margin: 0; }
 .fl-snip-loupe { position: absolute; box-sizing: border-box; width: 160px; padding: var(--l-sp-3); background: var(--l-panel); border: var(--l-border); border-radius: var(--l-r-card); box-shadow: var(--l-shadow-overlay); }
 .fl-snip-loupe-grid { display: grid; grid-template-columns: repeat(9, var(--l-sp-8)); grid-auto-rows: var(--l-sp-8); }
 .fl-snip-loupe-cell.mid { outline: 2px solid var(--l-text); outline-offset: -2px; }

@@ -31,6 +31,7 @@
     { t: 'Count the pallets twice before the truck leaves.' },
   ];
   const REGION = { x: DOC.x + DOC.pad - 16, y: DOC.top + DOC.step * 2 - 6, w: 520, h: DOC.step * 2 + 4 };
+  const REC_RECT = { x: DOC.x + DOC.pad - 16, y: DOC.top + DOC.step * 2 - 6, w: DOC.w - DOC.pad * 2 + 32, h: DOC.step * 5 + 8 };
   const FULL_SCREEN = { x: 0, y: 0, w: SCREEN.w, h: SCREEN.h };
   const CHIP_HEX = FL.TOK['--f-doc-chip']; // '#D9822B' (uppercase hex, matching src-tauri/src/snip.rs:665)
   const CHIP = { x: 1290, y: DOC.top + DOC.step * 4 + 8, w: 150, h: 36, hex: CHIP_HEX };
@@ -184,7 +185,7 @@
       const rec = clamp(s.rec || 0);
       const stopped = !!s.stopped;
       const draw = ease(s.draw == null ? 1 : s.draw);
-      const base = s.rect || (kind === 'colour' ? null : area === 'screen' ? FULL_SCREEN : area === 'window' ? DOC : REGION);
+      const base = s.rect || (kind === 'colour' ? null : area === 'screen' ? FULL_SCREEN : area === 'window' ? DOC : kind === 'record' ? REC_RECT : REGION);
       const r = base ? (area === 'rectangle' ? { x: base.x, y: base.y, w: base.w * draw, h: base.h * draw } : base) : { x: 0, y: 0, w: 0, h: 0 };
       const active = dim > 0 || rec > 0 || card > 0;
       over.style.visibility = active ? 'visible' : 'hidden';
@@ -209,13 +210,19 @@
         frame.querySelectorAll('.fl-snip-handle').forEach((hd) => { hd.style.visibility = rec > 0 || area !== 'rectangle' ? 'hidden' : 'visible'; });
         sizeEl.style.visibility = rec > 0 ? 'hidden' : 'visible';
         sizeEl.textContent = `${Math.round(r.w)} × ${Math.round(r.h)}`;
-        sizeEl.className = 'fl-snip-size' + (r.y < 24 ? ' in' : '');
+        sizeEl.className = 'fl-snip-size' + (area === 'screen' || r.y < 24 ? ' in' : area === 'window' ? ' win' : '');
       }
 
       // Film-only REC badge + real tray tooltip text from src-tauri/src/recording.rs:129.
       recBadge.style.visibility = rec > 0 ? 'visible' : 'hidden';
       recBadge.style.opacity = String(rec);
-      recText.textContent = `REC · ${s.recTime || '00:02'}`;
+      recText.textContent = `REC ${s.recTime || '00:02'}`;
+      if (rec > 0 && base) {
+        const bw = recBadge.offsetWidth || 220;
+        const bh = recBadge.offsetHeight || 52;
+        recBadge.style.left = clamp(r.x + r.w - bw, 16, SCREEN.w - bw - 16) + 'px';
+        recBadge.style.top = (r.y - bh - 12 >= 16 ? r.y - bh - 12 : r.y + 12) + 'px';
+      }
       tbDot.classList.toggle('on', rec > 0);
       tbTip.classList.toggle('on', rec > 0);
       tbTip.textContent = rec > 0 ? REC_TIP : '';
@@ -236,11 +243,14 @@
       cardBox.style.visibility = c && card > 0 ? 'visible' : 'hidden';
       if (c && card > 0) {
         const sel = kind === 'colour' ? { x: pt.x - 8, y: pt.y - 8, w: 16, h: 16 } : (base || { x: 480, y: 270, w: 960, h: 540 });
-        const cw = c.classList.contains('toast') ? c.offsetWidth : (c.classList.contains('ai') ? AI_CARD_W : CARD_W);
+        const isToast = c.classList.contains('toast');
+        const cw = isToast ? c.offsetWidth : (c.classList.contains('ai') ? AI_CARD_W : CARD_W);
         const ch = c.offsetHeight;
-        const x = Math.max(Math.min(sel.x, SCREEN.w - cw), 0);
         const below = sel.y + sel.h + CARD_GAP;
-        const y = area === 'screen' ? Math.round(SCREEN.h - ch - 64) : (below + ch <= SCREEN.h ? below : Math.max(sel.y - ch - CARD_GAP, 0));
+        const x = isToast
+          ? (kind === 'shot' && area === 'screen' ? Math.round((SCREEN.w - cw) / 2) : clamp(sel.x, DOC.x + DOC.pad, DOC.x + DOC.w - cw - DOC.pad))
+          : Math.max(Math.min(sel.x, SCREEN.w - cw), 0);
+        const y = isToast ? 680 : (area === 'screen' ? Math.round(SCREEN.h - ch - 64) : (below + ch <= SCREEN.h ? below : Math.max(sel.y - ch - CARD_GAP, 0)));
         const k = ease(card);
         const sx = Math.max(0.1, sel.w / Math.max(cw, 1)), sy = Math.max(0.1, sel.h / Math.max(ch, 1));
         c.style.left = x + 'px';
