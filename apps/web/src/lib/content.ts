@@ -1,7 +1,14 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-export type DocGroup = "Guides" | "Project" | "Decisions";
+export const DOC_GROUPS = [
+  "Start here",
+  "Features",
+  "How it works",
+  "Project",
+  "Decisions",
+] as const;
+export type DocGroup = (typeof DOC_GROUPS)[number];
 export type Doc = {
   slug: string;
   title: string;
@@ -22,20 +29,66 @@ const feature = (name: string, title: string, description: string): Doc => ({
   slug: `feature-${name}`,
   title,
   description,
-  group: "Guides",
+  group: "Features",
   file: `docs/features/${name}.md`,
 });
 
 /** Fixed allow-list: slugs map to repo files only through this table. */
 export const DOCS: Doc[] = [
   {
-    slug: "readme",
-    title: "README",
+    slug: "quick-start",
+    title: "Quick start",
     description:
-      "Flick is a keyboard-first launcher for Windows: apps, files, answers and the text on your screen, one keystroke away.",
-    group: "Guides",
-    file: "README.md",
+      "Install Flick, try six things, set it up your way, and fix the problems people meet first.",
+    group: "Start here",
+    file: "docs/QUICK-START.md",
   },
+  {
+    slug: "user-guide",
+    title: "User guide",
+    description: "Every Flick feature, key and setting, mode by mode.",
+    group: "Start here",
+    file: "docs/USER-GUIDE.md",
+  },
+  {
+    slug: "data-and-permissions",
+    title: "Data and permissions",
+    description:
+      "What Flick reads, stores and sends, feature by feature, and where each thing is kept.",
+    group: "Start here",
+    file: "docs/DATA-AND-PERMISSIONS.md",
+  },
+  feature(
+    "window-switcher",
+    "Window switcher",
+    "Type @ to list your open windows, jump to one or close it.",
+  ),
+  feature("snippets", "Snippets", "Save text you type often and paste it after typing ;."),
+  feature(
+    "clipboard-history",
+    "Clipboard history",
+    "Paste something you copied earlier after typing <. Off by default, and it stays on your PC.",
+  ),
+  feature(
+    "emoji-and-symbols",
+    "Emoji and symbols",
+    "Find emojis, symbols and Alt-code characters by name after typing :, and paste them.",
+  ),
+  feature(
+    "time-zones",
+    "Time zones",
+    "Convert a time from one place to another after typing =, such as 5pm ist in pst.",
+  ),
+  feature(
+    "dev-utilities",
+    "Developer utilities",
+    "Generate IDs and passwords, encode and hash text, convert timestamps and format JSON after typing =.",
+  ),
+  feature(
+    "translate-text",
+    "Translate text",
+    "Type ?= and some text, and your AI provider returns a natural and a literal translation.",
+  ),
   feature(
     "natural-language-finder",
     "Natural-language finder",
@@ -59,7 +112,7 @@ export const DOCS: Doc[] = [
   feature(
     "snip",
     "Snip",
-    "Select an area of your screen and Flick reads it: copy the text, translate it, ask about it or pick a colour.",
+    "Capture part of your screen: copy its text, take a screenshot, copy a colour or record it.",
   ),
   feature(
     "quick-capture",
@@ -95,14 +148,14 @@ export const DOCS: Doc[] = [
   feature(
     "tutorial",
     "Tutorial",
-    "The welcome screen shown on first launch and the interactive tour of the four prefixes.",
+    "The welcome screen shown on first launch and the interactive tour.",
   ),
   {
     slug: "architecture",
     title: "Architecture",
     description:
       "How Flick is built: a Tauri 2 shell, Rust crates for all logic and a React 19 interface.",
-    group: "Guides",
+    group: "How it works",
     file: "docs/architecture.md",
   },
   {
@@ -110,15 +163,23 @@ export const DOCS: Doc[] = [
     title: "Performance",
     description:
       "Flick's performance budgets, such as hotkey to visible in 50 ms at p95, and what was measured against each.",
-    group: "Guides",
+    group: "How it works",
     file: "docs/performance.md",
   },
   {
     slug: "roadmap",
     title: "Roadmap",
     description: "The scope of the current Flick version. It promises no dates.",
-    group: "Guides",
+    group: "How it works",
     file: "docs/roadmap.md",
+  },
+  {
+    slug: "readme",
+    title: "README",
+    description:
+      "Flick is a keyboard-first launcher for Windows: apps, files, answers and the text on your screen, one keystroke away.",
+    group: "Project",
+    file: "README.md",
   },
   {
     slug: "contributing",
@@ -219,6 +280,60 @@ export const DOCS: Doc[] = [
     "settings-backdrop",
     "Settings backdrop",
     "Settings uses the Mica backdrop on supported Windows builds and an opaque window otherwise.",
+  ),
+  adr(
+    "015",
+    "flat-ui-and-themes",
+    "Flat UI and themes",
+    "The launcher and Settings became flat and opaque, with themes in place of glass and blur.",
+  ),
+  adr(
+    "016",
+    "one-public-repo",
+    "One public repository",
+    "Flick moved from a private repository with a published copy to one public repository.",
+  ),
+  adr(
+    "017",
+    "snip-architecture",
+    "Snip architecture",
+    "How the separate app Snipslate became Snip, a Rust crate and an overlay inside Flick.",
+  ),
+  adr(
+    "018",
+    "providers-images-and-vision-fallback",
+    "Providers with images",
+    "Ask and Snip share one provider stack, which can send images and falls back when a model cannot.",
+  ),
+  adr(
+    "019",
+    "oklch-theme-and-shared-tokens",
+    "OKLCH theme and shared tokens",
+    "The app and the site share one set of colour, spacing and type tokens, authored in OKLCH.",
+  ),
+  adr(
+    "020",
+    "ci-cd-and-one-quality-gate",
+    "CI/CD and one quality gate",
+    "One command checks everything, and GitHub Actions runs it for every change and release.",
+  ),
+  adr(
+    "021",
+    "snipslate-migration",
+    "Snipslate migration",
+    "The first run copies settings and keys from Snipslate and never deletes anything there.",
+  ),
+  adr(
+    "022",
+    "chrono-advisory-ignores",
+    "chrono advisory ignores",
+    "Why two notices about unmaintained date crates are ignored in the security checks.",
+  ),
+  adr(
+    "023",
+    "new-tools-and-wire-modes",
+    "New tools and wire modes",
+    "How eight tools, such as the window switcher and snippets, were added behind their own prefixes.",
   ),
 ];
 
