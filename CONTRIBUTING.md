@@ -6,7 +6,7 @@ Thanks for looking at Flick. It is a free, open-source, keyboard-first launcher 
 
 - Windows with the Microsoft Edge WebView2 runtime.
 - Rust stable with the `x86_64-pc-windows-msvc` target and the MSVC Build Tools.
-- Node.js (CI uses Node 24) and pnpm. The workspace pins pnpm 10.28.1.
+- Node.js (CI uses Node 26.15.1) and pnpm. The workspace pins pnpm 10.28.1.
 
 ## Setup and commands
 

@@ -6,7 +6,7 @@ at build time; the table of published files is `src/lib/content.ts`.
 
 ## Run
 
-From the repo root, with pnpm 10.28.1 and Node 24:
+From the repo root, with pnpm 10.28.1 and Node 26.15.1:
 
 ```bash
 pnpm install

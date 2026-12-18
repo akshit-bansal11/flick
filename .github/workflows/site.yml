@@ -58,7 +58,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26.15.1
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter web exec playwright install --with-deps chromium
@@ -98,7 +98,7 @@ jobs:
       - if: env.HAS_VERCEL == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26.15.1
       # The shots are gitignored renders from the gate job, so the build happens here, with them present,
       # and only the prebuilt output is uploaded. The token is passed by env only.
       - if: env.HAS_VERCEL == 'true'
