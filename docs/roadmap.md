@@ -26,6 +26,7 @@ Planned for the next releases. Nothing here has a date.
 - Check by hand on Windows: sleep, hibernate, media info, the folder picker and Copy text. The Windows API crate moved from 0.62 to 0.101 after 1.0.0, and these paths have passed CI only.
 - Measure hotkey-to-visible time reliably. The current measuring script misses some toggles, so there is no trusted number for the 50 ms budget yet.
 - Run the Mac and Linux apps on real machines. Both are built and unit-tested only.
+- Fix a flaky timing test in the Linux app's search tests. Its 2 ms limit is too tight for shared CI machines: it failed once at 2.12 ms and passed on a re-run.
 
 ### Features
 
