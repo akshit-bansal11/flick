@@ -1,6 +1,6 @@
 # Roadmap
 
-Flick is a free, open-source, keyboard-first launcher for Windows, with native Mac and Linux apps. This page lists what ships today. It does not promise dates. The decisions behind each part are in [docs/adr/](adr/), and the [changelog](../CHANGELOG.md) records every release.
+Flick is a free, open-source, keyboard-first launcher for Windows, with native Mac and Linux apps. This page lists what ships today and what is planned next. It does not promise dates. The decisions behind each part are in [docs/adr/](adr/), and the [changelog](../CHANGELOG.md) records every release.
 
 ## 1.0.0
 
@@ -15,6 +15,23 @@ Flick is a free, open-source, keyboard-first launcher for Windows, with native M
 - A Settings window, a first-run flow, themes, and a signed release with checksums.
 
 Integrations that need an account are optional. No feature may require a paid account.
+
+## After 1.0.0
+
+Planned for the next releases. Nothing here has a date.
+
+### Bugs and checks
+
+- Small Windows bugs found while testing 1.0.0. The list is still being written up.
+- Check by hand on Windows: sleep, hibernate, media info, the folder picker and Copy text. The Windows API crate moved from 0.62 to 0.101 after 1.0.0, and these paths have passed CI only.
+- Measure hotkey-to-visible time reliably. The current measuring script misses some toggles, so there is no trusted number for the 50 ms budget yet.
+- Run the Mac and Linux apps on real machines. Both are built and unit-tested only.
+
+### Features
+
+- Show words next to the prefix symbols in the empty bar's placeholder, such as "/ files · = math · @ windows". Today it lists the bare symbols, which tells you nothing if you skipped the tour. From launch feedback on Reddit.
+- Under consideration: letting you choose your own prefixes. `@` for windows reads like a mention to some people. Also from launch feedback.
+- Listings on winget and AlternativeTo.
 
 ## Known gaps
 
