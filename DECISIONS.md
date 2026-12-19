@@ -157,3 +157,11 @@ Recording to AI sends the recording as an OpenAI-compatible `video_url` data URL
 ## 2026-12-15: The installer hands the capture folder to the app through the registry
 
 The NSIS installer has a Capture folder page and writes the choice to `HKCU\Software\<bundle identifier>\CaptureFolder`. The app imports it once at startup while `[features.snip] folder` is empty, then config wins. The page and Settings both warn when the folder is inside the Flick folder, because the uninstaller deletes it.
+
+## 2026-12-19: `>` runs typed commands, and only `>` does
+
+`>` gets a `run` feature that hands the typed text to the shell like Win+R (owner report: `> pwsh` did nothing). A name found in `PATH` or App Paths scores 0.97, under an exact built-in match (1.0) and over a prefix match (0.95); any other text scores last, so typo matching keeps working. Plain search never offers it (`Feature::named_only`), and typed commands stay out of usage history because they can hold a password. The `links` rule is unchanged: a typed path alone still opens its folder first. Rejected: running the text through `cmd /c` (a console flash, and shell metacharacters would mean something), and a run row in plain search (one more row on every search).
+
+## 2026-12-19: Prefixes are changeable, and Rust holds the clash rule
+
+`[prefixes]` in the config maps a mode to one or two symbols and stores only changes (owner decision: the defaults stay and two modes never share a symbol). `launcher_core::prefixes` checks shape and clashes on save and on load; a bad hand edit puts every prefix back to its default. A test compares its defaults with the UI's mode table. The tour keeps teaching the defaults, because its texts and examples name them. Which one-time prefix hints were shown is kept in the WebView's local storage, not the config: losing it only shows a hint again.

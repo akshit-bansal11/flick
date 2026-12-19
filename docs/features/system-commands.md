@@ -27,6 +27,17 @@ Restart, Shut down, Sign out and Empty Recycle Bin need Enter twice.
 
 Some laptops have no S3 sleep and use Modern Standby instead. On those, Sleep turns the display off, which is how Windows enters Modern Standby.
 
+## Run any program or command
+
+Type it after `>` as you would in Win+R and press Enter: `pwsh`, `services.msc`, `code .`, `notepad C:\notes.txt`. Arguments and `%NAME%` variables work, and it starts in your user folder. `Ctrl+Shift+Enter` runs it as administrator.
+
+- A name Windows can find (the `PATH` folders and registered App Paths) ranks above near matches, so `explorer` opens Explorer. An exact command name still wins: `shutdown` stays the Shut down row with its confirmation.
+- Anything else is the last row, so `slep` still finds Sleep.
+- A typed path to a file is first offered as a link, which opens the file's folder. The Run row below it starts the file. See [links and paths](links-and-paths.md).
+- The row shows only after `>`, never in plain search. Typed commands are not saved in usage history.
+
+Turn it off in Settings, Prefixes (Run a command).
+
 ## When a command fails
 
 The launcher stays open and shows the reason under the search box.
