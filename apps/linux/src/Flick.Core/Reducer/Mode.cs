@@ -69,7 +69,7 @@ internal static class ModeTable
     /// <summary>Every mode, in tab order.</summary>
     public static IReadOnlyList<Mode> All { get; } = Enum.GetValues<Mode>();
 
-    private static volatile IReadOnlyDictionary<Mode, string> custom = new Dictionary<Mode, string>();
+    private static volatile Dictionary<Mode, string> custom = [];
 
     /// <summary>Makes the config's <c>[prefixes]</c> (mode id to symbol, already checked by <see cref="PrefixRules"/>) the prefixes in use; an empty map restores the defaults.</summary>
     public static void SetPrefixes(IReadOnlyDictionary<string, string> overrides) =>
