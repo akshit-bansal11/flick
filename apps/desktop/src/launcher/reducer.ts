@@ -931,14 +931,17 @@ function outcome(s: State, commandId: string, o: Outcome): Result {
   return outcomeOf({ ...s, notice: null }, commandId, o);
 }
 
+/**
+ * `hideLauncher` falls to the default: Rust already hid the bar when it answered (commands/launch.rs
+ * hide_after). Hiding again here would close the next bar the user opens, because the hidden page
+ * handles the answer only when the next show resumes it.
+ */
 function outcomeOf(s: State, commandId: string, o: Outcome): Result {
   switch (o.type) {
     case "needsConfirm":
       return out({ ...s, pendingConfirm: { commandId, token: o.token } });
     case "showItems":
       return out({ ...s, items: o.items, selected: 0, pendingConfirm: null, armed: false });
-    case "hideLauncher":
-      return out({ ...s, pendingConfirm: null }, { type: "hide" });
     default:
       return out({ ...s, pendingConfirm: null });
   }

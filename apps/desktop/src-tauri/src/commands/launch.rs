@@ -74,6 +74,20 @@ fn split_paste(outcome: Outcome) -> (Outcome, Option<PasteJob>) {
     }
 }
 
+/// True when the bar must close for this outcome.
+fn hides_launcher(outcome: &Outcome) -> bool {
+    *outcome == Outcome::HideLauncher
+}
+
+/// Rust alone closes the bar for a finished command: the page is suspended once hidden, so a page
+/// that hid it on the answer would do so on the next show instead (DECISIONS.md). Every command
+/// that returns an `Outcome` calls this before it answers, and before any paste.
+pub(crate) fn hide_after(app: &AppHandle, outcome: &Outcome) {
+    if hides_launcher(outcome) {
+        crate::window::hide_now(app);
+    }
+}
+
 /// Pastes into the window behind the launcher; call after the launcher is hidden. On a blocking
 /// thread: waits up to [`PASTE_FOCUS_WAIT`] for the focus to leave the launcher, restores the
 /// window recorded on show if it did not, then pastes. Errors are logged without the text.
@@ -264,10 +278,10 @@ pub async fn launch(
         *state.last_results.lock() = items.iter().map(|i| (i.id.0.clone(), i.clone())).collect();
     }
     tracing::debug!(ms = t0.elapsed().as_millis() as u64, "launch call");
-    if outcome == Outcome::HideLauncher {
+    if hides_launcher(&outcome) {
         record(&state, &it);
-        crate::window::hide_launcher(app.clone()).await?;
     }
+    hide_after(&app, &outcome);
     if let Some(job) = paste {
         paste_into_previous(&app, job);
     }
@@ -296,8 +310,8 @@ pub async fn item_action(
     if let Outcome::ShowItems { items } = &outcome {
         *state.last_results.lock() = items.iter().map(|i| (i.id.0.clone(), i.clone())).collect();
     }
+    hide_after(&app, &outcome);
     if let Some(job) = paste {
-        crate::window::hide_now(&app);
         paste_into_previous(&app, job);
     }
     Ok(outcome)
@@ -421,9 +435,7 @@ pub async fn web_search(
         .execute(&it, action)
         .await
         .map_err(|e| CommandError::new("feature_failed", e.to_string()))?;
-    if outcome == Outcome::HideLauncher {
-        crate::window::hide_launcher(app).await?;
-    }
+    hide_after(&app, &outcome);
     Ok(outcome)
 }
 
@@ -447,6 +459,13 @@ mod tests {
             split_paste(paste),
             (Outcome::HideLauncher, Some(("x".to_owned(), 2)))
         );
+    }
+
+    #[test]
+    fn only_hide_launcher_hides_the_bar() {
+        assert!(hides_launcher(&Outcome::HideLauncher));
+        assert!(!hides_launcher(&Outcome::Done));
+        assert!(!hides_launcher(&Outcome::Copied));
     }
 
     #[test]

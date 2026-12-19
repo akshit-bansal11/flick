@@ -903,6 +903,14 @@ describe("reducer", () => {
     expect(late.state.query.text).toBe("");
   });
 
+  it("a hideLauncher outcome only clears the pending confirm; Rust hides the bar", () => {
+    let s = withItems(inMode("commands"), 1);
+    s = { ...s, pendingConfirm: { commandId: "i0", token: "t" } };
+    const r = reduce(s, { type: "outcome", commandId: "i0", outcome: { type: "hideLauncher" } });
+    expect(r.effects).toEqual([]);
+    expect(r.state.pendingConfirm).toBeNull();
+  });
+
   it("needsConfirm then Enter on same item confirms", () => {
     let s = withItems(inMode("commands"), 1);
     s = reduce(s, {
