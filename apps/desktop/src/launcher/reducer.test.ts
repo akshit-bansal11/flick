@@ -4,8 +4,8 @@ import type { ThemeView } from "../theme";
 import type { Item, LaunchMode } from "../types";
 import { groupLabel, isPinnable, PINNED_GROUP, themeRow } from "./kinds";
 import {
-  applyPrefixes,
   type Attachment,
+  applyPrefixes,
   availableModes,
   COPIED_MS,
   type Event,

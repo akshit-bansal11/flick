@@ -138,9 +138,7 @@ export function Prefixes() {
             </h2>
             <p className="s-cap">{sentence(def?.desc ?? g.desc ?? "")}</p>
             <div className="s-card">
-              {g.mode && (
-                <PrefixRow mode={g.mode} changed={prefixes[g.mode]} onSave={savePrefix} />
-              )}
+              {g.mode && <PrefixRow mode={g.mode} changed={prefixes[g.mode]} onSave={savePrefix} />}
               {g.toggle && modeRow(g.toggle.label, g.toggle.key)}
               {items.map((f) => (
                 <SettingRow
