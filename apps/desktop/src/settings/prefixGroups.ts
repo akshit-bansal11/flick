@@ -26,7 +26,7 @@ export const PREFIX_GROUPS: readonly PrefixGroup[] = [
   {
     id: "commands",
     mode: "commands",
-    features: ["syscmd", "web", "media", "ports", "capture", "links", "winsettings"],
+    features: ["syscmd", "web", "media", "ports", "capture", "links", "winsettings", "run"],
   },
   { id: "calc", mode: "calc", features: ["math", "devutils"] },
   { id: "query", mode: "query", toggle: { key: "query", label: "Ask" }, features: ["explain"] },

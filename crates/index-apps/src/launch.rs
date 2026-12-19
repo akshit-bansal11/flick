@@ -23,14 +23,43 @@ pub enum LaunchKind {
     Admin,
 }
 
+impl LaunchKind {
+    /// The shell verb for this kind.
+    pub(crate) fn verb(self) -> &'static str {
+        match self {
+            Self::Normal => "open",
+            Self::Admin => "runas",
+        }
+    }
+}
+
+/// What the shell opens.
+#[derive(Default)]
+pub(crate) struct Target<'a> {
+    /// Program, document, folder, URL or shell location.
+    pub file: &'a str,
+    /// Arguments, for programs.
+    pub args: Option<&'a str>,
+    /// Working folder; absent means this process's own.
+    pub dir: Option<&'a str>,
+}
+
 fn wide(s: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
     s.as_ref().encode_wide().chain(Some(0)).collect()
 }
 
 /// `asynchronous` sets `SEE_MASK_ASYNCOK` (normal launches, 30 ms budget). It must stay off for
 /// `runas`: the call could return before the UAC prompt, hiding a cancel.
-fn shell_execute(file: &str, verb: &str, name: &str, asynchronous: bool) -> Result<(), AppsError> {
-    let file = wide(file);
+pub(crate) fn shell_execute(
+    target: &Target<'_>,
+    verb: &str,
+    name: &str,
+    asynchronous: bool,
+) -> Result<(), AppsError> {
+    let file = wide(target.file);
+    let args = target.args.map(wide);
+    let dir = target.dir.map(wide);
+    let ptr = |s: &Option<Vec<u16>>| s.as_ref().map_or(PCWSTR::null(), |w| PCWSTR(w.as_ptr()));
     let verb = wide(verb);
     let mask = if asynchronous {
         SEE_MASK_FLAG_NO_UI | SEE_MASK_ASYNCOK
@@ -42,11 +71,14 @@ fn shell_execute(file: &str, verb: &str, name: &str, asynchronous: bool) -> Resu
         fMask: mask,
         lpVerb: PCWSTR(verb.as_ptr()),
         lpFile: PCWSTR(file.as_ptr()),
+        lpParameters: ptr(&args),
+        lpDirectory: ptr(&dir),
         nShow: SW_SHOWNORMAL.0,
         ..Default::default()
     };
-    // SAFETY: `info` is fully initialised with cbSize set; `file` and `verb` are NUL-terminated
-    // and outlive the call. No process handle is requested, so nothing needs closing.
+    // SAFETY: `info` is fully initialised with cbSize set; `file`, `verb`, `args` and `dir` are
+    // NUL-terminated (or null where optional) and outlive the call. No process handle is requested,
+    // so nothing needs closing.
     let r = unsafe { ShellExecuteExW(&mut info) };
     match r {
         Ok(()) => Ok(()),
@@ -62,13 +94,12 @@ fn shell_execute(file: &str, verb: &str, name: &str, asynchronous: bool) -> Resu
 /// `spawn_blocking` with a `ComGuard`. `Normal` returns without waiting for the app; `Admin` blocks
 /// until the UAC prompt is answered, and a cancelled prompt returns `AppsError::Cancelled`.
 pub fn launch(entry: &AppEntry, how: LaunchKind) -> Result<(), AppsError> {
-    let verb = match how {
-        LaunchKind::Normal => "open",
-        LaunchKind::Admin => "runas",
-    };
     shell_execute(
-        &entry.shell_path(),
-        verb,
+        &Target {
+            file: &entry.shell_path(),
+            ..Target::default()
+        },
+        how.verb(),
         &entry.name,
         how == LaunchKind::Normal,
     )
@@ -77,7 +108,11 @@ pub fn launch(entry: &AppEntry, how: LaunchKind) -> Result<(), AppsError> {
 /// Open a file, folder or URL with its default handler. Same threading rules as [`launch`].
 pub fn open_path(path: &Path) -> Result<(), AppsError> {
     let p = path.to_string_lossy();
-    shell_execute(&p, "open", &p, true)
+    let target = Target {
+        file: &p,
+        ..Target::default()
+    };
+    shell_execute(&target, "open", &p, true)
 }
 
 /// Show a path selected in Explorer (spawned, not awaited).

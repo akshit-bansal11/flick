@@ -8,6 +8,7 @@ pub mod extra;
 pub mod filter;
 pub mod icons;
 pub mod launch;
+pub mod run;
 
 use std::collections::HashSet;
 use std::path::PathBuf;

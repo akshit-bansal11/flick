@@ -815,6 +815,7 @@ mod tests {
         let r = Registry::new();
         r.register(Arc::new(crate::syscmd::SysCmd::default())).await;
         r.register(Arc::new(crate::web::Web)).await;
+        r.register(Arc::new(crate::run::Run::default())).await;
         r.apply_config(&c.config.load(), &c).await;
         r
     }
@@ -833,6 +834,18 @@ mod tests {
         assert_eq!(top("lock", &r).source, "syscmd");
         assert_eq!(top("g cats", &r).source, "web");
         assert_eq!(top("notepad", &r).title, "Notepad");
+    }
+
+    #[tokio::test]
+    async fn a_typed_command_runs_only_where_the_commands_prefix_asks() {
+        let r = live_registry().await;
+        let sources = |sel| {
+            let i = input("zzqqy --flag");
+            let rows = r.query_sel(&i, &sel);
+            rows.into_iter().map(|x| x.source).collect::<Vec<_>>()
+        };
+        assert!(sources(FeatureSel::All).is_empty());
+        assert_eq!(sources(FeatureSel::Ids(vec!["run".into()])), ["run"]);
     }
 
     #[test]

@@ -16,6 +16,7 @@ pub mod nlfind;
 pub mod ports;
 pub mod recent;
 pub mod registry;
+pub mod run;
 pub mod schema;
 pub mod search;
 pub mod snip;
@@ -55,6 +56,7 @@ pub fn builtin_features_with(
         Arc::new(emoji::Emoji::default()),
         Arc::new(snippets::Snippets::default()),
         Arc::new(syscmd::SysCmd::default()),
+        Arc::new(run::Run::default()),
         Arc::new(winsettings::WinSettings::default()),
         Arc::new(recent::Recent::default()),
         Arc::new(windows::Windows::default()),
@@ -75,11 +77,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn builtins_are_eighteen_unique_and_only_clipboard_off() {
+    fn builtins_are_nineteen_unique_and_only_clipboard_off() {
         let f = builtin_features();
         let ids: std::collections::HashSet<_> = f.iter().map(|x| x.id()).collect();
-        assert_eq!(f.len(), 18);
-        assert_eq!(ids.len(), 18);
+        assert_eq!(f.len(), 19);
+        assert_eq!(ids.len(), 19);
         assert!(
             f.iter()
                 .all(|x| x.default_enabled() == (x.id() != "clipboard"))
