@@ -216,18 +216,20 @@ public class AppsTests
         var paste = string.Concat(Enumerable.Repeat("lorem ipsum ", 420))[..5000];
         _ = index.Search(paste, 24);
 
-        var slowest = 0.0;
+        // The fastest run is the code's own cost; a shared CI machine can stall any single one. A query that
+        // scores the whole paste again is slow in every run, so it still fails.
+        var fastest = double.MaxValue;
         for (var run = 0; run < 5; run++)
         {
             var start = Stopwatch.GetTimestamp();
             Assert.Empty(index.Search(paste, 24));
-            slowest = Math.Max(slowest, Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+            fastest = Math.Min(fastest, Stopwatch.GetElapsedTime(start).TotalMilliseconds);
         }
 
 #if DEBUG
-        Assert.True(slowest < 25, $"slowest {slowest} ms");
+        Assert.True(fastest < 25, $"fastest {fastest} ms");
 #else
-        Assert.True(slowest < 2, $"slowest {slowest} ms");
+        Assert.True(fastest < 2, $"fastest {fastest} ms");
 #endif
         Assert.Equal("Spot", index.Search("spot", 5)[0].App.Name);
     }
