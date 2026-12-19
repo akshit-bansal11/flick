@@ -24,10 +24,10 @@ Planned for the next releases. Nothing here has a date.
 
 - Check by hand on Windows: sleep, hibernate, media info, the folder picker and Copy text. The Windows API crate moved from 0.62 to 0.101 after 1.0.0, and these paths have passed CI only.
 - Run the Mac and Linux apps on real machines. Both are built and unit-tested only.
+- Hotkey to visible: p95 measured 51.5 to 57.0 ms on GitHub's shared machines, against a 50 ms budget (median about 45 ms). Measure it on a real PC.
 
 ### Features
 
-- Mac and Linux: words next to the prefixes in the empty bar, the one-time prefix hint and changeable prefixes, as on Windows.
 - Listings on winget and AlternativeTo.
 
 ## Known gaps

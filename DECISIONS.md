@@ -165,3 +165,7 @@ The NSIS installer has a Capture folder page and writes the choice to `HKCU\Soft
 ## 2026-12-19: Prefixes are changeable, and Rust holds the clash rule
 
 `[prefixes]` in the config maps a mode to one or two symbols and stores only changes (owner decision: the defaults stay and two modes never share a symbol). `launcher_core::prefixes` checks shape and clashes on save and on load; a bad hand edit puts every prefix back to its default. A test compares its defaults with the UI's mode table. The tour keeps teaching the defaults, because its texts and examples name them. Which one-time prefix hints were shown is kept in the WebView's local storage, not the config: losing it only shows a hint again.
+
+## 2026-12-19: Rust alone hides the bar after a launch
+
+Every command that returns `HideLauncher` hides the bar itself (`hide_after` in `commands/launch.rs`) before it answers, and the page no longer hides on that outcome. Cause: Rust hid the window and suspended the page before the answer reached it, so the page handled `hideLauncher` only when the next hotkey press resumed it, and closed the bar the user had just opened (E2E: two presses needed after `> charmap`). Rejected: ignoring a late answer by comparing show ids, because two owners of the hide would remain.

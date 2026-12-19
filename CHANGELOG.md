@@ -7,12 +7,17 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 ### Added
 
 - Windows: `>` runs any program or command you type, the way Win+R does: `> pwsh`, `> services.msc`, `> code .`. A name Windows knows ranks above near matches; anything else is the last row, so a misspelt command still finds its own. Ctrl+Shift+Enter runs it as administrator. Typed commands are never saved in usage history. Turn it off in Settings > Prefixes > Commands.
-- Windows: change the prefixes in Settings > Prefixes. A prefix is one or two symbols, the defaults stay as they were, and two modes can never share one.
-- Windows: the first time you type a prefix, a line under the bar says what it does, such as "@ searches open windows". Each one shows once.
+- Change the prefixes in Settings > Prefixes. A prefix is one or two symbols, the defaults stay as they were, and two modes can never share one.
+- The first time you type a prefix, a line under the bar says what it does, such as "@ searches open windows". Each one shows once.
 
 ### Changed
 
-- Windows: the empty bar names what the main prefixes do ("/ files · > commands · = math · ? ask · @ windows") instead of listing bare symbols.
+- The empty bar names what the main prefixes do ("/ files · > commands · = math · ? ask · @ windows") instead of listing bare symbols.
+
+### Fixed
+
+- Windows: the bar no longer closes by itself the first time you open it after starting something from it.
+- All apps: row shortcuts such as Ctrl+W (Cmd+W on Mac), and on Windows run as administrator, no longer act on a row from before your last keystroke.
 
 ## [1.0.0] - 2026-12-17
 

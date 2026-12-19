@@ -18,6 +18,8 @@ What Flick reads, stores and sends, and what each window may do. Everything here
 
 `store.db` has six tables: `frecency` (item key, kind, score, use count, last used), `prefix_learning` (prefix and item counts), `nl_cache` (natural-language finder choices: your phrase, the chosen path, the engine), `rate_cache` (currency rates), `clip_history` (clipboard history, empty unless you turn it on: copied text, source program name, time, pinned) and `secret_meta`. Frecency and prefix learning can be turned off, and history can be cleared in Settings, General. Clearing all history there also deletes clipboard history.
 
+The prefixes whose one-time hint was already shown are kept as mode names only, never text you typed: on Windows in the app's WebView local storage, on Mac in `~/Library/Application Support/Flick/prefix-hints`, on Linux in `$XDG_DATA_HOME/flick/prefix-hints`. Losing it only shows a hint again.
+
 Keys are never written to `config.toml`, SQLite, logs, crash output, fixtures or snapshots. Logs and the panic hook mask key-like patterns and every stored secret value (ADR-011).
 
 ## What each feature reads, stores and sends

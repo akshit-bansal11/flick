@@ -26,7 +26,7 @@ Press `Alt+Space` (changeable) to show or hide the bar. Type to search. A prefix
 | `<` | Clipboard | Clipboard history (off by default) |
 | `:` | Emoji | Emojis and symbols |
 
-These are the defaults. Change any of them in Settings, Prefixes: one or two symbols, and two modes cannot share one. The first time you type a prefix, a line under the bar says what it does.
+These are the defaults. Change any of them in Settings, Prefixes: one or two symbols, and two modes cannot share one. The first time you type a prefix, a line under the bar says what it does. On Mac and Linux it shows in the line at the bottom of the window.
 
 Text with no prefix searches apps, programs and every enabled feature that answers plain search (not files, windows, snippets, clipboard history, emojis or developer utilities). It ends with up to three "Search instead" rows: find files named your text, search the web with your first web shortcut, and Ask.
 
