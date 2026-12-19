@@ -90,7 +90,7 @@ public sealed class PrefixTests : IDisposable
     {
         var typed = R(Loaded(Mode.Find), new LauncherEvent.Text("@"));
         Assert.Equal(Mode.Windows, typed.State.FirstHint);
-        Assert.Contains(new LauncherEffect.SaveHinted([Mode.Find, Mode.Windows]), typed.Effects);
+        Assert.Equal([Mode.Find, Mode.Windows], Assert.Single(typed.Effects.OfType<LauncherEffect.SaveHinted>()).Modes);
         Assert.Equal("@ searches open windows. Press backspace to go back.", typed.State.FirstHint?.HintLine());
         var typing = R(typed.State, new LauncherEvent.Text("no")).State;
         Assert.Equal(Mode.Windows, typing.FirstHint);
