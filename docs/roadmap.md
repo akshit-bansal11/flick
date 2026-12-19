@@ -22,7 +22,7 @@ Planned for the next releases. Nothing here has a date.
 
 ### Bugs and checks
 
-- Small Windows bugs found while testing 1.0.0. The list is still being written up.
+- `>` does not run a typed command the way Win+R does. Typing `> pwsh` and pressing Enter did not start PowerShell. Today `>` only matches its built-in list (system commands, Settings pages, web shortcuts and the rest), so a run-anything fallback is needed.
 - Check by hand on Windows: sleep, hibernate, media info, the folder picker and Copy text. The Windows API crate moved from 0.62 to 0.101 after 1.0.0, and these paths have passed CI only.
 - Measure hotkey-to-visible time reliably. The current measuring script misses some toggles, so there is no trusted number for the 50 ms budget yet.
 - Run the Mac and Linux apps on real machines. Both are built and unit-tested only.
@@ -31,7 +31,8 @@ Planned for the next releases. Nothing here has a date.
 ### Features
 
 - Show words next to the prefix symbols in the empty bar's placeholder, such as "/ files · = math · @ windows". Today it lists the bare symbols, which tells you nothing if you skipped the tour. From launch feedback on Reddit.
-- Under consideration: letting you choose your own prefixes. `@` for windows reads like a mention to some people. Also from launch feedback.
+- Show a one-time hint the first time you type a prefix, such as "@ searches open windows". `@` reads like a mention to some people. From launch feedback on Reddit.
+- Let you change the prefixes in Settings. The defaults stay as they are, and two modes can never share the same symbol.
 - Listings on winget and AlternativeTo.
 
 ## Known gaps
