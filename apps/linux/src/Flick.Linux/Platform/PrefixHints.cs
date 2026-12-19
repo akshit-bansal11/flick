@@ -11,18 +11,6 @@ internal static class PrefixHints
 
     /// <summary>The modes shown before; empty when the file is missing or cannot be read.</summary>
     public static IReadOnlyList<Mode> Load()
-    {
-        Volatile.Write(ref latest, modes);
-        lock (Gate)
-        {
-            Write(Volatile.Read(ref latest));
-        }
-    }
-
-    private static void Write(IReadOnlyList<Mode> modes)
-    {
-        try
-        {
             return File.Exists(Location) ? Parse(File.ReadAllText(Location)) : [];
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
