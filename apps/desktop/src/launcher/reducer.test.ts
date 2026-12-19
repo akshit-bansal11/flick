@@ -250,23 +250,46 @@ describe("reducer", () => {
       expect(s.pending).toBe(true);
       const pressed = reduce(s, k("Enter"));
       expect(pressed.effects).toEqual([]);
-      expect(pressed.state.enterQueued).toBe(true);
+      expect(pressed.state.enterQueued).toBe("open");
       // Late results of the earlier text do not run it.
       const stale = reduce(pressed.state, { type: "results", seq: s.seq - 1, items: [] });
       expect(stale.effects).toEqual([]);
       const done = reduce(stale.state, { type: "results", seq: s.seq, items: [answer("408")] });
       expect(done.effects).toEqual([{ type: "copyText", text: "408" }]);
-      expect(done.state.enterQueued).toBe(false);
+      expect(done.state.enterQueued).toBeNull();
     });
 
     it("is dropped when the text changes again or the search fails", () => {
       const pressed = reduce(typed(), k("Enter")).state;
       const edited = reduce(pressed, { type: "text", text: "12*345" }).state;
-      expect(edited.enterQueued).toBe(false);
+      expect(edited.enterQueued).toBeNull();
       const r = reduce(edited, { type: "results", seq: edited.seq, items: [answer("4140")] });
       expect(r.effects).toEqual([]);
       const failed = reduce(pressed, { type: "searchFailed", seq: pressed.seq });
-      expect(failed.state.enterQueued).toBe(false);
+      expect(failed.state.enterQueued).toBeNull();
+      expect(failed.effects).toEqual([]);
+    });
+
+    it("Ctrl+Shift+Enter and Ctrl+Enter wait too, then act on the new row", () => {
+      const fresh: Item = { ...item("new"), actions: [{ type: "admin" }, { type: "location" }] };
+      const s = { ...typed(), mode: "find" as const, items: [item("old")] };
+      const admin = reduce(s, k("Enter", { ctrl: true, shift: true }));
+      expect(admin.effects).toEqual([]);
+      expect(admin.state.enterQueued).toBe("admin");
+      const done = reduce(admin.state, { type: "results", seq: s.seq, items: [fresh] });
+      expect(done.effects).toEqual([{ type: "launch", itemId: "new", admin: true }]);
+      expect(done.state.enterQueued).toBeNull();
+      const where = reduce(s, k("Enter", { ctrl: true }));
+      expect(where.state.enterQueued).toBe("location");
+      const shown = reduce(where.state, { type: "results", seq: s.seq, items: [fresh] });
+      expect(shown.effects).toEqual([{ type: "reveal", itemId: "new" }]);
+    });
+
+    it("a failed search drops a queued admin Enter", () => {
+      const s = { ...typed(), mode: "find" as const };
+      const queued = reduce(s, k("Enter", { ctrl: true, shift: true })).state;
+      const failed = reduce(queued, { type: "searchFailed", seq: s.seq });
+      expect(failed.state.enterQueued).toBeNull();
       expect(failed.effects).toEqual([]);
     });
   });

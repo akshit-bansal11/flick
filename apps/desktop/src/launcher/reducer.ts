@@ -105,10 +105,11 @@ export interface State {
   /** True from a search effect until its results arrive; the empty state waits for it. */
   pending: boolean;
   /**
-   * True when Enter came while `pending`: the rows on screen belong to earlier text, so Enter runs
-   * on the results of the current search instead. Dropped when the text changes or search fails.
+   * The Enter-like key pressed while `pending`: the rows on screen belong to earlier text, so it
+   * runs on the results of the current search instead. Null when none; dropped when the text
+   * changes or search fails. Mouse activation never queues: the user clicked a visible row.
    */
-  enterQueued: boolean;
+  enterQueued: Intent | null;
   input: string;
   seq: number;
   /** Id of the current ask; events carrying another token are stale and ignored. */
@@ -390,7 +391,7 @@ export const initialState = (
   enabledSources,
   webTitle,
   pending: false,
-  enterQueued: false,
+  enterQueued: null,
   input: "",
   seq: 0,
   askToken: 0,
@@ -442,7 +443,7 @@ function search(s: State, mode: LaunchMode, input: string): Result {
     pendingConfirm: null,
     armed: false,
     pending: false,
-    enterQueued: false,
+    enterQueued: null,
   };
   if (isConversational(mode)) return out({ ...next, items: [] });
   if (isHome(next)) {
@@ -659,7 +660,7 @@ function enter(s: State): Result {
     );
   }
   // The rows still belong to earlier text: run Enter on this search's results instead.
-  if (s.pending) return out({ ...s, enterQueued: true });
+  if (s.pending) return out({ ...s, enterQueued: "open" });
   return openSelected(s, "open");
 }
 
@@ -834,10 +835,11 @@ function key(s: State, k: KeyInput): Result {
     case "paste":
     case "translate":
       return enter(s);
+    // While `pending` the rows belong to earlier text: act on this search's results instead.
     case "location":
-      return openSelected(s, "location");
+      return s.pending ? out({ ...s, enterQueued: "location" }) : openSelected(s, "location");
     case "admin":
-      return openSelected(s, "admin");
+      return s.pending ? out({ ...s, enterQueued: "admin" }) : openSelected(s, "admin");
     case "themeSlot":
       return themeRow(item) ? openSelected(s, "location") : out(s);
     case "tabNext":
@@ -990,12 +992,13 @@ function step(s: State, ev: Event): Result {
         selected: 0,
         armed: false,
         pending: false,
-        enterQueued: false,
+        enterQueued: null,
       };
-      return s.enterQueued ? enter(next) : out(next);
+      if (s.enterQueued === "open") return enter(next);
+      return s.enterQueued ? openSelected(next, s.enterQueued) : out(next);
     }
     case "searchFailed":
-      return ev.seq === s.seq ? out({ ...s, pending: false, enterQueued: false }) : out(s);
+      return ev.seq === s.seq ? out({ ...s, pending: false, enterQueued: null }) : out(s);
     case "ask":
       return ask(s, ev.token, ev.event);
     case "translated":
