@@ -686,7 +686,7 @@ async function scenarios() {
     await switchToWindow("settings.html");
     try {
       const nav = '//nav[@aria-label="Settings"]//*[contains(@class, "s-nav-item")]';
-      await click(await find("xpath", `${nav}[normalize-space(.)="Prefixes"]`));
+      await click(await find("xpath", `${nav}[contains(normalize-space(.), "Prefixes")]`));
       const start = await until("field", fieldValue, (v) => v !== null);
       must(start === "@", `Windows prefix ${start} at start, want @`);
       await typePrefix("!");
