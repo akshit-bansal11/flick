@@ -820,7 +820,8 @@ function key(s: State, k: KeyInput): Result {
       ? out({ ...s, sheet: false })
       : out(s);
   }
-  const item = s.items[s.selected];
+  // While `pending` the rows belong to earlier text: no shortcut may act on them.
+  const item = s.pending ? undefined : s.items[s.selected];
   switch (id) {
     case "sheet":
     case "sheetAlt":

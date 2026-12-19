@@ -1611,6 +1611,26 @@ describe("new tool prefixes", () => {
     expect(close("windows", item("a"))).toEqual([]);
   });
 
+  describe("row shortcuts while results are pending", () => {
+    const old = (mode: LaunchMode, target: Item): State =>
+      inMode(mode, { items: [target], pending: true, armed: true, seq: 3 });
+
+    it("Ctrl+W, Delete on a process and Delete on a clip do nothing", () => {
+      const win = old("windows", row("win:1", "window"));
+      expect(reduce(win, k("w", { ctrl: true })).effects).toEqual([]);
+      expect(reduce(old("commands", row("p1", "process")), k("Delete")).effects).toEqual([]);
+      expect(reduce(old("clipboard", row("clip:7", "clip")), k("Delete")).effects).toEqual([]);
+    });
+
+    it("Ctrl+W acts on the new row once the results arrive", () => {
+      const s = old("windows", row("win:1", "window"));
+      const fresh = reduce(s, { type: "results", seq: 3, items: [row("win:2", "window")] }).state;
+      expect(reduce(fresh, k("w", { ctrl: true })).effects).toEqual([
+        { type: "act", itemId: "win:2", action: "close" },
+      ]);
+    });
+  });
+
   it("Delete forgets a clip only after an arrow moved the selection", () => {
     const clip = row("clip:7", "clip");
     const s = inMode("clipboard", { items: [clip] });
