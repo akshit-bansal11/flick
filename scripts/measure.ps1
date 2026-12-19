@@ -181,16 +181,20 @@ try {
     }
     $vals = @($list | Sort-Object)
     $p95 = $null
+    $enough = $vals.Count -ge 0.9 * $Toggles
     if ($vals.Count -gt 0) {
-        $p95 = $vals[[Math]::Min($vals.Count - 1, [int][Math]::Ceiling(0.95 * $vals.Count) - 1)]
         $med = $vals[[int][Math]::Floor(($vals.Count - 1) / 2)]
-        Write-Output ('Toggles: captured {0}/{1} min {2:N1} median {3:N1} p95 {4:N1} max {5:N1} ms' -f $vals.Count, $Toggles, $vals[0], $med, $p95, $vals[-1])
+        $q95 = $vals[[Math]::Min($vals.Count - 1, [int][Math]::Ceiling(0.95 * $vals.Count) - 1)]
+        if ($enough) {
+            $p95 = $q95
+            Write-Output ('Toggles: captured {0}/{1} min {2:N1} median {3:N1} p95 {4:N1} max {5:N1} ms' -f $vals.Count, $Toggles, $vals[0], $med, $p95, $vals[-1])
+        }
+        else {
+            Write-Output ('Toggles: captured {0}/{1}, too few to trust (need 90%): p95 not reported. min {2:N1} median {3:N1} max {4:N1} ms' -f $vals.Count, $Toggles, $vals[0], $med, $vals[-1])
+        }
     }
     else { Write-Output "Toggles: captured 0/$Toggles (hotkey not delivered or focus stolen)" }
-    if ($vals.Count -lt 0.9 * $Toggles) {
-        $p95 = $null
-        $why['hotkey p95 ms'] = "only $($vals.Count)/$Toggles toggles captured (need 90%)"
-    }
+    if (-not $enough) { $why['hotkey p95 ms'] = "only $($vals.Count)/$Toggles toggles captured (need 90%)" }
 
     # Idle: the launcher is hidden after each round
     Start-Sleep -Seconds 10

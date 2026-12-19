@@ -6,7 +6,7 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 
 ### Added
 
-- Windows: `>` runs any program or command you type, the way Win+R does: `> pwsh`, `> services.msc`, `> code .`. A name Windows knows comes first; anything else is the last row, so a misspelt command still finds its own. Ctrl+Shift+Enter runs it as administrator. Typed commands are never saved in usage history. Turn it off in Settings > Prefixes > Commands.
+- Windows: `>` runs any program or command you type, the way Win+R does: `> pwsh`, `> services.msc`, `> code .`. A name Windows knows ranks above near matches; anything else is the last row, so a misspelt command still finds its own. Ctrl+Shift+Enter runs it as administrator. Typed commands are never saved in usage history. Turn it off in Settings > Prefixes > Commands.
 - Windows: change the prefixes in Settings > Prefixes. A prefix is one or two symbols, the defaults stay as they were, and two modes can never share one.
 - Windows: the first time you type a prefix, a line under the bar says what it does, such as "@ searches open windows". Each one shows once.
 
