@@ -128,4 +128,19 @@ public sealed class PrefixTests : IDisposable
         ModeTable.SetPrefixes(Map(("find", "!")));
         Assert.Equal("/", Mode.Find.DefaultPrefix());
     }
+
+    [Fact]
+    public void RowShortcutsDoNothingWhilePendingThenActOnTheNewRow()
+    {
+        var old = new Item("w1", ItemKind.Window, "old", "windows") { Actions = [ActionKind.Primary] };
+        var pending = R(new LauncherState { Mode = Mode.Windows, Items = [old] }, new LauncherEvent.Text("fire")).State;
+        Assert.True(pending.Pending);
+        var close = new LauncherEvent.Key(new KeyInput("W", true, false, false));
+        Assert.Empty(R(pending, close).Effects);
+        Assert.Empty(R(pending, new LauncherEvent.Key(new KeyInput("Enter", true, false, false))).Effects);
+
+        var fresh = new Item("w2", ItemKind.Window, "Firefox", "windows") { Actions = [ActionKind.Primary] };
+        var landed = R(pending, new LauncherEvent.Results(pending.Seq, [fresh])).State;
+        Assert.Equal(new LauncherEffect.Act("w2", "close"), Assert.Single(R(landed, close).Effects));
+    }
 }

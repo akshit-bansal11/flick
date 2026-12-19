@@ -12,6 +12,15 @@ internal static class PrefixHints
     /// <summary>The modes shown before; empty when the file is missing or cannot be read.</summary>
     public static IReadOnlyList<Mode> Load()
     {
+        Volatile.Write(ref latest, modes);
+        lock (Gate)
+        {
+            Write(Volatile.Read(ref latest));
+        }
+    }
+
+    private static void Write(IReadOnlyList<Mode> modes)
+    {
         try
         {
             return File.Exists(Location) ? Parse(File.ReadAllText(Location)) : [];
@@ -26,8 +35,20 @@ internal static class PrefixHints
     public static IReadOnlyList<Mode> Parse(string text) =>
         [.. text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(id => Enum.TryParse<Mode>(id, true, out var mode) ? (Mode?)mode : null).OfType<Mode>().Distinct()];
 
-    /// <summary>Remembers the modes shown. A write that fails is dropped: the hint then shows again.</summary>
+    private static readonly Lock Gate = new();
+    private static IReadOnlyList<Mode> latest = [];
+
+    /// <summary>Remembers the modes shown. Saves run one at a time and each writes the newest list, so the latest call is the one that stays. A write that fails is dropped: the hint then shows again.</summary>
     public static void Save(IReadOnlyList<Mode> modes)
+    {
+        Volatile.Write(ref latest, modes);
+        lock (Gate)
+        {
+            Write(Volatile.Read(ref latest));
+        }
+    }
+
+    private static void Write(IReadOnlyList<Mode> modes)
     {
         try
         {

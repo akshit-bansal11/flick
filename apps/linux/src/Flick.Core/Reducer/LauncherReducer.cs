@@ -434,7 +434,8 @@ internal static class LauncherReducer
             return id is "sheet" or "sheetAlt" or "back" ? Out(state with { Sheet = false }) : Out(state);
         }
 
-        var item = state.Selected >= 0 && state.Selected < state.Items.Count ? state.Items[state.Selected] : null;
+        // While a search is pending the rows on screen belong to earlier text: a shortcut must not act on one. Enter queues instead.
+        var item = !state.Pending && state.Selected >= 0 && state.Selected < state.Items.Count ? state.Items[state.Selected] : null;
         switch (id)
         {
             case "sheet" or "sheetAlt":
@@ -446,7 +447,7 @@ internal static class LauncherReducer
             case "open" or "ask" or "focus" or "paste" or "translate":
                 return Enter(state);
             case "location":
-                return Open(state, Intent.Location);
+                return state.Pending ? Out(state) : Open(state, Intent.Location);
             case "tabNext":
                 return CycleTab(state, 1);
             case "tabPrev":
