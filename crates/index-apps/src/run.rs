@@ -4,6 +4,7 @@
 use std::collections::HashSet;
 use std::path::Path;
 
+use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;
 use windows::Win32::System::Registry::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
 
 use crate::AppsError;
@@ -24,7 +25,9 @@ pub fn split_command(text: &str, exists: impl Fn(&Path) -> bool) -> (&str, &str)
     if let Some((file, args)) = t.strip_prefix('"').and_then(|r| r.split_once('"')) {
         return (file.trim(), args.trim());
     }
-    if t.contains(['\\', '/']) {
+    // A network path is never probed: that can stall on an unreachable server.
+    let network = t.starts_with(r"\\") || t.starts_with("//");
+    if !network && t.contains(['\\', '/']) {
         let path_end = std::iter::once(t.len())
             .chain(t.rmatch_indices(char::is_whitespace).map(|(i, _)| i))
             .find(|&i| Path::new(&t[..i]).is_absolute() && exists(Path::new(&t[..i])));
@@ -44,6 +47,13 @@ pub fn split_command(text: &str, exists: impl Fn(&Path) -> bool) -> (&str, &str)
 pub fn run_typed(text: &str, how: LaunchKind) -> Result<(), AppsError> {
     let text = expand_env(text);
     let (file, args) = split_command(&text, Path::exists);
+    if file.is_empty() {
+        // `"" x`: nothing to run. Shell execute would open the working folder instead.
+        return Err(AppsError::Launch {
+            name: text.trim().to_owned(),
+            source: ERROR_FILE_NOT_FOUND.to_hresult().into(),
+        });
+    }
     let home = std::env::var("USERPROFILE").ok();
     shell_execute(
         &Target {
@@ -130,6 +140,28 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_network_path_is_never_probed() {
+        let never = |p: &Path| -> bool { panic!("probed {p:?}") };
+        assert_eq!(
+            split_command(r"\\srv\share\a b.exe -x", never),
+            (r"\\srv\share\a", r"b.exe -x")
+        );
+        assert_eq!(split_command("//srv/share", never), ("//srv/share", ""));
+        // Quotes still keep a network path with spaces whole.
+        assert_eq!(
+            split_command(r#""\\srv\my share\a.exe" -x"#, never),
+            (r"\\srv\my share\a.exe", "-x")
+        );
+    }
+
+    #[test]
+    fn an_empty_program_is_not_found_and_never_reaches_the_shell() {
+        for text in [r#""" x"#, r#""  ""#] {
+            let err = run_typed(text, LaunchKind::Normal).unwrap_err();
+            assert!(err.is_not_found(), "{text}: {err:?}");
+        }
+    }
     #[test]
     fn names_keep_or_drop_the_extension() {
         let mut s = HashSet::new();
