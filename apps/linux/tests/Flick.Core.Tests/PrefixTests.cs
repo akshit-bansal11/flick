@@ -1,6 +1,6 @@
 namespace Flick;
 
-[Collection(PrefixCollection.Name)]
+[Collection(PrefixesAlone.Name)]
 public sealed class PrefixTests : IDisposable
 {
     private static Dictionary<string, string> Map(params (string Mode, string Prefix)[] pairs) => pairs.ToDictionary(p => p.Mode, p => p.Prefix);

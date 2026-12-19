@@ -1,6 +1,6 @@
 namespace Flick;
 
-[Collection(PrefixCollection.Name)]
+[Collection(PrefixesAlone.Name)]
 public class ModesTests
 {
     [Fact]
