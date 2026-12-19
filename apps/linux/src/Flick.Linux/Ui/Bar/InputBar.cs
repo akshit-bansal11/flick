@@ -41,7 +41,7 @@ internal sealed class InputBar : Border
             Foreground = look.Text,
             CaretBrush = look.Accent,
             SelectionBrush = look.Sel,
-            PlaceholderText = Modes.Placeholder,
+            PlaceholderText = "Search",
             PlaceholderForeground = look.Muted,
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),

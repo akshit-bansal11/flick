@@ -69,8 +69,17 @@ internal static class ModeTable
     /// <summary>Every mode, in tab order.</summary>
     public static IReadOnlyList<Mode> All { get; } = Enum.GetValues<Mode>();
 
-    /// <summary>The text that enters the mode.</summary>
-    public static string Prefix(this Mode mode) => mode switch
+    private static volatile IReadOnlyDictionary<Mode, string> custom = new Dictionary<Mode, string>();
+
+    /// <summary>Makes the config's <c>[prefixes]</c> (mode id to symbol, already checked by <see cref="PrefixRules"/>) the prefixes in use; an empty map restores the defaults.</summary>
+    public static void SetPrefixes(IReadOnlyDictionary<string, string> overrides) =>
+        custom = All.Where(m => overrides.ContainsKey(PrefixRules.IdOf(m))).ToDictionary(m => m, m => overrides[PrefixRules.IdOf(m)]);
+
+    /// <summary>The text that enters the mode now: the user's own, else the default.</summary>
+    public static string Prefix(this Mode mode) => custom.TryGetValue(mode, out var own) ? own : mode.DefaultPrefix();
+
+    /// <summary>The default prefix. The tour and the quick start teach these.</summary>
+    public static string DefaultPrefix(this Mode mode) => mode switch
     {
         Mode.Find => "/",
         Mode.Commands => ">",
@@ -111,8 +120,40 @@ internal static class ModeTable
         _ => "Find an emoji or symbol",
     };
 
-    /// <summary>The placeholder of the plain bar, with no prefix entered: lists every prefix.</summary>
-    public static string PlainPlaceholder { get; } = "Search apps and commands, or type " + string.Join(' ', All.Select(m => m.Prefix()));
+    /// <summary>What the prefix does, shown after it the first time it is typed (<c>hint</c> in <c>reducer.ts</c>; Commands cannot run a typed program here).</summary>
+    public static string Hint(this Mode mode) => mode switch
+    {
+        Mode.Find => "finds apps, files and folders",
+        Mode.Commands => "runs commands and web shortcuts",
+        Mode.Calc => "does math and converts units, currency and time zones",
+        Mode.Query => "asks your AI provider",
+        Mode.Translate => "translates what you type",
+        Mode.Windows => "searches open windows",
+        Mode.Snippets => "pastes a saved snippet",
+        Mode.Clipboard => "pastes from your clipboard history",
+        _ => "finds emojis and symbols",
+    };
+
+    /// <summary>The line shown once under the bar when the prefix is first typed: <c>@ searches open windows. Press backspace to go back.</c></summary>
+    public static string HintLine(this Mode mode) => $"{mode.Prefix()} {mode.Hint()}. Press backspace to go back.";
+
+    /// <summary>The word beside the prefix in the empty bar; null for a mode the bar is too short to name.</summary>
+    public static string? Word(this Mode mode) => mode switch
+    {
+        Mode.Find => "files",
+        Mode.Commands => "commands",
+        Mode.Calc => "math",
+        Mode.Query => "ask",
+        Mode.Windows => "windows",
+        _ => null,
+    };
+
+    /// <summary>The placeholder of the plain bar: <c>Search, or type / files · &gt; commands</c> for the modes in <paramref name="available"/> that have a word, else <c>Search</c>.</summary>
+    public static string PlainPlaceholder(IEnumerable<Mode> available)
+    {
+        var named = available.Where(m => m.Word() is not null).Select(m => m.Prefix() + " " + m.Word()).ToList();
+        return named.Count > 0 ? "Search, or type " + string.Join(" · ", named) : "Search";
+    }
 
     /// <summary>How this mode searches. The sources are the Windows ones with <c>syssettings</c> (the desktop settings feature) in place of <c>winsettings</c>.</summary>
     public static ModeSearch Search(this Mode mode) => Searches[mode];

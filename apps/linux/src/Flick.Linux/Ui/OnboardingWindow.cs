@@ -100,7 +100,7 @@ internal sealed class OnboardingWindow : Window
                 body.Children.Add(new Mark(look) { HorizontalAlignment = HorizontalAlignment.Left });
                 body.Children.Add(Kit.Text(Brand.DisplayName + " to anything.", look, Tokens.FsTitle, FontWeight.SemiBold));
                 body.Children.Add(Kit.Caption("Apps, files, answers and the text on your screen, one keystroke away.", look));
-                body.Children.Add(Kit.Line([.. Chips.Select(mode => (Control)Kit.Mono(mode.Prefix() + " " + mode.Label(), look))]));
+                body.Children.Add(Kit.Line([.. Chips.Select(mode => (Control)Kit.Mono(mode.DefaultPrefix() + " " + mode.Label(), look))]));
                 body.Children.Add(Kit.Text("Take a 2-minute tour?", look));
                 primary = Kit.Button(look, "Take the tour", () => Go(Stage.Tour), kind: ButtonKind.Primary);
                 body.Children.Add(Kit.Line(Kit.Button(look, "Not now", () =>

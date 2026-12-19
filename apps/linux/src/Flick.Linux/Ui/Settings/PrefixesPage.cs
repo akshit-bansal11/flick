@@ -27,12 +27,56 @@ internal static class PrefixesPage
                 ]));
             }
 
+            if (group.Mode is { } own)
+            {
+                rows.Add(PrefixRow(context, own));
+            }
+
             rows.AddRange(features.Select(feature => FeatureRow(context, feature)));
             var title = group.Mode is { } mode ? $"{group.Title}  {mode.Prefix()}" : group.Title;
             parts.Add(Kit.Section(look, title, group.Summary, rows));
         }
 
         return parts;
+    }
+
+    /// <summary>The symbol that enters a mode: typed over, saved on Enter or on leaving the field; Reset shows once it differs from the default.</summary>
+    private static Control PrefixRow(PageContext context, Mode mode)
+    {
+        var look = context.Look;
+        var label = "Prefix for " + mode.Label();
+        var now = mode.Prefix();
+        var box = Kit.Field(look, now, label, mono: true, width: Kit.FieldWidth / 4);
+        box.MaxLength = 2;
+        var done = false;
+        void Save()
+        {
+            var text = (box.Text ?? string.Empty).Trim();
+            if (done || text == now)
+            {
+                return;
+            }
+
+            done = true;
+            context.Edit(c => PrefixRules.Set(c, mode, text), SettingsChange.Prefixes);
+        }
+
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.Enter)
+            {
+                Save();
+                e.Handled = true;
+            }
+        };
+        box.LostFocus += (_, _) => Save();
+        List<Control> controls = [box];
+        if (context.Config.Prefixes.ContainsKey(PrefixRules.IdOf(mode)))
+        {
+            controls.Add(Kit.Button(look, "Reset", () => context.Edit(c => PrefixRules.Set(c, mode, string.Empty), SettingsChange.Prefixes), "Reset " + label.ToLowerInvariant()));
+        }
+
+        return Kit.Row(look, "Prefix", "One or two symbols. Two modes cannot share one.", controls: controls);
     }
 
     /// <summary>A feature's row: its switch, an Options button when it has options, and the form when open.</summary>

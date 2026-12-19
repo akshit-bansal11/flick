@@ -8,7 +8,9 @@ namespace Flick.Ui.Bar;
 /// <param name="Notice">One muted line in the foot, or null.</param>
 /// <param name="Ask">The Ask body, shown instead of the rows; null outside Ask.</param>
 /// <param name="Translate">The Translate body, shown instead of the rows; null outside Translate.</param>
-internal sealed record BarView(string Text, Mode? Mode, IReadOnlyList<Item> Items, int Selected, string? Notice, AskDisplay? Ask = null, TranslateState? Translate = null)
+/// <param name="Hint">The one-time line for a prefix just typed, shown in the foot when there is no notice; null when none.</param>
+/// <param name="Plain">The placeholder of the empty all tab.</param>
+internal sealed record BarView(string Text, Mode? Mode, IReadOnlyList<Item> Items, int Selected, string? Notice, AskDisplay? Ask = null, TranslateState? Translate = null, string? Hint = null, string Plain = "Search")
 {
     /// <summary>Nothing typed, nothing listed.</summary>
     public static BarView Empty { get; } = new(string.Empty, null, [], 0, null);

@@ -1,5 +1,6 @@
 namespace Flick;
 
+[Collection(PrefixCollection.Name)]
 public class ModesTests
 {
     [Fact]
@@ -7,6 +8,16 @@ public class ModesTests
         Assert.Equal(["/", ">", "=", "?"], Modes.All.Select(m => m.Prefix));
 
     [Fact]
-    public void PlaceholderListsThePrefixes() =>
-        Assert.Equal("Search apps and commands, or type / > = ?", Modes.Placeholder);
+    public void TheTabsFollowTheCurrentPrefix()
+    {
+        try
+        {
+            ModeTable.SetPrefixes(new Dictionary<string, string> { ["find"] = "!" });
+            Assert.Equal(["!", ">", "=", "?"], Modes.All.Select(m => m.Prefix));
+        }
+        finally
+        {
+            ModeTable.SetPrefixes(new Dictionary<string, string>());
+        }
+    }
 }

@@ -36,6 +36,7 @@ internal static class E2eState
             ["rows"] = rows,
             ["selected"] = view.Selected,
             ["notice"] = view.Notice,
+            ["hint"] = view.Hint,
             ["noProvider"] = view.Ask?.NoProvider ?? false,
             ["theme"] = theme,
         }.ToJsonString();
