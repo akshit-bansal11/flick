@@ -55,6 +55,7 @@ const THEMES = {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let base = "";
+let cdpPort = 0;
 
 /** One WebDriver command against the current session; throws with the driver's message. */
 async function wd(method, path, body) {
@@ -192,6 +193,12 @@ async function newSession() {
     throw new Error("no WebView2 debugging port within 60 s (see session-diag.txt)");
   }
   if (!(await answers(`${DRIVER}/status`))) throw new Error(`msedgedriver not at ${DRIVER}`);
+  cdpPort = port;
+  return attach(port);
+}
+
+/** Creates a WebDriver session on the WebView2 debugging `port`; returns its id. */
+async function attach(port) {
   const edge = { debuggerAddress: `127.0.0.1:${port}` };
   const match = { browserName: "webview2", "ms:edgeOptions": edge };
   const caps = { capabilities: { alwaysMatch: match } };
@@ -206,6 +213,30 @@ async function newSession() {
     throw new Error(`new session on port ${port}: ${JSON.stringify(json.value)}`);
   }
   return json.value.sessionId;
+}
+
+/** "pid start" of the WebView2 browser process (the one without --type=), "" when gone. */
+const browserProcess = () => os("-Browser", "-Identifier", CONF.identifier);
+
+/** The browser process recorded when the session started, and how often the driver reattached. */
+let browser0 = "";
+let reconnects = 0;
+const MAX_RECONNECTS = 2;
+
+/**
+ * msedgedriver sometimes drops its DevTools connection while the browser lives on (run
+ * 50473120837). A new session on the same port reaches the same pages. A hidden launcher is
+ * suspended and cannot answer the page probe, so it is shown first.
+ */
+async function reconnect() {
+  if (!visible(LAUNCHER_TITLE)) {
+    os("-Hotkey", HOTKEY);
+    await sleep(800);
+  }
+  base = `${DRIVER}/session/${await attach(cdpPort)}`;
+  pages.clear();
+  current = "";
+  reconnects += 1;
 }
 
 /** Runs `script` in the current webview and returns its value. */
@@ -391,13 +422,28 @@ async function screenshot(file) {
 async function step(name, fn) {
   const n = String(results.length + 1).padStart(2, "0");
   const r = { name, ok: true, note: "", shot: "" };
-  try {
-    await recover();
-    r.note = (await fn(n)) ?? "";
-  } catch (e) {
-    r.ok = false;
-    r.note = e instanceof Error ? e.message : String(e);
-    r.note += `; app running: ${appRunning()}`;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await recover();
+      r.note = (await fn(n)) ?? "";
+      if (attempt > 0) r.note += "; driver reconnected";
+      break;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (attempt === 0 && msg.includes("invalid session id") && reconnects < MAX_RECONNECTS) {
+        const now = browserProcess();
+        if (now === browser0) {
+          await reconnect().catch((err) => console.log(`reconnect failed: ${err}`));
+          continue;
+        }
+        r.ok = false;
+        r.note = `WebView2 browser process died (was "${browser0}", now "${now}"); ${msg}`;
+        break;
+      }
+      r.ok = false;
+      r.note = `${msg}; app running: ${appRunning()}`;
+      break;
+    }
   }
   r.shot = await screenshot(`${n}-${name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`);
   results.push(r);
@@ -563,7 +609,12 @@ async function scenarios() {
         spawnSync("taskkill", ["/PID", pid, "/T", "/F"], { windowsHide: true });
       }
     }
-    await sleep(1000);
+    // One hotkey press must leave the bar open. The launch answer reaches a suspended page late; a
+    // page that hid the bar on it closed the next bar (fixed by hide_after in commands/launch.rs).
+    await waitWindow(LAUNCHER_TITLE, false);
+    os("-Hotkey", HOTKEY);
+    await sleep(1500);
+    must(visible(LAUNCHER_TITLE), "launcher not visible 1.5 s after one hotkey press");
     must(appRunning(), `app process exited after starting ${image}`);
     return `row "${s.rows[s.selected]}", started ${image} pid ${started.join(",")}`;
   });
@@ -762,6 +813,7 @@ mkdirSync(OUT, { recursive: true });
 let ok = false;
 try {
   base = `${DRIVER}/session/${await newSession()}`;
+  browser0 = browserProcess();
   await scenarios();
 } catch (e) {
   results.push({ name: "session", ok: false, note: String(e), shot: "none" });

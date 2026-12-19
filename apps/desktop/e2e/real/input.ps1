@@ -16,7 +16,8 @@ param(
     [string]$Screenshot = '',
     [string]$Diag = '',
     [string]$Identifier = '',
-    [switch]$Windows
+    [switch]$Windows,
+    [switch]$Browser
 )
 $ErrorActionPreference = 'Stop'
 
@@ -95,6 +96,13 @@ public static class E2eInput {
 if ($Windows) {
     $pids = [uint32[]]@(Get-Process -Name desktop-shell -ErrorAction SilentlyContinue | ForEach-Object Id)
     [E2eInput]::Windows($pids) | ForEach-Object { Write-Output $_ }
+}
+
+if ($Browser) {
+    # "pid start" of the WebView2 browser process: the app's msedgewebview2 without --type=.
+    Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" |
+        Where-Object { $_.CommandLine -like "*$Identifier*" -and $_.CommandLine -notmatch '--type=' } |
+        ForEach-Object { Write-Output "$($_.ProcessId) $($_.CreationDate.ToString('o'))" }
 }
 
 if ($Hotkey) {
