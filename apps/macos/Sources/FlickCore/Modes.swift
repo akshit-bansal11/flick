@@ -112,6 +112,7 @@ public enum Mode: String, CaseIterable, Sendable {
 
     /// The mode among `modes` whose prefix starts `text`; the longest prefix wins (`?=` over `?`).
     public static func of(_ text: String, among modes: [Mode] = Mode.allCases) -> Mode? {
-        modes.filter { text.hasPrefix($0.prefix) }.max { $0.prefix.count < $1.prefix.count }
+        modes.filter { text.unicodeScalars.starts(with: $0.prefix.unicodeScalars) }
+            .max { $0.prefix.unicodeScalars.count < $1.prefix.unicodeScalars.count }
     }
 }

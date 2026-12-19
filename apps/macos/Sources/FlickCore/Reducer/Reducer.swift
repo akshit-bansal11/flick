@@ -187,7 +187,12 @@ private enum Step {
 
     /// A two-character prefix mode (`?=`), else nil.
     static func twoChar(_ mode: Mode?) -> Mode? {
-        mode.flatMap { $0.prefix.count == 2 ? $0 : nil }
+        mode.flatMap { $0.prefix.unicodeScalars.count == 2 ? $0 : nil }
+    }
+
+    /// `text` without its first `count` Unicode scalars, so a combining accent after a prefix stays with the rest.
+    static func dropScalars(_ text: String, _ count: Int) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.dropFirst(count)))
     }
 
     /// The mode a text change enters by its prefix, and the text after the prefix.
@@ -198,17 +203,19 @@ private enum Step {
             if let current = state.mode, let held = twoChar(Mode.of(current.prefix + text, among: modes)),
                 held != state.mode
             {
-                return (held, String(text.dropFirst()))
+                return (held, dropScalars(text, 1))
             }
             // A prefix counts as the first characters into an empty field, typed or pasted.
             guard let found = Mode.of(text, among: modes) else { return nil }
-            return (found, String(text.dropFirst(found.prefix.count)))
+            return (found, dropScalars(text, found.prefix.unicodeScalars.count))
         }
         // With Ask off `?` stays text; `=` typed next still completes `?=`.
-        guard state.mode == nil, state.input.count == 1, let found = twoChar(Mode.of(text, among: modes)) else {
+        guard state.mode == nil, state.input.unicodeScalars.count == 1,
+            let found = twoChar(Mode.of(text, among: modes))
+        else {
             return nil
         }
-        return (found, String(text.dropFirst(found.prefix.count)))
+        return (found, dropScalars(text, found.prefix.unicodeScalars.count))
     }
 
     /// Shows what a prefix does the first time it is typed; a tab click never calls this.
@@ -420,7 +427,8 @@ private enum Step {
             next.sheet = false
             return out(next)
         }
-        let item = state.items.indices.contains(state.selected) ? state.items[state.selected] : nil
+        // While a search is pending the rows on screen belong to earlier text: a shortcut must not act on one. Enter queues instead.
+        let item = !state.pending && state.items.indices.contains(state.selected) ? state.items[state.selected] : nil
         switch id {
         case "sheet", "sheetAlt":
             var next = state
@@ -429,7 +437,7 @@ private enum Step {
         case "down": return move(state, 1)
         case "up": return move(state, -1)
         case "open", "ask", "focus", "paste", "translate": return enter(state)
-        case "location": return open(state, .location)
+        case "location": return state.pending ? out(state) : open(state, .location)
         case "tabNext": return cycleTab(state, 1)
         case "tabPrev": return cycleTab(state, -1)
         case "back": return onEscape(state)

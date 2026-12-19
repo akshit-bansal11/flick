@@ -112,3 +112,33 @@ final class PrefixTests: XCTestCase {
         XCTAssertEqual(Mode.find.defaultPrefix, "/")
     }
 }
+
+final class PrefixRowTests: XCTestCase {
+    private func typed(_ text: String, from state: LauncherState = LauncherState()) -> LauncherResult {
+        reduce(state, .text(text))
+    }
+
+    private func pendingWindows() -> LauncherState {
+        var state = typed("@").state
+        let window = Item(id: "win:1", kind: .window, title: "old", source: "windows", actions: [.primary])
+        state.items = [window]
+        return reduce(state, .text("fire")).state
+    }
+
+    func testRowShortcutsDoNothingWhilePendingThenActOnTheNewRow() {
+        let pending = pendingWindows()
+        XCTAssertTrue(pending.pending)
+        XCTAssertTrue(reduce(pending, .key(KeyInput("W", command: true))).effects.isEmpty)
+        XCTAssertTrue(reduce(pending, .key(KeyInput("Enter", command: true))).effects.isEmpty)
+        let fresh = Item(id: "win:2", kind: .window, title: "Firefox", source: "windows", actions: [.primary])
+        let landed = reduce(pending, .results(seq: pending.seq, items: [fresh])).state
+        XCTAssertEqual(
+            reduce(landed, .key(KeyInput("W", command: true))).effects, [.act(itemId: "win:2", action: "close")])
+    }
+
+    func testAPrefixFollowedByACombiningAccentStillEntersItsMode() {
+        let state = typed("/e\u{301}").state
+        XCTAssertEqual(state.mode, .find)
+        XCTAssertEqual(state.input, "e\u{301}")
+    }
+}

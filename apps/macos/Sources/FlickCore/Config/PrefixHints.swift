@@ -3,6 +3,9 @@ import Foundation
 /// The modes whose one-time prefix hint was shown, kept in `Paths.prefixHints` as mode ids separated by commas.
 /// Losing the file only shows a hint again.
 public enum PrefixHints {
+    /// One queue for every write, so the latest list is the one that stays and no keystroke waits on the disk.
+    private static let writes = DispatchQueue(label: "flick.prefix-hints")
+
     /// The modes named in `text`; unknown names are ignored.
     public static func parse(_ text: String) -> [Mode] {
         var seen: [Mode] = []
@@ -22,6 +25,6 @@ public enum PrefixHints {
     /// Remembers the modes shown. A write that fails is dropped: the hint then shows again.
     public static func save(_ modes: [Mode], to url: URL) {
         let text = modes.map(\.rawValue).joined(separator: ",")
-        try? AtomicFile.write(Data(text.utf8), to: url)
+        writes.async { try? AtomicFile.write(Data(text.utf8), to: url) }
     }
 }
