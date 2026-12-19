@@ -397,6 +397,7 @@ async function step(name, fn) {
   } catch (e) {
     r.ok = false;
     r.note = e instanceof Error ? e.message : String(e);
+    r.note += `; app running: ${appRunning()}`;
   }
   r.shot = await screenshot(`${n}-${name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`);
   results.push(r);
@@ -562,6 +563,8 @@ async function scenarios() {
         spawnSync("taskkill", ["/PID", pid, "/T", "/F"], { windowsHide: true });
       }
     }
+    await sleep(1000);
+    must(appRunning(), `app process exited after starting ${image}`);
     return `row "${s.rows[s.selected]}", started ${image} pid ${started.join(",")}`;
   });
   await step("emoji :smile", async () => {
@@ -602,6 +605,7 @@ async function scenarios() {
     await waitFor("Windows mode", (x) => x.mode === "Windows search");
     await sleep(800);
     must(!(await snap()).text.includes(hint), "the hint came back the second time");
+    must(appRunning(), "app process exited after the hint step");
     return `first: ${first.text.includes(hint)}; second: none`;
   });
   await step("windows @", async () => {
