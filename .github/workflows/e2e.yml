@@ -11,13 +11,18 @@ name: E2E
 # Download with: gh run download <run-id> -n e2e
 on:
   workflow_dispatch:
+    inputs:
+      variant:
+        type: choice
+        default: typed
+        options: [typed, typed-open, external, none]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
 
 env:
   # chippers/msedgedriver-tool, the tool the Tauri WebDriver docs install on Windows.
@@ -77,9 +82,10 @@ jobs:
           New-Item -ItemType Directory -Force e2e | Out-Null
           $edge = Join-Path $env:RUNNER_TEMP 'msedgedriver/msedgedriver.exe'
           # Stopped by name in the always() step below.
-          Start-Process -FilePath $edge -ArgumentList '--port=4444' -WindowStyle Hidden `
+          Start-Process -FilePath $edge -ArgumentList '--port=4444', '--verbose', "--log-path=$PWD/e2e/msedgedriver.log" -WindowStyle Hidden `
             -RedirectStandardOutput e2e/msedgedriver.out.txt -RedirectStandardError e2e/msedgedriver.err.txt
           $env:FLICK_EXE = Join-Path $PWD 'target/release/desktop-shell.exe'
+          $env:E2E_VARIANT = '${{ inputs.variant }}'
           $env:E2E_OUT = Join-Path $PWD 'e2e'
           node apps/desktop/e2e/real/run.mjs
           $code = $LASTEXITCODE

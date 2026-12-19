@@ -5,7 +5,7 @@
 // process/port diagnostics go through input.ps1.
 // Writes <out>/result.json, <out>/result.md and one PNG per scenario; exits 1 on any failure.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 /** Built with the cargo feature `e2e`: every window opens WebView2 debugging on port 9222. */
@@ -55,6 +55,74 @@ const THEMES = {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let base = "";
+let cdpPort = 0;
+const VARIANT = process.env.E2E_VARIANT || "typed";
+const MARK = String(Math.random());
+let markSet = false;
+let lost = false;
+let charmapAt = 0;
+/** DIAG: typed-open leaves charmap running until after the next step. */
+let closeCharmap = () => undefined;
+
+/** DIAG: timestamped line to stdout and <out>/diag.log. */
+function dlog(msg) {
+  const line = `DIAG ${new Date().toISOString()} ${msg}`;
+  console.log(line);
+  appendFileSync(join(OUT, "diag.log"), `${line}\n`);
+}
+
+/** DIAG: msedgewebview2 and desktop-shell processes of the app. */
+function procs() {
+  try {
+    return os("-Procs", "-Identifier", CONF.identifier);
+  } catch (e) {
+    return `procs failed: ${e}`;
+  }
+}
+
+/** DIAG: sample launcher visibility and the foreground window for `ms`. */
+function trace(label, ms) {
+  dlog(`TRACE ${label}\n${os("-Sample", String(ms), "-Name", PRODUCT)}`);
+}
+
+/** DIAG: what is known when the session dies, then a new session on the same port. */
+async function onLost(err) {
+  lost = true;
+  const secs = charmapAt ? ((Date.now() - charmapAt) / 1000).toFixed(1) : "n/a";
+  dlog(`SESSION LOST ${secs}s after charmap: ${err.message}`);
+  dlog(`PROCS NOW\n${procs()}`);
+  for (const p of ["version", "list"]) {
+    const t = await fetch(`http://127.0.0.1:${cdpPort}/json/${p}`).then((r) => r.text(), String);
+    dlog(`/json/${p}: ${String(t).slice(0, 600)}`);
+  }
+  try {
+    dlog(`EVENTS\n${os("-Events")}`);
+  } catch (e) {
+    dlog(`events failed: ${e}`);
+  }
+  try {
+    const edge = { debuggerAddress: `127.0.0.1:${cdpPort}` };
+    const caps = { capabilities: { alwaysMatch: { browserName: "webview2", "ms:edgeOptions": edge } } };
+    const res = await fetch(`${DRIVER}/session`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(caps),
+    });
+    const json = await res.json();
+    dlog(`REATTACH ${res.status} ${JSON.stringify(json.value).slice(0, 300)}`);
+    base = `${DRIVER}/session/${json.value.sessionId}`;
+    pages.clear();
+    current = "";
+    hotkey();
+    await switchToWindow("index.html");
+    dlog(`MARK after reattach: ${await js("return window.__e2eMark ?? null;")} (set ${MARK})`);
+    await type("=2+2");
+    const s = await waitFor("4 after reattach", (x) => x.rows.some((r) => r.trim() === "4"), 5000);
+    dlog(`REATTACH =2+2 works: ${JSON.stringify(s.rows)}`);
+  } catch (e) {
+    dlog(`REATTACH step failed: ${e}`);
+  }
+}
 
 /** One WebDriver command against the current session; throws with the driver's message. */
 async function wd(method, path, body) {
@@ -64,7 +132,11 @@ async function wd(method, path, body) {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const json = await res.json();
-  if (!res.ok) throw new Error(`${method} ${path}: ${json.value?.error} ${json.value?.message}`);
+  if (!res.ok) {
+    const err = new Error(`${method} ${path}: ${json.value?.error} ${json.value?.message}`);
+    if (!lost && String(json.value?.error).includes("invalid session id")) await onLost(err);
+    throw err;
+  }
   return json.value;
 }
 
@@ -192,6 +264,7 @@ async function newSession() {
     throw new Error("no WebView2 debugging port within 60 s (see session-diag.txt)");
   }
   if (!(await answers(`${DRIVER}/status`))) throw new Error(`msedgedriver not at ${DRIVER}`);
+  cdpPort = port;
   const edge = { debuggerAddress: `127.0.0.1:${port}` };
   const match = { browserName: "webview2", "ms:edgeOptions": edge };
   const caps = { capabilities: { alwaysMatch: match } };
@@ -317,13 +390,24 @@ const paste = (text) =>
     text,
   );
 
+/** DIAG: presses the hotkey, then samples visibility and foreground for 3 s. */
+function hotkey() {
+  dlog(`HOTKEY press ${HOTKEY}`);
+  dlog(`HOTKEY trace\n${os("-Hotkey", HOTKEY, "-Sample", "3000", "-Name", PRODUCT)}`);
+}
+
 /** Shows the launcher with the global hotkey, as a user does; retries while the app starts. */
 async function show() {
   await switchToWindow("index.html");
+  if (!markSet) {
+    markSet = true;
+    await js("window.__e2eMark = arguments[0];", MARK);
+    dlog(`MARK set ${MARK}; PROCS AT START\n${procs()}`);
+  }
   if (!visible(LAUNCHER_TITLE)) {
     let shown = false;
     for (let i = 0; i < 12 && !shown; i++) {
-      os("-Hotkey", HOTKEY);
+      hotkey();
       try {
         await waitWindow(LAUNCHER_TITLE, true);
         shown = true;
@@ -538,7 +622,7 @@ async function scenarios() {
     const s = await query(">lock", "Lock row", (x) => x.rows.includes("Lock"));
     return `${s.rows.length} rows, first ${s.rows[0]}`;
   });
-  await step("commands >charmap runs the typed program", async () => {
+  if (VARIANT !== "none") await step("commands >charmap runs the typed program", async () => {
     // A windowed System32 program every runner has; the first one present is used.
     const root = process.env.SystemRoot ?? "C:\\Windows";
     const found = (p) => existsSync(join(root, "System32", `${p}.exe`));
@@ -547,8 +631,22 @@ async function scenarios() {
     const image = `${name}.exe`;
     const before = new Set(pidsOf(image));
     const want = `Run ${name}`;
-    const s = await query(`>${name}`, `selected row ${want}`, (x) => x.rows[x.selected] === want);
-    await type(KEY.enter);
+    const killNew = () => {
+      for (const pid of pidsOf(image).filter((p) => !before.has(p))) {
+        spawnSync("taskkill", ["/PID", pid, "/T", "/F"], { windowsHide: true });
+      }
+    };
+    let s = { rows: [], selected: 0 };
+    if (VARIANT === "external") {
+      await reset();
+      await hideWithEsc();
+      spawn(join(root, "System32", image), [], { detached: true, stdio: "ignore" }).unref();
+    } else {
+      s = await query(`>${name}`, `selected row ${want}`, (x) => x.rows[x.selected] === want);
+      await type(KEY.enter);
+    }
+    charmapAt = Date.now();
+    dlog(`CHARMAP started (${VARIANT})`);
     const started = [];
     try {
       const end = Date.now() + 10000;
@@ -557,11 +655,10 @@ async function scenarios() {
         if (started.length === 0) await sleep(250);
       }
       must(started.length > 0, `no new ${image} process within 10 s`);
+      trace("after charmap started", 3000);
     } finally {
-      // Only the processes this step started.
-      for (const pid of pidsOf(image).filter((p) => !before.has(p))) {
-        spawnSync("taskkill", ["/PID", pid, "/T", "/F"], { windowsHide: true });
-      }
+      if (VARIANT === "typed-open") closeCharmap = killNew;
+      else killNew();
     }
     await sleep(1000);
     must(appRunning(), `app process exited after starting ${image}`);
@@ -571,6 +668,7 @@ async function scenarios() {
     const s = await query(":smile", "emoji row", (x) => x.rows.length > 0 && x.glyphs[0] !== "");
     return `${s.glyphs[0]} ${s.rows[0]}`;
   });
+  closeCharmap();
   await step("ask ? without a provider", async () => {
     await reset();
     await type("?");

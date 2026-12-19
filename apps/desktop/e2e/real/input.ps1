@@ -16,7 +16,10 @@ param(
     [string]$Screenshot = '',
     [string]$Diag = '',
     [string]$Identifier = '',
-    [switch]$Windows
+    [switch]$Windows,
+    [int]$Sample = 0,
+    [switch]$Procs,
+    [switch]$Events
 )
 $ErrorActionPreference = 'Stop'
 
@@ -111,6 +114,39 @@ if ($Hotkey) {
         }
     }
     [E2eInput]::Chord([byte[]]@($vks))
+}
+
+if ($Sample -gt 0) {
+    # DIAG: every 100 ms, is the launcher (title $Name) visible, and who has the foreground.
+    $t0 = Get-Date
+    while (((Get-Date) - $t0).TotalMilliseconds -lt $Sample) {
+        $pids = [uint32[]]@(Get-Process -Name desktop-shell -ErrorAction SilentlyContinue | ForEach-Object Id)
+        $lines = [E2eInput]::Windows($pids)
+        $vis = @($lines | Where-Object { $_ -like "1`t*`t$Name" }).Count -gt 0
+        $f = (@($lines | Where-Object { $_ -like "FG`t*" }) | Select-Object -Last 1).Split("`t")
+        Write-Output ("{0:HH:mm:ss.fff} visible={1} fg={2} '{3}'" -f (Get-Date), [int]$vis, $f[2], $f[3])
+        Start-Sleep -Milliseconds 100
+    }
+}
+
+if ($Procs) {
+    # DIAG: every msedgewebview2 of this app (the one without --type= is the browser process).
+    Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" |
+        Where-Object { $_.CommandLine -like "*$Identifier*" } | ForEach-Object {
+            $kind = if ($_.CommandLine -match '--type=(\S+)') { $Matches[1] } else { 'BROWSER' }
+            Write-Output "$($_.ProcessId) start=$($_.CreationDate.ToString('HH:mm:ss.fff')) $kind"
+        }
+    Get-Process -Name desktop-shell -ErrorAction SilentlyContinue |
+        ForEach-Object { Write-Output "$($_.Id) start=$($_.StartTime.ToString('HH:mm:ss.fff')) desktop-shell" }
+}
+
+if ($Events) {
+    try {
+        Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-2) } -ErrorAction Stop |
+            Where-Object { $_.ProviderName -in 'Application Error', 'Windows Error Reporting' } |
+            ForEach-Object { "$($_.TimeCreated) $($_.ProviderName) $(($_.Message -replace '\s+', ' '))" }
+    }
+    catch { Write-Output "events: $_" }
 }
 
 if ($Tray) {
