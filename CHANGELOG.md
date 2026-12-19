@@ -4,6 +4,21 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- Windows: `>` runs any program or command you type, the way Win+R does: `> pwsh`, `> services.msc`, `> code .`. A name Windows knows ranks above near matches; anything else is the last row, so a misspelt command still finds its own. Ctrl+Shift+Enter runs it as administrator. Typed commands are never saved in usage history. Turn it off in Settings > Prefixes > Commands.
+- Change the prefixes in Settings > Prefixes. A prefix is one or two symbols, the defaults stay as they were, and two modes can never share one.
+- The first time you type a prefix, a line under the bar says what it does, such as "@ searches open windows". Each one shows once.
+
+### Changed
+
+- The empty bar names what the main prefixes do ("/ files · > commands · = math · ? ask · @ windows") instead of listing bare symbols.
+
+### Fixed
+
+- Windows: the bar no longer closes by itself the first time you open it after starting something from it.
+- All apps: row shortcuts such as Ctrl+W (Cmd+W on Mac), and on Windows run as administrator, no longer act on a row from before your last keystroke.
+
 ## [1.0.0] - 2026-12-17
 
 Flick 1.0.0 is the first release of the remake, for Windows, Mac and Linux, and the first from this repository. It replaces every earlier 1.0.0 build (2026-10-27, 2026-12-04 and 2026-12-06) and folds the separate app Snipslate into Flick as Snip. The version number is the same, so installs of an earlier 1.0.0 do not update to this one. Install it fresh.

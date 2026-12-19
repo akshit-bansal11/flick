@@ -118,6 +118,8 @@ pub fn run() {
             commands::models::set_model_pick,
             commands::keys::get_key_bindings,
             commands::keys::set_key_bindings,
+            commands::prefixes::get_prefixes,
+            commands::prefixes::set_prefixes,
             commands::providers::list_thinking_modes,
             commands::providers::set_thinking_mode,
             commands::providers::set_effort,

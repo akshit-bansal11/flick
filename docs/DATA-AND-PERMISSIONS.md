@@ -18,6 +18,8 @@ What Flick reads, stores and sends, and what each window may do. Everything here
 
 `store.db` has six tables: `frecency` (item key, kind, score, use count, last used), `prefix_learning` (prefix and item counts), `nl_cache` (natural-language finder choices: your phrase, the chosen path, the engine), `rate_cache` (currency rates), `clip_history` (clipboard history, empty unless you turn it on: copied text, source program name, time, pinned) and `secret_meta`. Frecency and prefix learning can be turned off, and history can be cleared in Settings, General. Clearing all history there also deletes clipboard history.
 
+The prefixes whose one-time hint was already shown are kept as mode names only, never text you typed: on Windows in the app's WebView local storage, on Mac in `~/Library/Application Support/Flick/prefix-hints`, on Linux in `$XDG_DATA_HOME/flick/prefix-hints`. Losing it only shows a hint again.
+
 Keys are never written to `config.toml`, SQLite, logs, crash output, fixtures or snapshots. Logs and the panic hook mask key-like patterns and every stored secret value (ADR-011).
 
 ## What each feature reads, stores and sends
@@ -37,6 +39,7 @@ Keys are never written to `config.toml`, SQLite, logs, crash output, fixtures or
 | Snippets (`;`) | `snippets.toml`; the clipboard text, only when you pick a snippet that contains `{clipboard}` | Your snippets in `snippets.toml`. Nothing else. | Nothing. The pasted text goes to the program you were in. See Paste below. |
 | Emoji (`:`) | Emoji and symbol names compiled into Flick | Nothing. Recently used characters stay in memory until Flick quits or the feature is turned off. | Nothing. The data is not downloaded at run time. |
 | Recent files (in Open) | The names of shortcuts in Windows' own Recent folder (`%APPDATA%\Microsoft\Windows\Recent`) | Nothing. The newest 300 are held in memory and dropped when the feature is off. | Nothing |
+| Run a command (in Commands) | File names in the `PATH` folders and the App Paths registry keys, to know which names Windows can run | Nothing. What you type is not saved in usage history. | Nothing. Windows starts what you typed when you press Enter. |
 | Windows Settings and dark mode (in Commands) | Nothing beyond what you run | Nothing. Dark mode writes the Windows personalisation setting for apps and the system. | Nothing. Opening a page asks Windows to open it. |
 | Translate (`?=`) | The text you type or paste, up to 4,000 characters | Nothing. The text is not logged and not stored. | Your text, to your chosen AI provider over HTTPS, only when you press Enter. Never while you type. Secret-looking text is blocked. |
 | Explain this | The selected text, through UI Automation, or the clipboard when an app does not support it | Nothing. The clipboard text is restored after capture. | Nothing until you press Enter. Then to your Ask provider. Secret-looking text is blocked. |
@@ -71,7 +74,7 @@ The WebView makes no network calls. Its content security policy is `default-src 
 
 **launcher** (`default.json`): event listen and unlisten, and these commands: report shown, hide launcher, open settings, tray action, search, home items, toggle pin, launch, item action (close a window, forget a clipboard copy), reveal, copy path, copy text, open link, web search, run system command, ask stream, cancel ask, translate text and cancel it, clear ask attachment, list and set thinking mode, set effort, get and complete first run, probe providers, list themes, set appearance, take migration notice.
 
-**settings** (`settings.json`): event listen and unlisten, close window, and the settings commands: open settings, open link, get and set settings, appearance, roots, program skip, clear history, list and toggle features and modes, feature options, providers (list, set, order, refresh models, probe), decision engines, integrations (including Spotify connect and disconnect, test capture target), secrets (set, delete, test, list), reindex, first run, tutorial, about, pause hotkeys, theme import (preview, save, delete), snippets (get, save, reveal) and clear clipboard history.
+**settings** (`settings.json`): event listen and unlisten, close window, and the settings commands: open settings, open link, get and set settings, appearance, roots, program skip, clear history, list and toggle features and modes, feature options, prefixes (get, set), providers (list, set, order, refresh models, probe), decision engines, integrations (including Spotify connect and disconnect, test capture target), secrets (set, delete, test, list), reindex, first run, tutorial, about, pause hotkeys, theme import (preview, save, delete), snippets (get, save, reveal) and clear clipboard history.
 
 **snip** (`snip.json`): event listen and unlisten, and only these commands: open settings, snip session, get appearance, snip OCR, translate, ask, colour, loupe, copy text, copy image, save PNG and close. It has no provider, secret or settings commands.
 

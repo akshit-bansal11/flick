@@ -241,6 +241,7 @@ pub async fn set_mode_enabled(
 /// Runs a system command result; the feature enforces the confirmation guard.
 #[tauri::command]
 pub async fn run_system_command(
+    app: AppHandle,
     state: State<'_, Arc<AppState>>,
     command_id: String,
     confirm_token: Option<String>,
@@ -265,7 +266,9 @@ pub async fn run_system_command(
         },
         confirm_token,
     };
-    f.execute(&it, action).await.map_err(map_err)
+    let outcome = f.execute(&it, action).await.map_err(map_err)?;
+    super::launch::hide_after(&app, &outcome);
+    Ok(outcome)
 }
 
 #[cfg(test)]

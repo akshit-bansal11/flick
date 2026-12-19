@@ -114,7 +114,7 @@ impl Feature for Emoji {
         "v0.0.1"
     }
     fn description(&self) -> &'static str {
-        "After `:`: find emojis and symbols by name, paste them, or look up Alt codes."
+        "Find emojis and symbols by name, paste them, or look up Alt codes."
     }
     fn default_enabled(&self) -> bool {
         true

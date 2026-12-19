@@ -65,7 +65,7 @@ pub enum FeatureSel {
     /// No feature.
     #[default]
     None,
-    /// Every running feature whose modes include the request mode.
+    /// Every running feature whose modes include the request mode, except `named_only` ones.
     All,
     /// Only the listed feature ids (still filtered by mode and running state).
     Ids(Vec<String>),
@@ -76,7 +76,7 @@ impl FeatureSel {
     fn picks(&self, f: &dyn Feature, input: &Input) -> bool {
         let selected = match self {
             Self::None => false,
-            Self::All => true,
+            Self::All => !f.named_only(),
             Self::Ids(ids) => ids.iter().any(|i| i == f.id()),
         };
         selected && f.modes().contains(&input.mode)

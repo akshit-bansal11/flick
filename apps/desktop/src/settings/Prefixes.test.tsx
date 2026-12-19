@@ -2,7 +2,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MODES } from "../launcher/reducer";
+import { applyPrefixes, MODES } from "../launcher/reducer";
 import * as api from "./api";
 import { Prefixes } from "./Prefixes";
 import { PREFIX_GROUPS } from "./prefixGroups";
@@ -14,6 +14,8 @@ vi.mock("./api", () => ({
   setFeatureEnabled: vi.fn(),
   setFeatureOptions: vi.fn(),
   setModeEnabled: vi.fn(),
+  getPrefixes: vi.fn(() => Promise.resolve({})),
+  setPrefixes: vi.fn(),
   clipboardClear: vi.fn(),
   snippetsGet: vi.fn(() => Promise.resolve({ path: "", snippets: [] })),
   snippetsSave: vi.fn(),
@@ -75,12 +77,49 @@ beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 });
 afterEach(() => {
+  applyPrefixes({});
   act(() => root?.unmount());
   document.body.replaceChildren();
   vi.clearAllMocks();
 });
 
 describe("Prefixes", () => {
+  it("saves a typed prefix on Enter and can reset it", async () => {
+    vi.mocked(api.setPrefixes).mockResolvedValueOnce({ calc: "!" }).mockResolvedValueOnce({});
+    await mount();
+    const field = screen.getByRole<HTMLInputElement>("textbox", { name: "Prefix for Calc" });
+    expect(field.value).toBe("=");
+    act(() => field.focus());
+    fireEvent.change(field, { target: { value: "!" } });
+    await act(async () => {
+      fireEvent.keyDown(field, { key: "Enter" });
+    });
+    expect(api.setPrefixes).toHaveBeenCalledWith({ calc: "!" });
+    expect(document.querySelector("#f-head-calc .f-key")?.textContent).toBe("!");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Reset prefix for Calc" }));
+    });
+    expect(api.setPrefixes).toHaveBeenLastCalledWith({ calc: "" });
+    expect(field.value).toBe("=");
+  });
+
+  it("keeps the typed prefix and says why when it is refused", async () => {
+    vi.mocked(api.setPrefixes).mockRejectedValueOnce({
+      code: "invalid_prefix",
+      message: "another mode already uses that prefix",
+    });
+    await mount();
+    const field = screen.getByRole<HTMLInputElement>("textbox", { name: "Prefix for Calc" });
+    act(() => field.focus());
+    fireEvent.change(field, { target: { value: "/" } });
+    await act(async () => {
+      fireEvent.keyDown(field, { key: "Enter" });
+    });
+    expect(screen.getByRole("alert").textContent).toContain("already uses that prefix");
+    expect(field.value).toBe("/");
+    expect(MODES.calc.prefix).toBe("=");
+  });
+
   it("renders groups in prefix order, each feature once", async () => {
     const all = PREFIX_GROUPS.flatMap((g) => g.features).map((id) => make(id, `Mod ${id}`));
     await mount(all);

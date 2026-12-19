@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { MODES } from "../launcher/reducer";
+import { applyPrefixes, type Entered, MODES } from "../launcher/reducer";
 import * as api from "./api";
 import { ClearClipboard } from "./ClearClipboard";
 import "./features.css";
 import { OnOff } from "./OnOff";
+import { PrefixRow } from "./PrefixRow";
 import { OTHER_GROUP, OWN_PAGE, PREFIX_GROUPS, type PrefixGroup } from "./prefixGroups";
 import { SettingRow } from "./Row";
 import { SchemaForm } from "./SchemaForm";
@@ -17,6 +18,7 @@ const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function Prefixes() {
   const [features, setFeatures] = useState<FeatureView[]>([]);
   const [modes, setModes] = useState({ find: false, query: false });
+  const [prefixes, setPrefixes] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const err = useCallback(
@@ -26,7 +28,13 @@ export function Prefixes() {
 
   const refresh = useCallback(async () => {
     try {
-      const [list, s] = await Promise.all([api.listFeatures(), api.getSettings()]);
+      const [list, s, changed] = await Promise.all([
+        api.listFeatures(),
+        api.getSettings(),
+        api.getPrefixes(),
+      ]);
+      applyPrefixes(changed);
+      setPrefixes(changed);
       setFeatures(list.features);
       setModes({ find: s.findEnabled, query: s.queryEnabled });
     } catch (e) {
@@ -66,6 +74,12 @@ export function Prefixes() {
     }
   };
 
+  const savePrefix = async (mode: Entered, prefix: string) => {
+    const changed = await api.setPrefixes({ ...prefixes, [mode]: prefix });
+    applyPrefixes(changed);
+    setPrefixes(changed);
+  };
+
   const saveOptions = async (id: string, options: Record<string, unknown>) => {
     const v = await api.setFeatureOptions(id, options);
     setFeatures((l) => l.map((x) => (x.id === id ? v : x)));
@@ -99,7 +113,8 @@ export function Prefixes() {
   return (
     <>
       <PageHeader icon="prefixes" title="Prefixes">
-        Each prefix searches its own modules. A module that is off stops completely.
+        Each prefix searches its own modules. Type another symbol to change a prefix. A module that
+        is off stops completely.
       </PageHeader>
       {errors.page && (
         <div className="s-error" role="alert">
@@ -123,6 +138,7 @@ export function Prefixes() {
             </h2>
             <p className="s-cap">{sentence(def?.desc ?? g.desc ?? "")}</p>
             <div className="s-card">
+              {g.mode && <PrefixRow mode={g.mode} changed={prefixes[g.mode]} onSave={savePrefix} />}
               {g.toggle && modeRow(g.toggle.label, g.toggle.key)}
               {items.map((f) => (
                 <SettingRow

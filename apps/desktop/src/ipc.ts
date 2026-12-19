@@ -98,6 +98,8 @@ export type ShownEvent = ShownPayload & {
   sources?: string[];
   /** Ask key overrides (id to chord); absent from older shells. */
   keys?: Record<string, string>;
+  /** Changed prefixes (mode id to symbol); absent from older shells. */
+  prefixes?: Record<string, string>;
   /** Title of the first web shortcut when the web feature runs. */
   webTitle?: string | null;
 };

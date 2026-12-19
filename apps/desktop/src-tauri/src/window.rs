@@ -279,6 +279,7 @@ fn show_window(app: &AppHandle, win: &WebviewWindow, reason: &str, t0: Instant) 
             "sources": sources,
             "webTitle": web_title,
             "keys": config.keys,
+            "prefixes": config.prefixes,
         }),
     );
 }

@@ -141,7 +141,7 @@ impl Feature for Windows {
         "v0.0.1"
     }
     fn description(&self) -> &'static str {
-        "After `@`: switch to an open window, or close it with Ctrl+W."
+        "Switch to an open window, or close it with Ctrl+W."
     }
     fn default_enabled(&self) -> bool {
         true
