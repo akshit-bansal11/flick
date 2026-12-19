@@ -232,6 +232,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if before?.appearance != saved.appearance {
             refreshTheme()
         }
+        Mode.setPrefixes(saved.prefixes)
         controller?.featuresStarted()
     }
 

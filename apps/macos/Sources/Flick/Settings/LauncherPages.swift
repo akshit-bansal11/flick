@@ -180,11 +180,46 @@ enum PrefixesPage {
                 let control = kit.toggle(modeOn, label: group.toggleLabel) { model.setMode(toggle, $0) }
                 rows.append(kit.row(group.toggleLabel, controls: [control], body: context.failure(toggle)))
             }
+            if let mode = group.mode {
+                rows.append(prefixRow(mode, context))
+            }
             rows += features.map { featureRow($0, context, enabled: modeOn) }
             let title = group.mode.map { "\(group.title)  \($0.prefix)" } ?? group.title
             views.append(kit.section(title, summary: group.summary, rows: rows))
         }
         return views
+    }
+
+    /// The symbol that enters one mode: typed over, saved on Enter or on leaving the field, with the reason when it is
+    /// refused; Reset shows once it differs from the default.
+    private static func prefixRow(_ mode: Mode, _ context: PageContext) -> NSView {
+        let kit = context.kit
+        let model = context.model
+        let key = "prefix.\(mode.rawValue)"
+        let label = "Prefix for \(mode.label)"
+        let field = EditField(
+            context.text(key, mode.prefix), mono: true, label: label, width: Tokens.Settings.fieldWidth / 4)
+        field.onChange = { model.drafts[key] = $0 }
+        field.onCommit = { text in
+            let next = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if next != mode.prefix {
+                model.edit(key) { try PrefixRules.set(mode, next, in: &$0) }
+            }
+            if model.errors[key] == nil {
+                model.drafts[key] = nil
+            }
+        }
+        var controls: [NSView] = [field]
+        if context.data.config.prefixes[mode.rawValue] != nil {
+            controls.append(
+                kit.button("Reset", label: "Reset prefix for \(mode.label)") {
+                    model.edit(key) { try PrefixRules.set(mode, "", in: &$0) }
+                    model.drafts[key] = nil
+                })
+        }
+        return kit.row(
+            "Prefix", summary: "One or two symbols. Two modes cannot share one.", controls: controls,
+            body: context.failure(key))
     }
 }
 
