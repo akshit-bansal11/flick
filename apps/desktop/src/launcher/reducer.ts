@@ -141,6 +141,10 @@ export interface State {
   migration: MigrationNotice | null;
   /** True once a migration notice arrived, so a second arrival (event plus command) is ignored. */
   migrationSeen: boolean;
+  /** Modes whose one-time prefix hint was shown before; null until loaded, then no hint shows. */
+  hinted: readonly Entered[] | null;
+  /** The mode whose one-time hint is on screen. */
+  firstHint: Entered | null;
   theme: ThemePickState;
   translate: TranslateState;
 }
@@ -168,6 +172,8 @@ export type Event =
   | { type: "removeAttachment" }
   | { type: "copyDone"; ok: boolean }
   | { type: "copiedDone" }
+  /** Prefix hints shown in earlier sessions. */
+  | { type: "hintsLoaded"; modes: readonly Entered[] }
   | { type: "migration"; notice: MigrationNotice | null }
   | { type: "shown" }
   | { type: "hidden" };
@@ -211,6 +217,7 @@ export type Effect =
   | { type: "webSearch"; text: string }
   | { type: "setThinkingMode"; id: string }
   | { type: "setEffort"; level: string }
+  | { type: "saveHinted"; modes: readonly Entered[] }
   | { type: "hide" }
   | { type: "openSettings"; section: string };
 
@@ -221,11 +228,16 @@ export interface Result {
 
 /** A mode reachable by a prefix: how it is typed, shown and searched. The one prefix table. */
 export interface ModeDef {
+  /** The default until `applyPrefixes` puts the user's own in its place. */
   prefix: string;
   label: string;
   placeholder: string;
   /** Hint-panel description. */
   desc: string;
+  /** What the prefix does, shown after it the first time it is typed. */
+  hint: string;
+  /** Word beside the prefix in the empty bar. Not every mode has one: the bar is too short. */
+  word?: string;
   /** Wire mode sent to Rust `search`; query and translate never search. */
   wire: Mode;
   /** Source ids sent to `search`; empty for query and translate, which never search. */
@@ -243,6 +255,8 @@ export const MODES: Record<Exclude<LaunchMode, "none">, ModeDef> = {
     label: "Open",
     placeholder: "Open an app, file or folder",
     desc: "apps, programs, recent files, files and folders",
+    hint: "finds apps, files and folders",
+    word: "files",
     wire: "find",
     sources: ["apps", "files", "nlfind", "recent"],
     needs: ["apps"],
@@ -251,16 +265,20 @@ export const MODES: Record<Exclude<LaunchMode, "none">, ModeDef> = {
     prefix: ">",
     label: "Commands",
     placeholder: "Run a command or web shortcut",
-    desc: "system, Windows settings, web shortcuts, media, ports and capture",
+    desc: "system, Windows settings, web shortcuts, media, ports, capture and any program",
+    hint: "runs commands, and any program you type",
+    word: "commands",
     wire: "command",
-    sources: ["syscmd", "web", "media", "ports", "capture", "links", "winsettings"],
-    needs: ["syscmd", "web", "media", "ports", "capture", "winsettings"],
+    sources: ["syscmd", "web", "media", "ports", "capture", "links", "winsettings", "run"],
+    needs: ["syscmd", "web", "media", "ports", "capture", "winsettings", "run"],
   },
   calc: {
     prefix: "=",
     label: "Calc",
     placeholder: "Math, units, currency or time zones",
     desc: "math, units, currency, time zones and developer tools",
+    hint: "does math and converts units, currency and time zones",
+    word: "math",
     wire: "calc",
     sources: ["math", "devutils"],
     needs: ["math", "devutils"],
@@ -270,6 +288,8 @@ export const MODES: Record<Exclude<LaunchMode, "none">, ModeDef> = {
     label: "Ask",
     placeholder: "Ask anything",
     desc: "your AI providers",
+    hint: "asks your AI provider",
+    word: "ask",
     wire: "query",
     sources: [],
     needs: ["ask"],
@@ -279,6 +299,7 @@ export const MODES: Record<Exclude<LaunchMode, "none">, ModeDef> = {
     label: "Translate",
     placeholder: "Text to translate",
     desc: "text into your language, with your AI providers",
+    hint: "translates what you type",
     wire: "query",
     sources: [],
     needs: ["translate"],
@@ -288,6 +309,8 @@ export const MODES: Record<Exclude<LaunchMode, "none">, ModeDef> = {
     label: "Windows",
     placeholder: "Switch to an open window",
     desc: "open windows",
+    hint: "searches open windows",
+    word: "windows",
     wire: "windows",
     sources: ["windows"],
     needs: ["windows"],
@@ -297,6 +320,7 @@ export const MODES: Record<Exclude<LaunchMode, "none">, ModeDef> = {
     label: "Snippets",
     placeholder: "Paste a saved snippet",
     desc: "saved text snippets",
+    hint: "pastes a saved snippet",
     wire: "snippets",
     sources: ["snippets"],
     needs: ["snippets"],
@@ -306,6 +330,7 @@ export const MODES: Record<Exclude<LaunchMode, "none">, ModeDef> = {
     label: "Clipboard",
     placeholder: "Paste from clipboard history",
     desc: "clipboard history",
+    hint: "pastes from your clipboard history",
     wire: "clipboard",
     sources: ["clipboard"],
     needs: ["clipboard"],
@@ -315,6 +340,7 @@ export const MODES: Record<Exclude<LaunchMode, "none">, ModeDef> = {
     label: "Emoji",
     placeholder: "Find an emoji or symbol",
     desc: "emojis and symbols",
+    hint: "finds emojis and symbols",
     wire: "emoji",
     sources: ["emoji"],
     needs: ["emoji"],
@@ -322,8 +348,19 @@ export const MODES: Record<Exclude<LaunchMode, "none">, ModeDef> = {
   },
 };
 
-type Entered = Exclude<LaunchMode, "none">;
+export type Entered = Exclude<LaunchMode, "none">;
 const ENTERED = Object.keys(MODES) as Entered[];
+const DEFAULT_PREFIXES = ENTERED.map((m) => MODES[m].prefix);
+
+/** Puts the user's prefixes (mode id to symbol, checked by Rust) in `MODES`, defaults elsewhere. */
+export function applyPrefixes(map: Record<string, string>): void {
+  ENTERED.forEach((m, i) => {
+    MODES[m].prefix = map[m] || (DEFAULT_PREFIXES[i] ?? MODES[m].prefix);
+  });
+}
+
+/** True for the id of a mode a prefix enters. */
+export const isEntered = (id: string): id is Entered => id in MODES;
 
 /** The mode among `modes` whose prefix starts `text`; the longest prefix wins (`?=` over `?`). */
 const modeOf = (text: string, modes: readonly Entered[]): Entered | undefined => {
@@ -384,6 +421,8 @@ export const initialState = (
   notice: null,
   migration: null,
   migrationSeen: false,
+  hinted: null,
+  firstHint: null,
   theme: freshTheme(null),
   translate: freshTranslate(0),
 });
@@ -485,6 +524,7 @@ function switchMode(s: State, mode: LaunchMode, input: string): Result {
     items: [],
     attachment: null,
     notice: null,
+    firstHint: null,
     translate: freshTranslate(s.translate.token),
     query: {
       ...s.query,
@@ -526,9 +566,20 @@ function prefixed(s: State, text: string): { mode: Entered; rest: string } | und
   return m && { mode: m, rest: text.slice(MODES[m].prefix.length) };
 }
 
+/** Shows what a prefix does the first time it is typed. */
+function hintOnce(r: Result, mode: Entered): Result {
+  const { hinted } = r.state;
+  if (hinted === null || hinted.includes(mode)) return r;
+  const modes = [...hinted, mode];
+  return {
+    state: { ...r.state, hinted: modes, firstHint: mode },
+    effects: [...r.effects, { type: "saveHinted", modes }],
+  };
+}
+
 function textChange(s: State, text: string): Result {
   const target = prefixed(s, text);
-  if (target) return switchMode(s, target.mode, target.rest);
+  if (target) return hintOnce(switchMode(s, target.mode, target.rest), target.mode);
   if (isConversational(s.mode)) return out({ ...s, input: text, armed: false, notice: null });
   return search({ ...s, notice: null }, s.mode, text);
 }
@@ -612,14 +663,12 @@ function enter(s: State): Result {
   return openSelected(s, "open");
 }
 
-const FALLBACK_GLYPH: Record<string, string> = { "ui:find": "/", "ui:web": "↗", "ui:ask": "?" };
-
-const uiRow = (id: string, title: string): Item => ({
+const uiRow = (id: string, title: string, glyph: string): Item => ({
   id,
   kind: "command",
   title,
   subtitle: "",
-  icon: { type: "glyph", value: FALLBACK_GLYPH[id] ?? "" },
+  icon: { type: "glyph", value: glyph },
   score: 0,
   source: "ui",
   actions: [{ type: "primary" }],
@@ -633,11 +682,13 @@ function fallbackRows(s: State): Item[] {
   const ai = sel ? `${sel.providerLabel} · ${sel.model}` : "your AI";
   const rows: Item[] = [];
   if (availableModes(s.enabledSources).includes("find")) {
-    rows.push(uiRow("ui:find", `Find files named “${text}”`));
+    rows.push(uiRow("ui:find", `Find files named “${text}”`, MODES.find.prefix));
   }
-  if (s.webTitle !== null) rows.push(uiRow("ui:web", `Search ${s.webTitle} for “${text}”`));
+  if (s.webTitle !== null) {
+    rows.push(uiRow("ui:web", `Search ${s.webTitle} for “${text}”`, "↗"));
+  }
   if (s.enabledSources === null || s.enabledSources.includes("ask")) {
-    rows.push(uiRow("ui:ask", `Ask ${ai}: “${text}”`));
+    rows.push(uiRow("ui:ask", `Ask ${ai}: “${text}”`, MODES.query.prefix));
   }
   return rows;
 }
@@ -1047,12 +1098,15 @@ function step(s: State, ev: Event): Result {
       return ev.notice && !s.migrationSeen
         ? out({ ...s, migration: ev.notice, migrationSeen: true })
         : out(s);
+    case "hintsLoaded":
+      return out({ ...s, hinted: ev.modes });
     case "shown":
       return out(
         {
           ...initialState(s.enabledSources, s.webTitle),
           migration: s.migration,
           migrationSeen: s.migrationSeen,
+          hinted: s.hinted,
           thinkingModes: s.thinkingModes,
           query: { ...initialState(s.enabledSources, s.webTitle).query, effort: s.query.effort },
           home: s.home,
@@ -1081,6 +1135,7 @@ function step(s: State, ev: Event): Result {
           ...initialState(s.enabledSources, s.webTitle),
           migration: s.migration,
           migrationSeen: s.migrationSeen,
+          hinted: s.hinted,
           thinkingModes: s.thinkingModes,
           query: { ...initialState(s.enabledSources, s.webTitle).query, effort: s.query.effort },
           home: s.home,

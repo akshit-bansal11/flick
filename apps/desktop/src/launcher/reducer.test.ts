@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { Translation } from "../snip/types";
 import type { ThemeView } from "../theme";
 import type { Item, LaunchMode } from "../types";
 import { groupLabel, isPinnable, PINNED_GROUP, themeRow } from "./kinds";
 import {
+  applyPrefixes,
   type Attachment,
   availableModes,
   COPIED_MS,
@@ -512,7 +513,7 @@ describe("reducer", () => {
       ">",
       "commands",
       "command",
-      ["syscmd", "web", "media", "ports", "capture", "links", "winsettings"],
+      ["syscmd", "web", "media", "ports", "capture", "links", "winsettings", "run"],
     ],
     ["=", "calc", "calc", ["math", "devutils"]],
     ["@", "windows", "windows", ["windows"]],
@@ -543,6 +544,62 @@ describe("reducer", () => {
       "<",
       ":",
     ]);
+  });
+
+  describe("changed prefixes", () => {
+    afterEach(() => applyPrefixes({}));
+
+    it("the new symbol enters the mode and the old one is text", () => {
+      applyPrefixes({ windows: "!" });
+      expect(reduce(initialState(), { type: "text", text: "!ab" }).state).toMatchObject({
+        mode: "windows",
+        input: "ab",
+      });
+      expect(reduce(initialState(), { type: "text", text: "@" }).state.mode).toBe("none");
+    });
+
+    it("a two-symbol prefix is completed by its second symbol", () => {
+      applyPrefixes({ emoji: "!!" });
+      const one = reduce(initialState(), { type: "text", text: "!" }).state;
+      expect(one.mode).toBe("none");
+      expect(reduce(one, { type: "text", text: "!!" }).state).toMatchObject({
+        mode: "emoji",
+        input: "",
+      });
+    });
+
+    it("an empty map restores the defaults", () => {
+      applyPrefixes({ find: "!" });
+      applyPrefixes({});
+      expect(MODES.find.prefix).toBe("/");
+    });
+  });
+
+  describe("one-time prefix hint", () => {
+    const loaded = reduce(initialState(), { type: "hintsLoaded", modes: ["find"] }).state;
+
+    it("shows the first time a prefix is typed and is remembered", () => {
+      const r = reduce(loaded, { type: "text", text: "@" });
+      expect(r.state.firstHint).toBe("windows");
+      expect(r.effects).toContainEqual({ type: "saveHinted", modes: ["find", "windows"] });
+      const typing = reduce(r.state, { type: "text", text: "no" }).state;
+      expect(typing.firstHint).toBe("windows");
+      const left = reduce(reduce(typing, { type: "text", text: "" }).state, k("Backspace")).state;
+      expect(left.firstHint).toBeNull();
+      expect(reduce(left, { type: "text", text: "@" }).state.firstHint).toBeNull();
+    });
+
+    it("stays away for a prefix seen before, for a tab, and until the list is loaded", () => {
+      expect(reduce(loaded, { type: "text", text: "/" }).state.firstHint).toBeNull();
+      expect(reduce(loaded, { type: "tab", mode: "windows" }).state.firstHint).toBeNull();
+      expect(reduce(initialState(), { type: "text", text: "@" }).state.firstHint).toBeNull();
+    });
+
+    it("is not shown again after the bar hides", () => {
+      const shown = reduce(loaded, { type: "text", text: "@" }).state;
+      const again = reduce(reduce(shown, { type: "hidden" }).state, { type: "shown" }).state;
+      expect(reduce(again, { type: "text", text: "@" }).state.firstHint).toBeNull();
+    });
   });
 
   it("a prefix typed on an empty field in another mode switches mode", () => {

@@ -40,6 +40,8 @@ fn main() {
         "set_model_pick",
         "get_key_bindings",
         "set_key_bindings",
+        "get_prefixes",
+        "set_prefixes",
         "list_engines",
         "probe_decision_engines",
         "set_engine",

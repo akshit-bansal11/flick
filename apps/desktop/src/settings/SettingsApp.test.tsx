@@ -18,6 +18,7 @@ vi.mock("./api", () => ({
   clearHistory: vi.fn(() => Promise.resolve()),
   reindex: vi.fn(() => Promise.resolve()),
   listFeatures: vi.fn(),
+  getPrefixes: vi.fn(() => Promise.resolve({})),
   onFeaturesChanged: vi.fn(() => Promise.resolve(() => {})),
   getAppearance: vi.fn(() =>
     Promise.resolve({

@@ -138,7 +138,7 @@ impl Feature for Snippets {
         "v0.0.1"
     }
     fn description(&self) -> &'static str {
-        "After `;`: paste saved text with the date, time, clipboard or a caret position filled in."
+        "Paste saved text with the date, time, clipboard or a caret position filled in."
     }
     fn default_enabled(&self) -> bool {
         true

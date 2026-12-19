@@ -7,6 +7,7 @@ pub mod error;
 pub mod hotkeys;
 pub mod matcher;
 pub mod models;
+pub mod prefixes;
 pub mod ranking;
 pub mod redact;
 pub mod store;

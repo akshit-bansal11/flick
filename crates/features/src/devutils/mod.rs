@@ -254,7 +254,7 @@ impl Feature for DevUtils {
         "v0.0.1"
     }
     fn description(&self) -> &'static str {
-        "After `=`: UUID, ULID, passwords, base64, URL encoding, SHA hashes, timestamps and JSON."
+        "UUID, ULID, passwords, base64, URL encoding, SHA hashes, timestamps and JSON."
     }
     fn default_enabled(&self) -> bool {
         true

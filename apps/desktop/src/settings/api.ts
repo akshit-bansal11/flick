@@ -147,3 +147,7 @@ export const snippetsReveal = () => invoke<void>("snippets_reveal");
 export const getKeyBindings = () => invoke<Record<string, string>>("get_key_bindings");
 export const setKeyBindings = (map: Record<string, string>) =>
   invoke<Record<string, string>>("set_key_bindings", { map });
+
+export const getPrefixes = () => invoke<Record<string, string>>("get_prefixes");
+export const setPrefixes = (map: Record<string, string>) =>
+  invoke<Record<string, string>>("set_prefixes", { map });
