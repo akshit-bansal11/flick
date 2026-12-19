@@ -31,7 +31,8 @@ Planned for the next releases. Nothing here has a date.
 ### Features
 
 - Show words next to the prefix symbols in the empty bar's placeholder, such as "/ files · = math · @ windows". Today it lists the bare symbols, which tells you nothing if you skipped the tour. From launch feedback on Reddit.
-- Under consideration: letting you choose your own prefixes. `@` for windows reads like a mention to some people. Also from launch feedback.
+- Show a one-time hint the first time you type a prefix, such as "@ searches open windows". `@` reads like a mention to some people. From launch feedback on Reddit.
+- Let you change the prefixes in Settings. The defaults stay as they are, and two modes can never share the same symbol.
 - Listings on winget and AlternativeTo.
 
 ## Known gaps
