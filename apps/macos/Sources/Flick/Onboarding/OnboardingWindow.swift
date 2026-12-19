@@ -69,7 +69,7 @@ enum OnboardingView {
     }
 
     private static func welcome(_ kit: SettingsKit, _ actions: OnboardingActions) -> [NSView] {
-        let chips = [Mode.find, .commands, .calc, .query].map { kit.mono("\($0.prefix) \($0.label)") }
+        let chips = [Mode.find, .commands, .calc, .query].map { kit.mono("\($0.defaultPrefix) \($0.label)") }
         let tour = kit.button("Take the tour", kind: .primary, actions.takeTour)
         tour.keyEquivalent = "\r"
         return [

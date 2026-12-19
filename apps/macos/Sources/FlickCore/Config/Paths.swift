@@ -38,6 +38,9 @@ public struct Paths: Equatable, Sendable {
             .appendingPathComponent(Brand.bundleId, isDirectory: true)
     }
 
+    /// The modes whose one-time prefix hint was shown, as mode ids separated by commas.
+    public var prefixHints: URL { supportDirectory.appendingPathComponent("prefix-hints") }
+
     /// The model index cache.
     public var models: URL { cacheDirectory.appendingPathComponent("models.json") }
 

@@ -55,6 +55,9 @@ internal sealed class AppConfig
     /// <summary><c>[keys]</c>: Ask key overrides (<c>model</c>, <c>effort</c>, <c>tabPrev</c> to a chord); absent means the default.</summary>
     public SortedDictionary<string, string> Keys { get; set; } = new(StringComparer.Ordinal);
 
+    /// <summary><c>[prefixes]</c>: mode id to the symbol that replaces its default (<see cref="PrefixRules"/>); only changes are stored.</summary>
+    public SortedDictionary<string, string> Prefixes { get; set; } = new(StringComparer.Ordinal);
+
     /// <summary>
     /// The config in <paramref name="text"/>, with the load-time cleanup of the Windows app: invalid skip entries and pins dropped, the
     /// <c>custom</c> engine added to an old decision order, and the legacy <c>theme</c> keys moved to the scheme and theme slots.
@@ -115,6 +118,9 @@ internal sealed class AppConfig
             config.Keys[id] = keys.String(id, string.Empty);
         }
 
+        var prefixes = reader.Sub("prefixes");
+        config.Prefixes = PrefixRules.Sanitize(prefixes.KeysExcept().ToDictionary(id => id, id => prefixes.String(id, string.Empty)));
+
         config.Home.Pins = HomeConfig.Sanitize(config.Home.Pins);
         if (!config.Decision.Order.Contains("custom"))
         {
@@ -164,6 +170,7 @@ internal sealed class AppConfig
         raw["home"] = Home.ToTable();
         Attach("models", Models.ToTable());
         Attach("keys", KeysTable());
+        Attach("prefixes", PrefixTable());
         return TomlSerializer.Serialize(raw);
     }
 
@@ -211,6 +218,17 @@ internal sealed class AppConfig
         {
             raw[key] = table;
         }
+    }
+
+    private TomlTable PrefixTable()
+    {
+        var table = new TomlTable();
+        foreach (var (id, prefix) in Prefixes)
+        {
+            table[id] = prefix;
+        }
+
+        return table;
     }
 
     // The [keys] table as read, with its string entries replaced by Keys.

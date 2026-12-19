@@ -87,6 +87,12 @@ internal sealed record LauncherState
     /// <summary>Thinking modes Ctrl+T cycles through, in fallback order; kept across show and hide.</summary>
     public IReadOnlyList<ThinkingMode> ThinkingModes { get; init; } = [];
 
+    /// <summary>Modes whose one-time prefix hint was shown before; null until loaded, then no hint shows.</summary>
+    public IReadOnlyList<Mode>? Hinted { get; init; }
+
+    /// <summary>The mode whose one-time hint is on screen.</summary>
+    public Mode? FirstHint { get; init; }
+
     /// <summary>Id of the chosen thinking mode; null until chosen, then the first counts.</summary>
     public string? ThinkingSelected { get; init; }
 }
@@ -151,6 +157,9 @@ internal abstract record LauncherEvent
     /// <summary>Explain this read the selection; null when nothing was selected.</summary>
     public sealed record Captured(ExplainCapture? Attachment) : LauncherEvent;
 
+    /// <summary>The prefix hints shown in earlier sessions.</summary>
+    public sealed record HintsLoaded(IReadOnlyList<Mode> Modes) : LauncherEvent;
+
     /// <summary>The thinking modes, the chosen one and the stored effort, from the config.</summary>
     public sealed record ThinkingModesLoaded(IReadOnlyList<ThinkingMode> Modes, string? Selected, string Effort) : LauncherEvent;
 }
@@ -198,6 +207,9 @@ internal abstract record LauncherEffect
 
     /// <summary>Read the thinking modes from the config.</summary>
     public sealed record LoadThinkingModes : LauncherEffect;
+
+    /// <summary>Remember the modes whose one-time hint was shown.</summary>
+    public sealed record SaveHinted(IReadOnlyList<Mode> Modes) : LauncherEffect;
 
     /// <summary>Remember the chosen thinking mode.</summary>
     public sealed record SetThinkingMode(string Id) : LauncherEffect;

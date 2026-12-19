@@ -59,6 +59,10 @@ public func reduce(_ state: LauncherState, _ event: LauncherEvent) -> LauncherRe
         next.copied = false
         next.copyFailed = false
         return Step.out(next)
+    case .hintsLoaded(let modes):
+        var next = state
+        next.hinted = modes
+        return Step.out(next)
     case .shown:
         var next = Step.fresh(state)
         next.visible = true
@@ -98,6 +102,7 @@ private enum Step {
     /// The reset state of a show or hide: home, pins, the counters and what the shell reported are kept.
     static func fresh(_ state: LauncherState) -> LauncherState {
         var next = LauncherState(enabledSources: state.enabledSources, webTitle: state.webTitle)
+        next.hinted = state.hinted
         next.home = state.home
         next.homeReady = state.homeReady
         next.pins = state.pins
@@ -170,6 +175,7 @@ private enum Step {
         var cleared = state
         cleared.items = []
         cleared.notice = nil
+        cleared.firstHint = nil
         cleared.attachment = nil
         cleared.query = AskState(effort: state.query.effort)
         cleared.translate = TranslateState(token: state.translate.token)
@@ -181,7 +187,12 @@ private enum Step {
 
     /// A two-character prefix mode (`?=`), else nil.
     static func twoChar(_ mode: Mode?) -> Mode? {
-        mode.flatMap { $0.prefix.count == 2 ? $0 : nil }
+        mode.flatMap { $0.prefix.unicodeScalars.count == 2 ? $0 : nil }
+    }
+
+    /// `text` without its first `count` Unicode scalars, so a combining accent after a prefix stays with the rest.
+    static func dropScalars(_ text: String, _ count: Int) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.dropFirst(count)))
     }
 
     /// The mode a text change enters by its prefix, and the text after the prefix.
@@ -192,22 +203,33 @@ private enum Step {
             if let current = state.mode, let held = twoChar(Mode.of(current.prefix + text, among: modes)),
                 held != state.mode
             {
-                return (held, String(text.dropFirst()))
+                return (held, dropScalars(text, 1))
             }
             // A prefix counts as the first characters into an empty field, typed or pasted.
             guard let found = Mode.of(text, among: modes) else { return nil }
-            return (found, String(text.dropFirst(found.prefix.count)))
+            return (found, dropScalars(text, found.prefix.unicodeScalars.count))
         }
         // With Ask off `?` stays text; `=` typed next still completes `?=`.
-        guard state.mode == nil, state.input.count == 1, let found = twoChar(Mode.of(text, among: modes)) else {
+        guard state.mode == nil, state.input.unicodeScalars.count == 1,
+            let found = twoChar(Mode.of(text, among: modes))
+        else {
             return nil
         }
-        return (found, String(text.dropFirst(found.prefix.count)))
+        return (found, dropScalars(text, found.prefix.unicodeScalars.count))
+    }
+
+    /// Shows what a prefix does the first time it is typed; a tab click never calls this.
+    static func hintOnce(_ result: LauncherResult, _ mode: Mode) -> LauncherResult {
+        guard let hinted = result.state.hinted, !hinted.contains(mode) else { return result }
+        var next = result.state
+        next.hinted = hinted + [mode]
+        next.firstHint = mode
+        return LauncherResult(state: next, effects: result.effects + [.saveHinted(hinted + [mode])])
     }
 
     static func textChange(_ state: LauncherState, _ text: String) -> LauncherResult {
         if let target = prefixed(state, text) {
-            return switchMode(state, target.mode, target.rest)
+            return hintOnce(switchMode(state, target.mode, target.rest), target.mode)
         }
         var next = state
         next.notice = nil
@@ -221,11 +243,17 @@ private enum Step {
 
     // MARK: fallback rows
 
-    private static let glyphs = ["ui:find": "/", "ui:web": "\u{2197}", "ui:ask": "?"]
+    private static func glyph(_ id: String) -> String {
+        switch id {
+        case "ui:find": return Mode.find.prefix
+        case "ui:web": return "\u{2197}"
+        default: return Mode.query.prefix
+        }
+    }
 
     private static func uiRow(_ id: String, _ title: String) -> Item {
         Item(
-            id: id, kind: .command, title: title, icon: .glyph(glyphs[id] ?? ""), source: "ui", actions: [.primary])
+            id: id, kind: .command, title: title, icon: .glyph(glyph(id)), source: "ui", actions: [.primary])
     }
 
     /// Rows appended after plain-text results: Find, Web (when a web shortcut exists) and Ask.
@@ -399,7 +427,8 @@ private enum Step {
             next.sheet = false
             return out(next)
         }
-        let item = state.items.indices.contains(state.selected) ? state.items[state.selected] : nil
+        // While a search is pending the rows on screen belong to earlier text: a shortcut must not act on one. Enter queues instead.
+        let item = !state.pending && state.items.indices.contains(state.selected) ? state.items[state.selected] : nil
         switch id {
         case "sheet", "sheetAlt":
             var next = state
@@ -408,7 +437,7 @@ private enum Step {
         case "down": return move(state, 1)
         case "up": return move(state, -1)
         case "open", "ask", "focus", "paste", "translate": return enter(state)
-        case "location": return open(state, .location)
+        case "location": return state.pending ? out(state) : open(state, .location)
         case "tabNext": return cycleTab(state, 1)
         case "tabPrev": return cycleTab(state, -1)
         case "back": return onEscape(state)

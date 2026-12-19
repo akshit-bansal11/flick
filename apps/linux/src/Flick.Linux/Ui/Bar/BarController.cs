@@ -125,6 +125,8 @@ internal sealed class BarController : IDisposable
     {
         try
         {
+            Post(new LauncherEvent.HintsLoaded(PrefixHints.Load()));
+
             // The store first: frecency, the NL cache, saved rates and secret metadata live there. Without it the app still runs.
             var opened = StoreStartup.Open(Path.Combine(Xdg.DataFolder, "store.db"));
             if (opened.LogLine is { } why)
@@ -326,7 +328,9 @@ internal sealed class BarController : IDisposable
             state.Selected,
             Notice(),
             state.Mode == Mode.Query ? AskDisplay.From(state) : null,
-            state.Mode == Mode.Translate ? state.Translate : null);
+            state.Mode == Mode.Translate ? state.Translate : null,
+            state.FirstHint?.HintLine(),
+            ModeTable.PlainPlaceholder(ModeTable.Available(state.EnabledSources)));
         bar.Update(view);
         if (E2eState.Target is { } target)
         {
@@ -372,6 +376,9 @@ internal sealed class BarController : IDisposable
                 break;
             case LauncherEffect.ClearCopied clear:
                 _ = ClearCopiedAfter(clear.AfterMs);
+                break;
+            case LauncherEffect.SaveHinted saved:
+                _ = Task.Run(() => PrefixHints.Save(saved.Modes));
                 break;
             case LauncherEffect.LoadHome:
                 Post(new LauncherEvent.HomeLoaded([], config.Current.Home.Pins));
