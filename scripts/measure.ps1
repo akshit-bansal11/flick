@@ -3,7 +3,7 @@
 Measures cold start, hotkey-to-visible latency and idle memory/CPU against the budgets.
 .DESCRIPTION
 Starts the app (never a second instance), times start to the "ready" log line, sends the
-global hotkey with keybd_event, parses hotkey_to_shown_ms from app.log, waits for the process tree (descendants of our PID only) to settle below 1% of one core,
+global hotkey with keybd_event one press at a time (waits up to 2 s for each hotkey_to_shown_ms line in app.log, then hides the bar and waits until the window is no longer visible), counts missed presses, and reports no p95 when fewer than 90% were captured. Waits for the process tree (descendants of our PID only) to settle below 1% of one core,
 then samples idle RAM and CPU. Stops only the process it started.
 Budgets: cold start <= 600 ms, hotkey p95 <= 50 ms, idle RAM <= 120 MB.
 Run: pwsh -File scripts/measure.ps1 [-Exe path] [-Toggles 50] [-Hotkey Alt+Space]
@@ -68,6 +68,12 @@ using System;
 using System.Runtime.InteropServices;
 public static class Keys {
     [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowW(string cls, string title);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+    public static bool Visible(string title) {
+        IntPtr h = FindWindowW(null, title);
+        return h != IntPtr.Zero && IsWindowVisible(h);
+    }
     public static void Chord(byte[] vks) {
         foreach (var v in vks) keybd_event(v, 0, 0, UIntPtr.Zero);
         for (int i = vks.Length - 1; i >= 0; i--) keybd_event(vks[i], 0, 2, UIntPtr.Zero);
@@ -128,7 +134,7 @@ $why = @{
 $startLen = Get-LogLength
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
 $proc = Start-Process -FilePath $Exe -PassThru
-$coldMs = $null; $p95 = $null; $ws = $null; $settled = $false
+$coldMs = $null; $p95 = $null; $missed = 0; $ws = $null; $settled = $false
 try {
     while ($sw.ElapsedMilliseconds -lt 10000) {
         if ((Read-LogFrom $startLen) -match 'phase="ready"') { $coldMs = $sw.Elapsed.TotalMilliseconds; break }
@@ -152,13 +158,28 @@ try {
     # Toggles
     Start-Sleep -Milliseconds 1000
     $toggleLen = Get-LogLength
-    for ($i = 0; $i -lt $Toggles * 2; $i++) {
+    # Closed loop: each show is awaited in the log (up to 2 s) before the next press, then the bar is hidden again.
+    $list = [System.Collections.Generic.List[double]]::new()
+    $missed = 0
+    for ($i = 0; $i -lt $Toggles; $i++) {
+        $from = Get-LogLength
         [Keys]::Chord($keys)
-        Start-Sleep -Milliseconds 300
+        $got = $false
+        $wait = [System.Diagnostics.Stopwatch]::StartNew()
+        while ($wait.ElapsedMilliseconds -lt 2000) {
+            $m = [regex]::Match((Read-LogFrom $from), 'hotkey_to_shown_ms=([0-9.]+)\s')
+            if ($m.Success) { $list.Add([double]::Parse($m.Groups[1].Value, [cultureinfo]::InvariantCulture)); $got = $true; break }
+            Start-Sleep -Milliseconds 20
+        }
+        if (-not $got) { $missed++ }
+        if ([Keys]::Visible($app)) {
+            [Keys]::Chord($keys)
+            $wait.Restart()
+            while ($wait.ElapsedMilliseconds -lt 2000 -and [Keys]::Visible($app)) { Start-Sleep -Milliseconds 20 }
+        }
+        Start-Sleep -Milliseconds 200
     }
-    Start-Sleep -Milliseconds 500
-    $vals = @([regex]::Matches((Read-LogFrom $toggleLen), 'hotkey_to_shown_ms=([0-9.]+)') |
-        ForEach-Object { [double]::Parse($_.Groups[1].Value, [cultureinfo]::InvariantCulture) } | Sort-Object)
+    $vals = @($list | Sort-Object)
     $p95 = $null
     if ($vals.Count -gt 0) {
         $p95 = $vals[[Math]::Min($vals.Count - 1, [int][Math]::Ceiling(0.95 * $vals.Count) - 1)]
@@ -166,8 +187,12 @@ try {
         Write-Output ('Toggles: captured {0}/{1} min {2:N1} median {3:N1} p95 {4:N1} max {5:N1} ms' -f $vals.Count, $Toggles, $vals[0], $med, $p95, $vals[-1])
     }
     else { Write-Output "Toggles: captured 0/$Toggles (hotkey not delivered or focus stolen)" }
+    if ($vals.Count -lt 0.9 * $Toggles) {
+        $p95 = $null
+        $why['hotkey p95 ms'] = "only $($vals.Count)/$Toggles toggles captured (need 90%)"
+    }
 
-    # Idle: launcher should be hidden after an even number of toggles
+    # Idle: the launcher is hidden after each round
     Start-Sleep -Seconds 10
     $idleLen = Get-LogLength
     $t0 = @(Get-Tree $proc.Id)
@@ -201,11 +226,12 @@ finally {
 }
 
 if ($Json) {
-    $togglesNote = if ($null -ne $p95) { 'ok' } else { 'inconclusive: no hotkey_to_shown_ms lines captured (keybd_event not delivered on this runner, or focus stolen)' }
+    $togglesNote = if ($null -ne $p95) { 'ok' } else { "inconclusive: captured $(@($vals).Count)/$Toggles toggles (need 90%; keybd_event not delivered on this runner, or focus stolen)" }
     [ordered]@{
         cold_start_ms        = $coldMs
         hotkey_p95_ms        = $p95
         hotkey_samples_ms    = @($vals)
+        hotkey_missed        = $missed
         toggles              = $togglesNote
         settled              = $settled
         idle_seconds         = $IdleSeconds
