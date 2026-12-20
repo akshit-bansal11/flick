@@ -146,7 +146,7 @@ final class BarView: ThemedView {
         }
     }
 
-    /// The foot's line: the notice or copy result when there is one, else the row count.
+    /// The foot's line: the notice or copy result when there is one, else the one-time prefix hint, else the row count.
     private static func status(of state: LauncherState) -> String {
         if let notice = state.notice {
             return notice
@@ -154,6 +154,12 @@ final class BarView: ThemedView {
         if state.copied {
             return "Copied"
         }
-        return state.copyFailed ? "Could not copy" : "\(state.items.count) results"
+        if state.copyFailed {
+            return "Could not copy"
+        }
+        if let hint = state.firstHint {
+            return hint.hintLine
+        }
+        return "\(state.items.count) results"
     }
 }

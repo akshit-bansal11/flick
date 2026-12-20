@@ -44,6 +44,8 @@ final class BarController {
         self.providers = providers
         asks = AskService(
             config: { config.current }, hub: { providers.hub($0) }, models: { providers.models.index })
+        Mode.setPrefixes(config.current.prefixes)
+        dispatch(.hintsLoaded(PrefixHints.load(from: paths.prefixHints)))
     }
 
     // MARK: events in
@@ -51,6 +53,7 @@ final class BarController {
     /// The bar was shown. A launch notice waiting (the config could not be used) shows in the foot the first time.
     func shown() {
         Shortcuts.setBindings(config.current.keys)
+        Mode.setPrefixes(config.current.prefixes)
         dispatch(.shown)
         if let message = launchNotice {
             launchNotice = nil
@@ -175,6 +178,7 @@ final class BarController {
         case .copyPath(let itemId): copy(state.items.first { $0.id == itemId }?.payload.string("path") ?? "")
         case .copyText(let text): copy(text)
         case .clearCopied(let afterMs): clearCopied(afterMs)
+        case .saveHinted(let modes): PrefixHints.save(modes, to: paths.prefixHints)
         case .loadHome: loadHome()
         case .togglePin(let itemId): togglePin(itemId)
         case .webSearch(let text): webSearch(text)

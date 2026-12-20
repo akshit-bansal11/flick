@@ -31,6 +31,9 @@ internal enum SettingsChange
     /// <summary>An Ask key was rebound: the bar's shortcut table follows the config.</summary>
     Keys,
 
+    /// <summary>A prefix was changed: the bar, its tabs and its hints follow the config.</summary>
+    Prefixes,
+
     /// <summary>The update check was switched: start or stop its timer.</summary>
     Updates,
 }

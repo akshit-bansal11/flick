@@ -10,3 +10,11 @@ public sealed class Benches
     /// <summary>The collection name.</summary>
     public const string Name = "benches";
 }
+
+/// <summary>Tests that change the prefixes in use run alone, so no other test reads a prefix while one is changed.</summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class PrefixesAlone
+{
+    /// <summary>The collection name.</summary>
+    public const string Name = "prefixes";
+}

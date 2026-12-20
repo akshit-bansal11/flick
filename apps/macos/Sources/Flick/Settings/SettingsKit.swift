@@ -86,8 +86,13 @@ final class ActionButton: NSButton {
 /// A text box that reports every edit.
 final class EditField: NSTextField, NSTextFieldDelegate {
     var onChange: ((String) -> Void)?
+    /// Called with the text when editing ends: Enter, or the field losing focus.
+    var onCommit: ((String) -> Void)?
 
-    init(_ value: String, placeholder: String = "", mono: Bool, label: String) {
+    init(
+        _ value: String, placeholder: String = "", mono: Bool, label: String,
+        width: CGFloat = Tokens.Settings.fieldWidth
+    ) {
         super.init(frame: .zero)
         stringValue = value
         placeholderString = placeholder
@@ -95,12 +100,16 @@ final class EditField: NSTextField, NSTextFieldDelegate {
         setAccessibilityLabel(label)
         delegate = self
         translatesAutoresizingMaskIntoConstraints = false
-        widthAnchor.constraint(equalToConstant: Tokens.Settings.fieldWidth).isActive = true
+        widthAnchor.constraint(equalToConstant: width).isActive = true
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not used")
+    }
+
+    func controlTextDidEndEditing(_ obj: Notification) {
+        onCommit?(stringValue)
     }
 
     func controlTextDidChange(_ obj: Notification) {

@@ -49,6 +49,9 @@ public struct Config: Equatable, Sendable {
     /// `[keys]`: Ask key overrides (`model`, `effort`, `tabPrev` to a chord); absent means the default. The Mac
     /// stores its own spelling (`Cmd`), so the map is not portable between operating systems.
     public var keys: [String: String] = [:]
+    /// `[prefixes]`: mode id to the symbol that replaces its default (`PrefixRules`); only changes are stored, and the
+    /// table is omitted while empty.
+    public var prefixes: [String: String] = [:]
     /// Keys this version does not model, returned on write.
     public var preserved = PreservedKeys()
 
@@ -79,6 +82,7 @@ public struct Config: Equatable, Sendable {
         home = try HomeConfig(r.section("home"))
         models = try ModelPicks(r.section("models"))
         keys = try Config.readKeys(r.section("keys"))
+        prefixes = PrefixRules.sanitize(try Config.readKeys(r.section("prefixes")))
         preserved.table = document
         cleanUp()
     }
@@ -171,6 +175,11 @@ public struct Config: Equatable, Sendable {
             root["keys"] = nil
         } else {
             root["keys"] = .table(TomlTable(keys.mapValues { .string($0) }))
+        }
+        if prefixes.isEmpty {
+            root["prefixes"] = nil
+        } else {
+            root["prefixes"] = .table(TomlTable(prefixes.mapValues { .string($0) }))
         }
         return root
     }

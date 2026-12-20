@@ -106,6 +106,7 @@ internal sealed class Shell : IDisposable
         var config = settings.Box;
         controller = new BarController(window, settings) { OpenSettings = OpenSettings, ThemeName = ThemeFor(dark).Seed.Name };
         Shortcuts.SetBindings(config.Current.Keys);
+        ModeTable.SetPrefixes(config.Current.Prefixes);
         controller.ModelsChanged = () => Dispatcher.UIThread.Post(() => settingsWindow?.Reload());
         controller.Start(catalog);
         window.Prewarm();
@@ -370,6 +371,14 @@ internal sealed class Shell : IDisposable
                     Shortcuts.SetBindings(saved.Box.Current.Keys);
                 }
 
+                break;
+            case SettingsChange.Prefixes:
+                if (settings is { } edited)
+                {
+                    ModeTable.SetPrefixes(edited.Box.Current.Prefixes);
+                }
+
+                controller?.RefreshSources();
                 break;
             case SettingsChange.Sources:
                 controller?.RefreshSources();

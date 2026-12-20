@@ -76,6 +76,8 @@ internal static class LauncherReducer
                 return failed.Code == "no_provider" ? Out(broken, new LauncherEffect.OpenSettings("providers")) : Out(broken);
             case LauncherEvent.Captured captured:
                 return OnCaptured(state, captured.Attachment);
+            case LauncherEvent.HintsLoaded hints:
+                return Out(state with { Hinted = hints.Modes });
             case LauncherEvent.ThinkingModesLoaded loaded:
                 return OnThinkingModes(state, loaded);
             case LauncherEvent.CopyDone copy:
@@ -100,6 +102,7 @@ internal static class LauncherReducer
     {
         EnabledSources = state.EnabledSources,
         WebTitle = state.WebTitle,
+        Hinted = state.Hinted,
         Home = state.Home,
         HomeReady = state.HomeReady,
         Pins = state.Pins,
@@ -165,6 +168,7 @@ internal static class LauncherReducer
         {
             Items = [],
             Notice = null,
+            FirstHint = null,
             Attachment = null,
             Query = new QueryState { Effort = state.Query.Effort },
             Translate = TranslateState.Fresh(state.Translate.Token),
@@ -202,11 +206,23 @@ internal static class LauncherReducer
         return null;
     }
 
+    /// <summary>Shows what a prefix does the first time it is typed; a tab click never calls this.</summary>
+    private static LauncherResult HintOnce(LauncherResult result, Mode mode)
+    {
+        if (result.State.Hinted is not { } hinted || hinted.Contains(mode))
+        {
+            return result;
+        }
+
+        IReadOnlyList<Mode> modes = [.. hinted, mode];
+        return new LauncherResult(result.State with { Hinted = modes, FirstHint = mode }, [.. result.Effects, new LauncherEffect.SaveHinted(modes)]);
+    }
+
     private static LauncherResult TextChange(LauncherState state, string text)
     {
         if (Prefixed(state, text) is { } target)
         {
-            return SwitchMode(state, target.Mode, target.Remainder);
+            return HintOnce(SwitchMode(state, target.Mode, target.Remainder), target.Mode);
         }
 
         var next = state with { Notice = null };
@@ -230,7 +246,7 @@ internal static class LauncherReducer
         List<Item> rows = [];
         if (ModeTable.Available(state.EnabledSources).Contains(Mode.Find))
         {
-            rows.Add(UiRow("ui:find", $"Find files named “{text}”", "/"));
+            rows.Add(UiRow("ui:find", $"Find files named “{text}”", Mode.Find.Prefix()));
         }
 
         if (state.WebTitle is { } title)
@@ -241,7 +257,7 @@ internal static class LauncherReducer
         if (state.EnabledSources?.Contains("ask") ?? true)
         {
             var ai = Thinking.Pick(state.ThinkingModes, state.ThinkingSelected) is { } chosen ? $"{chosen.ProviderLabel} · {chosen.Model}" : "your AI";
-            rows.Add(UiRow("ui:ask", $"Ask {ai}: “{text}”", "?"));
+            rows.Add(UiRow("ui:ask", $"Ask {ai}: “{text}”", Mode.Query.Prefix()));
         }
 
         return rows;
@@ -418,7 +434,8 @@ internal static class LauncherReducer
             return id is "sheet" or "sheetAlt" or "back" ? Out(state with { Sheet = false }) : Out(state);
         }
 
-        var item = state.Selected >= 0 && state.Selected < state.Items.Count ? state.Items[state.Selected] : null;
+        // While a search is pending the rows on screen belong to earlier text: a shortcut must not act on one. Enter queues instead.
+        var item = !state.Pending && state.Selected >= 0 && state.Selected < state.Items.Count ? state.Items[state.Selected] : null;
         switch (id)
         {
             case "sheet" or "sheetAlt":
@@ -430,7 +447,7 @@ internal static class LauncherReducer
             case "open" or "ask" or "focus" or "paste" or "translate":
                 return Enter(state);
             case "location":
-                return Open(state, Intent.Location);
+                return state.Pending ? Out(state) : Open(state, Intent.Location);
             case "tabNext":
                 return CycleTab(state, 1);
             case "tabPrev":

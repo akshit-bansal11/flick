@@ -18,8 +18,10 @@ final class ModeTests: XCTestCase {
         XCTAssertEqual(Set(Mode.allCases.map(\.prefix)).count, Mode.allCases.count)
     }
 
-    func testPlainPlaceholderListsEveryPrefix() {
-        XCTAssertEqual(Mode.plainPlaceholder, "Search apps and commands, or type / > = ? ?= @ ; < :")
+    func testPlainPlaceholderNamesTheModesThatHaveAWord() {
+        XCTAssertEqual(
+            Mode.plainPlaceholder,
+            "Search, or type / files \u{00B7} > commands \u{00B7} = math \u{00B7} ? ask \u{00B7} @ windows")
     }
 
     func testEveryModeHasLabelAndPlaceholder() {
@@ -44,6 +46,7 @@ final class LiveSourcesTests: XCTestCase {
 
     func testThePlainPlaceholderListsOnlyTheOfferedPrefixes() {
         let offered = Mode.available(["apps", "math"])
-        XCTAssertEqual(Mode.plainPlaceholder(among: offered), "Search apps and commands, or type / =")
+        XCTAssertEqual(Mode.plainPlaceholder(among: offered), "Search, or type / files \u{00B7} = math")
+        XCTAssertEqual(Mode.plainPlaceholder(among: []), "Search")
     }
 }

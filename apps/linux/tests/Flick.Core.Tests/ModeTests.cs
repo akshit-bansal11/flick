@@ -23,10 +23,6 @@ public class ModeTests
     }
 
     [Fact]
-    public void PlainPlaceholderListsEveryPrefix() =>
-        Assert.Equal("Search apps and commands, or type / > = ? ?= @ ; < :", ModeTable.PlainPlaceholder);
-
-    [Fact]
     public void EveryModeHasLabelAndPlaceholder()
     {
         foreach (var mode in ModeTable.All)

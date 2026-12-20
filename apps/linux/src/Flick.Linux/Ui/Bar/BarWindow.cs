@@ -77,7 +77,7 @@ internal sealed class BarWindow : Window
     {
         view = next;
         parts.Input.Text = next.Text;
-        parts.Input.Placeholder = next.Mode is { } mode ? mode.Placeholder() : Modes.Placeholder;
+        parts.Input.Placeholder = next.Mode is { } mode ? mode.Placeholder() : next.Plain;
         parts.Tabs.SelectedPrefix = next.Mode?.Prefix() ?? string.Empty;
         parts.Results.Show(next.Items, next.Selected);
         parts.Results.IsVisible = next.Ask is null && next.Translate is null;
@@ -94,7 +94,8 @@ internal sealed class BarWindow : Window
         }
 
         parts.Hint.IsVisible = next.Ask is null && next.Translate is null && next.Items.Count == 0 && next.Text.Length == 0;
-        parts.Foot.Notice = next.Notice;
+        parts.Foot.Notice = next.Notice ?? next.Hint;
+        parts.Hint.Text = PrefixHint();
     }
 
     /// <summary>Rebuilds the bar in <paramref name="look"/>, keeping what it shows.</summary>
@@ -160,12 +161,14 @@ internal sealed class BarWindow : Window
         }
     }
 
+    private static string PrefixHint() => "Type to search. Prefixes: " + string.Join("  ", Modes.All.Select(m => m.Prefix + " " + m.Label.ToLowerInvariant()));
+
     private Parts Build(Look look)
     {
         var input = new InputBar(look);
         var hint = new TextBlock
         {
-            Text = "Type to search. Prefixes: " + string.Join("  ", Modes.All.Select(m => m.Prefix + " " + m.Label.ToLowerInvariant())),
+            Text = PrefixHint(),
             FontFamily = Look.Mono,
             FontSize = Tokens.FsBody,
             Foreground = look.Muted,

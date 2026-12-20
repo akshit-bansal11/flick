@@ -56,6 +56,10 @@ public struct LauncherState: Equatable, Sendable {
     public var thinkingModes: [ThinkingMode] = []
     /// Id of the chosen thinking mode; `nil` until chosen, then the first counts.
     public var thinkingSelected: String?
+    /// Modes whose one-time prefix hint was shown before; `nil` until loaded, then no hint shows.
+    public var hinted: [Mode]?
+    /// The mode whose one-time hint is on screen.
+    public var firstHint: Mode?
     /// Translate (`?=`): the request in flight or its result.
     public var translate = TranslateState()
 
@@ -100,6 +104,8 @@ public enum LauncherEvent: Equatable, Sendable {
     case copyDone(ok: Bool)
     /// The "Copied" window ended.
     case copiedDone
+    /// The prefix hints shown in earlier sessions.
+    case hintsLoaded([Mode])
     /// The bar was shown.
     case shown
     /// The bar was hidden.
@@ -143,6 +149,8 @@ public enum LauncherEffect: Equatable, Sendable {
     case cancelAsk(token: Int)
     /// Read the thinking modes from the config.
     case loadThinkingModes
+    /// Remember the modes whose one-time hint was shown.
+    case saveHinted([Mode])
     /// Remember the chosen thinking mode.
     case setThinkingMode(String)
     /// Remember the chosen effort: `auto` or a level.
