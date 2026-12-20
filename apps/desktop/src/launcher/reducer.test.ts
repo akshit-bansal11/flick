@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { Translation } from "../snip/types";
 import type { ThemeView } from "../theme";
 import type { Item, LaunchMode } from "../types";
 import { groupLabel, isPinnable, PINNED_GROUP, themeRow } from "./kinds";
 import {
   type Attachment,
+  applyPrefixes,
   availableModes,
   COPIED_MS,
   type Event,
@@ -249,23 +250,46 @@ describe("reducer", () => {
       expect(s.pending).toBe(true);
       const pressed = reduce(s, k("Enter"));
       expect(pressed.effects).toEqual([]);
-      expect(pressed.state.enterQueued).toBe(true);
+      expect(pressed.state.enterQueued).toBe("open");
       // Late results of the earlier text do not run it.
       const stale = reduce(pressed.state, { type: "results", seq: s.seq - 1, items: [] });
       expect(stale.effects).toEqual([]);
       const done = reduce(stale.state, { type: "results", seq: s.seq, items: [answer("408")] });
       expect(done.effects).toEqual([{ type: "copyText", text: "408" }]);
-      expect(done.state.enterQueued).toBe(false);
+      expect(done.state.enterQueued).toBeNull();
     });
 
     it("is dropped when the text changes again or the search fails", () => {
       const pressed = reduce(typed(), k("Enter")).state;
       const edited = reduce(pressed, { type: "text", text: "12*345" }).state;
-      expect(edited.enterQueued).toBe(false);
+      expect(edited.enterQueued).toBeNull();
       const r = reduce(edited, { type: "results", seq: edited.seq, items: [answer("4140")] });
       expect(r.effects).toEqual([]);
       const failed = reduce(pressed, { type: "searchFailed", seq: pressed.seq });
-      expect(failed.state.enterQueued).toBe(false);
+      expect(failed.state.enterQueued).toBeNull();
+      expect(failed.effects).toEqual([]);
+    });
+
+    it("Ctrl+Shift+Enter and Ctrl+Enter wait too, then act on the new row", () => {
+      const fresh: Item = { ...item("new"), actions: [{ type: "admin" }, { type: "location" }] };
+      const s = { ...typed(), mode: "find" as const, items: [item("old")] };
+      const admin = reduce(s, k("Enter", { ctrl: true, shift: true }));
+      expect(admin.effects).toEqual([]);
+      expect(admin.state.enterQueued).toBe("admin");
+      const done = reduce(admin.state, { type: "results", seq: s.seq, items: [fresh] });
+      expect(done.effects).toEqual([{ type: "launch", itemId: "new", admin: true }]);
+      expect(done.state.enterQueued).toBeNull();
+      const where = reduce(s, k("Enter", { ctrl: true }));
+      expect(where.state.enterQueued).toBe("location");
+      const shown = reduce(where.state, { type: "results", seq: s.seq, items: [fresh] });
+      expect(shown.effects).toEqual([{ type: "reveal", itemId: "new" }]);
+    });
+
+    it("a failed search drops a queued admin Enter", () => {
+      const s = { ...typed(), mode: "find" as const };
+      const queued = reduce(s, k("Enter", { ctrl: true, shift: true })).state;
+      const failed = reduce(queued, { type: "searchFailed", seq: s.seq });
+      expect(failed.state.enterQueued).toBeNull();
       expect(failed.effects).toEqual([]);
     });
   });
@@ -512,7 +536,7 @@ describe("reducer", () => {
       ">",
       "commands",
       "command",
-      ["syscmd", "web", "media", "ports", "capture", "links", "winsettings"],
+      ["syscmd", "web", "media", "ports", "capture", "links", "winsettings", "run"],
     ],
     ["=", "calc", "calc", ["math", "devutils"]],
     ["@", "windows", "windows", ["windows"]],
@@ -543,6 +567,62 @@ describe("reducer", () => {
       "<",
       ":",
     ]);
+  });
+
+  describe("changed prefixes", () => {
+    afterEach(() => applyPrefixes({}));
+
+    it("the new symbol enters the mode and the old one is text", () => {
+      applyPrefixes({ windows: "!" });
+      expect(reduce(initialState(), { type: "text", text: "!ab" }).state).toMatchObject({
+        mode: "windows",
+        input: "ab",
+      });
+      expect(reduce(initialState(), { type: "text", text: "@" }).state.mode).toBe("none");
+    });
+
+    it("a two-symbol prefix is completed by its second symbol", () => {
+      applyPrefixes({ emoji: "!!" });
+      const one = reduce(initialState(), { type: "text", text: "!" }).state;
+      expect(one.mode).toBe("none");
+      expect(reduce(one, { type: "text", text: "!!" }).state).toMatchObject({
+        mode: "emoji",
+        input: "",
+      });
+    });
+
+    it("an empty map restores the defaults", () => {
+      applyPrefixes({ find: "!" });
+      applyPrefixes({});
+      expect(MODES.find.prefix).toBe("/");
+    });
+  });
+
+  describe("one-time prefix hint", () => {
+    const loaded = reduce(initialState(), { type: "hintsLoaded", modes: ["find"] }).state;
+
+    it("shows the first time a prefix is typed and is remembered", () => {
+      const r = reduce(loaded, { type: "text", text: "@" });
+      expect(r.state.firstHint).toBe("windows");
+      expect(r.effects).toContainEqual({ type: "saveHinted", modes: ["find", "windows"] });
+      const typing = reduce(r.state, { type: "text", text: "no" }).state;
+      expect(typing.firstHint).toBe("windows");
+      const left = reduce(reduce(typing, { type: "text", text: "" }).state, k("Backspace")).state;
+      expect(left.firstHint).toBeNull();
+      expect(reduce(left, { type: "text", text: "@" }).state.firstHint).toBeNull();
+    });
+
+    it("stays away for a prefix seen before, for a tab, and until the list is loaded", () => {
+      expect(reduce(loaded, { type: "text", text: "/" }).state.firstHint).toBeNull();
+      expect(reduce(loaded, { type: "tab", mode: "windows" }).state.firstHint).toBeNull();
+      expect(reduce(initialState(), { type: "text", text: "@" }).state.firstHint).toBeNull();
+    });
+
+    it("is not shown again after the bar hides", () => {
+      const shown = reduce(loaded, { type: "text", text: "@" }).state;
+      const again = reduce(reduce(shown, { type: "hidden" }).state, { type: "shown" }).state;
+      expect(reduce(again, { type: "text", text: "@" }).state.firstHint).toBeNull();
+    });
   });
 
   it("a prefix typed on an empty field in another mode switches mode", () => {
@@ -821,6 +901,14 @@ describe("reducer", () => {
     ]);
     const late = reduce(r.state, { type: "ask", token: 0, event: { type: "delta", text: "x" } });
     expect(late.state.query.text).toBe("");
+  });
+
+  it("a hideLauncher outcome only clears the pending confirm; Rust hides the bar", () => {
+    let s = withItems(inMode("commands"), 1);
+    s = { ...s, pendingConfirm: { commandId: "i0", token: "t" } };
+    const r = reduce(s, { type: "outcome", commandId: "i0", outcome: { type: "hideLauncher" } });
+    expect(r.effects).toEqual([]);
+    expect(r.state.pendingConfirm).toBeNull();
   });
 
   it("needsConfirm then Enter on same item confirms", () => {
@@ -1529,6 +1617,26 @@ describe("new tool prefixes", () => {
     expect(close("windows", win)).toEqual([{ type: "act", itemId: "win:1", action: "close" }]);
     expect(close("find", win)).toEqual([]);
     expect(close("windows", item("a"))).toEqual([]);
+  });
+
+  describe("row shortcuts while results are pending", () => {
+    const old = (mode: LaunchMode, target: Item): State =>
+      inMode(mode, { items: [target], pending: true, armed: true, seq: 3 });
+
+    it("Ctrl+W, Delete on a process and Delete on a clip do nothing", () => {
+      const win = old("windows", row("win:1", "window"));
+      expect(reduce(win, k("w", { ctrl: true })).effects).toEqual([]);
+      expect(reduce(old("commands", row("p1", "process")), k("Delete")).effects).toEqual([]);
+      expect(reduce(old("clipboard", row("clip:7", "clip")), k("Delete")).effects).toEqual([]);
+    });
+
+    it("Ctrl+W acts on the new row once the results arrive", () => {
+      const s = old("windows", row("win:1", "window"));
+      const fresh = reduce(s, { type: "results", seq: 3, items: [row("win:2", "window")] }).state;
+      expect(reduce(fresh, k("w", { ctrl: true })).effects).toEqual([
+        { type: "act", itemId: "win:2", action: "close" },
+      ]);
+    });
   });
 
   it("Delete forgets a clip only after an arrow moved the selection", () => {

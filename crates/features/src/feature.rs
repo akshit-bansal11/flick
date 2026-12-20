@@ -21,6 +21,10 @@ pub trait Feature: Send + Sync {
     fn default_enabled(&self) -> bool;
     /// Modes in which `query` is called.
     fn modes(&self) -> &'static [Mode];
+    /// True when only a request that names this feature gets its rows; plain search never does.
+    fn named_only(&self) -> bool {
+        false
+    }
     /// Options, driving the generated options page.
     fn settings_schema(&self) -> SettingsSchema;
     /// Precompute here; spawn background work only through `ctx.tasks`.

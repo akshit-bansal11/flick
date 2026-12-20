@@ -43,6 +43,9 @@ pub struct Config {
     /// `[keys]`: Ask key overrides (`model`, `effort`, `tabPrev` to a chord); absent = default.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub keys: BTreeMap<String, String>,
+    /// `[prefixes]`: mode id to the symbol that replaces its default; see [`crate::prefixes`].
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub prefixes: BTreeMap<String, String>,
 }
 
 /// `[models]`: explicit `<provider>/<model>` picks. Absent means the cheapest capable model.
@@ -857,6 +860,7 @@ impl Default for Config {
             home: HomeConfig::default(),
             models: ModelPicks::default(),
             keys: BTreeMap::new(),
+            prefixes: BTreeMap::new(),
         }
     }
 }
@@ -904,6 +908,7 @@ impl Config {
         })?;
         c.apps.skip = sanitize_skip(std::mem::take(&mut c.apps.skip));
         c.home.pins = sanitize_pins(std::mem::take(&mut c.home.pins));
+        c.prefixes = crate::prefixes::sanitize(std::mem::take(&mut c.prefixes));
         // Configs written before the Custom engine existed lack it in the order.
         if !c.decision.order.iter().any(|i| i == "custom") {
             c.decision.order.push("custom".into());

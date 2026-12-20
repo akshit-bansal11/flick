@@ -96,7 +96,7 @@ pub fn pick_exe(candidates: &[String], display_name: &str) -> Option<String> {
 }
 
 /// Owned registry key, closed on drop.
-struct Key(HKEY);
+pub(crate) struct Key(HKEY);
 
 impl Drop for Key {
     fn drop(&mut self) {
@@ -105,14 +105,14 @@ impl Drop for Key {
     }
 }
 
-fn open(parent: HKEY, sub: &str) -> Option<Key> {
+pub(crate) fn open(parent: HKEY, sub: &str) -> Option<Key> {
     let mut h = HKEY::default();
     // SAFETY: `sub` is a valid NUL-terminated HSTRING for the call; `h` is a valid out pointer.
     let r = unsafe { RegOpenKeyExW(parent, &HSTRING::from(sub), None, KEY_READ, &mut h) };
     (r == ERROR_SUCCESS).then_some(Key(h))
 }
 
-fn subkeys(k: &Key) -> Vec<String> {
+pub(crate) fn subkeys(k: &Key) -> Vec<String> {
     let mut out = Vec::new();
     for i in 0.. {
         let mut buf = [0u16; 256];
@@ -143,7 +143,7 @@ enum Value {
     Dword(u32),
 }
 
-fn expand_env(s: &str) -> String {
+pub(crate) fn expand_env(s: &str) -> String {
     let mut out = String::new();
     let mut rest = s;
     while let Some(a) = rest.find('%') {

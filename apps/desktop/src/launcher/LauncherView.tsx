@@ -1,6 +1,7 @@
 import type { RefObject } from "react";
 import { APP_DISPLAY_NAME } from "../brand";
 import { Attachment } from "../query/Attachment";
+import { capsText } from "../shortcuts";
 import type { LaunchMode } from "../types";
 import "../query/attachment.css";
 import { QueryView } from "../query/QueryView";
@@ -98,6 +99,7 @@ export function LauncherView({
       {!welcome && <h1 className="sr-only">{APP_DISPLAY_NAME}</h1>}
       <InputBar
         mode={state.mode}
+        modes={hints}
         value={state.input}
         listId={LISTBOX_ID}
         activeId={activeId}
@@ -109,6 +111,12 @@ export function LauncherView({
       {state.mode !== "query" && state.notice && (
         <p role="alert" className="launch-error">
           {state.notice}
+        </p>
+      )}
+      {state.firstHint && (
+        <p className="attach-notice">
+          <b>{MODES[state.firstHint].prefix}</b> {MODES[state.firstHint].hint}. Press{" "}
+          {capsText("leave")} to go back.
         </p>
       )}
       <div className="launcher-body">

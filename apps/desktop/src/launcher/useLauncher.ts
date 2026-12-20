@@ -6,7 +6,9 @@ import { asError } from "../snip/snipIpc";
 import { type ActiveTheme, applyTheme } from "../theme";
 import type { LaunchMode, Outcome } from "../types";
 import { cancelsDefault } from "./keys";
+import { loadHinted, saveHinted } from "./prefixHints";
 import {
+  applyPrefixes,
   type Effect,
   type Event,
   initialState,
@@ -210,11 +212,18 @@ export function useLauncher(
         case "setEffort":
           ipc.setEffort(e.level).catch(warn);
           break;
+        case "saveHinted":
+          saveHinted(e.modes);
+          break;
       }
     }
   }, []);
 
   useEffect(() => () => window.clearTimeout(copiedTimer.current), []);
+
+  useEffect(() => {
+    dispatch({ type: "hintsLoaded", modes: loadHinted() });
+  }, [dispatch]);
 
   const first = useRef(initialShown);
   useEffect(() => {
@@ -223,6 +232,7 @@ export function useLauncher(
     const onShown = (p: ipc.ShownEvent) => {
       showSeen = true;
       setBindings(p.keys ?? {});
+      applyPrefixes(p.prefixes ?? {});
       saved.current = p.appearance?.active ?? null;
       applyTheme(document.documentElement, saved.current);
       dispatch({ type: "shown" });

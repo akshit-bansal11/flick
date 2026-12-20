@@ -17,7 +17,7 @@ Press `Alt+Space` (changeable) to show or hide the bar. Type to search. A prefix
 | Prefix | Mode | Sources |
 | --- | --- | --- |
 | `/` | Open | Apps, programs, recent files, files and folders (plain-language file requests too), grouped |
-| `>` | Commands | System commands, Windows Settings pages, web shortcuts, media, ports and processes, quick capture, Snip |
+| `>` | Commands | System commands, Windows Settings pages, web shortcuts, media, ports and processes, quick capture, Snip, and any program or command you type |
 | `=` | Calc | Math, units, currency, time zones and developer utilities |
 | `?` | Ask | Your AI providers (never searches) |
 | `?=` | Translate | Your AI providers (never searches) |
@@ -25,6 +25,8 @@ Press `Alt+Space` (changeable) to show or hide the bar. Type to search. A prefix
 | `;` | Snippets | Your saved text snippets |
 | `<` | Clipboard | Clipboard history (off by default) |
 | `:` | Emoji | Emojis and symbols |
+
+These are the defaults. Change any of them in Settings, Prefixes: one or two symbols, and two modes cannot share one. The first time you type a prefix, a line under the bar says what it does. On Mac and Linux it shows in the line at the bottom of the window.
 
 Text with no prefix searches apps, programs and every enabled feature that answers plain search (not files, windows, snippets, clipboard history, emojis or developer utilities). It ends with up to three "Search instead" rows: find files named your text, search the web with your first web shortcut, and Ask.
 
@@ -38,7 +40,7 @@ A prefix is offered only while a feature it needs is on. Above the results a tab
 | `Up` / `Down` | Move the selection |
 | `Enter` | Primary action (open, launch, ask, translate, focus a window, paste a snippet, a copy or an emoji) |
 | `Ctrl+Enter` | Show location (Open) |
-| `Ctrl+Shift+Enter` | Run as admin (Open: apps and exe/msi programs, when the result can) |
+| `Ctrl+Shift+Enter` | Run as admin (Open: apps and exe/msi programs, when the result can. Commands: a typed command) |
 | `Ctrl+Shift+C` | Copy: path in Open (files and folders), answer in Ask, Literal in Translate, the text without pasting in Snippets, Clipboard and Emoji. Enter copies a result in Calc and Commands |
 | `Delete` | End a process, after arrowing to its row in Commands; `Enter` confirms. In Clipboard, forget the selected copy after arrowing to it |
 | `Ctrl+P` | Pin or unpin an app or file |
@@ -70,6 +72,7 @@ The empty bar lists recent picks. Pin up to 24 apps, files and folders with `Ctr
 ## Commands (`>`)
 
 - **System commands:** Lock, Sleep, Hibernate, Restart, Shut down, Sign out, Empty Recycle Bin, Restart Explorer, Wi-Fi on or off, Bluetooth on or off. Restart, Shut down, Sign out and Empty Recycle Bin need Enter twice within 3 seconds.
+- **Any program or command:** type it as you would in Win+R, with arguments if it takes them: `pwsh`, `services.msc`, `code .`. Details: [features/system-commands.md](features/system-commands.md#run-any-program-or-command).
 - **Windows Settings:** type a page name (`bluetooth`, `display`, `default apps`, `windows update`) to open that Settings page. `dark mode on`, `dark mode off` and `toggle dark mode` switch the theme.
 - **Web shortcuts:** a keyword plus a query opens a URL. Defaults: `g` (Google), `yt` (YouTube), `gh` (GitHub), `amz` (amazon.in), `maps` (Google Maps), `wiki` (Wikipedia). Add, edit, remove and reorder them in Settings.
 - **Ports and processes:** `port 3000` shows what holds a port. `proc node` searches processes. Arrow to a row, press `Delete`, then `Enter` to end it.
@@ -153,7 +156,7 @@ Open with `Ctrl+,` or from the tray menu. Pages:
 
 - **General:** launcher hotkey, launch at startup, check for updates, index all drives, find programs on all drives, drives, excluded folders, indexed folders, history (clear history), indexes (reindex), tour.
 - **Appearance:** colour scheme (system, dark or light), and one theme each for dark and light. Flick ships Dark Modern (dark, default) and Light Modern (light), plus Flick Dusk and Flick Day, more Flick themes, and ported editor themes with MIT, ISC, BSD or CC0 licences. You can import a VS Code colour theme file. Every theme is checked for 4.5:1 text contrast, and Flick raises a colour that misses. Details: [features/appearance.md](features/appearance.md).
-- **Prefixes:** a switch for each feature and mode. Off means stopped.
+- **Prefixes:** the symbol of each mode, and a switch for each feature and mode. Off means stopped.
 - **Snip:** each function's on/off switch and hotkey, its area, formats and prompt, the capture folder, and Translate into (48 languages, English by default). The AI functions are off by default.
 - **Providers:** add a provider and its key, set the order, refresh its model list. Keys are write-only. Flick shows only whether a key is present and its last four characters.
 - **Models:** one picker per role (Ask, Translate, Snip text, Snip image, Snip video). Auto uses the cheapest model that can do the job; a model you pick stays pinned. The Ask keys are here too: `Ctrl+T` next model, `Shift+Tab` next effort, `Ctrl+Shift+Tab` previous mode tab, all rebindable.

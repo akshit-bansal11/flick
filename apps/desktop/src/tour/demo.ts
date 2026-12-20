@@ -279,6 +279,7 @@ export function createDemoRunner(host: DemoHost) {
         case "togglePin":
         case "setThinkingMode":
         case "setEffort":
+        case "saveHinted":
         case "previewTheme":
         case "revertTheme":
         case "applyTheme":

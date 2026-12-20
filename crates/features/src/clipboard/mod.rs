@@ -287,7 +287,7 @@ impl Feature for Clipboard {
         "v0.0.1"
     }
     fn description(&self) -> &'static str {
-        "After `<`: paste something you copied earlier. Stored on this PC only; off by default."
+        "Paste something you copied earlier. Stored on this PC only; off by default."
     }
     fn default_enabled(&self) -> bool {
         false

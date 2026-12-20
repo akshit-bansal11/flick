@@ -55,6 +55,7 @@ const THEMES = {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let base = "";
+let cdpPort = 0;
 
 /** One WebDriver command against the current session; throws with the driver's message. */
 async function wd(method, path, body) {
@@ -192,6 +193,12 @@ async function newSession() {
     throw new Error("no WebView2 debugging port within 60 s (see session-diag.txt)");
   }
   if (!(await answers(`${DRIVER}/status`))) throw new Error(`msedgedriver not at ${DRIVER}`);
+  cdpPort = port;
+  return attach(port);
+}
+
+/** Creates a WebDriver session on the WebView2 debugging `port`; returns its id. */
+async function attach(port) {
   const edge = { debuggerAddress: `127.0.0.1:${port}` };
   const match = { browserName: "webview2", "ms:edgeOptions": edge };
   const caps = { capabilities: { alwaysMatch: match } };
@@ -206,6 +213,30 @@ async function newSession() {
     throw new Error(`new session on port ${port}: ${JSON.stringify(json.value)}`);
   }
   return json.value.sessionId;
+}
+
+/** "pid start" of the WebView2 browser process (the one without --type=), "" when gone. */
+const browserProcess = () => os("-Browser", "-Identifier", CONF.identifier);
+
+/** The browser process recorded when the session started, and how often the driver reattached. */
+let browser0 = "";
+let reconnects = 0;
+const MAX_RECONNECTS = 2;
+
+/**
+ * msedgedriver sometimes drops its DevTools connection while the browser lives on (run
+ * 50473120837). A new session on the same port reaches the same pages. A hidden launcher is
+ * suspended and cannot answer the page probe, so it is shown first.
+ */
+async function reconnect() {
+  if (!visible(LAUNCHER_TITLE)) {
+    os("-Hotkey", HOTKEY);
+    await sleep(800);
+  }
+  base = `${DRIVER}/session/${await attach(cdpPort)}`;
+  pages.clear();
+  current = "";
+  reconnects += 1;
 }
 
 /** Runs `script` in the current webview and returns its value. */
@@ -391,12 +422,28 @@ async function screenshot(file) {
 async function step(name, fn) {
   const n = String(results.length + 1).padStart(2, "0");
   const r = { name, ok: true, note: "", shot: "" };
-  try {
-    await recover();
-    r.note = (await fn(n)) ?? "";
-  } catch (e) {
-    r.ok = false;
-    r.note = e instanceof Error ? e.message : String(e);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await recover();
+      r.note = (await fn(n)) ?? "";
+      if (attempt > 0) r.note += "; driver reconnected";
+      break;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (attempt === 0 && msg.includes("invalid session id") && reconnects < MAX_RECONNECTS) {
+        const now = browserProcess();
+        if (now === browser0) {
+          await reconnect().catch((err) => console.log(`reconnect failed: ${err}`));
+          continue;
+        }
+        r.ok = false;
+        r.note = `WebView2 browser process died (was "${browser0}", now "${now}"); ${msg}`;
+        break;
+      }
+      r.ok = false;
+      r.note = `${msg}; app running: ${appRunning()}`;
+      break;
+    }
   }
   r.shot = await screenshot(`${n}-${name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.png`);
   results.push(r);
@@ -440,6 +487,38 @@ async function reshowPanel(what, pred) {
   await hideWithEsc();
   await show();
   return waitFor(what, (s) => pred(s.bg));
+}
+
+/** Process ids of `image` (for example charmap.exe), from tasklist. */
+function pidsOf(image) {
+  const r = spawnSync("tasklist", ["/FI", `IMAGENAME eq ${image}`, "/FO", "CSV", "/NH"], {
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  return r.stdout.split(/\r?\n/).flatMap((l) => l.match(/^"[^"]+","(\d+)"/)?.[1] ?? []);
+}
+
+/** The prefix field of Settings > Prefixes for Windows, and its saved-or-typed value. */
+const PREFIX_FIELD = 'input[aria-label="Prefix for Windows"]';
+const fieldValue = () => js(`return document.querySelector('${PREFIX_FIELD}')?.value ?? null;`);
+
+/** Types `text` over the Windows prefix field and presses Enter (saves on blur). */
+async function typePrefix(text) {
+  const field = await find("css selector", PREFIX_FIELD);
+  await click(field);
+  await sendKeys(field, `${KEY.ctrl}a${KEY.release}${text}${KEY.enter}`);
+}
+
+/** Polls `read` until `pred` holds; throws with the last value. */
+async function until(what, read, pred, ms = 8000) {
+  const end = Date.now() + ms;
+  let last;
+  while (Date.now() < end) {
+    last = await read();
+    if (pred(last)) return last;
+    await sleep(150);
+  }
+  throw new Error(`timed out waiting for ${what}; last: ${JSON.stringify(last)}`);
 }
 
 const EDGE = [
@@ -505,6 +584,40 @@ async function scenarios() {
     const s = await query(">lock", "Lock row", (x) => x.rows.includes("Lock"));
     return `${s.rows.length} rows, first ${s.rows[0]}`;
   });
+  await step("commands >charmap runs the typed program", async () => {
+    // A windowed System32 program every runner has; the first one present is used.
+    const root = process.env.SystemRoot ?? "C:\\Windows";
+    const found = (p) => existsSync(join(root, "System32", `${p}.exe`));
+    const name = ["charmap", "winver"].find(found);
+    must(name, "no windowed System32 program found");
+    const image = `${name}.exe`;
+    const before = new Set(pidsOf(image));
+    const want = `Run ${name}`;
+    const s = await query(`>${name}`, `selected row ${want}`, (x) => x.rows[x.selected] === want);
+    await type(KEY.enter);
+    const started = [];
+    try {
+      const end = Date.now() + 10000;
+      while (started.length === 0 && Date.now() < end) {
+        started.push(...pidsOf(image).filter((p) => !before.has(p)));
+        if (started.length === 0) await sleep(250);
+      }
+      must(started.length > 0, `no new ${image} process within 10 s`);
+    } finally {
+      // Only the processes this step started.
+      for (const pid of pidsOf(image).filter((p) => !before.has(p))) {
+        spawnSync("taskkill", ["/PID", pid, "/T", "/F"], { windowsHide: true });
+      }
+    }
+    // One hotkey press must leave the bar open. The launch answer reaches a suspended page late; a
+    // page that hid the bar on it closed the next bar (fixed by hide_after in commands/launch.rs).
+    await waitWindow(LAUNCHER_TITLE, false);
+    os("-Hotkey", HOTKEY);
+    await sleep(1500);
+    must(visible(LAUNCHER_TITLE), "launcher not visible 1.5 s after one hotkey press");
+    must(appRunning(), `app process exited after starting ${image}`);
+    return `row "${s.rows[s.selected]}", started ${image} pid ${started.join(",")}`;
+  });
   await step("emoji :smile", async () => {
     const s = await query(":smile", "emoji row", (x) => x.rows.length > 0 && x.glyphs[0] !== "");
     return `${s.glyphs[0]} ${s.rows[0]}`;
@@ -527,6 +640,24 @@ async function scenarios() {
       await sleep(150);
     }
     throw new Error("no setup hint and no Settings window");
+  });
+  await step("the first @ says what it does, the second does not", async () => {
+    const hint = "searches open windows";
+    await reset();
+    await type("@");
+    const first = await waitFor(
+      "hint line",
+      (x) => x.mode === "Windows search" && x.text.includes(hint),
+    );
+    await hideWithEsc();
+    await show();
+    await reset();
+    await type("@");
+    await waitFor("Windows mode", (x) => x.mode === "Windows search");
+    await sleep(800);
+    must(!(await snap()).text.includes(hint), "the hint came back the second time");
+    must(appRunning(), "app process exited after the hint step");
+    return `first: ${first.text.includes(hint)}; second: none`;
   });
   await step("windows @", async () => {
     await reset();
@@ -604,6 +735,47 @@ async function scenarios() {
     return `${before.active.id} -> ${other} (${changed.bg}) -> ${back} (${start.bg})`;
   });
 
+  await step("settings: change the Windows prefix, refuse a clash, reset", async () => {
+    await reset();
+    await type(`${KEY.ctrl},${KEY.release}`);
+    await switchToWindow("settings.html");
+    try {
+      const nav = '//nav[@aria-label="Settings"]//*[contains(@class, "s-nav-item")]';
+      await click(await find("xpath", `${nav}[contains(normalize-space(.), "Prefixes")]`));
+      const start = await until("field", fieldValue, (v) => v !== null);
+      must(start === "@", `Windows prefix ${start} at start, want @`);
+      await typePrefix("!");
+      await until("saved !", fieldValue, (v) => v === "!");
+      await find("css selector", 'button[aria-label="Reset prefix for Windows"]');
+      // The bar learns prefixes when it is shown: hide it first, then show it again.
+      await switchToWindow("index.html");
+      if (visible(LAUNCHER_TITLE)) await hideWithEsc();
+      await reset();
+      await type("!");
+      await waitFor("! enters Windows mode", (x) => x.mode === "Windows search");
+      await switchToWindow("settings.html");
+      await typePrefix("/");
+      const alert = await until(
+        "clash error",
+        () => js("return document.querySelector('.s-error')?.textContent ?? '';"),
+        (t) => t.includes("already uses that prefix"),
+      );
+      await click(await find("css selector", 'button[aria-label="Reset prefix for Windows"]'));
+      await until("reset to @", fieldValue, (v) => v === "@");
+      await switchToWindow("index.html");
+      if (visible(LAUNCHER_TITLE)) await hideWithEsc();
+      await reset();
+      await type("@");
+      await waitFor("@ enters Windows mode again", (x) => x.mode === "Windows search");
+      return `! entered Windows mode; "${alert}"; reset gives @ again`;
+    } finally {
+      // A failed run must not leave the changed prefix behind for the other scenarios.
+      await switchToWindow("settings.html")
+        .then(() => js("return window.__TAURI_INTERNALS__.invoke('set_prefixes', { map: {} });"))
+        .catch(() => undefined);
+    }
+  });
+
   await step("quit from the tray menu", async () => {
     const clicked = os("-Tray", "Right", "-Name", PRODUCT);
     await waitWindow(LAUNCHER_TITLE, true);
@@ -641,6 +813,7 @@ mkdirSync(OUT, { recursive: true });
 let ok = false;
 try {
   base = `${DRIVER}/session/${await newSession()}`;
+  browser0 = browserProcess();
   await scenarios();
 } catch (e) {
   results.push({ name: "session", ok: false, note: String(e), shot: "none" });

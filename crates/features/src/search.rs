@@ -132,6 +132,21 @@ fn top_k_sorted(mut items: Vec<Item>, k: usize) -> Vec<Item> {
     items
 }
 
+/// [`top_k_sorted`] that never drops the typed-command row: it scores last by design, yet it is the
+/// only way to run text nothing else matches, so it takes the last place when the cut would lose it.
+fn top_k_keeping_run(items: Vec<Item>, k: usize) -> Vec<Item> {
+    let run = items.iter().find(|i| i.source == "run").cloned();
+    let mut out = top_k_sorted(items, k);
+    if let Some(run) = run
+        && k > 1
+        && !out.iter().any(|i| i.source == "run")
+        && let Some(last) = out.last_mut()
+    {
+        *last = run;
+    }
+    out
+}
+
 /// Typo fallback for apps when nucleo found nothing: a single query word of 4+ characters within one
 /// edit of any word of an app name scores `0.3 * APP_CEIL`. At most `k` rows.
 fn one_edit_apps(apps: &[AppEntry], text: &str, k: usize) -> Vec<Item> {
@@ -201,8 +216,9 @@ pub fn command_search(
 }
 
 /// Command-mode results: real apps (fuzzy, or most-used when `input.text` is empty) plus feature items,
-/// ranked with feature boosts, at most `k`. Scanned programs are matched separately by [`program_items`]
-/// (their index is much larger) and joined with [`merge_items`].
+/// ranked with feature boosts, at most `k` (the typed-command row always stays). Scanned programs
+/// are matched separately by [`program_items`] (their index is much larger) and joined with
+/// [`merge_items`].
 pub fn command_search_scoped(
     apps: &[AppEntry],
     sources: &Sources,
@@ -243,7 +259,7 @@ pub fn command_search_scoped(
     for it in &mut items {
         it.score += registry.rank_boost_all(input, it);
     }
-    top_k_sorted(items, k)
+    top_k_keeping_run(items, k)
 }
 
 /// Whether a program name is a solid match: it contains the query, or every query word starts a name word.
@@ -343,7 +359,7 @@ pub fn merge_items(
         }
     }
     items.extend(programs);
-    top_k_sorted(items, k)
+    top_k_keeping_run(items, k)
 }
 
 /// The `/` list (C5): feature rows (the natural-language finder), apps, programs, files, folders, at
@@ -815,6 +831,7 @@ mod tests {
         let r = Registry::new();
         r.register(Arc::new(crate::syscmd::SysCmd::default())).await;
         r.register(Arc::new(crate::web::Web)).await;
+        r.register(Arc::new(crate::run::Run::default())).await;
         r.apply_config(&c.config.load(), &c).await;
         r
     }
@@ -833,6 +850,40 @@ mod tests {
         assert_eq!(top("lock", &r).source, "syscmd");
         assert_eq!(top("g cats", &r).source, "web");
         assert_eq!(top("notepad", &r).title, "Notepad");
+    }
+
+    #[test]
+    fn the_run_row_survives_the_cut() {
+        let row = |source: &str, i: usize, score: f32| Item {
+            id: ItemId(format!("{source}:{i}")),
+            kind: ItemKind::Command,
+            title: format!("{source} {i}"),
+            subtitle: String::new(),
+            icon: None,
+            score,
+            source: source.into(),
+            actions: Vec::new(),
+            payload: serde_json::Value::Null,
+        };
+        let mut items: Vec<Item> = (0..10).map(|i| row("syscmd", i, 0.5)).collect();
+        items.push(row("run", 0, 0.01));
+        let got = top_k_keeping_run(items.clone(), 8);
+        assert_eq!(got.len(), 8);
+        assert_eq!(got.last().map(|i| i.source.as_str()), Some("run"));
+        // One slot is for the best row, never for the typed command.
+        assert_eq!(top_k_keeping_run(items, 1)[0].source, "syscmd");
+    }
+
+    #[tokio::test]
+    async fn a_typed_command_runs_only_where_the_commands_prefix_asks() {
+        let r = live_registry().await;
+        let sources = |sel| {
+            let i = input("zzqqy --flag");
+            let rows = r.query_sel(&i, &sel);
+            rows.into_iter().map(|x| x.source).collect::<Vec<_>>()
+        };
+        assert!(sources(FeatureSel::All).is_empty());
+        assert_eq!(sources(FeatureSel::Ids(vec!["run".into()])), ["run"]);
     }
 
     #[test]

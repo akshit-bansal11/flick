@@ -50,3 +50,10 @@
   display: flex;
   gap: var(--l-sp-4);
 }
+
+/* The symbol of a mode: room for two characters. */
+.s-input.f-prefix {
+  flex: none;
+  width: 7ch;
+  text-align: center;
+}

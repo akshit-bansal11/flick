@@ -6,7 +6,7 @@ import * as ipc from "../ipc";
 import type { Appearance, ThemeRoles, ThemeView } from "../theme";
 import type { ExplainCaptured, Item } from "../types";
 import { Launcher } from "./Launcher";
-import { MODES } from "./reducer";
+import { applyPrefixes, MODES } from "./reducer";
 
 vi.mock("../ipc", () => ({
   search: vi.fn(),
@@ -103,6 +103,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   localStorage.clear();
+  applyPrefixes({});
   act(() => root?.unmount());
   document.body.replaceChildren();
   vi.clearAllMocks();
@@ -127,7 +128,7 @@ const type = (text: string) =>
 describe("Launcher", () => {
   it("starts on the all tab with the mode tab strip and no search", async () => {
     await mount();
-    const placeholder = "Search apps and commands, or type / > = ? ?= @ ; < :";
+    const placeholder = "Search, or type / files · > commands · = math · ? ask · @ windows";
     expect(screen.getByPlaceholderText(placeholder)).toBeTruthy();
     expect(screen.getByRole("tablist", { name: "Modes" })).toBeTruthy();
     // Ten tabs make the strip compact: names come from aria-label, the text is the glyph.
@@ -161,6 +162,26 @@ describe("Launcher", () => {
     });
     expect(region.textContent).toContain("ctrl+, settings");
     expect(region.textContent).toContain("f1 shortcuts");
+  });
+
+  it("says what a prefix does the first time only", async () => {
+    await mount();
+    await type("@");
+    expect(screen.getByText(/searches open windows\. Press backspace to go back\./)).toBeTruthy();
+    act(() => root?.unmount());
+    await mount();
+    await type("@");
+    expect(screen.queryByText(/searches open windows/)).toBeNull();
+  });
+
+  it("a prefix changed in Settings shows on the tabs and in the placeholder", async () => {
+    vi.mocked(ipc.onShown).mockImplementationOnce((cb) => {
+      cb({ shownId: 1, reason: "hotkey", prefixes: { windows: "!" }, appearance: APPEARANCE });
+      return Promise.resolve(() => {});
+    });
+    await mount();
+    expect(screen.getByRole("tab", { name: "!windows" })).toBeTruthy();
+    expect(screen.getByPlaceholderText(/! windows$/)).toBeTruthy();
   });
 
   it("typing hides the welcome block", async () => {

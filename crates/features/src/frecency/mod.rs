@@ -28,13 +28,14 @@ const SOFT: f64 = 3.0;
 pub const PREFIX_BOOST: f32 = 2.0;
 const MS_PER_DAY: f64 = 86_400_000.0;
 /// Sources whose picks are never recorded: their rows or text are private or ephemeral.
-const PRIVATE_SOURCES: [&str; 6] = [
+const PRIVATE_SOURCES: [&str; 7] = [
     "windows",
     "snippets",
     "clipboard",
     "emoji",
     "devutils",
     "translate",
+    "run",
 ];
 
 /// Decayed usage aggregate as of `last_used_ms`.

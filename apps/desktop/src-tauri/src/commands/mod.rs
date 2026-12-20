@@ -11,6 +11,7 @@ pub mod integrations;
 pub mod keys;
 pub mod launch;
 pub mod models;
+pub mod prefixes;
 pub mod providers;
 pub mod search;
 pub mod secrets;

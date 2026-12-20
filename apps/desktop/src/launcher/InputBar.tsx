@@ -1,17 +1,21 @@
 import type { Ref } from "react";
 import { keyWords, shortcut } from "../shortcuts";
 import type { LaunchMode } from "../types";
-import { MODES } from "./reducer";
+import { type Entered, MODES } from "./reducer";
 
-const NONE_PLACEHOLDER = `Search apps and commands, or type ${Object.values(MODES)
-  .map((m) => m.prefix)
-  .join(" ")}`;
+/** Placeholder of the plain bar: what the main prefixes do, `/ files · > commands`. */
+const plainPlaceholder = (modes: readonly Entered[]): string => {
+  const named = modes.flatMap((m) => (MODES[m].word ? `${MODES[m].prefix} ${MODES[m].word}` : []));
+  return named.length > 0 ? `Search, or type ${named.join(" · ")}` : "Search";
+};
 
 /** A shortcut as the bar shows it in words: `ctrl+,`. */
 const chord = (id: string) => keyWords(shortcut(id).keys);
 
 interface Props {
   mode: LaunchMode;
+  /** Modes the bar offers now; the plain placeholder names the main ones. */
+  modes: readonly Entered[];
   value: string;
   /** Id of the list the input controls, and the highlighted descendant in it. */
   listId: string;
@@ -20,7 +24,7 @@ interface Props {
   inputRef: Ref<HTMLInputElement>;
 }
 
-export function InputBar({ mode, value, listId, activeId, onChange, inputRef }: Props) {
+export function InputBar({ mode, modes, value, listId, activeId, onChange, inputRef }: Props) {
   const def = mode === "none" ? null : MODES[mode];
   return (
     <div className="inputbar">
@@ -39,7 +43,7 @@ export function InputBar({ mode, value, listId, activeId, onChange, inputRef }: 
         aria-activedescendant={activeId}
         autoComplete="off"
         spellCheck={false}
-        placeholder={def ? def.placeholder : NONE_PLACEHOLDER}
+        placeholder={def ? def.placeholder : plainPlaceholder(modes)}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
