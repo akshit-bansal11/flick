@@ -18,6 +18,7 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 
 - Windows: the bar no longer closes by itself the first time you open it after starting something from it.
 - All apps: row shortcuts such as Ctrl+W (Cmd+W on Mac), and on Windows run as administrator, no longer act on a row from before your last keystroke.
+- Copy text keeps list numbers on the same line as their text, joins lines split by coloured words, and drops the space before full stops (Windows).
 
 ## [1.0.0] - 2026-12-17
 
