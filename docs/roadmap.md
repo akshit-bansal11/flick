@@ -24,7 +24,7 @@ Planned for the next releases. Nothing here has a date.
 
 - Check by hand on Windows: sleep, hibernate, media info, the folder picker and Copy text. The Windows API crate moved from 0.62 to 0.101 after 1.0.0, and these paths have passed CI only.
 - Run the Mac and Linux apps on real machines. Both are built and unit-tested only.
-- Hotkey to visible: p95 measured 51.5 to 57.0 ms on GitHub's shared machines, against a 50 ms budget (median about 45 ms). Measure it on a real PC.
+- Hotkey to visible: p95 measured 51.5 to 57.0 ms on GitHub's shared machines, against a 50 ms budget (median about 45 ms). On the owner's PC, builds before 1.0.1 logged a median of 53 ms and a p95 of about 123 ms over 71 openings (October to December 2026). Measure the 1.0.1 build there.
 
 ### Features
 
