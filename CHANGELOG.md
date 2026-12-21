@@ -4,6 +4,8 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-21
+
 ### Added
 
 - Windows: `>` runs any program or command you type, the way Win+R does: `> pwsh`, `> services.msc`, `> code .`. A name Windows knows ranks above near matches; anything else is the last row, so a misspelt command still finds its own. Ctrl+Shift+Enter runs it as administrator. Typed commands are never saved in usage history. Turn it off in Settings > Prefixes > Commands.
@@ -186,5 +188,6 @@ The earlier 1.0.0 release, replaced by the remake above (the remake was first pu
 - Six themes, an acrylic launcher window, a Settings window, a first-run welcome screen and an interactive tour.
 - Update notification in the tray, with a signed self-installing update.
 
-[Unreleased]: https://github.com/akshit-bansal11/flick/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/akshit-bansal11/flick/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/akshit-bansal11/flick/releases/tag/v1.0.1
 [1.0.0]: https://github.com/akshit-bansal11/flick/releases/tag/v1.0.0
