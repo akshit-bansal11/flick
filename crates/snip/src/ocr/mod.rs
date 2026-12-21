@@ -65,7 +65,6 @@ impl OcrText {
 pub(crate) struct Rect {
     pub x: f32,
     pub y: f32,
-    pub w: f32,
     pub h: f32,
 }
 
@@ -164,15 +163,7 @@ mod tests {
     }
 
     fn l(x: f32, y: f32, t: &str) -> (Rect, String) {
-        (
-            Rect {
-                x,
-                y,
-                w: 100.0,
-                h: 20.0,
-            },
-            t.to_string(),
-        )
+        (Rect { x, y, h: 20.0 }, t.to_string())
     }
 
     #[test]

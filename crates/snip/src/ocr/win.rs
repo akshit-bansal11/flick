@@ -52,13 +52,12 @@ pub(super) fn read_text(img: &image::RgbaImage) -> Result<OcrText, OcrError> {
                 None => (b.X, b.Y, x1, y1),
             });
         }
-        let Some((l, t, r, b)) = bounds else {
+        let Some((l, t, _, b)) = bounds else {
             continue;
         };
         let rect = Rect {
             x: l,
             y: t,
-            w: r - l,
             h: b - t,
         };
         lines.push((rect, line.Text().map_err(failed)?.to_string_lossy()));
