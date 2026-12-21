@@ -70,16 +70,19 @@ pub(crate) struct Rect {
 
 /// Puts recognised lines in reading order: lines on the same row join left to right with a
 /// space, rows run top to bottom, and a space before a lone closing-punctuation word is dropped.
-// ponytail: a line joins a row when its vertical centre lies inside the row's first line's
-// [top, top + height]; no skew or multi-column handling, add when a real capture needs it.
+// ponytail: a line joins a row when either centre lies inside the other's range (first line of the
+// row vs this line, vertical [top, top + height]); no skew or multi-column handling.
 #[cfg(any(windows, test))]
 pub(crate) fn order_lines(mut lines: Vec<(Rect, String)>) -> Vec<String> {
     lines.sort_by(|a, b| a.0.y.total_cmp(&b.0.y));
     let mut rows: Vec<Vec<(Rect, String)>> = Vec::new();
     for line in lines {
-        let centre = line.0.y + line.0.h / 2.0;
+        let centre = |r: &Rect| r.y + r.h / 2.0;
+        let inside = |c: f32, r: &Rect| c >= r.y && c <= r.y + r.h;
         match rows.last_mut() {
-            Some(row) if centre >= row[0].0.y && centre <= row[0].0.y + row[0].0.h => {
+            Some(row)
+                if inside(centre(&line.0), &row[0].0) || inside(centre(&row[0].0), &line.0) =>
+            {
                 row.push(line);
             }
             _ => rows.push(vec![line]),
@@ -202,5 +205,23 @@ mod tests {
         assert_eq!(t.line_count(), 3);
         assert_eq!(t.word_count(), 3);
         assert!(!t.is_empty());
+    }
+
+    fn lh(x: f32, y: f32, h: f32, t: &str) -> (Rect, String) {
+        (Rect { x, y, h }, t.to_string())
+    }
+
+    #[test]
+    fn short_number_box_joins_taller_text() {
+        let low = order_lines(vec![
+            lh(0.0, 4.0, 12.0, "4."),
+            lh(30.0, 0.0, 26.0, "Play any song"),
+        ]);
+        let high = order_lines(vec![
+            lh(0.0, 0.0, 12.0, "4."),
+            lh(30.0, 1.0, 26.0, "Play any song"),
+        ]);
+        assert_eq!(low, ["4. Play any song"]);
+        assert_eq!(high, ["4. Play any song"]);
     }
 }
