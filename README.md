@@ -76,17 +76,19 @@ What each feature reads, stores and sends is in [docs/DATA-AND-PERMISSIONS.md](d
 
 Windows 10 and 11, 64-bit. Get the latest release from [GitHub Releases](https://github.com/akshit-bansal11/flick/releases/latest). Each release has:
 
-- an installer, `Flick_1.0.0_x64-setup.exe`
-- a portable build, `Flick_1.0.0_x64-portable.exe`
+- an installer, `Flick-<version>-windows-setup.exe`
+- a portable build, `Flick-<version>-windows-portable.exe`
 - `SHA256SUMS.txt`, its signature `SHA256SUMS.txt.sig`, and build provenance
+
+Releases 1.0.1 and earlier name the Windows files `Flick_<version>_x64-setup.exe` and `Flick_<version>_x64-portable.exe`.
 
 The installer is not code-signed, so Windows SmartScreen may warn on first run. Check the file first, then choose More info, then Run anyway.
 
 Verify a download:
 
-1. Hash the file in PowerShell: `Get-FileHash .\Flick_1.0.0_x64-setup.exe -Algorithm SHA256`
+1. Hash the file in PowerShell: `Get-FileHash .\Flick-<version>-windows-setup.exe -Algorithm SHA256`
 2. Compare the hash with the line for that file in `SHA256SUMS.txt`. They must match.
-3. Check where it was built: `gh attestation verify .\Flick_1.0.0_x64-setup.exe --repo akshit-bansal11/flick`
+3. Check where it was built: `gh attestation verify .\Flick-<version>-windows-setup.exe --repo akshit-bansal11/flick`
 4. Check the signature on the sums file with [minisign](https://jedisct1.github.io/minisign/): `minisign -Vm SHA256SUMS.txt -x SHA256SUMS.txt.sig -P RWStrE3tdOTuqudh2GR9u/mCOtAxsCNSzWagvxZhE9835J8PSMKdsaNy`
 
 Or, once the package is accepted: `winget install AkshitBansal.Flick`.

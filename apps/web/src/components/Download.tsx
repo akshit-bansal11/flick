@@ -1,7 +1,9 @@
 import { REPO_URL, VERSION } from "@/brand";
 
-const setup = `Flick_${VERSION}_x64-setup.exe`;
-const portable = `Flick_${VERSION}_x64-portable.exe`;
+// Releases up to 1.0.1 were published under the older Windows file names.
+const old = ["1.0.0", "1.0.1"].includes(VERSION);
+const setup = old ? `Flick_${VERSION}_x64-setup.exe` : `Flick-${VERSION}-windows-setup.exe`;
+const portable = old ? `Flick_${VERSION}_x64-portable.exe` : `Flick-${VERSION}-windows-portable.exe`;
 
 export function Download() {
   return (
