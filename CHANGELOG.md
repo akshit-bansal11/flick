@@ -4,6 +4,8 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-22
+
 ### Added
 
 - Settings > General has an Updates section: your version, when Flick last checked, and Check now.
@@ -198,6 +200,7 @@ The earlier 1.0.0 release, replaced by the remake above (the remake was first pu
 - Six themes, an acrylic launcher window, a Settings window, a first-run welcome screen and an interactive tour.
 - Update notification in the tray, with a signed self-installing update.
 
-[Unreleased]: https://github.com/akshit-bansal11/flick/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/akshit-bansal11/flick/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/akshit-bansal11/flick/releases/tag/v1.0.2
 [1.0.1]: https://github.com/akshit-bansal11/flick/releases/tag/v1.0.1
 [1.0.0]: https://github.com/akshit-bansal11/flick/releases/tag/v1.0.0

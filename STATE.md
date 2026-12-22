@@ -2,7 +2,7 @@
 
 Snapshot. Rewritten in place at the end of each task.
 
-- **Version:** 1.0.1, published on 2026-12-21 from `7089c8b`: https://github.com/akshit-bansal11/flick/releases/tag/v1.0.1. Nothing user-visible is waiting under `## [Unreleased]` in `CHANGELOG.md`.
+- **Version:** 1.0.2, dated 2026-12-22: https://github.com/akshit-bansal11/flick/releases/tag/v1.0.2. It adds the Updates section in Settings > General; a real download, install and restart from there is untested. Nothing user-visible is waiting under `## [Unreleased]` in `CHANGELOG.md`.
 - **Date:** 2026-12-22.
 - **Repo:** https://github.com/akshit-bansal11/flick, public. Recreated on 2026-12-11 from one commit (`3a2768a`) with no older history. Branches: `main`, plus leftovers that only the owner can delete. Rulesets: "Protect main" (pull request with squash only, required check `ci-ok`, no deletion, no force push) and "Protect release tags".
 - **Apps:** Windows in `apps/desktop` (Tauri 2 shell, Rust crates in `crates/`, React 19 and TypeScript UI). Mac in `apps/macos` (Swift). Linux in `apps/linux` (.NET and Avalonia). Site in `apps/web` (Next.js). Shared CSS tokens in `packages/tokens`.
