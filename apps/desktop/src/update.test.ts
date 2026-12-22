@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { checkedAt, offeredVersion, trayUpdateLabel, type UpdateStatus, updateView } from "./update";
+import {
+  checkedAt,
+  offeredVersion,
+  trayUpdateLabel,
+  type UpdateStatus,
+  updateView,
+} from "./update";
 
 const now = new Date(2026, 11, 22, 15, 0);
 const unix = (d: Date) => Math.floor(d.getTime() / 1000);

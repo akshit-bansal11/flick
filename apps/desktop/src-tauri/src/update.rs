@@ -193,10 +193,10 @@ impl UpdateState {
         let mut status = self.status.lock();
         let before = status.clone();
         let out = f(&mut status);
-        if *status != before {
-            if let Err(err) = app.emit(EVENT, &*status) {
-                tracing::warn!(%err, "update status emit failed");
-            }
+        if *status != before
+            && let Err(err) = app.emit(EVENT, &*status)
+        {
+            tracing::warn!(%err, "update status emit failed");
         }
         out
     }

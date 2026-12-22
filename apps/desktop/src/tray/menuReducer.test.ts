@@ -18,9 +18,10 @@ describe("buildItems", () => {
   });
 
   it("names the version when an update is present", () => {
-    expect(buildItems({ hotkey: "Alt+Space", update: { state: "available", version: "0.0.2" } })[2]?.label).toBe(
-      "install 0.0.2",
-    );
+    expect(
+      buildItems({ hotkey: "Alt+Space", update: { state: "available", version: "0.0.2" } })[2]
+        ?.label,
+    ).toBe("install 0.0.2");
   });
 });
 

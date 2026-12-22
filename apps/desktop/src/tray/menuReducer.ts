@@ -20,10 +20,7 @@ type MenuEvent = { type: "key"; key: string } | { type: "hover"; index: number }
 type MenuEffect = { type: "run"; action: MenuAction } | { type: "close" };
 
 /** The four menu rows in display order; Quit is last (the component draws a separator before it). */
-export function buildItems(args: {
-  hotkey: string;
-  update: UpdateStatus | null;
-}): MenuItem[] {
+export function buildItems(args: { hotkey: string; update: UpdateStatus | null }): MenuItem[] {
   return [
     { action: "open", label: "open", caps: acceleratorCaps(args.hotkey) },
     { action: "settings", label: "settings", caps: caps("openSettings") },

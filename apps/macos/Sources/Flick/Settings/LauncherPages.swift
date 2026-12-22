@@ -69,6 +69,19 @@ enum GeneralPage {
         let check = kit.toggle(config.general.checkUpdates, label: "Check for updates daily") {
             model.setCheckUpdates($0)
         }
+        let daily = "Asks GitHub whether a newer release exists. Nothing else is sent, and nothing installs."
+        let updates = kit.row(
+            "Check for updates daily", summary: daily, controls: [check], body: context.failure("updates"))
+        let state = model.updateState
+        let act = kit.button(state.buttonTitle) {
+            if case .available(let found) = state {
+                AboutPage.open(found.url)
+            } else {
+                model.checkNow?()
+            }
+        }
+        act.isEnabled = state != .checking
+        let version = kit.row("\(Brand.displayName) \(model.version)", summary: state.text(), controls: [act])
         let takeTour = kit.button("Take the tour", label: "Take the tour") { model.openTour?() }
         let tour = kit.row("Tour", summary: "A 2-minute tour of every mode.", controls: [takeTour])
         var roots: [NSView] = config.modes.find.extraRoots.map { path in
