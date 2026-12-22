@@ -31,6 +31,51 @@ internal abstract record UpdateResult
     public sealed record Available(string NewVersion, Uri Page, bool Notify) : UpdateResult;
 }
 
+/// <summary>Where the update check stands, for Settings.</summary>
+internal enum UpdateStateKind
+{
+    NeverChecked,
+    Checking,
+    UpToDate,
+    Available,
+    Failed,
+}
+
+/// <summary>What Settings &gt; General shows about updates.</summary>
+/// <param name="Kind">Which state.</param>
+/// <param name="Version">The newer release, when one is available.</param>
+/// <param name="At">The last successful check (Unix seconds), when up to date.</param>
+internal sealed record UpdateState(UpdateStateKind Kind, string? Version = null, long At = 0)
+{
+    /// <summary>The button beside the status; <see cref="UpdateStateKind.Checking"/> shows it disabled.</summary>
+    public string ButtonTitle => Kind switch
+    {
+        UpdateStateKind.Available => "Open release page",
+        UpdateStateKind.Failed => "Try again",
+        _ => "Check now",
+    };
+
+    /// <summary>The status line; <paramref name="at"/> and <paramref name="zone"/> decide between "today" and a date.</summary>
+    public string Text(DateTimeOffset at, TimeZoneInfo zone)
+    {
+        switch (Kind)
+        {
+            case UpdateStateKind.Checking:
+                return "Checking…";
+            case UpdateStateKind.Available:
+                return $"{Brand.DisplayName} {Version} is available";
+            case UpdateStateKind.Failed:
+                return "Could not check for updates. Check your connection and try again.";
+            case UpdateStateKind.UpToDate:
+                var last = TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeSeconds(At), zone);
+                var day = last.Date == TimeZoneInfo.ConvertTime(at, zone).Date ? "today" : last.ToString("d MMM", CultureInfo.InvariantCulture);
+                return $"Up to date. Last checked {day}, {last.ToString("HH:mm", CultureInfo.InvariantCulture)}";
+            default:
+                return "Not checked yet";
+        }
+    }
+}
+
 /// <summary>
 /// The update-available notice, as <c>apps/desktop/src-tauri/src/update.rs</c> but notify-only: at most once a day (unless asked from the tray)
 /// one GET of the release feed <c>latest.json</c>, its <c>version</c> compared with this build's, and a newer one announced once and offered
@@ -45,12 +90,43 @@ internal sealed class UpdateCheck(Func<AppConfig> config, IUpdateTransport trans
     private readonly Func<DateTimeOffset> now = clock ?? (() => DateTimeOffset.UtcNow);
     private UpdateResult.Available? known;
     private int running;
+    private long lastSuccess;
+    private bool manualFailed;
 
     /// <summary>The release feed: the same <c>latest.json</c> the Windows updater reads.</summary>
     public static Uri Feed { get; } = new($"https://github.com/{Brand.Repo}/releases/latest/download/latest.json");
 
     /// <summary>The page a newer release is shown on.</summary>
     public static Uri ReleasePage { get; } = new($"https://github.com/{Brand.Repo}/releases/latest");
+
+    /// <summary>Raised on the checking thread when a request starts and when it ends.</summary>
+    public event Action? Changed;
+
+    /// <summary>Where the check stands.</summary>
+    public UpdateState State
+    {
+        get
+        {
+            var found = Known;
+            var at = Interlocked.Read(ref lastSuccess);
+            return Volatile.Read(ref running) == 1 ? new(UpdateStateKind.Checking)
+                : found is not null ? new(UpdateStateKind.Available, found.NewVersion)
+                : Volatile.Read(ref manualFailed) ? new(UpdateStateKind.Failed)
+                : at > 0 ? new(UpdateStateKind.UpToDate, At: at)
+                : new(UpdateStateKind.NeverChecked);
+        }
+    }
+
+    /// <summary>Reads what the last run learnt: its time, and a release it found that is still newer.</summary>
+    public void Restore()
+    {
+        var (last, _, found) = Load();
+        Interlocked.Exchange(ref lastSuccess, last);
+        if (found is not null && IsNewer(found, current))
+        {
+            Volatile.Write(ref known, new UpdateResult.Available(found, ReleasePage, false));
+        }
+    }
 
     /// <summary>The newer release found so far, for the tray's Download row.</summary>
     public UpdateResult.Available? Known => Volatile.Read(ref known);
@@ -108,13 +184,14 @@ internal sealed class UpdateCheck(Func<AppConfig> config, IUpdateTransport trans
 
         try
         {
-            var (last, announced) = Load();
+            var (last, announced, _) = Load();
             var at = now().ToUnixTimeSeconds();
             if (!manual && !IsStale(at, last))
             {
                 return new UpdateResult.NotDue();
             }
 
+            Changed?.Invoke();
             var body = await transport.Get(Feed, cancellationToken).ConfigureAwait(false);
             UpdateResult result;
             if (body is null || FeedVersion(body) is not { } tag || ParseVersion(tag) is null)
@@ -123,6 +200,7 @@ internal sealed class UpdateCheck(Func<AppConfig> config, IUpdateTransport trans
             }
             else if (!IsNewer(tag, current))
             {
+                Volatile.Write(ref known, null);
                 result = new UpdateResult.Latest();
             }
             else
@@ -134,12 +212,20 @@ internal sealed class UpdateCheck(Func<AppConfig> config, IUpdateTransport trans
                 result = found;
             }
 
-            // A failed fetch leaves no stamp, so the next run tries again instead of waiting a day.
-            if (result is not UpdateResult.Failed)
+            // A failed fetch leaves no stamp, so the next run tries again instead of waiting a day. It never drops a found release.
+            if (result is UpdateResult.Failed)
             {
-                Save(at, announced);
+                Volatile.Write(ref manualFailed, manual || manualFailed);
+            }
+            else
+            {
+                Volatile.Write(ref manualFailed, false);
+                Interlocked.Exchange(ref lastSuccess, at);
+                Save(at, announced, Known?.NewVersion);
             }
 
+            Volatile.Write(ref running, 0);
+            Changed?.Invoke();
             return result;
         }
         finally
@@ -150,31 +236,32 @@ internal sealed class UpdateCheck(Func<AppConfig> config, IUpdateTransport trans
 
     private static ulong? Number(string text) => ulong.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? value : null;
 
-    private (long Last, string? Announced) Load()
+    private (long Last, string? Announced, string? Found) Load()
     {
         try
         {
             if (JsonNode.Parse(File.ReadAllText(statePath)) is not JsonObject root)
             {
-                return (0, null);
+                return (0, null, null);
             }
 
             var last = root["last_check_unix"] is JsonValue time && time.TryGetValue<long>(out var seconds) ? seconds : 0;
             var announced = root["notified_version"] is JsonValue text && text.TryGetValue<string>(out var version) ? version : null;
-            return (last, announced);
+            var found = root["found_version"] is JsonValue offered && offered.TryGetValue<string>(out var newer) ? newer : null;
+            return (last, announced, found);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {
-            return (0, null);
+            return (0, null, null);
         }
     }
 
     // A failed write only means the next start checks again.
-    private void Save(long last, string? announced)
+    private void Save(long last, string? announced, string? found)
     {
         try
         {
-            PrivateFile.WriteAtomic(statePath, new JsonObject { ["last_check_unix"] = last, ["notified_version"] = announced }.ToJsonString());
+            PrivateFile.WriteAtomic(statePath, new JsonObject { ["last_check_unix"] = last, ["notified_version"] = announced, ["found_version"] = found }.ToJsonString());
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

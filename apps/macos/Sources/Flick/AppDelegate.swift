@@ -310,6 +310,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.settingsModel?.changed?()
             Task { await self?.checkUpdates(manual: true, openPage: false) }
         }
+        if let found = updates?.available {
+            tray?.showUpdate(found.version)
+            settingsModel?.update = found
+        }
         refreshUpdateState()
         Task { [weak self] in
             try? await Task.sleep(nanoseconds: 20_000_000_000)

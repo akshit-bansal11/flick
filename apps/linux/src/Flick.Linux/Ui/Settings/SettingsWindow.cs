@@ -43,7 +43,10 @@ internal enum SettingsChange
 /// <param name="Bar">The features, the keyring vault and the store.</param>
 /// <param name="Themes">Every theme.</param>
 /// <param name="Applied">Applies a saved change live; may be called from any thread.</param>
-internal sealed record SettingsHost(SettingsStore Settings, BarController Bar, Registry Themes, Action<SettingsChange> Applied);
+/// <param name="Updates">The update check, for General.</param>
+/// <param name="CheckNow">Checks for an update; General shows the outcome.</param>
+/// <param name="OpenReleasePage">Opens the found release in the browser.</param>
+internal sealed record SettingsHost(SettingsStore Settings, BarController Bar, Registry Themes, Action<SettingsChange> Applied, UpdateCheck? Updates, Action CheckNow, Action OpenReleasePage);
 
 /// <summary>Everything a page draws, read at once off the UI thread: the config, the features and the keyring metadata (never a value).</summary>
 /// <param name="Config">The config the page shows.</param>
