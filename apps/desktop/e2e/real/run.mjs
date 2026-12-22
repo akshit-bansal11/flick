@@ -776,6 +776,17 @@ async function scenarios() {
     }
   });
 
+  // Measures, does not judge: the numbers are in undrawn.md; only a broken capture fails it.
+  await step("bar is drawn on screen after each hotkey open", async () => {
+    await reset();
+    await hideWithEsc();
+    const script = join(import.meta.dirname, "undrawn.ps1");
+    const args = ["-NoProfile", "-File", script, "-Out", OUT, "-Name", LAUNCHER_TITLE];
+    const r = spawnSync("pwsh", args, { encoding: "utf8", timeout: 600000, windowsHide: true });
+    must(r.status === 0, `undrawn.ps1 status ${r.status}: ${r.stderr || r.stdout}`);
+    return r.stdout.trim().replaceAll("\n", " ");
+  });
+
   await step("quit from the tray menu", async () => {
     const clicked = os("-Tray", "Right", "-Name", PRODUCT);
     await waitWindow(LAUNCHER_TITLE, true);
@@ -805,7 +816,9 @@ function report() {
       return `| ${i + 1} | ${r.name} | ${r.ok ? "pass" : "**FAIL**"} | ${note} | ${r.shot} |`;
     }),
   ].join("\n");
-  writeFileSync(join(OUT, "result.md"), `${md}\n`);
+  const drawn = join(OUT, "undrawn.md");
+  const table = existsSync(drawn) ? `\n\n${readFileSync(drawn, "utf8")}` : "";
+  writeFileSync(join(OUT, "result.md"), `${md}${table}\n`);
   return passed === results.length;
 }
 
