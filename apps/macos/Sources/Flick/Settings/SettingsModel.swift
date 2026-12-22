@@ -36,6 +36,10 @@ final class SettingsModel {
     var spotify: SpotifyClient?
     /// A newer release the daily check found; About offers its page.
     var update: UpdateFound?
+    /// What General shows about updates.
+    var updateState = UpdatePageState.neverChecked
+    /// Checks for an update now (Settings > General > Check now); set by the app.
+    var checkNow: (() -> Void)?
     /// The model index the Models page reads.
     var models = ModelStore()
     /// Fetches provider model lists in the background; `nil` offscreen, where nothing may be contacted.

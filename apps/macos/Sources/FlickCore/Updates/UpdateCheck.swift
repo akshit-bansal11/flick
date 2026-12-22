@@ -52,6 +52,46 @@ public enum ReleaseVersion {
     }
 }
 
+/// What Settings > General shows about updates.
+public enum UpdatePageState: Equatable, Sendable {
+    case neverChecked
+    case checking
+    /// Up to date as of this Unix second.
+    case upToDate(Int64)
+    case available(UpdateFound)
+    case failed
+
+    /// The status line; `now` and `calendar` decide between "today" and a date.
+    public func text(now: Date = Date(), calendar: Calendar = .current) -> String {
+        switch self {
+        case .neverChecked: return "Not checked yet"
+        case .checking: return "Checking\u{2026}"
+        case .upToDate(let at):
+            let date = Date(timeIntervalSince1970: TimeInterval(at))
+            let format = DateFormatter()
+            format.locale = Locale(identifier: "en_GB")
+            format.calendar = calendar
+            format.timeZone = calendar.timeZone
+            format.dateFormat = "HH:mm"
+            let time = format.string(from: date)
+            format.dateFormat = "d MMM"
+            let day = calendar.isDate(date, inSameDayAs: now) ? "today" : format.string(from: date)
+            return "Up to date. Last checked \(day), \(time)"
+        case .available(let found): return "\(Brand.displayName) \(found.version) is available"
+        case .failed: return "Could not check for updates. Check your connection and try again."
+        }
+    }
+
+    /// The button beside the status; `checking` shows it disabled.
+    public var buttonTitle: String {
+        switch self {
+        case .available: return "Open release page"
+        case .failed: return "Try again"
+        case .neverChecked, .checking, .upToDate: return "Check now"
+        }
+    }
+}
+
 private struct UpdateRelease: Decodable {
     enum CodingKeys: String, CodingKey {
         case tagName = "tag_name"
@@ -65,9 +105,15 @@ private struct UpdateRelease: Decodable {
 private struct UpdateStamp: Codable {
     enum CodingKeys: String, CodingKey {
         case lastCheckUnix = "last_check_unix"
+        case lastSuccessUnix = "last_success_unix"
+        case foundVersion = "found_version"
+        case foundUrl = "found_url"
     }
 
     var lastCheckUnix: Int64 = 0
+    var lastSuccessUnix: Int64?
+    var foundVersion: String?
+    var foundUrl: String?
 }
 
 /// The update-available notice (`update.rs`): one GitHub release lookup at most once a day, notify only, no
@@ -87,6 +133,7 @@ public final class UpdateChecker: @unchecked Sendable {
     private let stamp: Locked<UpdateStamp>
     private let busy = Locked(false)
     private let known = Locked<UpdateFound?>(nil)
+    private let manualFailed = Locked(false)
 
     /// A checker asking through `transport` for a version newer than `running`, reading the switch from `config`
     /// and keeping the last check in `file` (`nil`: memory only).
@@ -102,10 +149,23 @@ public final class UpdateChecker: @unchecked Sendable {
         let data = file.flatMap { try? Data(contentsOf: $0) }
         let saved = data.flatMap { try? JSONDecoder().decode(UpdateStamp.self, from: $0) }
         stamp = Locked(saved ?? UpdateStamp())
+        if let version = saved?.foundVersion, ReleaseVersion.isNewer(version, than: running) {
+            let url = ReleaseVersion.safeUrl(saved?.foundUrl ?? "")
+            known.withLock { $0 = UpdateFound(version: version, url: url) }
+        }
     }
 
     /// The update found so far, for the tray menu and About.
     public var available: UpdateFound? { known.withLock { $0 } }
+
+    /// Where the checker stands, for Settings.
+    public var pageState: UpdatePageState {
+        if busy.withLock({ $0 }) { return .checking }
+        if let found = available { return .available(found) }
+        if manualFailed.withLock({ $0 }) { return .failed }
+        if let at = stamp.withLock({ $0.lastSuccessUnix }) { return .upToDate(at) }
+        return .neverChecked
+    }
 
     /// True when the last check is a day old or more (or the clock went backwards).
     static func isStale(now: Int64, last: Int64) -> Bool {
@@ -127,15 +187,25 @@ public final class UpdateChecker: @unchecked Sendable {
             return .skipped
         }
         let result = await fetch()
+        switch result {
+        case .found(let found): known.withLock { $0 = found }
+        case .upToDate: known.withLock { $0 = nil }
+        case .failed, .skipped: break
+        }
+        // A failed check never drops a found update; only one the user asked for is shown as failed.
+        let found = available
+        manualFailed.withLock { $0 = result == .failed && (manual || $0) }
         let saved = stamp.withLock { current -> UpdateStamp in
             current.lastCheckUnix = now
+            if result != .failed {
+                current.lastSuccessUnix = now
+                current.foundVersion = found?.version
+                current.foundUrl = found?.url
+            }
             return current
         }
         if let file, let data = try? JSONEncoder().encode(saved) {
             try? data.write(to: file, options: .atomic)
-        }
-        if case .found(let found) = result {
-            known.withLock { $0 = found }
         }
         return result
     }

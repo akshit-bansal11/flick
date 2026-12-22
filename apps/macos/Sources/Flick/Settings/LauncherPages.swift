@@ -66,10 +66,9 @@ enum GeneralPage {
         let startup = kit.row(
             "Launch at login", summary: "Start \(Brand.displayName) when you log in to this Mac.", controls: [login],
             body: context.failure("startup"))
-        let check = kit.toggle(config.general.checkUpdates, label: "Check for updates") { model.setCheckUpdates($0) }
-        let daily = "Once a day, asks GitHub whether a newer release exists. Nothing else is sent."
-        let updates = kit.row(
-            "Check for updates", summary: daily, controls: [check], body: context.failure("updates"))
+        let check = kit.toggle(config.general.checkUpdates, label: "Check for updates daily") {
+            model.setCheckUpdates($0)
+        }
         let takeTour = kit.button("Take the tour", label: "Take the tour") { model.openTour?() }
         let tour = kit.row("Tour", summary: "A 2-minute tour of every mode.", controls: [takeTour])
         var roots: [NSView] = config.modes.find.extraRoots.map { path in
@@ -101,7 +100,8 @@ enum GeneralPage {
         return [
             kit.header(.general, title: "General", summary: "Shortcuts, startup and what Find searches."),
             kit.section("Shortcuts", rows: hotkeyRows(general, context)),
-            kit.section("Startup", rows: [startup, updates, tour]),
+            kit.section("Startup", rows: [startup, tour]),
+            kit.section("Updates", rows: [version, updates]),
             kit.section("Find folders", summary: "Folders Find indexes besides your home folders.", rows: roots),
             kit.section("History", rows: [history]),
         ]
@@ -402,7 +402,7 @@ enum AboutPage {
     }
 
     /// Opens an http or https link; anything else is refused before it reaches the system.
-    private static func open(_ url: String) {
+    static func open(_ url: String) {
         guard AboutInfo.isOpenable(url) else { return }
         do {
             try SystemOpener().open(url: url)

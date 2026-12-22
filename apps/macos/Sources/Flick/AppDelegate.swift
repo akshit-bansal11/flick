@@ -297,7 +297,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Shows or hides the bar; opening it also runs the daily update check when the last one is a day old.
     private func openBar() {
         bar?.toggle()
-        Task { await checkUpdates(manual: false) }
+        Task { await checkUpdates(manual: false, openPage: false) }
     }
 
     /// The update-available notice (`update.rs`): a first check 20 s after launch, then on bar open once a day.
@@ -305,9 +305,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updates = UpdateChecker(
             transport: HttpTransport(), config: config, running: version,
             file: paths.supportDirectory.appendingPathComponent("update.json"))
+        settingsModel?.checkNow = { [weak self] in
+            self?.settingsModel?.updateState = .checking
+            self?.settingsModel?.changed?()
+            Task { await self?.checkUpdates(manual: true, openPage: false) }
+        }
+        refreshUpdateState()
         Task { [weak self] in
             try? await Task.sleep(nanoseconds: 20_000_000_000)
-            await self?.checkUpdates(manual: false)
+            await self?.checkUpdates(manual: false, openPage: false)
         }
     }
 
@@ -316,15 +322,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let found = updates?.available {
             openReleasePage(found.url)
         } else {
-            Task { await checkUpdates(manual: true) }
+            Task { await checkUpdates(manual: true, openPage: true) }
         }
     }
 
     /// One check. A found release shows in the tray menu and About; a check from the tray says how it ended and
-    /// opens the page of what it found. Nothing is installed.
-    private func checkUpdates(manual: Bool) async {
+    /// opens the page of what it found. A check from Settings (`manual` without `openPage`) shows its outcome there.
+    /// Nothing is installed.
+    private func checkUpdates(manual: Bool, openPage: Bool) async {
         guard let updates else { return }
-        switch await updates.check(manual: manual) {
+        let result = await updates.check(manual: manual)
+        defer { refreshUpdateState() }
+        if manual && !openPage {
+            if case .found(let found) = result {
+                tray?.showUpdate(found.version)
+                settingsModel?.update = found
+            }
+            return
+        }
+        switch result {
         case .found(let found):
             tray?.showUpdate(found.version)
             settingsModel?.update = found
@@ -339,6 +355,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         default:
             break
         }
+    }
+
+    /// Hands Settings the checker's state and redraws it.
+    private func refreshUpdateState() {
+        guard let updates else { return }
+        settingsModel?.updateState = updates.pageState
+        settingsModel?.changed?()
     }
 
     private func openReleasePage(_ url: String) {

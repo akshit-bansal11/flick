@@ -98,6 +98,49 @@ final class UpdateCheckTests: XCTestCase {
         XCTAssertEqual(moved, .found(UpdateFound(version: "2.0.0", url: ReleaseVersion.releasesPrefix + "latest")))
     }
 
+    func testPageStateFollowsChecks() async {
+        let clock = MovableClock()
+        let (checker, _) = makeChecker(clock: clock) { _ in releaseBody("1.2.3") }
+        XCTAssertEqual(checker.pageState, .neverChecked)
+        _ = await checker.check(manual: true)
+        XCTAssertEqual(checker.pageState, .upToDate(1_800_000_000))
+        let (down, _) = makeChecker { _ in nil }
+        _ = await down.check(manual: false)
+        XCTAssertEqual(down.pageState, .neverChecked)
+        _ = await down.check(manual: true)
+        XCTAssertEqual(down.pageState, .failed)
+    }
+
+    func testAFoundUpdateSurvivesARestartAndAFailedCheck() async {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).json")
+        let online = Locked(true)
+        let transport = FakeTransport { _ in online.withLock { $0 } ? releaseBody("v1.3.0") : nil }
+        let first = UpdateChecker(transport: transport, config: ConfigBox(Config()), running: "1.2.3", file: file)
+        _ = await first.check(manual: true)
+        online.withLock { $0 = false }
+        let second = UpdateChecker(transport: transport, config: ConfigBox(Config()), running: "1.2.3", file: file)
+        let offered = UpdatePageState.available(UpdateFound(version: "1.3.0", url: page))
+        XCTAssertEqual(second.pageState, offered)
+        _ = await second.check(manual: true)
+        XCTAssertEqual(second.pageState, offered)
+        let updated = UpdateChecker(transport: transport, config: ConfigBox(Config()), running: "1.3.0", file: file)
+        XCTAssertNil(updated.available)
+    }
+
+    func testStatusText() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertEqual(UpdatePageState.neverChecked.text(), "Not checked yet")
+        XCTAssertEqual(
+            UpdatePageState.upToDate(1_800_000_000).text(now: now, calendar: calendar),
+            "Up to date. Last checked today, 08:00")
+        XCTAssertEqual(
+            UpdatePageState.upToDate(1_799_913_600).text(now: now, calendar: calendar),
+            "Up to date. Last checked 14 Jan, 08:00")
+        XCTAssertEqual(UpdatePageState.failed.buttonTitle, "Try again")
+    }
+
     func testStaleness() {
         XCTAssertTrue(UpdateChecker.isStale(now: 100_000, last: 0))
         XCTAssertFalse(UpdateChecker.isStale(now: 100_000, last: 100_000 - 3600))
