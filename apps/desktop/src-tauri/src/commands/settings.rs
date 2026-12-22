@@ -311,6 +311,9 @@ pub async fn set_general(
         Some(false) => state::stop_programs(&state),
         None => {}
     }
+    if check_updates.is_some() {
+        crate::update::sync_timer(&app);
+    }
     changed(&app, "general");
     view(&app, &state).await
 }
