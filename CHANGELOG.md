@@ -4,6 +4,16 @@ All notable changes to Flick are documented here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- Settings > General has an Updates section: your version, when Flick last checked, and Check now.
+- Windows: install an update from Settings, with download progress, or read what is new first.
+- Mac and Linux: when a newer release exists, Settings offers its release page.
+
+### Changed
+
+- Windows: the daily update check runs while Flick runs, even if you never open the bar. Nothing installs without a click.
+
 ## [1.0.1] - 2026-12-21
 
 ### Added
