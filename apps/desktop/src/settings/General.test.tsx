@@ -219,7 +219,7 @@ describe("General focus and help", () => {
   it("shows the help sentences under the rows without hover", () => {
     render(<General settings={settings} onChange={() => {}} />);
     for (const text of [
-      /asks GitHub whether a newer release exists/,
+      /Asks GitHub whether a newer release exists/,
       /System folders like Windows and Program Files are skipped/,
       /Scans every fixed and removable drive.* 42 found\./,
       /Untick a drive and the program scan skips it/,
