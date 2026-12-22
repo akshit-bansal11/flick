@@ -170,6 +170,10 @@ The NSIS installer has a Capture folder page and writes the choice to `HKCU\Soft
 
 Every command that returns `HideLauncher` hides the bar itself (`hide_after` in `commands/launch.rs`) before it answers, and the page no longer hides on that outcome. Cause: Rust hid the window and suspended the page before the answer reached it, so the page handled `hideLauncher` only when the next hotkey press resumed it, and closed the bar the user had just opened (E2E: two presses needed after `> charmap`). Rejected: ignoring a late answer by comparing show ids, because two owners of the hide would remain.
 
+## 2026-12-22: A release lists only the files a person downloads
+
+From the release after 1.0.1 the Windows files are `Flick-<version>-windows-setup.exe` and `Flick-<version>-windows-portable.exe`, matching the Mac and Linux names, and the notes start with a download table. The installer's `.sig` is no longer published (its text is in `latest.json`, which the updater reads) and `winget-manifests.zip` is a workflow artifact. The site shows the old names while its version is 1.0.1 or earlier.
+
 ## 2026-12-22: A daily update timer, and nothing installs without a click
 
 Windows checks on a timer that exists only while `check_updates` is on, instead of only at start and on bar open, so a resident Flick that is never opened still learns of a release. The timer looks hourly and the 24 h gate decides. Installing always takes a click. "Later" and "Skip this version" are left out: one notification per version already keeps it quiet. Mac and Linux open the release page and do not install themselves; they keep their existing timers.

@@ -2,8 +2,8 @@
 
 Snapshot. Rewritten in place at the end of each task.
 
-- **Version:** 1.0.0, published on 2026-12-17 from `bebdf15`: https://github.com/akshit-bansal11/flick/releases/tag/v1.0.0. 1.0.1 is merged on `main` (`8b0a41b`) and listed under `## [Unreleased]` in `CHANGELOG.md`; it is not tagged or released.
-- **Date:** 2026-12-21.
+- **Version:** 1.0.1, published on 2026-12-21 from `7089c8b`: https://github.com/akshit-bansal11/flick/releases/tag/v1.0.1. Nothing user-visible is waiting under `## [Unreleased]` in `CHANGELOG.md`.
+- **Date:** 2026-12-22.
 - **Repo:** https://github.com/akshit-bansal11/flick, public. Recreated on 2026-12-11 from one commit (`3a2768a`) with no older history. Branches: `main`, plus leftovers that only the owner can delete. Rulesets: "Protect main" (pull request with squash only, required check `ci-ok`, no deletion, no force push) and "Protect release tags".
 - **Apps:** Windows in `apps/desktop` (Tauri 2 shell, Rust crates in `crates/`, React 19 and TypeScript UI). Mac in `apps/macos` (Swift). Linux in `apps/linux` (.NET and Avalonia). Site in `apps/web` (Next.js). Shared CSS tokens in `packages/tokens`.
 
@@ -24,13 +24,15 @@ Snapshot. Rewritten in place at the end of each task.
 - CodeQL: 0 open alerts. On 2026-12-14 the owner dismissed nine false positives: seven in test code ("used in tests"), plus `crates/features/src/media/spotify.rs:364` and `apps/macos/Sources/FlickCore/Features/Capture/CaptureNet.swift:132` ("false positive").
 - Dependabot security updates fail on `glib` (pulled in by Tauri's GTK on Linux). The advisory lists no fixed version.
 - winget: not submitted. AlternativeTo: not listed.
-- UNVERIFIED on a device (CI cannot check): the overlay on a real monitor, DPI 150%, OCR language packs, the clipboard, hotkey clashes with other apps, recording with the real Media Foundation encoders (HEVC, WMV, sound), the installer page. A private test build of `8b0a41b` (`test-build-4`) is installed on the owner's PC for the hand checks in `docs/roadmap.md`.
+- UNVERIFIED on a device (CI cannot check): the overlay on a real monitor, DPI 150%, OCR language packs, the clipboard, hotkey clashes with other apps, recording with the real Media Foundation encoders (HEVC, WMV, sound), the installer page. The hand checks are in `docs/roadmap.md`.
+- Known bug in 1.0.1 on Windows: the bar sometimes opens without being drawn, and the next hotkey press closes it, so it can take several presses to see it. The log shows the window as visible and the page as painted. The cause is unconfirmed; the suspect is WebView2 not presenting a frame after it resumes.
+- Hotkey to visible is over budget on the owner's PC: median about 75 ms and p95 about 87 ms over 22 openings of a test build of `63593ba`, against 50 ms.
 - `KICKOFF.md` and `docs/spec/*` still describe git-cliff and the old commit prefixes.
 
 ## Next steps
 
-1. The owner's hand checks of the test build on Windows: sleep, hibernate, media info, the folder picker, Copy text and hotkey speed.
-2. Release 1.0.1 when the owner asks (`scripts/release.ps1 1.0.1`).
+1. Find and fix the bar that opens without being drawn.
+2. The owner's remaining hand checks on Windows: sleep, hibernate, media info and the folder picker.
 3. Run the Mac and Linux apps on real machines.
 4. Submit the winget manifests (`winget-manifests.zip` in the release) and list Flick on AlternativeTo.
 5. Never tag without the owner.
