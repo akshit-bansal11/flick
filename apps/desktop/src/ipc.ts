@@ -20,6 +20,7 @@ import type {
   ShownPayload,
   ThinkingModes,
 } from "./types";
+import type { UpdateStatus } from "./update";
 
 export const search = (req: {
   seq: number;
@@ -120,7 +121,7 @@ export const onShown = (cb: (p: ShownEvent) => void): Promise<UnlistenFn> =>
 export type TrayMenuEvent = {
   appVersion: string;
   hotkey: string;
-  update: { version: string } | null;
+  update: UpdateStatus | null;
   appearance?: Appearance;
 };
 

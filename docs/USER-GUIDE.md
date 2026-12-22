@@ -154,7 +154,7 @@ Settings shows a clash between two bindings when you record a hotkey, and refuse
 
 Open with `Ctrl+,` or from the tray menu. Pages:
 
-- **General:** launcher hotkey, launch at startup, check for updates, index all drives, find programs on all drives, drives, excluded folders, indexed folders, history (clear history), indexes (reindex), tour.
+- **General:** launcher hotkey, launch at startup, updates (version, check now, daily check), index all drives, find programs on all drives, drives, excluded folders, indexed folders, history (clear history), indexes (reindex), tour.
 - **Appearance:** colour scheme (system, dark or light), and one theme each for dark and light. Flick ships Dark Modern (dark, default) and Light Modern (light), plus Flick Dusk and Flick Day, more Flick themes, and ported editor themes with MIT, ISC, BSD or CC0 licences. You can import a VS Code colour theme file. Every theme is checked for 4.5:1 text contrast, and Flick raises a colour that misses. Details: [features/appearance.md](features/appearance.md).
 - **Prefixes:** the symbol of each mode, and a switch for each feature and mode. Off means stopped.
 - **Snip:** each function's on/off switch and hotkey, its area, formats and prompt, the capture folder, and Translate into (48 languages, English by default). The AI functions are off by default.
@@ -184,7 +184,10 @@ If Snipslate is still running, its hotkeys (`Ctrl+Alt+C`, `Ctrl+Alt+T`) clash wi
 
 ## Updates
 
-Flick checks for updates if you leave "check for updates" on. The tray menu shows the version and update status. Updates are signed, and Flick refuses one whose signature does not match.
+Settings > General > Updates shows your version, the last check and **Check now**. With "Check for updates daily" on, Flick also checks once a day while it runs, and notifies you once for each new version. Nothing downloads or installs until you click.
+
+- **Windows:** **Install** (here or in the tray menu) downloads the update and restarts Flick. **What's new** opens the release page. Updates are signed, and Flick refuses one whose signature does not match.
+- **Mac and Linux:** **Open release page** takes you to the download. Flick does not install updates itself there.
 
 ## Uninstall
 

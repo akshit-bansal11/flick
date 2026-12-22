@@ -2,6 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { ThemeView } from "../theme";
+import type { UpdateStatus } from "../update";
 import type {
   About,
   AppearancePatch,
@@ -151,3 +152,10 @@ export const setKeyBindings = (map: Record<string, string>) =>
 export const getPrefixes = () => invoke<Record<string, string>>("get_prefixes");
 export const setPrefixes = (map: Record<string, string>) =>
   invoke<Record<string, string>>("set_prefixes", { map });
+
+export const getUpdateStatus = () => invoke<UpdateStatus>("get_update_status");
+export const checkForUpdates = () => invoke<void>("check_for_updates");
+export const installUpdate = () => invoke<void>("install_update");
+export const openUpdatePage = () => invoke<void>("open_update_page");
+export const onUpdateStatus = (cb: (s: UpdateStatus) => void): Promise<UnlistenFn> =>
+  listen<UpdateStatus>("update://status", (e) => cb(e.payload));

@@ -8,6 +8,7 @@ import { OnOff } from "./OnOff";
 import { SettingRow } from "./Row";
 import { PageHeader, Section } from "./Section";
 import { errorText, type GeneralPatch, type SettingsView } from "./types";
+import { UpdateRow } from "./Updates";
 import { useSwapFocus } from "./useSwapFocus";
 
 interface Props {
@@ -146,7 +147,7 @@ export function General({ settings, onChange, onTour }: Props) {
         </SettingRow>
       </Section>
 
-      <Section title="Startup and updates">
+      <Section title="Startup">
         <SettingRow
           label="Launch at startup"
           description="Starts the launcher in the background when you sign in to Windows."
@@ -158,13 +159,17 @@ export function General({ settings, onChange, onTour }: Props) {
             onChange={(on) => void patch("startup", { launchAtStartup: on })}
           />
         </SettingRow>
+      </Section>
+
+      <Section title="Updates">
+        <UpdateRow />
         <SettingRow
-          label="Check for updates"
-          description="Once a day, asks GitHub whether a newer release exists. Nothing else is sent."
+          label="Check for updates daily"
+          description="Asks GitHub whether a newer release exists. Nothing else is sent, and nothing installs without a click."
           body={fail("updates")}
         >
           <OnOff
-            label="Check for updates"
+            label="Check for updates daily"
             checked={settings.checkUpdates}
             onChange={(on) => void patch("updates", { checkUpdates: on })}
           />

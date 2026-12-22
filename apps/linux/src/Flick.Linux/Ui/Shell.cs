@@ -121,6 +121,13 @@ internal sealed class Shell : IDisposable
 
         updateTransport = new HttpUpdateTransport(Program.Version);
         updates = new UpdateCheck(() => config.Current, updateTransport, Path.Combine(Xdg.DataFolder, "update.json"), Program.Version);
+        updates.Restore();
+        if (updates.Known is { } waiting)
+        {
+            tray.OfferUpdate(waiting.NewVersion);
+        }
+
+        updates.Changed += () => Dispatcher.UIThread.Post(() => settingsWindow?.Reload());
         SyncUpdateTimer();
 
         // First run: the welcome, the tour question, the hotkey and the Ask step; Finish shows the bar.
@@ -135,19 +142,24 @@ internal sealed class Shell : IDisposable
     {
         if (updates?.Known is { } found)
         {
-            if (new Launcher().Start(["xdg-open", found.Page.AbsoluteUri], null) is { } error)
-            {
-                Log.Write("The release page did not open: " + error);
-            }
-
+            OpenPage(found.Page);
             return;
         }
 
         CheckUpdates(true);
     }
 
-    // One check off the UI thread. A newer release is announced once (every time when asked from the tray) and offered in the tray.
-    private void CheckUpdates(bool manual)
+    private static void OpenPage(Uri page)
+    {
+        if (new Launcher().Start(["xdg-open", page.AbsoluteUri], null) is { } error)
+        {
+            Log.Write("The release page did not open: " + error);
+        }
+    }
+
+    // One check off the UI thread. A newer release is announced once (every time when asked from the tray) and offered in the tray;
+    // a check from Settings (quiet) shows its outcome there instead.
+    private void CheckUpdates(bool manual, bool quiet = false)
     {
         if (updates is not { } check)
         {
@@ -158,7 +170,7 @@ internal sealed class Shell : IDisposable
         {
             try
             {
-                await Announce(check, manual).ConfigureAwait(false);
+                await Announce(check, manual, quiet).ConfigureAwait(false);
             }
             catch (Exception e)
             {
@@ -168,7 +180,7 @@ internal sealed class Shell : IDisposable
         });
     }
 
-    private async Task Announce(UpdateCheck check, bool manual)
+    private async Task Announce(UpdateCheck check, bool manual, bool quiet)
     {
         var result = await check.Run(manual, CancellationToken.None).ConfigureAwait(false);
         (string Title, string Body)? message = result switch
@@ -184,7 +196,7 @@ internal sealed class Shell : IDisposable
         }
 
         // Without a notification server, an answer the user asked for from the tray shows in the bar instead.
-        if (message is { } shown && !Notifier.Show(bus, shown.Title, shown.Body) && manual)
+        if (!quiet && message is { } shown && !Notifier.Show(bus, shown.Title, shown.Body) && manual)
         {
             Dispatcher.UIThread.Post(() => controller?.Notify(shown.Body));
         }
@@ -344,7 +356,7 @@ internal sealed class Shell : IDisposable
             return;
         }
 
-        var host = new SettingsHost(settings, controller, registry, change => Applied(app, change));
+        var host = new SettingsHost(settings, controller, registry, change => Applied(app, change), updates, () => CheckUpdates(true, quiet: true), () => OpenPage(UpdateCheck.ReleasePage));
         var window = new SettingsWindow(host, LookFor(dark), SettingsPages.Resolve(section, SettingsPage.General));
         window.Closed += (_, _) => settingsWindow = null;
         settingsWindow = window;

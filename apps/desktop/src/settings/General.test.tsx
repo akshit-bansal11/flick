@@ -12,6 +12,9 @@ vi.mock("./api", () => ({
   setProgramSkip: vi.fn(() => Promise.resolve({})),
   clearHistory: vi.fn(),
   reindex: vi.fn(),
+  getAbout: vi.fn(() => Promise.resolve({ version: "1.2.3" })),
+  getUpdateStatus: vi.fn(() => Promise.resolve({ state: "checking" })),
+  onUpdateStatus: vi.fn(() => Promise.resolve(() => {})),
 }));
 
 const settings: SettingsView = {
@@ -156,7 +159,7 @@ describe("General switches", () => {
   it("uses the one OnOff component for every switch", () => {
     render(<General settings={settings} onChange={() => {}} />);
     expect(screen.getByRole("switch", { name: "Launch at startup" })).toBeTruthy();
-    expect(screen.getByRole("switch", { name: "Check for updates" })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "Check for updates daily" })).toBeTruthy();
   });
 });
 
@@ -216,7 +219,7 @@ describe("General focus and help", () => {
   it("shows the help sentences under the rows without hover", () => {
     render(<General settings={settings} onChange={() => {}} />);
     for (const text of [
-      /Once a day, asks GitHub/,
+      /Asks GitHub whether a newer release exists/,
       /System folders like Windows and Program Files are skipped/,
       /Scans every fixed and removable drive.* 42 found\./,
       /Untick a drive and the program scan skips it/,
@@ -232,7 +235,7 @@ describe("General rebuild index", () => {
     vi.mocked(api.reindex).mockResolvedValue();
     render(<General settings={settings} onChange={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Rebuild index" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/^Rebuild started\./);
+    expect(await screen.findByText(/^Rebuild started\./)).toBeTruthy();
     expect(api.reindex).toHaveBeenCalledWith("apps");
     expect(api.reindex).not.toHaveBeenCalledWith("files");
   });

@@ -352,7 +352,7 @@ pub fn show_menu(app: &AppHandle, anchor: PhysicalPosition<f64>) {
     let appearance = crate::commands::settings::AppearanceView::of(
         &app.state::<std::sync::Arc<crate::state::AppState>>(),
     );
-    let update = crate::update::available(app).map(|version| json!({ "version": version }));
+    let update = crate::update::status(app);
     emit(
         app,
         "tray://menu",

@@ -3,6 +3,7 @@ import { APP_DISPLAY_NAME } from "../brand";
 import type { TrayMenuEvent } from "../ipc";
 import { keyWords } from "../shortcuts";
 import { applyTheme } from "../theme";
+import { offeredVersion } from "../update";
 import { buildItems, type MenuAction, reduceMenu } from "./menuReducer";
 
 interface Props {
@@ -24,6 +25,7 @@ const keyText = (caps: string[]) => keyWords(caps.join("+")).split("+").join(" "
 /** The tray menu: a flat role=menu under a status line. The window's DWM acrylic is the base. */
 export function TrayMenu({ event, onRun, onClose }: Props) {
   const { hotkey, update, appVersion } = event;
+  const offered = offeredVersion(update);
   const items = useMemo(() => buildItems({ hotkey, update }), [hotkey, update]);
   const [selected, setSelected] = useState(0);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -61,7 +63,7 @@ export function TrayMenu({ event, onRun, onClose }: Props) {
           {APP_DISPLAY_NAME}
         </span>
         <span className="tray-ver">v{appVersion}</span>
-        {update && <span className="tray-update">update {update.version} available</span>}
+        {offered && <span className="tray-update">update {offered} available</span>}
       </div>
       <div className="tray-list" role="menu" aria-labelledby={NAME_ID} tabIndex={-1}>
         {items.map((item, i) => (

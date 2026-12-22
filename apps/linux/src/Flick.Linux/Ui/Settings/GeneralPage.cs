@@ -25,9 +25,13 @@ internal static class GeneralPage
             [
                 HotkeyRow(context, launcher, "Opens and hides the bar."),
                 Kit.Row(look, "Launch at login", "Starts in the tray when you log in.", controls: [startup]),
-                Kit.Row(look, "Check for updates", "Once a day, asks GitHub whether a newer release exists. Nothing else is sent.", controls:
+            ]),
+            Kit.Section(look, "Updates", null,
+            [
+                VersionRow(context),
+                Kit.Row(look, "Check for updates daily", "Asks GitHub whether a newer release exists. Nothing else is sent, and nothing installs.", controls:
                 [
-                    Kit.Switch(look, "Check for updates", config.General.CheckUpdates, on => context.Edit(c => c.General.CheckUpdates = on, SettingsChange.Updates)),
+                    Kit.Switch(look, "Check for updates daily", config.General.CheckUpdates, on => context.Edit(c => c.General.CheckUpdates = on, SettingsChange.Updates)),
                 ]),
             ]),
             Kit.Section(look, "Find", "Find watches these folders. Changes restart the file index.",
@@ -78,6 +82,13 @@ internal static class GeneralPage
 
         var label = char.ToUpperInvariant(binding.Label[0]) + binding.Label[1..];
         return Kit.Row(look, label, wayland ? description + " " + (onWayland ?? Session.HotkeyOnWayland) : description, Kit.Mono(text, look), controls);
+    }
+
+    private static Control VersionRow(PageContext context)
+    {
+        var state = context.Host.Updates?.State ?? new UpdateState(UpdateStateKind.NeverChecked);
+        var button = Kit.Button(context.Look, state.ButtonTitle, state.Kind == UpdateStateKind.Available ? context.Host.OpenReleasePage : context.Host.CheckNow, enabled: state.Kind != UpdateStateKind.Checking);
+        return Kit.Row(context.Look, Brand.DisplayName + " " + Program.Version, state.Text(DateTimeOffset.Now, TimeZoneInfo.Local), controls: [button]);
     }
 
     private static void SetStartup(PageContext context, bool on)

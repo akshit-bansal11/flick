@@ -152,4 +152,36 @@ public class UpdateCheckTests
         Assert.IsType<UpdateResult.Latest>(await check.Run(false, Ct));
         Assert.Single(stub.Asked);
     }
+
+    [Fact]
+    public async Task AFoundReleaseSurvivesARestartAndAFailedCheck()
+    {
+        using var folder = new TempFolder();
+        var stub = new Stub(Feed("1.1.0"));
+        var first = new UpdateCheck(() => new AppConfig(), stub, folder.File("update.json"), "1.0.0", () => Start);
+        Assert.Equal(UpdateStateKind.NeverChecked, first.State.Kind);
+        await first.Run(false, Ct);
+
+        stub.Body = null;
+        var second = new UpdateCheck(() => new AppConfig(), stub, folder.File("update.json"), "1.0.0", () => Start);
+        second.Restore();
+        await second.Run(true, Ct);
+        Assert.Equal(new UpdateState(UpdateStateKind.Available, "1.1.0"), second.State);
+
+        var updated = new UpdateCheck(() => new AppConfig(), stub, folder.File("update.json"), "1.1.0", () => Start);
+        stub.Body = Feed("1.1.0");
+        updated.Restore();
+        Assert.Equal(UpdateStateKind.UpToDate, updated.State.Kind);
+        await updated.Run(true, Ct);
+        Assert.Equal(UpdateStateKind.UpToDate, updated.State.Kind);
+    }
+
+    [Fact]
+    public void TheStatusLineSaysWhenItLastChecked()
+    {
+        var checkedToday = new UpdateState(UpdateStateKind.UpToDate, At: Start.ToUnixTimeSeconds());
+        Assert.Equal("Up to date. Last checked today, 09:00", checkedToday.Text(Start, TimeZoneInfo.Utc));
+        Assert.Equal("Up to date. Last checked 1 Dec, 09:00", checkedToday.Text(Start.AddDays(1), TimeZoneInfo.Utc));
+        Assert.Equal("Not checked yet", new UpdateState(UpdateStateKind.NeverChecked).Text(Start, TimeZoneInfo.Utc));
+    }
 }

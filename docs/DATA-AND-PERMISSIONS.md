@@ -46,7 +46,7 @@ Keys are never written to `config.toml`, SQLite, logs, crash output, fixtures or
 | Clipboard history (`<`) | Off by default. When on and not paused: the clipboard text and the name of the program that copied it, on each copy | Copied text, program name and time in `clip_history`, up to the Items kept limit (100 by default). Never stored: copies a program marks as private for clipboard history (password managers, Flick's own copies; that text is not even read), copies from Ignored apps, secret-looking text, text over 20,000 characters, images and files. Delete one row with Delete, or all with Clear clipboard history in Settings, Prefixes, Clipboard, or Settings, General. | Nothing. Clipboard text is never logged. |
 | Quick capture | What you type after `log`, `note` or `todo` | Nothing in Flick | The target you set: an Obsidian vault, a Markdown file, Notion or a webhook |
 | Snip | The monitor under the cursor, at the moment of the hotkey | Nothing on disk, except a PNG when you press Save PNG. The capture is held in memory until you close the card or start a new snip. | See below. |
-| Updates | Your version | Nothing | GitHub, to read `latest.json` for new releases. Off with "check for updates". |
+| Updates | Your version | `update.json`: last check time, and the newer version found with its release page | GitHub, to look up the latest release once a day (Windows and Mac: the GitHub API; Linux: `latest.json`) and whenever you press Check now. The daily check is off with "Check for updates daily". Windows downloads the installer only when you press Install. |
 | Integrations (Spotify, YouTube, Notion) | What you connect | Tokens in Credential Manager | The service you connected, only when you use it |
 
 ### Snip in detail

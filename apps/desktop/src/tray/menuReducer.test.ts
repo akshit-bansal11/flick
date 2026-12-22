@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import type { UpdateStatus } from "../update";
 import { buildItems, type MenuState, reduceMenu } from "./menuReducer";
 
-const start = (update: { version: string } | null = null): MenuState => ({
+const start = (update: UpdateStatus | null = null): MenuState => ({
   items: buildItems({ hotkey: "Alt+Space", update }),
   selected: 0,
 });
@@ -17,9 +18,10 @@ describe("buildItems", () => {
   });
 
   it("names the version when an update is present", () => {
-    expect(buildItems({ hotkey: "Alt+Space", update: { version: "0.0.2" } })[2]?.label).toBe(
-      "install 0.0.2",
-    );
+    expect(
+      buildItems({ hotkey: "Alt+Space", update: { state: "available", version: "0.0.2" } })[2]
+        ?.label,
+    ).toBe("install 0.0.2");
   });
 });
 
