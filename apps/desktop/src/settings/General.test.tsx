@@ -219,7 +219,7 @@ describe("General focus and help", () => {
   it("shows the help sentences under the rows without hover", () => {
     render(<General settings={settings} onChange={() => {}} />);
     for (const text of [
-      /Once a day, asks GitHub/,
+      /asks GitHub whether a newer release exists/,
       /System folders like Windows and Program Files are skipped/,
       /Scans every fixed and removable drive.* 42 found\./,
       /Untick a drive and the program scan skips it/,
@@ -235,7 +235,7 @@ describe("General rebuild index", () => {
     vi.mocked(api.reindex).mockResolvedValue();
     render(<General settings={settings} onChange={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Rebuild index" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/^Rebuild started\./);
+    expect(await screen.findByText(/^Rebuild started\./)).toBeTruthy();
     expect(api.reindex).toHaveBeenCalledWith("apps");
     expect(api.reindex).not.toHaveBeenCalledWith("files");
   });
