@@ -394,6 +394,20 @@ body,
   outline: 2px solid var(--l-focus);
   outline-offset: 2px;
 }
-.btn:hover:not(:disabled) {
+.btn:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--l-hover);
+}
+.btn[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Read by screen readers only. */
+.s-vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

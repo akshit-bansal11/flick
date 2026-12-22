@@ -1,5 +1,6 @@
 import { caps } from "../shortcuts";
 import { acceleratorCaps } from "../tour/steps";
+import { trayUpdateLabel, type UpdateStatus } from "../update";
 
 export type MenuAction = "open" | "settings" | "update" | "quit";
 
@@ -21,16 +22,12 @@ type MenuEffect = { type: "run"; action: MenuAction } | { type: "close" };
 /** The four menu rows in display order; Quit is last (the component draws a separator before it). */
 export function buildItems(args: {
   hotkey: string;
-  update: { version: string } | null;
+  update: UpdateStatus | null;
 }): MenuItem[] {
   return [
     { action: "open", label: "open", caps: acceleratorCaps(args.hotkey) },
     { action: "settings", label: "settings", caps: caps("openSettings") },
-    {
-      action: "update",
-      label: args.update ? `install ${args.update.version}` : "check for updates",
-      caps: [],
-    },
+    { action: "update", label: trayUpdateLabel(args.update), caps: [] },
     { action: "quit", label: "quit", caps: [] },
   ];
 }

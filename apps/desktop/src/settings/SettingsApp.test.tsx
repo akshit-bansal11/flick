@@ -30,6 +30,8 @@ vi.mock("./api", () => ({
   ),
   listThemes: vi.fn(() => Promise.resolve([])),
   getAbout: vi.fn(() => Promise.resolve({ version: "1.2.3" })),
+  getUpdateStatus: vi.fn(() => Promise.resolve({ state: "checking" })),
+  onUpdateStatus: vi.fn(() => Promise.resolve(() => {})),
   onSettingsChanged: vi.fn(() => Promise.resolve(() => {})),
 }));
 

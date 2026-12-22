@@ -33,7 +33,7 @@ describe("TrayMenu", () => {
     setup();
     expect(screen.queryByText("update 0.0.2 available")).toBeNull();
     cleanup();
-    setup({ ...base, update: { version: "0.0.2" } });
+    setup({ ...base, update: { state: "available", version: "0.0.2" } });
     expect(screen.getByText("update 0.0.2 available")).toBeTruthy();
   });
 
@@ -91,7 +91,7 @@ describe("TrayMenu", () => {
   });
 
   it("labels the update item with the version", () => {
-    setup({ ...base, update: { version: "0.0.2" } });
+    setup({ ...base, update: { state: "available", version: "0.0.2" } });
     expect(screen.getByRole("menuitem", { name: "install 0.0.2" })).toBeTruthy();
   });
 });

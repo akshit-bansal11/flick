@@ -12,6 +12,9 @@ vi.mock("./api", () => ({
   setProgramSkip: vi.fn(() => Promise.resolve({})),
   clearHistory: vi.fn(),
   reindex: vi.fn(),
+  getAbout: vi.fn(() => Promise.resolve({ version: "1.2.3" })),
+  getUpdateStatus: vi.fn(() => Promise.resolve({ state: "checking" })),
+  onUpdateStatus: vi.fn(() => Promise.resolve(() => {})),
 }));
 
 const settings: SettingsView = {
@@ -156,7 +159,7 @@ describe("General switches", () => {
   it("uses the one OnOff component for every switch", () => {
     render(<General settings={settings} onChange={() => {}} />);
     expect(screen.getByRole("switch", { name: "Launch at startup" })).toBeTruthy();
-    expect(screen.getByRole("switch", { name: "Check for updates" })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "Check for updates daily" })).toBeTruthy();
   });
 });
 
