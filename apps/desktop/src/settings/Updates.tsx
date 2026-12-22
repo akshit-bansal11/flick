@@ -6,9 +6,9 @@ import { SettingRow } from "./Row";
 import { errorText } from "./types";
 
 const RUN: Record<UpdateAction, () => Promise<void>> = {
-  check: api.checkForUpdates,
-  install: api.installUpdate,
-  page: api.openUpdatePage,
+  check: () => api.checkForUpdates(),
+  install: () => api.installUpdate(),
+  page: () => api.openUpdatePage(),
 };
 
 /** The version row of the Updates section: status, and what can be done about it. */
